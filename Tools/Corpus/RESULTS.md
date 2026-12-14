@@ -833,6 +833,26 @@ harbor lights samples afresh at all scales using WebKit 22625.2.8.11.9
 and resvg 0.51.0 with font smoothing off. Harbor lights scored below
 1% against both engines at every scale.
 
+### Sample comparison with 0.31.0 at 2×
+
+A separate `swiftdraw-diff compare --base 0.31.0 --jobs 1 --resvg`
+run used all 246 samples at `9dc19d8`. The [245 earlier rows](Replay/samples-e67ff0e.tsv)
+were unchanged, including the rejection of `invalid.svg`. For the added
+sample the upstream PNG was byte-identical to the earlier renderer
+in the [visibility checks](Replay/visibility-9dc19d8.tsv).
+
+| Revision | Below 1% vs WebKit | Below 1% vs resvg | Below 1% vs either | Region checks |
+|---|---:|---:|---:|---:|
+| 0.31.0 | 171/245 | 177/245 | 195/245 | 174/285 |
+| `9dc19d8` | 206/245 | 192/245 | 229/245 | 285/285 |
+
+The comparator classified 184 as unchanged, 34 as improved, 11 as mixed,
+nine as changed and eight as regressed. It exited with status 1. Those
+[eight flagged differences](Review/README.md) remained unchanged and
+passed 77/77 independent region checks. Inspect those examples when
+choosing text fitting, bidirectional layout or paint behavior. A smaller
+pixel difference can coincide with missing content or different fonts.
+
 ### Restoring visible text
 
 The [visibility checks](README.md#checking-visible-text-inside-hidden-groups)
@@ -841,6 +861,16 @@ side. Each SwiftDraw path improved from **8/28 to 28/28** at every scale.
 The earlier renderer left all four words blank. Both releases scored
 zero difference between the native bitmap and replay, so that comparison
 alone would have missed the omission.
+
+The second column of the [drawing](../../Samples.bundle/text-visibility.svg)
+should have four aligned words. The last line hides the prefix by opacity.
+These captures use the project sample and are covered by the project license.
+
+| 0.31.0 | `9dc19d8` |
+|---|---|
+| ![All four words missing](Review/base/text-visibility.png) | ![All four words aligned](Review/head/text-visibility.png) |
+| **WebKit** | **resvg** |
+| ![Four aligned words](Review/webkit/text-visibility.png) | ![Four words, extra XX prefix on the last line](Review/resvg/text-visibility.png) |
 
 | CLI difference on `text-visibility` | 1× | 2× | 3× |
 |---|---:|---:|---:|
