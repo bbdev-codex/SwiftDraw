@@ -319,6 +319,20 @@ extension LayerTree {
                 }
             }
 
+            // SwiftDraw fork change. Fill the original path once before drawing the two
+            // stroke geometries with their original paint-server bounds and opacity.
+            if stroke.cap == .square, stroke.width > 0, stroke.color != .none,
+                let split = shape.separatingPointCaps(width: stroke.width)
+            {
+                commands += renderPointCaps(
+                    split,
+                    stroke: stroke,
+                    bounds: stroke.boundingBox ?? shape.bounds,
+                    colorConverter: colorConverter
+                )
+                return commands
+            }
+
             switch stroke.color {
             case .color(let color) where color != .none && stroke.width > 0:
                 let converted = colorConverter.createColor(from: color)
