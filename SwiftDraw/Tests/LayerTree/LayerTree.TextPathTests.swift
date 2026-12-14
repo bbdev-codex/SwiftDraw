@@ -189,6 +189,28 @@ struct LayerTreeTextPathTests {
 
     private let line = LayerTree.Path.Measure(LayerTree.Path([.move(to: Point(0, 0)), .line(to: Point(0, 100))]))
 
+    @Test(
+        arguments: [
+            (.length(10), 40, 50),
+            (.length(-10), 40, -50),
+            (.percentage(25), 40, 50),
+            (.percentage(25), 0, 50),
+            (.length(0), 0, 0),
+        ] as [(DOM.TextPath.Offset, Float, Float)]
+    )
+    func calibratesOnlyAbsoluteDistances(_ offset: DOM.TextPath.Offset, _ length: Float, _ expected: Float) {
+        let value = Builder.makeStartOffset(offset, pathLength: 200, calibration: length)
+        #expect(value.isApproximately(expected, tolerance: 0.001))
+    }
+
+    @Test(arguments: [-20, 20] as [Float])
+    func nonzeroOffsetsOnZeroLengthCalibrationFallOffThePath(_ offset: Float) {
+        let distance = Builder.makeStartOffset(.length(offset), pathLength: 200, calibration: 0)
+        #expect(distance.isInfinite)
+        #expect(distance.sign == offset.sign)
+        #expect(Builder.makeGlyphTransform(midpoint: distance, advance: 10, along: line) == nil)
+    }
+
     @Test
     func glyphIsCentredOnItsMidpointAndTurnedToThePath() throws {
         // the path heads down (+y): the glyph's x-axis turns to +y and its baseline origin moves back half its advance
@@ -357,6 +379,19 @@ struct LayerTreeTextPathTests {
     }
 
     #if canImport(CoreText)
+    @Test
+    func explicitPathLengthScalesOffsetsAfterTransform() throws {
+        let tree = try layer(
+            """
+            <defs><path id="scaled" d="M 0 40 H 80" pathLength="8" transform="scale(2)"/></defs>
+            <text font-size="12"><textPath href="#scaled" startOffset="2">H</textPath></text>
+            """
+        )
+        let bounds = try #require(shapes(in: tree).first?.0.bounds)
+        #expect(bounds.minX >= 40 && bounds.minX < 43)
+        #expect(bounds.maxY.isApproximately(80, tolerance: 0.001))
+    }
+
     @Test
     func glyphsBecomeOutlinesFilledLikeShapes() throws {
         let layer = try layer(

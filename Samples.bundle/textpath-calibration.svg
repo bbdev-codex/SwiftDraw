@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="360" height="156" font-family="Helvetica" font-size="18">
+  <title>Author distances, percentages and a zero path length</title>
+  <rect width="360" height="156" rx="8" fill="#f5f6fa"/>
+  <g stroke="#afbfcb" fill="none">
+    <path id="top" d="M20 38 H340" pathLength="8"/>
+    <path id="middle" d="M20 80 H340" pathLength="8"/>
+    <path id="base" d="M20 122 H340" pathLength="0"/>
+    <path d="M100 9 V135" stroke="#cfe5dd"/>
+  </g>
+  <g fill="#2d3d5c">
+    <text><textPath xlink:href="#top" startOffset="2">Two of eight units</textPath></text>
+    <text><textPath xlink:href="#middle" startOffset="25%">One quarter</textPath></text>
+    <text><textPath xlink:href="#base" startOffset="0">Zero</textPath></text>
+    <text fill="red"><textPath xlink:href="#base" startOffset="2">Off path</textPath></text>
+  </g>
+</svg>

@@ -43,8 +43,12 @@ extension LayerTree.Builder {
     /// The path text is laid out along: SVG 2 `path`, else the shape `href` references, in the user
     /// space of the `<text>` (with the referenced element's own `transform` applied).
     func makeTextPathGeometry(for textPath: DOM.TextPath) -> LayerTree.Path? {
-        if let path = textPath.path {
-            return try? Self.createPath(from: path)
+        resolveTextPath(textPath)?.path
+    }
+
+    private func resolveTextPath(_ textPath: DOM.TextPath) -> (path: LayerTree.Path, calibration: LayerTree.Float?)? {
+        if let path = textPath.path, !path.segments.isEmpty, let geometry = try? Self.createPath(from: path) {
+            return (geometry, nil)
         }
         guard let reference = textPath.href, reference.absoluteString.hasPrefix("#"),
             let id = reference.fragmentID, SVGResourceBudget.consume(.references, 1),
@@ -54,15 +58,23 @@ extension LayerTree.Builder {
 
         let path = shape.equivalentPath
         let transform = createTransforms(from: DOM.presentationAttributes(for: element, styles: svg.styles))
-        guard !transform.isEmpty else { return path }
-        return path.applying(matrix: transform.toMatrix())
+        guard !transform.isEmpty else { return (path, element.pathLength) }
+        return (path.applying(matrix: transform.toMatrix()), element.pathLength)
     }
 
     /// The distance along the path the text starts at, before `text-anchor` shifts it
-    static func makeStartOffset(_ offset: DOM.TextPath.Offset?, pathLength: LayerTree.Float) -> LayerTree.Float {
+    static func makeStartOffset(
+        _ offset: DOM.TextPath.Offset?,
+        pathLength: LayerTree.Float,
+        calibration: LayerTree.Float? = nil
+    ) -> LayerTree.Float {
         switch offset {
         case .length(let length):
-            return LayerTree.Float(length)
+            // SVG 2 §9.6.1. Authored pathLength calibrates lengths but not percentages.
+            // Preserve zero explicitly so an infinite scale cannot produce NaN.
+            guard let calibration, calibration >= 0, length != 0 else { return length }
+            if calibration == 0 { return length < 0 ? -.infinity : .infinity }
+            return LayerTree.Float(Double(length) * Double(pathLength) / Double(calibration))
         case .percentage(let percent):
             return LayerTree.Float(percent) / 100 * pathLength
         case nil:
@@ -99,8 +111,8 @@ extension LayerTree.Builder {
         isClip: Bool = false
     ) -> LayerTree.Layer.Contents? {
         #if canImport(CoreText)
-        guard let path = makeTextPathGeometry(for: textPath) else { return nil }
-        let measure = LayerTree.Path.Measure(path)
+        guard let geometry = resolveTextPath(textPath) else { return nil }
+        let measure = LayerTree.Path.Measure(geometry.path)
         guard measure.length > 0 else { return nil }
 
         // the runs of text, each with the state of its innermost <tspan>, laid out one after the other.
@@ -153,7 +165,7 @@ extension LayerTree.Builder {
 
         // the anchor of the text chunk is that of the <textPath>
         let start =
-            Self.makeStartOffset(textPath.startOffset, pathLength: measure.length)
+            Self.makeStartOffset(textPath.startOffset, pathLength: measure.length, calibration: geometry.calibration)
             + Self.makeXOffset(width: Double(width), anchor: pathState.physicalAnchor)
         let side = textPath.side ?? .left
 
