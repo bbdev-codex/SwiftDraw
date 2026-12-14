@@ -29,12 +29,11 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
-import SwiftDrawDOM
-public import Foundation
-
 #if canImport(CoreGraphics)
 import CoreGraphics
 import Dispatch
+import SwiftDrawDOM
+public import Foundation
 
 public final class SVGGCache: Sendable {
 
