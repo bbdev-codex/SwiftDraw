@@ -39,14 +39,21 @@ pdf_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-pdf-diff
 The tool parses an SVG once with `.untrusted` limits and uses a 300 × 150
 viewport only for unresolved dimensions. It draws directly into a transparent
 sRGB bitmap and exports a single PDF page at twice the intrinsic size,
-preserving fractional dimensions up to a 2048-point long edge. A 16 MiB
-limit applies to the PDF bytes. Core Graphics reopens the page, checks the
-media box and draws it into a second bitmap. The rendered size defaults to
-2× the intrinsic dimensions. Set `--scale 1` or `--scale 3` to test other
-resolutions. A supplied region manifest sets the point dimensions for listed
-outputs so the same checks also apply to diagrams with fractional dimensions.
-The raster size is capped at 2400 pixels per edge and 4,194,304 pixels in
-total. An explicit manifest size exceeding those caps fails the comparison.
+clamping the page's long edge to 32–2048 points. The lower bound keeps a
+microscopic SVG from rounding to an empty PDF media box. Page coordinates
+retain the aspect ratio and fractional dimensions. A short edge below
+0.000001 points fails the comparison. A 16 MiB limit applies to the PDF
+bytes. Core Graphics reopens the page, checks the media box and draws it
+into a second bitmap.
+
+The raster defaults to 2× the intrinsic dimensions. Set `--scale 1` or
+`--scale 3` to test other resolutions. Automatic sizing caps the long
+edge at 2400 pixels and bounds the short edge after rounding the long one,
+so the total stays within 4,194,304 pixels in either orientation. For
+example, 1050 × 1000 at 3× fits in 2099 × 1998 pixels. A supplied region
+manifest sets the exact point dimensions for listed outputs so the same
+checks also apply to diagrams with fractional dimensions. An explicit
+size exceeding either cap fails the comparison.
 
 Inspect `pages/` for the PDFs and `direct/` and `pdf/` for transparent PNGs.
 `pdf-scores.json` records the percentage of differing ink pixels after

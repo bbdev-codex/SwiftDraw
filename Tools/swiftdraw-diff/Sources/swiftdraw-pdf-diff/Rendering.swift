@@ -11,13 +11,20 @@ import UniformTypeIdentifiers
 /// One native drawing. Retain premultiplied components so colour and coverage can be
 /// inspected independently, including nearly white shapes on transparent backgrounds.
 struct Raster {
+    static let maxDimension = 2400
+    static let maxPixels = 4_194_304
+
     let size: PointSize
     let rgba: [UInt8]
 
     init(size: PointSize, draw: (CGContext) throws -> Void) throws {
         let width = size.width, height = size.height
-        guard (1...2400).contains(width), (1...2400).contains(height), width * height <= 4_194_304 else {
-            throw Options.Error("Output exceeds 2400 pixels per edge or 4194304 pixels in total")
+        guard (1...Self.maxDimension).contains(width), (1...Self.maxDimension).contains(height),
+            width * height <= Self.maxPixels
+        else {
+            throw Options.Error(
+                "Output exceeds \(Self.maxDimension) pixels per edge or \(Self.maxPixels) pixels in total"
+            )
         }
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
         try rgba.withUnsafeMutableBytes { bytes in
@@ -106,17 +113,30 @@ struct NativeDrawing {
         }
         self.svg = svg
         self.incomplete = missing.withLock { $0 }
-        let factor = min(2, 2048 / max(w, h))
-        self.pageSize = CGSize(width: w * factor, height: h * factor)
+        // Quartz may serialize a microscopic media box as zero. Change only the PDF page coordinates.
+        let dimension = max(w, h)
+        let factor = min(2048, max(32, 2 * dimension)) / dimension
+        let page = CGSize(width: w * factor, height: h * factor)
+        guard page.width.isFinite, page.height.isFinite, min(page.width, page.height) >= 0.000001 else {
+            throw Options.Error("PDF page is too narrow to preserve its aspect ratio")
+        }
+        self.pageSize = page
         if let viewport {
+            // A manifest's sampling rectangles require exactly these dimensions. Raster enforces the caps.
             let (width, height) = viewport.pixels(scale: scale)
             self.pixels = PointSize(width: width, height: height)
         } else {
-            let ratio = min(CGFloat(scale), 2400 / max(w, h), sqrt(4_194_304 / (w * h)))
-            let width = max(1, Int((w * ratio).rounded()))
-            let height = max(1, Int((h * ratio).rounded()))
-            // Rounding both dimensions up can exceed the area budget by one row.
-            self.pixels = PointSize(width: width, height: min(height, 4_194_304 / width))
+            let aspect = min(w, h) / dimension
+            let edge = min(
+                dimension * CGFloat(scale),
+                CGFloat(Raster.maxDimension),
+                sqrt(CGFloat(Raster.maxPixels) / aspect)
+            )
+            // Rounding both sides independently can exceed the budget. Preserve the long edge in both orientations.
+            let longer = max(1, Int(edge.rounded()))
+            let shorter = min(Raster.maxPixels / longer, max(1, Int((edge * aspect).rounded())))
+            let (width, height) = w >= h ? (longer, shorter) : (shorter, longer)
+            self.pixels = PointSize(width: width, height: height)
         }
     }
 
