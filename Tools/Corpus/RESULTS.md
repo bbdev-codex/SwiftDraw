@@ -307,3 +307,42 @@ SwiftDraw 0.31.0 passed 5 of the [11 checks](gradient-recovery-regions.json),
 WebKit passed 10, resvg passed 7 and `4bfa22c` passed all 11. At `f92222e`
 both direct drawing and PDF replay passed all 11 at 1×, 2× and 3×. Both
 samples scored zero on white and black at all three scales.
+
+### Repeated masks
+
+The [repeated mask probe](README.md#small-shapes-on-a-large-page)
+draws twelve 76 × 84 shapes per row on a 960 × 540 canvas. At `43e8b62`
+each mask used a full page of 1920 × 1080 points at two samples per
+point on each axis. That cost 8,294,400 pixels per mask. At `38ad1ad`
+the renderer cropped each mask to a padded clip. At `f92222e` it used
+the exact rectangular fill bounds for this case, where all later fills
+stay inside one rectangle aligned to device pixels. Strokes, rotated
+masks and fills extending past the rectangle retain the conservative clip.
+
+| Twelve masks at 1× | 43e8b62 | 38ad1ad | f92222e |
+|---|---:|---:|---:|
+| PDF bytes | 947,652 | 47,601 | 28,989 |
+| Distinct mask pixels stored in the PDF | 99,532,800 | 1,025,024 | 102,144 |
+| Peak resident bytes for the comparison tool | 228,540,416 | 44,122,112 | 47,693,824 |
+
+With 72 masks the PDF fell from 182,056 bytes at `38ad1ad` to 116,577
+at `f92222e`. Peak resident memory fell from 66,830,336 to 49,659,904
+bytes. Both final pages reuse one 304 × 336 grayscale image. This count
+measures distinct images stored by Quartz. SwiftDraw still charges
+[sampling work](../../Documentation/ResourceLimits.md) for each allocation.
+These are single runs of the serial process including parsing, direct
+drawing, PDF export, replay and scoring, using debug library objects and
+an optimized comparison tool. Peak memory and compression vary by system.
+Direct PNGs remained byte-identical for each page across revisions.
+
+The [33 checks](mask-regions.json) caught a defect that the 1% page
+threshold missed at all three scales. With padding, the bottom row of
+the green ring faded to alpha 147, 165 and 183 at 1×, 2× and 3×. The
+exact bounds restored alpha 204 throughout this edge. Direct drawing
+passed 33/33 each time. PDF replay went from 27/33 to 33/33 each time.
+The [renderer tests](../../SwiftDraw/Tests/Renderer/CGMaskRegionTests.swift)
+also cover the clear hole, disjoint mask and protruding marks.
+
+The direct comparison of eight mask samples against 0.31.0 at 2× showed
+no changed pixels. WebKit and resvg passed all 21 checks over white. The
+remaining 12 use a black background and require native PNGs with alpha.

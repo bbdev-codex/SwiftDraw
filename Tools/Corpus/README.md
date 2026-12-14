@@ -109,6 +109,36 @@ for scale in 1 2 3; do
 done
 ```
 
+### Small shapes on a large page
+
+The [first mask sample](../../Samples.bundle/mask-device-bounds.svg)
+puts two rings beside a rotated window and a red shape whose mask falls
+outside the page. The [second](../../Samples.bundle/mask-fill-extent.svg)
+adds a rectangular cutout, a separate stripe and an outline that extends
+beyond its fill. The [33 checks](mask-regions.json) measure the right
+and bottom edges down to a single column or row, the clear openings and
+the separate marks. White and black backgrounds distinguish a transparent
+gap from a white fill.
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --out ".build/pdf-mask-${scale}x" --scale "$scale" \
+    --regions Tools/Corpus/mask-regions.json \
+    Samples.bundle/mask-device-bounds.svg Samples.bundle/mask-fill-extent.svg
+done
+```
+
+To measure repeated masks, generate the [stress inputs](#large-and-malformed-inputs)
+and keep the first row of twelve tiles for a small comparison. The first
+four lines are the opening tag and mask definition. The final line closes
+the SVG. On macOS, `time -l` reports maximum resident set size in bytes.
+
+```sh
+sed -n '1,16p;$p' .build/corpus-stress/render/masks.svg > .build/row.svg
+/usr/bin/time -l "$pdf_tool" --out .build/pdf-row --scale 1 .build/row.svg
+/usr/bin/time -l "$pdf_tool" --out .build/pdf-grid --scale 1 .build/corpus-stress/render/masks.svg
+```
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
