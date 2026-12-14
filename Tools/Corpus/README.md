@@ -91,6 +91,38 @@ with the expected text color. These are visibility and position checks.
 They cannot tell if labels are spelled correctly or whether type shaping and
 kerning are exact. Review the images when a renderer disagrees.
 
+## Text and label samples
+
+Use [sample-regions.json](sample-regions.json) to verify the three
+[SwiftDraw samples](../../Samples.bundle) that exercise XHTML labels, color
+glyphs and bidirectional text. When resvg and WebKit disagree on text, the
+comparison's default text verdict follows resvg. These 36 checks independently
+measure the requested layout on each renderer. They can also be applied to the
+complete `Samples.bundle` report.
+
+```sh
+for scale in 1 2 3; do
+  output=".build/text-samples-${scale}x"
+  "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$output" \
+    Samples.bundle/foreign-object-flex.svg \
+    Samples.bundle/text-color-glyphs.svg \
+    Samples.bundle/text-writing-direction.svg
+  "$diff_tool" check Tools/Corpus/sample-regions.json "$output"
+done
+```
+
+* The two labels should each have a bold heading and a second line of text.
+  The plain SVG fallback instead produces a single line in black. The checks
+  measure colored ink on both lines and the clear gap between them, away from
+  the descender in “Upload”.
+* The globe, compass and sailboat should each include multiple colors.
+  Clear margins help detect rows of missing-glyph boxes, which could otherwise
+  satisfy a simple dark-pixel check.
+* The Arabic and Hebrew labels should sit on opposite sides of the axis. The
+  centered mixed-direction label should have “km” on the left. The two
+  left-to-right overrides have distinct anchors. Inspect the letter forms and
+  the reading order in addition to the measured positions.
+
 ## Additional offline inputs
 
 [Reader.md](Reader.md) is a short original Markdown document that links to
