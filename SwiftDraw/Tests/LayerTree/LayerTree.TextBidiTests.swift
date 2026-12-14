@@ -267,6 +267,55 @@ struct LayerTreeTextBidiTests {
         #expect(runs.compactMap(\.glyphs).flatMap { $0 }.map(\.glyph) == reference.flatMap(\.glyphs).map(\.glyph))
     }
 
+    @Test(arguments: [("start", 0), ("middle", 0.5), ("end", 1)] as [(String, LayerTree.Float)])
+    func arabicOffsetsTravelWithTheLettersBeforeAnchoring(_ anchor: String, _ fraction: LayerTree.Float) throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="100" y="50" dx="10 20 -10" text-anchor="\(anchor)" font-family="Amiri" font-size="32">ادر</text>
+            """
+        )
+        let chunk = try #require(builder.makeTextChunks(for: text, with: state).first)
+        let placed = chunk.runs.compactMap(\.glyphs).flatMap { $0 }
+        let shaped = Builder.makeShapedText("ادر", with: builder.makeTextAttributes(with: state)).flatMap(\.glyphs)
+        try #require(shaped.map(\.index) == [2, 1, 0])
+        try #require(placed.map(\.glyph) == shaped.map(\.glyph))
+
+        // The visual first letter has dx=-10. The other two add 20 and 10
+        // to the chunk's width, which determines the middle and end anchors.
+        let width = shaped.reduce(LayerTree.Float(30)) { $0 + $1.advance }
+        #expect(chunk.shift.isApproximately(-fraction * width, tolerance: 0.001))
+        var pen = LayerTree.Float(100)
+        let offsets: [LayerTree.Float] = [10, 20, -10]
+        for (glyph, reference) in zip(placed, shaped) {
+            pen += offsets[reference.index]
+            #expect(glyph.position.x.isApproximately(pen, tolerance: 0.001))
+            pen += reference.advance
+        }
+    }
+
+    @Test
+    func rotatingAnArabicWordPreservesJoiningFormsAndUnrotatedAdvances() throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="100" y="110" text-anchor="middle" rotate="45" font-family="Noto Sans" font-size="64">هالو</text>
+            """
+        )
+        let chunk = try #require(builder.makeTextChunks(for: text, with: state).first)
+        let placed = chunk.runs.compactMap(\.glyphs).flatMap { $0 }
+        let shaped = Builder.makeShapedText("هالو", with: builder.makeTextAttributes(with: state))
+        let glyphs = shaped.flatMap(\.glyphs)
+        try #require(!glyphs.isEmpty)
+        try #require(placed.map(\.glyph) == glyphs.map(\.glyph))
+        #expect(placed.map(\.fontName) == shaped.flatMap { run in run.glyphs.map { _ in run.fontName } })
+        #expect(chunk.runs.allSatisfy { $0.rotate.isApproximately(45, tolerance: 0.001) })
+        let width = glyphs.reduce(LayerTree.Float.zero) { $0 + $1.advance }
+        #expect(chunk.shift.isApproximately(-width / 2, tolerance: 0.001))
+        for (glyph, reference) in zip(placed, glyphs) {
+            #expect(glyph.position.x.isApproximately(100 + reference.x, tolerance: 0.001))
+            #expect(glyph.position.y.isApproximately(110 - reference.y, tolerance: 0.001))
+        }
+    }
+
     @Test(arguments: [("ltr", "23 קחרמ km"), ("rtl", "km 23 קחרמ")] as [(String, String)])
     func mixedUnitsKeepDigitAndLetterOrderWhenSpaced(_ direction: String, _ expected: String) throws {
         let (builder, text, state) = try layout(

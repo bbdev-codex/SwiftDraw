@@ -36,6 +36,8 @@ SVG uses a left-to-right base direction by default. For a right-to-left paragrap
 - Embedded, isolated and overridden spans keep their enclosing direction through nested paint changes. SwiftDraw inserts the corresponding [Unicode direction controls](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi) during shaping. Those controls take no space in the SVG positioning lists. An absolute coordinate starts a new chunk and reopens any active spans. Vertical orientation changes still separate shaping runs.
 - A literal direction mark in pasted text still influences shaping. SwiftDraw excludes these controls and unused soft hyphens from the [list of addressable characters](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm). In `<text x="16 90 150">3&#x200E;km</text>`, “k” starts at x=90 and “m” at x=150. An invisible mark adds no extra letter spacing.
 
+An Arabic word keeps its joining forms when a list of rotations separates its letters. Each glyph turns around its own position while the baseline advances stay unchanged. Large angles can make adjacent letters overlap. To rotate a complete word as a unit, apply a transform to the text element.
+
 ## Vertical writing
 
 Set `writing-mode="vertical-rl"` or `writing-mode="vertical-lr"` on `text` or an ancestor. [Legacy SVG aliases](https://www.w3.org/TR/css-writing-modes-3/#svg-writing-mode) such as `tb` and `tb-rl` are accepted. Each explicitly placed column uses the same layout in both vertical modes. Authors position additional columns using `x` and `y`. Automatic wrapping and column progression via CSS `inline-size` are outside the current subset.
