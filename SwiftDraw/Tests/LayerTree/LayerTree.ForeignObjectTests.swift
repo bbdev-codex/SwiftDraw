@@ -239,6 +239,16 @@ struct ForeignObjectTests {
         #expect(runs(in: tree).flatMap(\.glyphs).count == 2)
     }
 
+    @Test(arguments: [
+        "<bdo dir='rtl'>abc</bdo>",
+        "<span style='unicode-bidi:bidi-override;direction:rtl'>abc</span>",
+    ])
+    func inlineDirectionOverrideDoesNotLeakToAdjacentText(_ content: String) throws {
+        let reversed = try label("X\(content)Y", style: "font-size:16px")
+        let expected = try label("XcbaY", style: "font-size:16px")
+        #expect(runs(in: reversed).flatMap(\.glyphs) == runs(in: expected).flatMap(\.glyphs))
+    }
+
     @Test(arguments: ["display='none' width='100'", "width='0'", "width='100' opacity='0'"])
     func selectingHiddenOrZeroSizeSupportedContentSuppressesFallback(_ attributes: String) throws {
         let tree = try layer(

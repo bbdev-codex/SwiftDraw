@@ -26,12 +26,39 @@ extension LayerTree.Builder.LabelLayout {
                     paragraph.lineBreak(style: style)
                 case .element(let element):
                     if element.display == .inline {
-                        try collect(element.children, style: style.inheriting(element))
+                        let inherited = try style.inheriting(element)
+                        let controls = Self.directionalControls(element, direction: inherited.direction)
+                        if let controls { paragraph.control(controls.open, style: style, opening: true) }
+                        try collect(element.children, style: inherited)
+                        if let controls { paragraph.control(controls.close, style: style, opening: false) }
                     } else {
                         flush()
                         items.append(.block(element, style))
                     }
                 }
+            }
+        }
+
+        /// CSS Writing Modes §2.2 expresses inline embeddings and isolates as Unicode controls.
+        /// Let the same Core Text paragraph shape both sides of an inline direction change.
+        private static func directionalControls(
+            _ element: DOM.Label,
+            direction: DOM.Label.Direction
+        ) -> (open: String, close: String)? {
+            guard element.unicodeBidi != .normal else { return nil }
+            for child in element.children {
+                if case .element(let inner) = child, inner.display != .inline { return nil }
+            }
+            let rtl = direction == .rtl
+            switch element.unicodeBidi {
+            case .normal: return nil
+            case .embed: return (rtl ? "\u{202B}" : "\u{202A}", "\u{202C}")
+            case .override: return (rtl ? "\u{202E}" : "\u{202D}", "\u{202C}")
+            case .isolateOverride: return (rtl ? "\u{2068}\u{202E}" : "\u{2068}\u{202D}", "\u{202C}\u{2069}")
+            case .isolate:
+                if direction == .auto { return ("\u{2068}", "\u{2069}") }
+                return (rtl ? "\u{2067}" : "\u{2066}", "\u{2069}")
+            case .plaintext: return ("\u{2068}", "\u{2069}")
             }
         }
 
@@ -51,6 +78,17 @@ extension LayerTree.Builder.LabelLayout {
         var runs = [Run]()
         private var pendingSpace = false
         private var atLineStart = true
+
+        mutating func control(_ value: String, style: Style, opening: Bool) {
+            if opening, pendingSpace {
+                runs.append(.init(text: " ", style: style))
+                pendingSpace = false
+            }
+            var marker = style
+            marker.visible = false
+            marker.spacing = 0
+            runs.append(.init(text: value, style: marker))
+        }
 
         mutating func lineBreak(style: Style) {
             pendingSpace = false

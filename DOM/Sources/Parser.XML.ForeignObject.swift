@@ -93,7 +93,10 @@ extension XMLParser {
 
         private func defaults(for name: String, attributes: [String: String], label: DOM.Label) -> Bool {
             if let align = attributes["align"] { label.align = .init(rawValue: align.lowercased()) }
-            if let direction = attributes["dir"] { label.direction = .init(rawValue: direction.lowercased()) }
+            if let direction = attributes["dir"], let dir = DOM.Label.Direction(rawValue: direction.lowercased()) {
+                label.direction = dir
+                label.unicodeBidi = .isolate
+            }
             switch name {
             case "div", "body", "section", "article", "main":
                 label.display = .block
@@ -108,8 +111,13 @@ extension XMLParser {
                     label.whiteSpace = .pre
                     label.fontFamily = [.keyword(.monospace)]
                 }
-            case "a", "br", "span", "bdi", "bdo":
+            case "a", "br", "span":
                 break
+            case "bdi":
+                label.unicodeBidi = .isolate
+                if label.direction == nil { label.direction = .auto }
+            case "bdo":
+                label.unicodeBidi = .isolateOverride
             case "b", "strong":
                 label.fontWeight = .bolder
             case "i", "em", "cite", "var":

@@ -14,7 +14,7 @@ extension XMLParser {
     private static let labelProperties: Set<String> = [
         "font-family", "font-size", "font-style", "font-weight", "color", "letter-spacing",
         "line-height", "white-space", "word-wrap", "overflow-wrap", "word-break", "direction",
-        "text-align", "text-decoration", "text-decoration-line", "vertical-align", "visibility",
+        "text-align", "text-decoration", "text-decoration-line", "vertical-align", "visibility", "unicode-bidi",
         "width", "height", "x", "y", "max-width", "max-height", "min-width", "min-height",
         "padding", "padding-left", "padding-top", "padding-right", "padding-bottom",
         "margin", "margin-left", "margin-top", "margin-right", "margin-bottom",
@@ -153,6 +153,8 @@ extension XMLParser.LabelParser {
             if let color = try? xml.parseFill(value).getColor() { label.color = color }
         case "letter-spacing":
             if let spacing = XMLParser.parseSpacing(value) { label.letterSpacing = spacing }
+        case "unicode-bidi":
+            if let bidi = DOM.Label.UnicodeBidi(rawValue: value.lowercased()) { label.unicodeBidi = bidi }
         case "display":
             if let display = DOM.Label.Display(rawValue: value.lowercased()) {
                 label.display = display

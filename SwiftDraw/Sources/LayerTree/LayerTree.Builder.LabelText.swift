@@ -92,16 +92,21 @@ extension LayerTree.Builder.LabelLayout {
         /// font contributes a zero-width strut even for an empty line created by a break.
         mutating func include(_ style: Style, font: Font) throws {
             guard style.size > 0 else { return }
-            let height: Float
+            let specifiedHeight: Float
             switch style.lineHeight {
             case .normal:
-                height = font.normalHeight
+                specifiedHeight = font.normalHeight
             case .multiplier(let scale):
-                height = style.size * scale
+                specifiedHeight = style.size * scale
             case .length(let length):
-                height = try style.length(length, basis: style.size)
+                specifiedHeight = try style.length(length, basis: style.size)
             }
-            guard height.isFinite, height <= 1_048_576 else { throw LabelIssue("invalid label line height") }
+            guard specifiedHeight.isFinite, specifiedHeight <= 1_048_576 else {
+                throw LabelIssue("invalid label line height")
+            }
+            // Resolve CSS layout units before accumulating rows so fractional heights such as
+            // 1.6 × 16px do not drift across pixel boundaries in a multiline label.
+            let height = (specifiedHeight * 64).rounded(.down) / 64
             let baseline = (height + font.ascent - font.descent) / 2 + style.rise
             above = hasMetrics ? max(above, baseline) : baseline
             below = hasMetrics ? max(below, height - baseline) : height - baseline
