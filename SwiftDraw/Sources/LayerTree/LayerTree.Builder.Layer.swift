@@ -270,11 +270,21 @@ extension LayerTree.Builder {
         }
     }
 
-    static func makeImageContents(from image: DOM.Image) throws -> LayerTree.Layer.Contents {
-        guard
-            let decoded = image.href.decodedData,
-            var im = LayerTree.Image(mimeType: decoded.mimeType, data: decoded.data)
-        else {
+    static func makeImageContents(
+        from image: DOM.Image,
+        languages: [String] = preferredLanguages,
+        depth: Int = 1,
+        overflow: DOM.Overflow = .hidden
+    ) throws -> LayerTree.Layer.Contents {
+        if let w = image.width, w <= 0 { return .layer(.init()) }
+        if let h = image.height, h <= 0 { return .layer(.init()) }
+        guard let decoded = image.href.decodedData else { throw LayerTree.Error.invalid("Cannot decode image") }
+        if decoded.mimeType == "image/svg+xml" {
+            return try .layer(
+                makeEmbeddedSVG(decoded.data, in: image, languages: languages, depth: depth, overflow: overflow)
+            )
+        }
+        guard var im = LayerTree.Image(mimeType: decoded.mimeType, data: decoded.data) else {
             throw LayerTree.Error.invalid("Cannot decode image")
         }
 

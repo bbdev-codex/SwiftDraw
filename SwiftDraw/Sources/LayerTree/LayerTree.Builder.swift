@@ -53,6 +53,8 @@ extension LayerTree {
             var total = 0
         }
         private let active = Active()
+        // Document boundaries isolate reference names but cannot reset the native call-stack budget.
+        let ancestorDepth: Int
         // References dropped because they are recursive, found once per document.
         let recursion = Recursion()
         // The clip paths being resolved (SD8): cycles are dropped without spending the reference budget.
@@ -66,7 +68,8 @@ extension LayerTree {
         /// such as each level using the previous one several times, grows exponentially.
         static let maxReferences = 20_000
 
-        init(svg: DOM.SVG, languages: [String] = Builder.preferredLanguages) {
+        init(svg: DOM.SVG, languages: [String] = Builder.preferredLanguages, ancestorDepth: Int = 0) {
+            self.ancestorDepth = ancestorDepth
             self.svg = svg
             self.definitions = DefinitionIndex(svg.defs)
             self.languages = languages
@@ -89,9 +92,9 @@ extension LayerTree {
             // SwiftDraw fork change. A checked load reports excessive expansion to its caller.
             // Cycles still end locally, and direct builder users retain the original hard ceilings.
             guard !active.elements.contains(key),
-                SVGResourceBudget.allows(.referenceDepth, active.depth + 1),
+                SVGResourceBudget.allows(.referenceDepth, ancestorDepth + active.depth + 1),
                 SVGResourceBudget.consume(.references, 1),
-                active.depth < Self.maxReferenceDepth,
+                ancestorDepth + active.depth < Self.maxReferenceDepth,
                 active.total < Self.maxReferences,
                 active.elements.insert(key).inserted
             else { return cycle }
@@ -371,13 +374,29 @@ extension LayerTree {
             } else if let object = element as? DOM.ForeignObject {
                 return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {
-                return isVisible ? try? Builder.makeImageContents(from: image) : nil
+                guard isVisible, (image.width ?? 1) > 0, (image.height ?? 1) > 0 else { return nil }
+                guard image.href.isDataURL else {
+                    LogSink.missingContent("An image names an external resource.")
+                    return nil
+                }
+                do {
+                    let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
+                    return try Builder.makeImageContents(
+                        from: image,
+                        languages: languages,
+                        depth: ancestorDepth + active.depth + active.switchDepth + 1,
+                        overflow: attributes.overflow ?? .hidden
+                    )
+                } catch {
+                    LogSink.missingContent("Could not decode an embedded image.")
+                    return nil
+                }
             } else if let use = element as? DOM.Use {
                 return try? makeUseLayerContents(from: use, with: state)
             } else if let sw = element as? DOM.Switch {
                 // A switch can also be reached through a reference, outside its XML ancestor chain.
-                guard SVGResourceBudget.allows(.recursiveDepth, active.switchDepth + 1),
-                    active.switchDepth < 16
+                guard SVGResourceBudget.allows(.recursiveDepth, ancestorDepth + active.switchDepth + 1),
+                    ancestorDepth + active.switchDepth < 16
                 else { return .layer(Layer()) }
                 active.switchDepth += 1
                 defer { active.switchDepth -= 1 }

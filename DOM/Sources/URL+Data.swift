@@ -40,6 +40,13 @@ package extension URL {
             self.init(string: string)
             return
         }
+        // Only base64 is whitespace-insensitive. A percent-encoded SVG may contain literal spaces
+        // in its XML, font names or text. Preserve them on systems with strict URL initializers.
+        if let comma = string.utf8.firstIndex(of: 44), string[..<comma].suffix(7).lowercased() != ";base64" {
+            let escaped = string.replacingOccurrences(of: " ", with: "%20")
+            self.init(string: escaped)
+            return
+        }
         let bytes = string.utf8
         func isWhitespace(_ byte: UInt8) -> Bool { byte == 9 || byte == 10 || byte == 13 || byte == 32 }
         if bytes.contains(where: isWhitespace) {
@@ -56,24 +63,45 @@ package extension URL {
     var decodedData: (mimeType: String, data: Data)? {
         guard isDataURL else { return nil }
         let content = absoluteString.dropFirst(5)
-        guard let comma = content.firstIndex(of: ","),
-            let separator = content[..<comma].firstIndex(of: ";"),
-            content[..<comma].suffix(7).lowercased() == ";base64"
-        else { return nil }
+        guard let comma = content.utf8.firstIndex(of: 44) else { return nil }
+        let header = content[..<comma]
+        let mime = header.prefix { $0 != ";" }.lowercased()
+        let raw = content[content.index(after: comma)...]
+        let payload = raw[..<(raw.utf8.firstIndex(of: 35) ?? raw.endIndex)]
+        guard !payload.isEmpty else { return nil }
+        if header.suffix(7).lowercased() != ";base64" {
+            guard mime == "image/svg+xml" else { return nil }
+            // Reserve the exact byte count before allocating the decoded string. A literal plus
+            // in path data is a plus, since a data URL is not a form-encoded query.
+            let escapes = payload.utf8.reduce(0) { $0 + ($1 == 37 ? 1 : 0) }
+            let count = payload.utf8.count - 2 * escapes
+            guard count > 0, SVGResourceBudget.consume(.embeddedBytes, count),
+                let xml = payload.removingPercentEncoding, xml.utf8.count == count
+            else { return nil }
+            return (mime, Data(xml.utf8))
+        }
 
-        let payload = content[content.index(after: comma)...]
-        let count = payload.utf8.count
+        let encoded: String
+        if payload.utf8.contains(37) {
+            guard let unescaped = payload.removingPercentEncoding else { return nil }
+            encoded = unescaped
+        } else {
+            encoded = String(payload)
+        }
+        let count = encoded.utf8.count
         guard count > 0, count.isMultiple(of: 4) else { return nil }
-        let padding = payload.hasSuffix("==") ? 2 : (payload.hasSuffix("=") ? 1 : 0)
+        let padding = encoded.hasSuffix("==") ? 2 : (encoded.hasSuffix("=") ? 1 : 0)
         let decodedCount = (count / 4) * 3 - padding
-        guard SVGResourceBudget.consume(.embeddedBytes, decodedCount),
-            let data = Data(base64Encoded: String(payload)), data.count == decodedCount
+        guard !encoded.utf8.dropLast(padding).contains(61), SVGResourceBudget.consume(.embeddedBytes, decodedCount),
+            let data = Data(base64Encoded: encoded), data.count == decodedCount
         else { return nil }
-        let mime = content[..<separator].lowercased()
         if !mime.isEmpty { return (mime, data) }
-        // Some exporters omit the media type for a base64 JPEG. Only infer known raster formats.
-        guard let type = data.embeddedRasterMIMEType else { return nil }
-        return (type, data)
+        // An omitted media type is common in exports. XML candidates still require a valid SVG
+        // root in the checked parser. Never hand them to an ambient system image loader.
+        if let type = data.embeddedRasterMIMEType { return (type, data) }
+        let bytes = data.starts(with: [0xef, 0xbb, 0xbf]) ? data.dropFirst(3) : data[...]
+        let initial = bytes.first { ![9, 10, 13, 32].contains($0) }
+        return initial == 60 ? ("image/svg+xml", data) : nil
     }
 }
 
