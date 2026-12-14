@@ -1180,12 +1180,14 @@ extension LayerTree.Builder {
         face: CTFont? = nil,
         verticalAscent: LayerTree.Float? = nil
     ) -> LayerTree.Float {
-        let font = face ?? CGProvider.createFont(for: attributes).font
         let baseline: DOM.TextBaseline
         switch attributes.baseline {
         case .auto, .inherit: baseline = verticalAscent == nil ? .alphabetic : .central
         default: baseline = attributes.baseline
         }
+        // A plain alphabetic run already sits on its baseline. Avoid resolving the font cascade again.
+        if baseline == .alphabetic, shifts.isEmpty { return 0 }
+        let font = face ?? CGProvider.createFont(for: attributes).font
         var offset = makeYOffset(font: font, baseline: baseline, ascent: verticalAscent)
         for entry in shifts {
             offset -= makeBaselineShift(entry.shift, font: font, fontSize: entry.fontSize)
