@@ -110,5 +110,73 @@ struct CGMaskRegionTests {
         #expect(alpha(20, 84) == 0)
         #expect(alpha(120, 20) == 0)
     }
+
+    @Test
+    func exactCropRequiresOnlyContainedFillsAndDeviceAlignedEdges() {
+        let region = CGRect(x: 0, y: 0, width: 200, height: 100)
+        let clip = Command.setClip(path: CGPath(rect: region, transform: nil), rule: .winding)
+        let object = CGAffineTransform(a: 76, b: 0, c: 0, d: 84, tx: 91, ty: 16)
+        let base = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let color = Command.setFill(color: CGColor(gray: 1, alpha: 1))
+        let fill = Command.fill(CGPath(rect: base, transform: nil), rule: .winding)
+        let inner = CGPath(ellipseIn: base.insetBy(dx: 0.25, dy: 0.25), transform: nil)
+        let prefix: [Command] = [.pushState, clip, .pushState, .concatenate(transform: object), color, fill]
+        let suffix: [Command] = [.popState, .popState]
+        let commands = prefix + [color, .fill(inner, rule: .winding)] + suffix
+        let toDevice = CGAffineTransform(a: 2, b: 0, c: 0, d: -2, tx: 0, ty: 232)
+        let expected = CGRect(x: 182, y: 32, width: 152, height: 168)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: toDevice) == expected)
+        let shifted = toDevice.translatedBy(x: 0.25, y: 0)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: shifted) == nil)
+        let rotated = toDevice.rotated(by: .pi / 6)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: rotated) == nil)
+
+        let outside = CGPath(rect: base.offsetBy(dx: 0.2, dy: 0), transform: nil)
+        let sibling = prefix + [color, .fill(outside, rule: .winding)] + suffix
+        #expect(CGRenderer.alignedMaskBounds(sibling, toDevice: toDevice) == nil)
+        let stroked = prefix + [.setLine(width: 1), .stroke(inner)] + suffix
+        #expect(CGRenderer.alignedMaskBounds(stroked, toDevice: toDevice) == nil)
+        let nested = prefix + [.pushState, .popState] + suffix
+        #expect(CGRenderer.alignedMaskBounds(nested, toDevice: toDevice) == nil)
+        #expect(CGRenderer.alignedMaskBounds(commands + commands, toDevice: toDevice) == nil)
+    }
+
+    @Test(arguments: [1, 2, 3])
+    func insetRingRetainsAllFourEdgesInPDF(scale: Int) throws {
+        let xml = """
+            <svg width="320" height="116">
+                \(ring)
+                <rect x="91" y="16" width="76" height="84" fill="#14756b" opacity=".8" mask="url(#cut)"/>
+            </svg>
+            """
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+        let data = try svg.pdfData(size: CGSize(width: 640, height: 232), limits: .untrusted)
+        let provider = try #require(CGDataProvider(data: data as CFData))
+        let document = try #require(CGPDFDocument(provider))
+        let page = try #require(document.page(at: 1))
+        let width = 320 * scale
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: width,
+                height: 116 * scale,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.interpolationQuality = .high
+        context.scaleBy(x: CGFloat(scale) / 2, y: CGFloat(scale) / 2)
+        context.drawPDFPage(page)
+        let bytes = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[(y * width + x) * 4 + 3] }
+        #expect(alpha(91 * scale, 58 * scale) == 204)
+        #expect(alpha(167 * scale - 1, 58 * scale) == 204)
+        #expect(alpha(129 * scale, 16 * scale) == 204)
+        #expect(alpha(129 * scale, 100 * scale - 1) == 204)
+        #expect(alpha(129 * scale, 58 * scale) == 0)
+        #expect(alpha(129 * scale, 100 * scale) == 0)
+    }
 }
 #endif
