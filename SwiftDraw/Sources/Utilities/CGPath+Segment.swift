@@ -167,15 +167,25 @@ extension String {
     /// The glyph outlines of the text, with the bold and oblique each run's font needs synthesized
     func toPath(
         font: CTFont,
+        origin: CGPoint = .zero,
         rightToLeft: Bool = false,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGPath? {
         let path = CGMutablePath()
-        for glyph in toGlyphs(font: font, rightToLeft: rightToLeft, synthesis: synthesis) {
-            guard !Task.isCancelled else { return nil }
-            path.appendGlyph(glyph.path, applying: CGAffineTransform(translationX: glyph.x, y: 0))
+        // SwiftDraw fork change. Emit directly into the destination to avoid retaining
+        // one CGPath per glyph and a translated copy of the entire line.
+        let completed = visitGlyphs(font: font, kerning: true, rightToLeft: rightToLeft, synthesis: synthesis) {
+            writer,
+            glyph,
+            position,
+            _ in
+            let transform = CGAffineTransform(
+                translationX: origin.x + position.x,
+                y: origin.y + position.y
+            )
+            return writer.append(glyph, transform: transform, to: path)
         }
-        return path
+        return completed ? path : nil
     }
 
     /// One glyph of a line of text: its outline about its own origin on the baseline (y down),
@@ -183,6 +193,7 @@ extension String {
     struct Glyph {
         var path: CGPath
         var x: CGFloat
+        var y: CGFloat
         var advance: CGFloat
     }
 
@@ -193,9 +204,31 @@ extension String {
         rightToLeft: Bool = false,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> [Glyph] {
+        var glyphs = [Glyph]()
+        let completed = visitGlyphs(font: font, kerning: kerning, rightToLeft: rightToLeft, synthesis: synthesis) {
+            writer,
+            glyph,
+            position,
+            advance in
+            let outline = CGMutablePath()
+            guard writer.append(glyph, to: outline) else { return false }
+            glyphs.append(Glyph(path: outline, x: position.x, y: position.y, advance: advance))
+            return true
+        }
+        return completed ? glyphs : []
+    }
+
+    /// Core Text positions include both axes. In particular, the vertical placement of
+    /// Arabic vowel signs and combining accents can differ from the run's baseline.
+    private func visitGlyphs(
+        font: CTFont,
+        kerning: Bool,
+        rightToLeft: Bool,
+        synthesis: (CTFont) -> LayerTree.FontSynthesis,
+        emit: (inout GlyphOutlineWriter, CGGlyph, CGPoint, CGFloat) -> Bool
+    ) -> Bool {
         let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft)
         let glyphRuns = CTLineGetGlyphRuns(line)
-        var glyphs = [Glyph]()
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
 
@@ -208,7 +241,7 @@ extension String {
             var writer = GlyphOutlineWriter(face: runFont, synthesis: synthesis(runFont))
             let boldOffset = writer.boldOffset
             for idx in 0..<CTRunGetGlyphCount(run) {
-                guard !Task.isCancelled else { return [] }
+                guard !Task.isCancelled else { return false }
                 let glyphRange = CFRange(location: idx, length: 1)
                 var glyph: CGGlyph = 0
                 var position: CGPoint = .zero
@@ -216,14 +249,13 @@ extension String {
                 CTRunGetGlyphs(run, glyphRange, &glyph)
                 CTRunGetPositions(run, glyphRange, &position)
                 CTRunGetAdvances(run, glyphRange, &advance)
-                let outline = CGMutablePath()
-                guard writer.append(glyph, to: outline) else { return [] }
-                glyphs.append(Glyph(path: outline, x: position.x + boldAdvance, advance: advance.width + boldOffset))
+                let point = CGPoint(x: position.x + boldAdvance, y: -position.y)
+                guard emit(&writer, glyph, point, advance.width + boldOffset) else { return false }
                 boldAdvance += boldOffset
             }
         }
 
-        return glyphs
+        return true
     }
 
     /// The width of the text, including the advance synthesized bold adds to each glyph

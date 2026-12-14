@@ -58,6 +58,39 @@ struct SVGGlyphLimitsTests {
     }
 
     @Test
+    func streamedOutlinesKeepCoreTextPlacementOnBothAxes() throws {
+        let font = CGProvider.createCTFont(for: [.postScript("Times-Roman")], size: 64)
+        let text = "x\u{0301}"
+        let line = text.toLine(font: font)
+        let origin = CGPoint(x: 14, y: 87)
+        let expected = CGMutablePath()
+        let runs = CTLineGetGlyphRuns(line)
+        for index in 0..<CFArrayGetCount(runs) {
+            let run = unsafeBitCast(CFArrayGetValueAtIndex(runs, index), to: CTRun.self)
+            let face = text.resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font)
+            for glyphIndex in 0..<CTRunGetGlyphCount(run) {
+                let range = CFRange(location: glyphIndex, length: 1)
+                var glyph = CGGlyph(0)
+                var position = CGPoint.zero
+                CTRunGetGlyphs(run, range, &glyph)
+                CTRunGetPositions(run, range, &position)
+                let outline = try #require(CTFontCreatePathForGlyph(face, glyph, nil))
+                let transform = CGAffineTransform(
+                    a: 1,
+                    b: 0,
+                    c: 0,
+                    d: -1,
+                    tx: origin.x + position.x,
+                    ty: origin.y - position.y
+                )
+                expected.addPath(outline, transform: transform)
+            }
+        }
+        let actual = try #require(text.toPath(font: font, origin: origin))
+        #expect(actual == expected)
+    }
+
+    @Test
     func synthesizedBoldFollowsRotatedAndStretchedGlyphs() throws {
         let font = CGProvider.createCTFont(for: [.postScript("Helvetica")], size: 18)
         var letter = UniChar(65)
