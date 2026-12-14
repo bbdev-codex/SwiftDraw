@@ -130,6 +130,13 @@ cancellation is observed. Budgets apply to a single operation. They do not cap p
 decoder scratch buffers, caller caches, or the combined cost of concurrent jobs. Isolate each destination
 context to one drawing operation at a time and apply an independent cache policy.
 
+SwiftUI views share filter results only for drawings with filter layers. The shared cache
+uses an advisory 128 MiB cost limit that includes retained drawing commands. Each drawing
+has a hard bitmap allowance of 128 MiB minus that command estimate. When full, it can
+replace an older slice of the same layer or skip caching a new result. A deferred background
+fill must fit the same rounded bitmap limits as exports, including any clip offset. A draw
+that cannot defer its filters evaluates them directly.
+
 Legacy bitmap exports check the final backing scale, a 32,768-pixel side limit and an area limit of
 64 Mi pixels on macOS, 24 Mi pixels on UIKit platforms, and 4 Mi pixels on watchOS. Oversized PNG
 and JPEG exports throw. Nonthrowing rasterization returns an empty image. Use checked drawing for
