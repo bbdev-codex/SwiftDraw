@@ -188,6 +188,13 @@ extension DOM {
         case ltr, rtl
     }
 
+    /// CSS Writing Modes §2.2. Shared by SVG text and embedded XHTML labels.
+    package enum UnicodeBidi: String, Sendable {
+        case normal, embed, isolate, plaintext
+        case override = "bidi-override"
+        case isolateOverride = "isolate-override"
+    }
+
     package enum TextAnchor: String {
         case start
         case middle

@@ -316,6 +316,7 @@ struct CGProvider: RendererTypeProvider {
             font: font.font,
             origin: createPoint(from: origin),
             rightToLeft: attributes.direction == .rtl,
+            bidi: attributes.unicodeBidi,
             language: attributes.language,
             synthesis: font.synthesis(for:)
         )

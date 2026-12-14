@@ -50,11 +50,7 @@ package extension DOM {
             case ltr, rtl, auto
         }
 
-        package enum UnicodeBidi: String {
-            case normal, embed, isolate, plaintext
-            case override = "bidi-override"
-            case isolateOverride = "isolate-override"
-        }
+        package typealias UnicodeBidi = DOM.UnicodeBidi
 
         package enum LineHeight {
             case normal

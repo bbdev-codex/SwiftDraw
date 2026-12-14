@@ -592,6 +592,8 @@ extension XMLParser {
             ?? lenient { try att.parseString("glyph-orientation-vertical") as String? }
             .flatMap(DOM.TextOrientation.init(legacy:))
         el.direction = lenient { try att.parseRaw("direction") }
+        el.unicodeBidi = lenient { try att.parseString("unicode-bidi") as String? }
+            .flatMap { DOM.UnicodeBidi(rawValue: XMLParser.Attributes.removingImportant(from: $0).lowercased()) }
         el.dominantBaseline = lenient { try att.parseString("dominant-baseline") as String? }
             .flatMap { DOM.TextBaseline(css: XMLParser.Attributes.removingImportant(from: $0)) }
         el.alignmentBaseline = lenient { try att.parseString("alignment-baseline") as String? }

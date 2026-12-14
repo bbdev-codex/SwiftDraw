@@ -136,6 +136,11 @@ extension LayerTree.Builder {
     func createReferencedState(for element: DOM.GraphicsElement, inheriting existing: State) -> State {
         let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
         var state = Self.createState(for: attributes, inheriting: existing, viewportDiagonal: viewportDiagonal)
+        // A normal inline span stays in its enclosing directional context. A
+        // separate text element starts a new paragraph under the SVG defaults.
+        if (element is DOM.TextSpan || element is DOM.TextPath), state.unicodeBidi == .normal {
+            state.unicodeBidi = existing.unicodeBidi
+        }
         // `baseline-shift` applies to the text content elements within <text> (as resvg, not to the
         // <text> itself), and those nested add up
         if element is DOM.TextSpan || element is DOM.TextPath,
