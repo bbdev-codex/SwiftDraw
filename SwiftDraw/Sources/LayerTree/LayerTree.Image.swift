@@ -43,6 +43,8 @@ extension LayerTree {
 
         enum Bitmap: Hashable {
             case avif(Data)
+            // SwiftDraw fork change. A static image uses the first GIF frame.
+            case gif(Data)
             case jpeg(Data)
             case png(Data)
             case webp(Data)
@@ -64,6 +66,8 @@ extension LayerTree {
                 self.bitmap = .jpeg(data)
             case "image/avif":
                 self.bitmap = .avif(data)
+            case "image/gif":
+                self.bitmap = .gif(data)
             case "image/webp":
                 self.bitmap = .webp(data)
             default:

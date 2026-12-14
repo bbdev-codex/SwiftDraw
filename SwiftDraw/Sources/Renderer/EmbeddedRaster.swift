@@ -14,31 +14,41 @@ extension LayerTree.Image.Bitmap {
             return try? SVGExecution.run(limits: .default) { makeCGImage() }
         }
         let data: Data
+        let mime: String
         switch self {
         case .png(let bytes):
-            guard bytes.starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) else { return nil }
+            mime = "image/png"
             data = bytes
         case .jpeg(let bytes):
-            guard bytes.starts(with: [0xFF, 0xD8, 0xFF]) else { return nil }
+            mime = "image/jpeg"
+            data = bytes
+        case .gif(let bytes):
+            mime = "image/gif"
             data = bytes
         case .webp(let bytes):
-            guard bytes.starts(with: "RIFF".utf8), bytes.dropFirst(8).starts(with: "WEBP".utf8) else { return nil }
+            mime = "image/webp"
             data = bytes
         case .avif(let bytes):
-            guard bytes.dropFirst(4).starts(with: "ftyp".utf8) else { return nil }
+            mime = "image/avif"
             data = bytes
         }
 
         let metadataOptions = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard SVGExecution.spend(),
+        guard SVGExecution.spend(), data.embeddedRasterMIMEType == mime,
             let source = CGImageSourceCreateWithData(data as CFData, metadataOptions),
             let uti = CGImageSourceGetType(source) as String?, supports(uti),
-            CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, metadataOptions) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int, width > 0,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int, height > 0
+            var width = properties[kCGImagePropertyPixelWidth] as? Int, width > 0,
+            var height = properties[kCGImagePropertyPixelHeight] as? Int, height > 0
         else { return nil }
 
+        // A GIF's logical screen may be larger than the first frame.
+        if case .gif = self {
+            let screen = Array(data.dropFirst(6).prefix(4))
+            guard screen.count == 4 else { return nil }
+            width = max(width, Int(screen[0]) + (Int(screen[1]) << 8))
+            height = max(height, Int(screen[2]) + (Int(screen[3]) << 8))
+        }
         let pixels = width.multipliedReportingOverflow(by: height)
         guard SVGExecution.consume(.imagePixels, pixels.overflow ? -1 : pixels.partialValue), !pixels.overflow else {
             return nil
@@ -67,7 +77,7 @@ extension LayerTree.Image.Bitmap {
                 kCGImageSourceShouldAllowFloat: false,
             ] as CFDictionary
         guard let image = CGImageSourceCreateImageAtIndex(source, 0, options),
-            image.width == width, image.height == height
+            image.width <= width, image.height <= height
         else { return nil }
 
         let actual = image.bytesPerRow.multipliedReportingOverflow(by: image.height)
@@ -81,6 +91,7 @@ extension LayerTree.Image.Bitmap {
         switch self {
         case .png: uti == "public.png"
         case .jpeg: uti == "public.jpeg"
+        case .gif: uti == "com.compuserve.gif"
         case .webp: uti == "org.webmproject.webp" || uti == "public.webp"
         case .avif: uti == "public.avif"
         }
