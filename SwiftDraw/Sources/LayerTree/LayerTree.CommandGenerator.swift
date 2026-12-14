@@ -1018,7 +1018,13 @@ extension LayerTree.FilterResolver {
                 positions[index] = primitives.count - 1
                 continue
             }
-            guard let effect = makeFilterEffect(primitive.effect, scale: units.size, colorConverter: colorConverter)
+            guard
+                let effect = makeFilterEffect(
+                    primitive.effect,
+                    scale: units.size,
+                    origin: units.origin,
+                    colorConverter: colorConverter
+                )
             else {
                 return nil
             }
@@ -1183,6 +1189,7 @@ extension LayerTree.FilterResolver {
     func makeFilterEffect(
         _ effect: LayerTree.Filter,
         scale: LayerTree.Size,
+        origin: LayerTree.Point = .zero,
         colorConverter: any ColorConverter
     ) -> LayerTree.FilterLayer.Effect? {
         // renderers clamp to their pixel limits; keep the values finite
@@ -1238,6 +1245,17 @@ extension LayerTree.FilterResolver {
             return makeTurbulence(turbulence)
         case .tile:
             return .tile
+        case .lighting(let model):
+            let color = LayerTree.Color.create(from: model.color, current: .none)
+            guard
+                let lighting = LayerTree.FilterLayer.Lighting(
+                    model,
+                    color: colorConverter.createColor(from: color),
+                    origin: origin,
+                    scale: scale
+                )
+            else { return .flood(.none) }
+            return .lighting(lighting)
         case .convolveMatrix(let matrix):
             return makeConvolveMatrix(matrix)
         case .image:
@@ -1556,6 +1574,8 @@ private extension LayerTree.Filter {
             return "<feTurbulence>"
         case .tile:
             return "<feTile>"
+        case .lighting(let model):
+            return model.specularExponent == nil ? "<feDiffuseLighting>" : "<feSpecularLighting>"
         case .convolveMatrix:
             return "<feConvolveMatrix>"
         case .image:

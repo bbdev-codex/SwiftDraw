@@ -99,6 +99,8 @@ extension LayerTree {
             case turbulence(Turbulence)
             // SwiftDraw fork change. Repeat the first input's subregion across the output.
             case tile
+            // SwiftDraw fork change. Height map and light positions in user space.
+            case lighting(Lighting)
             // a kernel in pixels of the bitmap, checked
             case convolveMatrix(ConvolveMatrix)
             // a layer drawn in user space, with no input
@@ -276,7 +278,7 @@ extension LayerTree.Filter {
         case .unsupported:
             return false
         case .offset, .flood, .composite, .merge, .blend, .colorMatrix, .dropShadow, .componentTransfer, .morphology,
-            .turbulence, .convolveMatrix, .image, .tile:
+            .turbulence, .convolveMatrix, .image, .tile, .lighting:
             return true
         }
     }
@@ -288,7 +290,7 @@ extension LayerTree.Filter {
             return 5
         case .gaussianBlur, .unsupported, .offset, .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer,
             .morphology,
-            .turbulence, .convolveMatrix, .image, .tile:
+            .turbulence, .convolveMatrix, .image, .tile, .lighting:
             return 1
         }
     }

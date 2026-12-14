@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="176" viewBox="0 0 320 176">
+  <defs>
+    <filter id="shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="176">
+      <feDropShadow dx="1" dy="4" stdDeviation="3" flood-color="#203247" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <rect width="320" height="176" fill="#f2f5f7"/>
+  <g stroke="#bbc8d1" fill="none">
+    <path d="M20 32H300M20 72H300M20 112H300M20 152H300"/>
+  </g>
+  <g filter="url(#shadow)">
+    <g fill="#405fbc">
+      <rect x="36" y="86" width="38" height="66" rx="3"/>
+      <rect x="106" y="38" width="38" height="114" rx="3"/>
+      <rect x="176" y="62" width="38" height="90" rx="3"/>
+      <rect x="246" y="24" width="38" height="128" rx="3"/>
+    </g>
+    <path d="M28 60L100 90L170 38L292 72" fill="none" stroke="#ef8646" stroke-width="5"/>
+    <g fill="#12836c" stroke="#fff" stroke-width="2">
+      <circle cx="28" cy="60" r="7"/>
+      <circle cx="100" cy="90" r="7"/>
+      <circle cx="170" cy="38" r="7"/>
+      <circle cx="292" cy="72" r="7"/>
+    </g>
+  </g>
+</svg>

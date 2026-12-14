@@ -58,6 +58,10 @@ extension LayerTree.FilterLayer {
             case .morphology:
                 passes = 8
                 scratch = max(scratch, 9 * UInt64(max(width, height)))
+            case .lighting(let lighting):
+                // Sobel neighbourhood and lighting model. Explicit kernel distances use
+                // bilinear alpha samples at the transformed neighbourhood positions.
+                passes = lighting.kernelUnitLength == nil ? 16 : 48
             case .merge:
                 passes = 2 * max(1, primitive.inputs.count)
             case .blend, .colorMatrix, .componentTransfer, .tile:
