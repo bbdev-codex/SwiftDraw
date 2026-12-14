@@ -60,6 +60,7 @@ package extension DOM {
         package var fontWeight: FontWeight?
         package var fontStyle: FontStyle?
         package var textAnchor: TextAnchor?
+        package var direction: TextDirection?
         package var dominantBaseline: TextBaseline?
         /// not inherited: the baseline of a `<tspan>` itself, when not its `dominant-baseline`
         package var alignmentBaseline: TextBaseline?
@@ -217,6 +218,7 @@ extension DOM.PresentationAttributes {
         merged.fontWeight = att.fontWeight ?? fontWeight
         merged.fontStyle = att.fontStyle ?? fontStyle
         merged.textAnchor = att.textAnchor ?? textAnchor
+        merged.direction = att.direction ?? direction
         merged.dominantBaseline = att.dominantBaseline ?? dominantBaseline
         merged.alignmentBaseline = att.alignmentBaseline ?? alignmentBaseline
         merged.baselineShift = att.baselineShift ?? baselineShift

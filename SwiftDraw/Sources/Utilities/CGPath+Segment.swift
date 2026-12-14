@@ -140,8 +140,19 @@ extension String {
 
     /// - Parameter ligatures: false keeps only the ligatures the script requires (CSS: letter-spacing
     ///   turns optional ligatures off)
-    func toLine(font: CTFont, kerning: Bool = true, ligatures: Bool = true) -> CTLine {
+    func toLine(font: CTFont, kerning: Bool = true, ligatures: Bool = true, rightToLeft: Bool = false) -> CTLine {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
+        if rightToLeft {
+            var direction = CTWritingDirection.rightToLeft
+            attributes[kCTParagraphStyleAttributeName] = withUnsafePointer(to: &direction) { value in
+                var setting = CTParagraphStyleSetting(
+                    spec: .baseWritingDirection,
+                    valueSize: MemoryLayout<CTWritingDirection>.size,
+                    value: value
+                )
+                return CTParagraphStyleCreate(&setting, 1)
+            }
+        }
         if !kerning {
             // a kern of zero turns the font's own kerning off
             attributes[kCTKernAttributeName] = 0
@@ -154,9 +165,13 @@ extension String {
     }
 
     /// The glyph outlines of the text, with the bold and oblique each run's font needs synthesized
-    func toPath(font: CTFont, synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }) -> CGPath? {
+    func toPath(
+        font: CTFont,
+        rightToLeft: Bool = false,
+        synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
+    ) -> CGPath? {
         let path = CGMutablePath()
-        for glyph in toGlyphs(font: font, synthesis: synthesis) {
+        for glyph in toGlyphs(font: font, rightToLeft: rightToLeft, synthesis: synthesis) {
             path.addPath(glyph.path, transform: CGAffineTransform(translationX: glyph.x, y: 0))
         }
         return path
@@ -174,9 +189,10 @@ extension String {
     func toGlyphs(
         font: CTFont,
         kerning: Bool = true,
+        rightToLeft: Bool = false,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> [Glyph] {
-        let line = toLine(font: font, kerning: kerning)
+        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft)
         let glyphRuns = CTLineGetGlyphRuns(line)
         var glyphs = [Glyph]()
         // synthesized bold widens each glyph's advance, moving the glyphs after it
@@ -222,8 +238,12 @@ extension String {
     }
 
     /// The width of the text, including the advance synthesized bold adds to each glyph
-    func toWidth(font: CTFont, synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }) -> CGFloat {
-        let line = toLine(font: font)
+    func toWidth(
+        font: CTFont,
+        rightToLeft: Bool = false,
+        synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
+    ) -> CGFloat {
+        let line = toLine(font: font, rightToLeft: rightToLeft)
         var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let glyphRuns = CTLineGetGlyphRuns(line)
         for idx in 0..<CFArrayGetCount(glyphRuns) {

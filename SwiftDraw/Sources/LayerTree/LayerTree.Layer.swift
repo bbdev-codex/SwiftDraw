@@ -219,6 +219,7 @@ extension LayerTree {
         var isItalic: Bool = false
         var anchor: DOM.TextAnchor
         var baseline: DOM.TextBaseline
+        var direction: DOM.TextDirection = .ltr
 
         enum Font: Hashable {
             case truetype(Data)

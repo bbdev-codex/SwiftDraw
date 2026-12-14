@@ -183,6 +183,10 @@ extension DOM {
         case bevel
     }
 
+    package enum TextDirection: String {
+        case ltr, rtl
+    }
+
     package enum TextAnchor: String {
         case start
         case middle

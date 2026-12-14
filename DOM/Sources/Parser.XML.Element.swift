@@ -510,6 +510,7 @@ extension XMLParser {
         el.fontWeight = lenient { try att.parseString("font-weight") as String? }.flatMap(DOM.FontWeight.init)
         el.fontStyle = lenient { try att.parseString("font-style") as String? }.flatMap(DOM.FontStyle.init)
         el.textAnchor = lenient { try att.parseRaw("text-anchor") }
+        el.direction = lenient { try att.parseRaw("direction") }
         el.dominantBaseline = lenient { try att.parseString("dominant-baseline") as String? }
             .flatMap { DOM.TextBaseline(css: XMLParser.Attributes.removingImportant(from: $0)) }
         el.alignmentBaseline = lenient { try att.parseString("alignment-baseline") as String? }

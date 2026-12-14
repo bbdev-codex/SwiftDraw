@@ -79,7 +79,7 @@ extension LayerTree.Builder {
         var runs = [TextRunPlacement]()
 
         var anchor: DOM.TextAnchor {
-            runs.first?.state.textAnchor ?? .start
+            runs.first?.state.physicalAnchor ?? .start
         }
 
         /// SVG 2 §11.5.2 "Apply anchoring": the chunk spans from the leftmost to the rightmost edge
@@ -786,7 +786,9 @@ extension LayerTree.Builder {
     /// The advance width of `text` in the font of `attributes`, kerned
     static func makeAdvance(for text: String, with attributes: LayerTree.TextAttributes) -> LayerTree.Float {
         let font = CGProvider.createFont(for: attributes)
-        return LayerTree.Float(text.toWidth(font: font.font, synthesis: font.synthesis(for:)))
+        return LayerTree.Float(
+            text.toWidth(font: font.font, rightToLeft: attributes.direction == .rtl, synthesis: font.synthesis(for:))
+        )
     }
 
     static func makeBaselineOffset(
@@ -865,7 +867,11 @@ extension LayerTree.Builder {
     #if canImport(CoreText)
     static func makeOffset(for text: String, with attributes: LayerTree.TextAttributes) -> LayerTree.Size {
         let font = CGProvider.createFont(for: attributes)
-        let width = text.toWidth(font: font.font, synthesis: font.synthesis(for:))
+        let width = text.toWidth(
+            font: font.font,
+            rightToLeft: attributes.direction == .rtl,
+            synthesis: font.synthesis(for:)
+        )
         return LayerTree.Size(
             makeXOffset(width: width, anchor: attributes.anchor),
             makeYOffset(font: font.font, baseline: attributes.baseline)

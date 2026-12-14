@@ -776,8 +776,9 @@ extension LayerTree.Builder {
             size: state.fontSize,
             weight: state.fontWeight,
             isItalic: state.fontStyle != .normal,
-            anchor: state.textAnchor,
-            baseline: state.alignmentBaseline ?? state.textBaseline
+            anchor: state.physicalAnchor,
+            baseline: state.alignmentBaseline ?? state.textBaseline,
+            direction: state.direction
         )
     }
 
@@ -1309,6 +1310,17 @@ extension LayerTree.Builder {
         var fontWeight: Int
         var fontStyle: DOM.FontStyle
         var textAnchor: DOM.TextAnchor
+        var direction: DOM.TextDirection = .ltr
+
+        /// SVG 2 §11.8.2. Resolve the inherited logical anchor after each element's direction has cascaded.
+        var physicalAnchor: DOM.TextAnchor {
+            guard direction == .rtl else { return textAnchor }
+            switch textAnchor {
+            case .start: return .end
+            case .end: return .start
+            case .middle: return .middle
+            }
+        }
         /// `dominant-baseline`, inherited
         var textBaseline: DOM.TextBaseline
         /// `alignment-baseline` of the element itself (not inherited); nil uses `textBaseline`
@@ -1420,6 +1432,7 @@ extension LayerTree.Builder {
         state.fontWeight = attributes.fontWeight?.resolved(inheriting: existing.fontWeight) ?? existing.fontWeight
         state.fontStyle = attributes.fontStyle ?? existing.fontStyle
         state.textAnchor = attributes.textAnchor ?? existing.textAnchor
+        state.direction = attributes.direction ?? existing.direction
         state.textBaseline = attributes.dominantBaseline.flatMap { $0 == .inherit ? nil : $0 } ?? existing.textBaseline
         switch attributes.alignmentBaseline {
         case .auto?, nil: state.alignmentBaseline = nil

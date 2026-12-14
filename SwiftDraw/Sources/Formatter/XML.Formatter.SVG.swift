@@ -143,6 +143,7 @@ extension XML.Formatter {
             attributes["font-weight"] = graphic.fontWeight.map(encodeFontWeight)
             attributes["font-style"] = graphic.fontStyle.map(encodeFontStyle)
             attributes["text-anchor"] = graphic.textAnchor?.rawValue
+            attributes["direction"] = graphic.direction?.rawValue
 
             attributes["clip-path"] = graphic.clipPath.map(encodeURL)
             attributes["mask"] = graphic.mask.map(encodeURL)

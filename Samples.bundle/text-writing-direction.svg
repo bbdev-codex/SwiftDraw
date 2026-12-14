@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="216" viewBox="0 0 380 216">
+  <title>Logical text anchors on a shared axis</title>
+  <style>.measurements { direction: rtl; font-family: Helvetica, sans-serif; font-size: 23px; }</style>
+  <rect width="380" height="216" fill="#eff7fc"/>
+  <path d="M190 0V216" stroke="#99b0c4"/>
+  <g class="measurements" fill="#1c3355">
+    <text x="190" y="38">مرحبا بالعالم</text>
+    <text x="190" y="80" text-anchor="end">שלום עולם</text>
+    <text x="190" y="122" text-anchor="middle">מרחק 23 km</text>
+    <text x="190" y="164" direction="ltr">Distance</text>
+    <text x="190" y="202" text-anchor="end"><tspan direction="ltr">Course</tspan></text>
+  </g>
+</svg>

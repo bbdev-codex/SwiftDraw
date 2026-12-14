@@ -155,7 +155,7 @@ extension LayerTree.Builder {
         ligatures: Bool = true
     ) -> [ShapedRun] {
         let font = CGProvider.createFont(for: attributes)
-        let line = text.toLine(font: font.font, ligatures: ligatures)
+        let line = text.toLine(font: font.font, ligatures: ligatures, rightToLeft: attributes.direction == .rtl)
         let glyphRuns = CTLineGetGlyphRuns(line)
         var runs = [ShapedRun]()
         // synthesized bold widens each glyph's advance, moving the glyphs after it

@@ -126,6 +126,7 @@ extension LayerTree.Builder {
                     let glyphs = string.toGlyphs(
                         font: font.font,
                         kerning: false,
+                        rightToLeft: state.direction == .rtl,
                         synthesis: font.synthesis(for:)
                     )
                     runs.append(
@@ -152,7 +153,7 @@ extension LayerTree.Builder {
         // the anchor of the text chunk is that of the <textPath>
         let start =
             Self.makeStartOffset(textPath.startOffset, pathLength: measure.length)
-            + Self.makeXOffset(width: Double(width), anchor: pathState.textAnchor)
+            + Self.makeXOffset(width: Double(width), anchor: pathState.physicalAnchor)
         let side = textPath.side ?? .left
 
         let layer = LayerTree.Layer()
