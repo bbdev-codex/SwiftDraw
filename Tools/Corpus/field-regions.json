@@ -1,0 +1,50 @@
+{
+  "d2l-ai/d2l-en/img/polygon-circle": {
+    "size": [525, 119],
+    "checks": [
+      {"label": "Square", "rect": [27, 49, 13, 19], "color": "#b2d9ff", "tolerance": 12, "coverage": [86, 100]},
+      {"label": "Pentagon", "rect": [177, 26, 9, 17], "color": "#b2d9ff", "tolerance": 12, "coverage": [86, 100]},
+      {"label": "Hexagon", "rect": [326, 22, 8, 14], "color": "#b2d9ff", "tolerance": 12, "coverage": [86, 100]},
+      {"label": "Octagon", "rect": [445, 21, 7, 16], "color": "#b2d9ff", "tolerance": 12, "coverage": [86, 100]},
+      {"label": "Dashed axes in square", "rect": [28, 24, 61, 63], "color": "#000000", "tolerance": 132, "coverage": [0.6, 8]},
+      {"label": "Dashed axes in octagon", "rect": [434, 23, 60, 66], "color": "#000000", "tolerance": 132, "coverage": [1.2, 13]}
+    ]
+  },
+  "d2l-ai/d2l-en/img/sequence-model": {
+    "size": [251, 137],
+    "checks": [
+      {"label": "Output label", "rect": [8, 11, 42, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Hidden label", "rect": [8, 54, 42, 14], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "State label", "rect": [13, 70, 33, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Input label", "rect": [12, 111, 35, 17], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Middle output prediction", "rect": [158, 9, 14, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Time offset subscript", "rect": [92, 120, 14, 10], "color": "#000000", "tolerance": 140, "coverage": [1, 46]},
+      {"label": "Right arrowhead", "rect": [137, 66, 6, 3], "color": "#000000", "tolerance": 152, "coverage": [7, 70]},
+      {"label": "Up arrowhead", "rect": [93, 37, 3, 6], "color": "#000000", "tolerance": 152, "coverage": [7, 70]},
+      {"label": "Input box", "rect": [151, 114, 4, 14], "color": "#66bfff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "State box", "rect": [151, 60, 4, 17], "color": "#b2d9ff", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "lowRISC/ibex/doc/03_reference/images/blockdiagram": {
+    "size": [1024, 706],
+    "checks": [
+      {"label": "Core title", "rect": [93, 16, 165, 35], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "Register file", "rect": [462, 69, 141, 30], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Instruction fetch", "rect": [178, 133, 198, 24], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Decode and execute", "rect": [486, 133, 235, 24], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Writeback", "rect": [765, 132, 128, 24], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Controller", "rect": [542, 184, 117, 28], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Bottom line of decoder caption", "rect": [204, 493, 142, 22], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Rotated instruction memory", "rect": [10, 177, 32, 313], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Rotated data memory", "rect": [982, 211, 33, 255], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Rotated white label", "rect": [419, 208, 22, 94], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "Small optional feature", "rect": [537, 487, 40, 14], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "Legend", "rect": [342, 572, 183, 32], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "Core logo", "rect": [93, 556, 192, 54], "color": "#ffffff", "tolerance": 46, "coverage": [12, 62]},
+      {"label": "Gradient left", "rect": [99, 71, 33, 120], "color": "#e2495b", "tolerance": 19, "coverage": [90, 100]},
+      {"label": "White execution area", "rect": [535, 432, 18, 34], "color": "#ffffff", "tolerance": 5, "coverage": [95, 100]},
+      {"label": "Optional feature fill", "rect": [778, 178, 22, 135], "color": "#de3c4e", "tolerance": 18, "coverage": [90, 100]},
+      {"label": "Writeback connection port", "rect": [811, 258, 14, 13], "color": "#000000", "tolerance": 144, "coverage": [9, 45]}
+    ]
+  }
+}

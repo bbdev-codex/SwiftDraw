@@ -94,6 +94,22 @@ struct RegionReportTests {
         #expect(report.results[2].passed)
     }
 
+    @Test
+    func recordsResvgRoundingAtTripleScale() throws {
+        let dir = try directory(scale: 3)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let chart = chart(scale: 3, arrow: true)
+        try write(chart.fitted(width: 298, height: 300), renderer: "resvg", to: dir)
+        try write(chart.fitted(width: 298, height: 300), renderer: "swiftdraw", to: dir)
+        let report = try RegionReport(manifest: Data(Self.manifest.utf8), directory: dir)
+        #expect(report.results[0].error?.contains("298×300") == true)
+        #expect(report.results[2].originalPixels == [298, 300])
+        #expect(report.results[2].passed)
+        try write(chart.fitted(width: 297, height: 300), renderer: "resvg", to: dir)
+        let mismatch = try RegionReport(manifest: Data(Self.manifest.utf8), directory: dir)
+        #expect(mismatch.results[2].error?.contains("297×300") == true)
+    }
+
     @Test(arguments: [
         ("chart/edge", "../escape"), ("chart/edge", "missing"), ("Arrowhead", "Bar"), ("#000000", "black"),
         ("50, 80, 5, 5", "50, 80, 5, 21"), ("50, 80, 5, 5", "50, 80, 0"), ("30, 80", "80, 30"),

@@ -1,0 +1,60 @@
+{
+  "filters-gauss-01-b": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Original blue", "rect": [4, 3, 10, 23], "color": "#0000ff", "tolerance": 8, "coverage": [90, 100]},
+      {"label": "Original yellow", "rect": [27, 27, 21, 22], "color": "#ffff00", "tolerance": 8, "coverage": [90, 100]},
+      {"label": "Horizontal blur strongest at center", "rect": [143, 89, 9, 7], "color": "#0000ff", "tolerance": 45, "coverage": [86, 100]},
+      {"label": "Horizontal blur edge softens blue", "rect": [162, 89, 8, 7], "color": "#8989ff", "tolerance": 55, "coverage": [65, 100]},
+      {"label": "Clip outside filter", "rect": [193, 80, 5, 60], "color": "#ffffff", "tolerance": 2, "coverage": [99, 100]}
+    ]
+  },
+  "render-groups-01-b": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Stripe visible under group", "rect": [84, 52, 6, 34], "color": "#a05f78", "tolerance": 14, "coverage": [85, 100]},
+      {"label": "Unstriped group interior", "rect": [96, 52, 5, 34], "color": "#c17f98", "tolerance": 14, "coverage": [85, 100]}
+    ]
+  },
+  "struct-symbol-01-b": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Upper left", "rect": [110, 70, 30, 13], "color": "#ffff00", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Upper right", "rect": [158, 70, 30, 13], "color": "#0000ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Lower left", "rect": [110, 102, 30, 13], "color": "#0000ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Lower right", "rect": [158, 102, 30, 13], "color": "#ffff00", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "styling-elem-01-b": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Missing style type uses CSS", "rect": [7, 25, 15, 12], "color": "#008000", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Unknown style type ignored", "rect": [7, 50, 15, 12], "color": "#008000", "tolerance": 5, "coverage": [100, 100]}
+    ]
+  },
+  "styling-pres-01-t": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Invalid presentation priority falls back to black", "rect": [70, 38, 62, 49], "color": "#000000", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Valid border remains lime", "rect": [60, 28, 78, 2], "color": "#00ff00", "tolerance": 90, "coverage": [46, 100]}
+    ]
+  },
+  "text-align-01-b": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "Start on right half", "rect": [101, 64, 86, 15], "color": "#ff00ff", "tolerance": 112, "coverage": [4, 38]},
+      {"label": "Middle left", "rect": [42, 84, 46, 15], "color": "#008000", "tolerance": 110, "coverage": [4, 40]},
+      {"label": "Middle right", "rect": [100, 84, 46, 15], "color": "#008000", "tolerance": 110, "coverage": [4, 40]},
+      {"label": "End on left half", "rect": [7, 104, 84, 15], "color": "#0000ff", "tolerance": 112, "coverage": [4, 40]}
+    ]
+  },
+  "text-fonts-01-t": {
+    "size": [200, 150],
+    "checks": [
+      {"label": "First serif row", "rect": [7, 23, 85, 13], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "First sans-serif row", "rect": [7, 56, 101, 15], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "First monospace row", "rect": [7, 91, 126, 15], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Missing font list falls back", "rect": [15, 111, 103, 14], "color": "#008000", "tolerance": 95, "coverage": [2, 40]}
+    ]
+  }
+}

@@ -12,6 +12,8 @@ public struct RegionReport: Encodable, Sendable {
         public let renderer: String
         public let file: String
         public let error: String?
+        /// The unpadded pixel size for resvg's aspect-ratio fitting, when necessary.
+        public var originalPixels: [Int]? = nil
         public let measurements: [Measurement]
         public var passed: Bool { error == nil && measurements.allSatisfy(\.passed) }
     }
@@ -133,9 +135,9 @@ public struct RegionReport: Encodable, Sendable {
                     guard url.resolvingSymlinksInPath().path.hasPrefix(root.path + "/"),
                         let size = Bitmap.size(of: url)
                     else { throw Options.Error("Missing or unreadable image") }
-                    // resvg fits the original aspect ratio to a whole-point viewport. At 3× a
-                    // fractional point can round one pixel short. Keep native dimensions strict.
-                    let rounding = renderer == "resvg" ? 1 : 0
+                    // resvg fits the original aspect ratio to a whole-point viewport. A fractional
+                    // point can round two pixels short at 3×. Preserve native dimensions exactly.
+                    let rounding = renderer == "resvg" ? max(1, scale - 1) : 0
                     guard (width - rounding...width).contains(size.width),
                         (height - rounding...height).contains(size.height)
                     else {
@@ -147,7 +149,9 @@ public struct RegionReport: Encodable, Sendable {
                     }
                     let bitmap = decoded.fitted(width: width, height: height)
                     let values = fixture.checks.map { $0.measure(in: bitmap, scale: scale) }
-                    return Result(renderer: renderer, file: file, error: nil, measurements: values)
+                    var result = Result(renderer: renderer, file: file, error: nil, measurements: values)
+                    if size != (width, height) { result.originalPixels = [size.width, size.height] }
+                    return result
                 } catch {
                     return Result(renderer: renderer, file: file, error: String(describing: error), measurements: [])
                 }
