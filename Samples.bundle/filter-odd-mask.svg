@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="169" height="65" viewBox="0 0 169 65">
+  <!-- Non-square filter and mask. High-resolution exports round each backing dimension up. -->
+  <defs>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="4" y="4" width="161" height="57">
+      <feGaussianBlur stdDeviation="1"/>
+    </filter>
+    <mask id="window" maskUnits="userSpaceOnUse" x="4" y="4" width="161" height="57">
+      <rect x="4" y="4" width="161" height="57" fill="white"/>
+      <rect x="82" y="4" width="5" height="57" fill="black"/>
+    </mask>
+  </defs>
+  <rect x="9" y="9" width="151" height="47" fill="#176e97" mask="url(#window)" filter="url(#soft)"/>
+</svg>

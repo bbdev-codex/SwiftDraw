@@ -1413,12 +1413,41 @@ struct CGFilterLayer {
 
     // largest scale ≤ oversample that keeps the bitmap within maxPixels and each side within maxSide
     static func makeScale(size: CGSize, maxPixels: Int, oversample: CGFloat) -> CGFloat {
-        let maxSide = CGFloat(maxPixels).squareRoot() * 4
-        let pixels = size.width * size.height
-        var scale = oversample
-        scale = min(scale, (CGFloat(maxPixels) / pixels).squareRoot())
-        scale = min(scale, maxSide / size.width, maxSide / size.height)
-        return scale
+        guard maxPixels > 0, oversample.isFinite, oversample > 0, size.width.isFinite, size.height.isFinite,
+            size.width > 0, size.height > 0,
+            let maxSide = Int(exactly: (CGFloat(maxPixels).squareRoot() * 4).rounded(.down))
+        else { return 0 }
+        let ideal = min(
+            oversample,
+            (CGFloat(maxPixels) / (size.width * size.height)).squareRoot(),
+            CGFloat(maxSide) / size.width,
+            CGFloat(maxSide) / size.height
+        )
+
+        // SwiftDraw fork change. The allocator rounds each axis up independently. A
+        // continuous area bound can therefore fail for an ordinary non-square layer,
+        // and a very thin mask always needs at least one row or column.
+        func fits(_ scale: CGFloat) -> Bool {
+            guard let width = Int(exactly: (size.width * scale).rounded(.up)), width > 0,
+                let height = Int(exactly: (size.height * scale).rounded(.up)), height > 0
+            else { return false }
+            return width <= maxSide && height <= maxSide && width <= maxPixels / height
+        }
+        if fits(ideal) { return ideal }
+        // Search only on the rounding boundary. The iteration limit depends on the
+        // precision of CGFloat, independent of the document or destination dimensions.
+        var lower: CGFloat = 0
+        var upper = ideal
+        for _ in 0...CGFloat.significandBitCount {
+            let candidate = lower + (upper - lower) / 2
+            guard candidate > lower, candidate < upper else { break }
+            if fits(candidate) {
+                lower = candidate
+            } else {
+                upper = candidate
+            }
+        }
+        return lower
     }
 }
 

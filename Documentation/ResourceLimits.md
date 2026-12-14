@@ -83,6 +83,10 @@ before allocating the extra storage. It reuses that plane across colour channels
 fills and alpha-only shadows stay on the accelerated byte path. The blur radius does not multiply
 the scratch allocation or the number of passes.
 
+Offscreen masks and filters use the largest scale that fits their pixel and side limits
+after rounding both dimensions up. A very thin region still needs at least one pixel
+on each axis. The checked draw charges these rounded dimensions before allocation.
+
 An `feTile` result reserves the same destination space and work for any tile period. Integral
 tiles repeat through row copies. Fractional and transformed tiles sample the input once per
 destination pixel in user space. A clipped draw can retain the offscreen source tile as well as
