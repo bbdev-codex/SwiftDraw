@@ -166,6 +166,29 @@ package final class SVGResourceBudget: Sendable {
         if !consume(resource, amount) { try check() }
     }
 
+    /// Keep the reservation alive as long as the corresponding intermediate surface. Sibling layers
+    /// reuse capacity, while nested filters, opacity groups and masks share one peak allowance.
+    package final class SurfaceReservation: Sendable {
+        private let budget: SVGResourceBudget
+        private let pixels: Int
+
+        package init?(pixels: Int) {
+            guard let current = SVGResourceBudget.current,
+                SVGResourceBudget.consume(.surfacePixels, pixels)
+            else { return nil }
+            self.budget = current
+            self.pixels = pixels
+        }
+
+        deinit {
+            var scope: SVGResourceBudget? = budget
+            while let owner = scope {
+                owner.state.withLock { $0.used[.surfacePixels, default: 0] -= pixels }
+                scope = owner.parent
+            }
+        }
+    }
+
     package static func consume(_ resource: Resource, _ amount: Int) -> Bool {
         guard !Task.isCancelled else { return false }
         var scope = current
