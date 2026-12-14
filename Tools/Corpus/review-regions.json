@@ -1,0 +1,50 @@
+{
+  "painting/context/with-gradient-on-text-decoration-in-use": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Black glyphs from child span", "rect": [16, 52, 100, 40], "color": "#000000", "tolerance": 110, "coverage": [15, 56]},
+      {"label": "Green end of underline", "rect": [20, 93, 14, 5], "color": "#00731b", "tolerance": 50, "coverage": [38, 85]},
+      {"label": "Blue end of underline", "rect": [99, 93, 14, 5], "color": "#000de5", "tolerance": 50, "coverage": [38, 85]},
+      {"label": "No stray line past glyphs", "rect": [117, 93, 20, 5], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]}
+    ]
+  },
+  "painting/marker/on-ArcTo": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Blue arrow at start", "rect": [23, 39, 17, 15], "color": "#4040ff", "tolerance": 43, "coverage": [12, 48]},
+      {"label": "Blue arrow at end", "rect": [102, 81, 18, 15], "color": "#4040ff", "tolerance": 43, "coverage": [12, 48]},
+      {"label": "Green arc at crest", "rect": [54, 28, 16, 5], "color": "#008000", "tolerance": 118, "coverage": [5, 28]},
+      {"label": "No arrow at subdivision", "rect": [83, 30, 14, 18], "color": "#4040ff", "tolerance": 76, "coverage": [0, 0]},
+      {"label": "Clear inside arc at subdivision", "rect": [87, 41, 5, 3], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]}
+    ]
+  },
+  "text/text/rotate-with-multiple-values-underline-and-pattern": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Green checks on rotated letters", "rect": [27, 43, 93, 32], "color": "#008000", "tolerance": 57, "coverage": [3, 22]},
+      {"label": "Grey checks on rotated T stem", "rect": [37, 49, 9, 22], "color": "#808080", "tolerance": 38, "coverage": [5, 22]},
+      {"label": "Green pattern on first underline", "rect": [24, 78, 28, 9], "color": "#008000", "tolerance": 72, "coverage": [2, 32]},
+      {"label": "Grey pattern on first underline", "rect": [24, 78, 28, 9], "color": "#808080", "tolerance": 62, "coverage": [2, 32]},
+      {"label": "Pattern on next underline", "rect": [54, 78, 19, 10], "color": "#008000", "tolerance": 80, "coverage": [2, 42]},
+      {"label": "Final rotated underline", "rect": [98, 79, 10, 11], "color": "#008000", "tolerance": 78, "coverage": [2, 37]}
+    ]
+  },
+  "text/textPath/side=right": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "First word at path end", "rect": [102, 54, 34, 26], "color": "#000000", "tolerance": 108, "coverage": [7, 38]},
+      {"label": "Last word below path", "rect": [51, 93, 19, 12], "color": "#000000", "tolerance": 108, "coverage": [5, 42]},
+      {"label": "No word at path start", "rect": [13, 66, 31, 20], "color": "#000000", "tolerance": 97, "coverage": [0, 0]},
+      {"label": "No word above path end", "rect": [85, 43, 16, 11], "color": "#000000", "tolerance": 97, "coverage": [0, 0]}
+    ]
+  },
+  "text/textPath/very-long-text": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "First word on curve", "rect": [14, 69, 36, 27], "color": "#000000", "tolerance": 110, "coverage": [5, 35]},
+      {"label": "Last visible letters on curve", "rect": [50, 69, 25, 24], "color": "#000000", "tolerance": 110, "coverage": [5, 35]},
+      {"label": "Following green label", "rect": [74, 60, 45, 20], "color": "#008000", "tolerance": 105, "coverage": [5, 30]},
+      {"label": "No continuation past label", "rect": [120, 60, 23, 20], "color": "#008000", "tolerance": 105, "coverage": [0, 0]}
+    ]
+  }
+}
