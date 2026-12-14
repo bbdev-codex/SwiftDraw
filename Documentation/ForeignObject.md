@@ -27,7 +27,7 @@ SwiftDraw renders a static XHTML subset inside SVG `foreignObject` on platforms 
 | Inline elements | `span`, `br`, `b`, `strong`, `i`, `em`, `u`, `s`, `sub`, `sup`, `small`, `big`, `mark`, `font`, inline code and related text elements. Links preserve their text without navigation |
 | CSS | SVG stylesheet selectors, source order, specificity, inline style and `!important`. Whole-value custom properties such as `var(--fg, #000)` can use inherited values and fallbacks |
 | Typography | Font families, relative and absolute size, numeric weight, style, `font` shorthand, letter spacing, line height, color, background color, underline, strike-through and nested emphasis |
-| Writing systems | Core Text shaping, bidirectional paragraphs with `dir` or `direction`, inline `bdi` isolates and `bdo` overrides, installed font fallback, CJK, combining characters and color emoji |
+| Writing systems | Core Text shaping, [language-sensitive glyphs](SVGText.md#language-and-font-fallback) with `lang` or `xml:lang`, bidirectional paragraphs with `dir` or `direction`, inline `bdi` isolates and `bdo` overrides, installed font fallback, CJK, combining characters and color emoji |
 | Wrapping | Normal collapsed space, explicit breaks, `nowrap`, `pre`, `pre-wrap`, `pre-line`, and emergency wrapping on request |
 | Geometry | Fixed and relative block dimensions, min/max sizes, collapsed paragraph margins, inline and block padding, border-box sizing, mixed inline-block badges, single-cell table sizing, horizontal alignment, top/middle/bottom block alignment and overflow clips |
 | Flex | Row or column label placement with start, center and end alignment on both axes. Negative free space is allowed for the one-pixel containers used by diagrams.net |

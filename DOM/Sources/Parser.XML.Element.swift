@@ -356,7 +356,27 @@ extension XMLParser {
     }
 
     func parsePresentationAttributes(_ e: XML.Element) throws -> DOM.PresentationAttributes {
-        return try parsePresentationAttributes(e.attributes)
+        var result = try parsePresentationAttributes(e.attributes)
+        result.language = Self.language(in: e.attributes)
+        return result
+    }
+
+    /// SVG 2 §5.11.3. Read the XML attribute before the unqualified one, including
+    /// an explicit empty value. Accept bounded BCP 47 subtags, leaving language
+    /// matching and localized glyph selection to the platform.
+    static func language(in attributes: [String: String]) -> String? {
+        guard let value = attributes["xml:lang"] ?? attributes["lang"] else { return nil }
+        guard !value.isEmpty, value.utf8.count <= 255 else { return "" }
+        let parts = value.utf8.split(separator: UInt8(ascii: "-"), omittingEmptySubsequences: false)
+        func letter(_ byte: UInt8) -> Bool {
+            (65...90).contains(byte) || (97...122).contains(byte)
+        }
+        guard let first = parts.first, first.allSatisfy(letter),
+            parts.allSatisfy({ part in
+                (1...8).contains(part.count) && part.allSatisfy { letter($0) || (48...57).contains($0) }
+            })
+        else { return "" }
+        return value
     }
 
     // style="" in source order: the last valid declaration of a property wins,

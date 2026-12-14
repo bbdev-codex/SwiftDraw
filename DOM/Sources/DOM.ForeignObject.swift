@@ -75,6 +75,7 @@ package extension DOM {
         package var fontSize: FontSize?
         package var fontWeight: FontWeight?
         package var fontStyle: FontStyle?
+        package var language: String?
         package var color: Color?
         package var letterSpacing: DashLength?
         package var lineHeight: LineHeight?

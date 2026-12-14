@@ -145,9 +145,11 @@ extension String {
         kerning: Bool = true,
         ligatures: Bool = true,
         rightToLeft: Bool = false,
-        verticalForms: Bool = false
+        verticalForms: Bool = false,
+        language: String? = nil
     ) -> CTLine {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
+        if let language { attributes[kCTLanguageAttributeName] = language }
         if verticalForms { attributes[kCTVerticalFormsAttributeName] = true }
         if rightToLeft {
             var direction = CTWritingDirection.rightToLeft
@@ -176,12 +178,19 @@ extension String {
         font: CTFont,
         origin: CGPoint = .zero,
         rightToLeft: Bool = false,
+        language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGPath? {
         let path = CGMutablePath()
         // SwiftDraw fork change. Emit directly into the destination to avoid retaining
         // one CGPath per glyph and a translated copy of the entire line.
-        let completed = visitGlyphs(font: font, kerning: true, rightToLeft: rightToLeft, synthesis: synthesis) {
+        let completed = visitGlyphs(
+            font: font,
+            kerning: true,
+            rightToLeft: rightToLeft,
+            language: language,
+            synthesis: synthesis
+        ) {
             writer,
             glyph,
             position,
@@ -231,10 +240,11 @@ extension String {
         font: CTFont,
         kerning: Bool,
         rightToLeft: Bool,
+        language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis,
         emit: (inout GlyphOutlineWriter, CGGlyph, CGPoint, CGFloat) -> Bool
     ) -> Bool {
-        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft)
+        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft, language: language)
         let glyphRuns = CTLineGetGlyphRuns(line)
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
@@ -269,9 +279,10 @@ extension String {
     func toWidth(
         font: CTFont,
         rightToLeft: Bool = false,
+        language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGFloat {
-        let line = toLine(font: font, rightToLeft: rightToLeft)
+        let line = toLine(font: font, rightToLeft: rightToLeft, language: language)
         var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let glyphRuns = CTLineGetGlyphRuns(line)
         for idx in 0..<CFArrayGetCount(glyphRuns) {

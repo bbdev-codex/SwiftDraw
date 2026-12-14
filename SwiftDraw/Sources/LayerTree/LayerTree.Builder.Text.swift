@@ -942,7 +942,12 @@ extension LayerTree.Builder {
     static func makeAdvance(for text: String, with attributes: LayerTree.TextAttributes) -> LayerTree.Float {
         let font = CGProvider.createFont(for: attributes)
         return LayerTree.Float(
-            text.toWidth(font: font.font, rightToLeft: attributes.direction == .rtl, synthesis: font.synthesis(for:))
+            text.toWidth(
+                font: font.font,
+                rightToLeft: attributes.direction == .rtl,
+                language: attributes.language,
+                synthesis: font.synthesis(for:)
+            )
         )
     }
 
@@ -1032,6 +1037,7 @@ extension LayerTree.Builder {
         let width = text.toWidth(
             font: font.font,
             rightToLeft: attributes.direction == .rtl,
+            language: attributes.language,
             synthesis: font.synthesis(for:)
         )
         return LayerTree.Size(

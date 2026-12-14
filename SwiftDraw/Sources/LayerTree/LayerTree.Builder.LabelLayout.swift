@@ -28,7 +28,8 @@ extension LayerTree.Builder {
                 slant: state.fontStyle,
                 color: state.color,
                 spacing: state.letterSpacing,
-                visible: state.visibility == .visible
+                visible: state.visibility == .visible,
+                language: state.language
             )
             let box = try layout(content, parent: style, available: available, fit: false, root: true)
             try drawText(in: box.layer, offset: 0)
@@ -43,6 +44,7 @@ extension LayerTree.Builder {
             var color: DOM.Color
             var spacing: Float
             var visible: Bool
+            var language: String?
             var lineHeight = DOM.Label.LineHeight.normal
             var align = DOM.Label.Alignment.start
             var direction = DOM.Label.Direction.ltr
@@ -80,6 +82,7 @@ extension LayerTree.Builder {
                 if let visible = label.visible { style.visible = visible }
                 if let align = label.align { style.align = align }
                 if let direction = label.direction { style.direction = direction }
+                if let language = label.language { style.language = language.isEmpty ? nil : language }
                 if let whiteSpace = label.whiteSpace { style.whiteSpace = whiteSpace }
                 if let breakWords = label.breakWords { style.breakWords = breakWords }
                 if let underline = label.underline { style.underline = underline }

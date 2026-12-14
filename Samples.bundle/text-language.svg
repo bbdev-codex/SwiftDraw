@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="264"
+     font-family="Helvetica" font-size="34" fill="#233750" xml:lang="zh-Hans">
+  <title>Regional forms of the same six Han characters</title>
+  <rect width="420" height="264" rx="8" fill="#f5f7fb"/>
+  <path d="M20 88H400M20 176H400" stroke="#c5d1dd"/>
+  <g font-size="18" fill="#276858" lang="en">
+    <text x="24" y="50">zh-Hans</text>
+    <text x="24" y="138">ja</text>
+    <text x="24" y="226">zh-Hant</text>
+  </g>
+  <text x="124" y="56">刃直海角骨入</text>
+  <g xml:lang="ja"><text x="124" y="144">刃直海角骨入</text></g>
+  <text x="124" y="232"><tspan lang="zh-Hant">刃直海角骨入</tspan></text>
+  <g writing-mode="vertical-rl" font-size="22">
+    <text x="378" y="16">海角</text>
+    <text x="378" y="104" lang="ja">海角</text>
+    <text x="378" y="192" xml:lang="zh-Hant">海角</text>
+  </g>
+</svg>
