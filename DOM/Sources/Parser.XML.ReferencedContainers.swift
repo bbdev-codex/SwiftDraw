@@ -33,9 +33,10 @@ import Foundation
 
 extension XMLParser {
 
-    /// Every `<mask>`, `<pattern>` and `<marker>` in the document, wherever it is, including
+    /// Every `<clipPath>`, `<mask>`, `<pattern>` and `<marker>` in the document, wherever it is, including
     /// inside one another, in document order.
     struct ReferencedContainers {
+        var clipPaths = [DOM.ClipPath]()
         var masks = [DOM.Mask]()
         var patterns = [DOM.Pattern]()
         var markers = [DOM.Marker]()
@@ -47,6 +48,7 @@ extension XMLParser {
     final class Ancestry {
         let element: XML.Element
         let parent: Ancestry?
+        var clipProperties: (rule: DOM.FillRule?, visibility: DOM.Visibility?)?
 
         init(element: XML.Element, parent: Ancestry?) {
             self.element = element
@@ -77,6 +79,18 @@ extension XMLParser {
         into containers: inout ReferencedContainers
     ) throws {
         switch n.name {
+        case "clipPath":
+            let count = containers.clipPaths.count
+            try appendSkippingInvalid(&containers.clipPaths, n, parseClipPath)
+            if containers.clipPaths.count > count {
+                let inherited = clipProperties(of: ancestry)
+                if containers.clipPaths[count].attributes.clipRule == nil {
+                    containers.clipPaths[count].attributes.clipRule = inherited.rule
+                }
+                if containers.clipPaths[count].attributes.visibility == nil {
+                    containers.clipPaths[count].attributes.visibility = inherited.visibility
+                }
+            }
         case "mask":
             let count = containers.masks.count
             try appendSkippingInvalid(&containers.masks, n, parseMask)
@@ -108,6 +122,28 @@ extension XMLParser {
         default:
             break
         }
+    }
+
+    // SwiftDraw fork change. Clip definitions inherit rule and visibility in their original
+    // document context. Cache them per parent so sibling definitions can share the cascade.
+    private func clipProperties(of ancestry: Ancestry) -> (rule: DOM.FillRule?, visibility: DOM.Visibility?) {
+        var rule: DOM.FillRule?
+        var visibility: DOM.Visibility?
+        var next: Ancestry? = ancestry
+        while let current = next, rule == nil || visibility == nil {
+            if let cached = current.clipProperties {
+                rule = rule ?? cached.rule
+                visibility = visibility ?? cached.visibility
+                break
+            }
+            guard SVGResourceBudget.spend() else { break }
+            let properties = cascadedAttributes(current.element)
+            rule = rule ?? properties.clipRule
+            visibility = visibility ?? properties.visibility
+            next = current.parent
+        }
+        ancestry.clipProperties = (rule, visibility)
+        return (rule, visibility)
     }
 
     private func recordOrder(of id: String?, in containers: inout ReferencedContainers) {

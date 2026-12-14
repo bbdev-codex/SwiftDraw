@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="64" viewBox="0 0 128 64">
+  <title>Two intersecting cutout squares and a fully hidden red backdrop</title>
+  <g clip-rule="evenodd">
+    <clipPath id="rings">
+      <path d="M8 4h72v56H8z M20 16h48v32H20z"/>
+      <path d="M48 4h72v56H48z M60 16h48v32H60z"/>
+    </clipPath>
+    <clipPath id="empty"><path d=""/></clipPath>
+  </g>
+  <rect width="128" height="64" fill="red" clip-path="url(#empty)"/>
+  <rect width="128" height="64" fill="#088162" clip-path="url(#rings)"/>
+</svg>
