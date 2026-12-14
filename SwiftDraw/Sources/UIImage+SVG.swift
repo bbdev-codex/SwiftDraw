@@ -87,7 +87,7 @@ public extension SVG {
     #if os(watchOS)
     func rasterize(scale: CGFloat = 0) -> UIImage {
         let (bounds, pixelsWide, pixelsHigh) = SVG.makeBounds(size: size, scale: 1)
-        let actualScale = scale <= 0 ? SVG.defaultScale : scale
+        let actualScale = scale <= 0 ? WKInterfaceDevice.current().screenScale : scale
         let imageSize = CGSize(width: pixelsWide, height: pixelsHigh)
         guard scale.isFinite, Self.canRasterize(size: imageSize, scale: actualScale) else { return UIImage() }
         UIGraphicsBeginImageContextWithOptions(imageSize, false, actualScale)
@@ -118,9 +118,15 @@ public extension SVG {
     private func rasterize(scale: CGFloat, range: UIGraphicsImageRendererFormat.Range) -> UIImage {
         let (bounds, pixelsWide, pixelsHigh) = SVG.makeBounds(size: size, scale: 1)
         let imageSize = CGSize(width: pixelsWide, height: pixelsHigh)
-        let actualScale = scale <= 0 ? SVG.defaultScale : scale
-        guard scale.isFinite, Self.canRasterize(size: imageSize, scale: actualScale) else { return UIImage() }
         let f = UIGraphicsImageRendererFormat.preferred()
+        // SwiftDraw fork change. The preferred format already has the main screen's
+        // scale. A background export must not block waiting for the main queue.
+        #if os(visionOS)
+        let actualScale: CGFloat = scale <= 0 ? 1 : scale
+        #else
+        let actualScale = scale <= 0 ? f.scale : scale
+        #endif
+        guard scale.isFinite, Self.canRasterize(size: imageSize, scale: actualScale) else { return UIImage() }
         f.preferredRange = range
         f.scale = actualScale
         f.opaque = false
@@ -153,17 +159,6 @@ public extension SVG {
 }
 
 extension SVG {
-
-    static var defaultScale: CGFloat {
-        #if os(watchOS)
-        WKInterfaceDevice.current().screenScale
-        #elseif os(visionOS)
-        1.0
-        #else
-        MainActor.syncIsolated { UIScreen.main.scale }
-        #endif
-    }
-
     private struct Error: LocalizedError {
         var errorDescription: String?
 
@@ -174,14 +169,3 @@ extension SVG {
 }
 
 #endif
-
-private extension MainActor {
-
-    static func syncIsolated<T: Sendable>(operation: @MainActor () -> T) -> T {
-        if Thread.isMainThread {
-            return MainActor.assumeIsolated { operation() }
-        } else {
-            return DispatchQueue.main.sync { operation() }
-        }
-    }
-}
