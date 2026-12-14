@@ -10,6 +10,28 @@ import Testing
 
 struct SVGGlyphLimitsTests {
     @Test
+    func transformedGlyphContoursMatchCoreGraphicsAppend() {
+        let glyph = CGMutablePath()
+        glyph.move(to: .zero)
+        glyph.addLine(to: CGPoint(x: 4, y: 0))
+        glyph.addQuadCurve(to: CGPoint(x: 3, y: 8), control: CGPoint(x: 6, y: 4))
+        glyph.addCurve(
+            to: CGPoint(x: 0, y: 1),
+            control1: CGPoint(x: -4, y: 5),
+            control2: CGPoint(x: -2, y: 1)
+        )
+        glyph.closeSubpath()
+        let expected = CGMutablePath()
+        let actual = CGMutablePath()
+        for index in 0..<64 {
+            let transform = CGAffineTransform(a: 0, b: 2, c: 1, d: 0, tx: CGFloat(index) * 16, ty: 10)
+            expected.addPath(glyph, transform: transform)
+            actual.appendGlyph(glyph, applying: transform)
+        }
+        #expect(actual == expected)
+    }
+
+    @Test
     func chargesEveryCopyOfAnOutline() throws {
         let path = CGMutablePath()
         path.move(to: .zero)
@@ -33,6 +55,39 @@ struct SVGGlyphLimitsTests {
                 #expect(!accepted)
             }
         }
+    }
+
+    @Test
+    func streamedOutlinesKeepCoreTextPlacementOnBothAxes() throws {
+        let font = CGProvider.createCTFont(for: [.postScript("Times-Roman")], size: 64)
+        let text = "x\u{0301}"
+        let line = text.toLine(font: font)
+        let origin = CGPoint(x: 14, y: 87)
+        let expected = CGMutablePath()
+        let runs = CTLineGetGlyphRuns(line)
+        for index in 0..<CFArrayGetCount(runs) {
+            let run = unsafeBitCast(CFArrayGetValueAtIndex(runs, index), to: CTRun.self)
+            let face = text.resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font)
+            for glyphIndex in 0..<CTRunGetGlyphCount(run) {
+                let range = CFRange(location: glyphIndex, length: 1)
+                var glyph = CGGlyph(0)
+                var position = CGPoint.zero
+                CTRunGetGlyphs(run, range, &glyph)
+                CTRunGetPositions(run, range, &position)
+                let outline = try #require(CTFontCreatePathForGlyph(face, glyph, nil))
+                let transform = CGAffineTransform(
+                    a: 1,
+                    b: 0,
+                    c: 0,
+                    d: -1,
+                    tx: origin.x + position.x,
+                    ty: origin.y - position.y
+                )
+                expected.addPath(outline, transform: transform)
+            }
+        }
+        let actual = try #require(text.toPath(font: font, origin: origin))
+        #expect(actual == expected)
     }
 
     @Test
