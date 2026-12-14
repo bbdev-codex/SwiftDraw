@@ -53,6 +53,7 @@ extension LayerTree {
             var depth = 0
             var switchDepth = 0
             var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
+            var imagePayloads = [ObjectIdentifier: (mimeType: String, data: Data)?]()
             var total = 0
             var hasBackdropBlends = false
         }
@@ -397,17 +398,15 @@ extension LayerTree {
                 return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {
                 guard isVisible, (image.width ?? 1) > 0, (image.height ?? 1) > 0 else { return nil }
-                guard image.href.isDataURL else {
-                    LogSink.missingContent("An image names an external resource.")
-                    return nil
-                }
+                guard let payload = imagePayload(for: image) else { return nil }
                 do {
                     let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
                     return try Builder.makeImageContents(
                         from: image,
                         languages: languages,
                         depth: ancestorDepth + active.depth + active.switchDepth + 1,
-                        overflow: attributes.overflow ?? .hidden
+                        overflow: attributes.overflow ?? .hidden,
+                        payload: payload
                     )
                 } catch {
                     LogSink.missingContent("Could not decode an embedded image.")
@@ -426,6 +425,24 @@ extension LayerTree {
             }
 
             return nil
+        }
+
+        // SwiftDraw fork change. Each use of an image definition shares its bytes,
+        // including a failed data URL. An embedded SVG still builds at the current
+        // reference depth, with its own viewport and document resource charges.
+        private func imagePayload(for image: DOM.Image) -> (mimeType: String, data: Data)? {
+            let key = ObjectIdentifier(image)
+            if let cached = active.imagePayloads[key] { return cached }
+            let payload = image.href.decodedData
+            guard SVGResourceBudget.spend(0) else { return nil }
+            active.imagePayloads[key] = .some(payload)
+            if payload == nil {
+                LogSink.missingContent(
+                    image.href.isDataURL
+                        ? "Could not decode an embedded image." : "An image names an external resource."
+                )
+            }
+            return payload
         }
 
         func makeClipShapes(for element: DOM.GraphicsElement) -> [ClipShape] {

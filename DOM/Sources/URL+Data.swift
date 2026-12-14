@@ -62,7 +62,11 @@ package extension URL {
 
     var decodedData: (mimeType: String, data: Data)? {
         guard isDataURL else { return nil }
-        let content = absoluteString.dropFirst(5)
+        // SwiftDraw fork change. Bound the scan before looking for a delimiter or
+        // unescaping the payload. Malformed URLs can fail before any bytes decode.
+        let source = absoluteString
+        guard SVGResourceBudget.spend(1 + source.utf8.count / 16) else { return nil }
+        let content = source.dropFirst(5)
         guard let comma = content.utf8.firstIndex(of: 44) else { return nil }
         let header = content[..<comma]
         let mime = header.prefix { $0 != ";" }.lowercased()

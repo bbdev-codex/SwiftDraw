@@ -51,7 +51,7 @@ extension LayerTree {
 
         private var paths: [LayerTree.Shape: P.Types.Path] = [:]
         private var dashedRectangles: [LayerTree.Shape: P.Types.Path] = [:]
-        private var images: [LayerTree.Image: P.Types.Image] = [:]
+        private var images: [LayerTree.Image: P.Types.Image?] = [:]
 
         init(provider: P, size: LayerTree.Size, scale: LayerTree.Float = 3.0, options: SVG.Options) {
             self.provider = provider
@@ -581,10 +581,11 @@ extension LayerTree {
             if let existing = images[key] {
                 return existing
             }
-            guard let new = provider.createImage(from: image) else {
-                return nil
-            }
-            images[key] = new
+            // SwiftDraw fork change. A shared marker must not retry an invalid
+            // bitmap at every vertex. Budget failures belong to the failed run.
+            let new = provider.createImage(from: image)
+            guard new != nil || SVGResourceBudget.spend(0) else { return nil }
+            images[key] = .some(new)
             return new
         }
 
