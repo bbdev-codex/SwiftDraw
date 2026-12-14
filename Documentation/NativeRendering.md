@@ -81,7 +81,11 @@ separate one for each operation. A per-load callback overrides the global
 log sink in that invocation.
 
 Missing content is an explicit signal to consider an authored fallback.
-For example, a missing label can change the meaning of a diagram. An empty
+For example, a missing label can change the meaning of a diagram. A
+visible `<use>` whose target is missing or external also reports
+`.missingContent`. Keep symbols in the same document and use a local
+fragment such as `href="#save"`. An unused definition or a hidden
+reference alone does not trigger this diagnostic. An empty
 count cannot guarantee every SVG feature was honored. Scripts and animation
 are outside the static renderer. Embedded HTML support is deliberately
 [limited to a label subset](ForeignObject.md). Font selection depends on

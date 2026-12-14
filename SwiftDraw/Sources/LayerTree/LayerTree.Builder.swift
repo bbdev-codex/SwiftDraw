@@ -415,7 +415,16 @@ extension LayerTree {
                     return nil
                 }
             } else if let use = element as? DOM.Use {
-                return try? makeUseLayerContents(from: use, with: state)
+                // A hidden use can still reference a child that restores visibility.
+                // Resolve it as usual and report a missing target only for a visible use.
+                do {
+                    return try makeUseLayerContents(from: use, with: state)
+                } catch {
+                    if isVisible, case .invalid(let reason) = error, SVGResourceBudget.spend(0) {
+                        LogSink.missingContent(reason)
+                    }
+                    return nil
+                }
             } else if let sw = element as? DOM.Switch {
                 // A switch can also be reached through a reference, outside its XML ancestor chain.
                 guard SVGResourceBudget.allows(.recursiveDepth, ancestorDepth + active.switchDepth + 1),

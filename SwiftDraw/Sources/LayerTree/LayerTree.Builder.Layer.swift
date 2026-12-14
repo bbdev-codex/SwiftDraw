@@ -50,12 +50,13 @@ extension LayerTree.Builder {
         return .shape(shape, stroke, fill)
     }
 
-    func makeUseLayerContents(from use: DOM.Use, with state: State) throws -> LayerTree.Layer.Contents {
+    func makeUseLayerContents(from use: DOM.Use, with state: State) throws(LayerTree.Error) -> LayerTree.Layer.Contents
+    {
         guard
             let id = use.href.fragmentID,
             let element = svg.firstGraphicsElement(with: id)
         else {
-            throw LayerTree.Error.invalid("missing referenced element: \(use.href)")
+            throw .invalid("Unresolved or external SVG use reference")
         }
 
         // A use that draws itself again, directly or through other uses, draws nothing (as Chrome and resvg)
