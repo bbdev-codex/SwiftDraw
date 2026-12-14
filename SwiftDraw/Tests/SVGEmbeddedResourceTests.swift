@@ -54,7 +54,7 @@ import CoreGraphics
 import ImageIO
 
 struct SVGRasterLimitsTests {
-    private func png(width: Int, height: Int) throws -> Data {
+    private func raster(width: Int, height: Int, type: String = "public.png") throws -> Data {
         let ctx = try #require(
             CGContext(
                 data: nil,
@@ -63,13 +63,13 @@ struct SVGRasterLimitsTests {
                 bitsPerComponent: 8,
                 bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             )
         )
         let image = try #require(ctx.makeImage())
         let data = NSMutableData()
         let writer = try #require(
-            CGImageDestinationCreateWithData(data as CFMutableData, "public.png" as CFString, 1, nil)
+            CGImageDestinationCreateWithData(data as CFMutableData, type as CFString, 1, nil)
         )
         CGImageDestinationAddImage(writer, image, nil)
         try #require(CGImageDestinationFinalize(writer))
@@ -78,7 +78,7 @@ struct SVGRasterLimitsTests {
 
     @Test
     func checksFirstFramePixelsBeforeDecoding() throws {
-        let png = try png(width: 20, height: 20)
+        let png = try raster(width: 20, height: 20)
         var limits = SVG.Limits.untrusted
         limits.maxImagePixels = 399
         #expect(throws: SVG.LimitError(resource: .imagePixels, limit: 399)) {
@@ -96,7 +96,7 @@ struct SVGRasterLimitsTests {
 
     @Test
     func includesRowAlignmentInTheByteCeiling() throws {
-        let png = try png(width: 1, height: 10)
+        let png = try raster(width: 1, height: 10)
         var limits = SVG.Limits.untrusted
         limits.maxDecodedImageBytes = 100
         #expect(throws: SVG.LimitError(resource: .imageBytes, limit: 100)) {
@@ -108,15 +108,63 @@ struct SVGRasterLimitsTests {
 
     @Test
     func rejectsMislabeledImageAndDocumentContainers() throws {
-        let data = try png(width: 1, height: 1)
+        let data = try raster(width: 1, height: 1)
         #expect(LayerTree.Image.Bitmap.jpeg(data).makeCGImage() == nil)
         #expect(LayerTree.Image.Bitmap.png(Data("<svg/>".utf8)).makeCGImage() == nil)
         #expect(LayerTree.Image.Bitmap.png(Data("%PDF-1.7".utf8)).makeCGImage() == nil)
     }
 
     @Test
+    func acceptsAnEmbeddedJPEGWithNoDeclaredMediaType() throws {
+        let bytes = try raster(width: 3, height: 5, type: "public.jpeg")
+        let url = try #require(URL(maybeData: "data:;base64,\n\(bytes.base64EncodedString())"))
+        let result = try #require(url.decodedData)
+        #expect(result.mimeType == "image/jpeg")
+        let frame = try #require(LayerTree.Image(mimeType: result.mimeType, data: result.data)?.bitmap.makeCGImage())
+        #expect(frame.width == 3)
+        #expect(frame.height == 5)
+        let unknown = try #require(URL(maybeData: "data:;base64,f00d"))
+        #expect(unknown.decodedData == nil)
+    }
+
+    @Test(arguments: ["image/gif", ""])
+    func drawsTheFirstGIFFrameInImagesAndFilters(mime: String) throws {
+        let url = "data:\(mime);base64,R0lGODlhAQABAIAAAOBIOP///ywAAAAAAQABAAACAkQBADs="
+        let xml = """
+            <svg width="20" height="10">
+              <filter id="red" x="0" y="0" width="1" height="1">
+                <feImage href="\(url)"/>
+              </filter>
+              <image width="10" height="10" href="\(url)"/>
+              <rect x="10" width="10" height="10" filter="url(#red)"/>
+            </svg>
+            """
+        let svg = try #require(SVG(xml: xml))
+        let ctx = try #require(
+            CGContext(
+                data: nil,
+                width: 20,
+                height: 10,
+                bitsPerComponent: 8,
+                bytesPerRow: 80,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        try ctx.draw(svg, limits: .untrusted)
+        let pixels = try #require(ctx.data?.assumingMemoryBound(to: UInt8.self))
+        for offset in [5, 15] {
+            let i = (5 * 20 + offset) * 4
+            #expect(pixels[i] > 180)
+            #expect(pixels[i + 1] < 100)
+            #expect(pixels[i + 2] < 100)
+            #expect(pixels[i + 3] == 255)
+        }
+    }
+
+    @Test
     func sameImageAtTwoLocationsIsDecodedOnce() throws {
-        let base64 = try png(width: 4, height: 4).base64EncodedString()
+        let base64 = try raster(width: 4, height: 4).base64EncodedString()
         let xml = """
             <svg width="16" height="8">
                 <image width="4" height="4" href="data:image/png;base64,\(base64)" />

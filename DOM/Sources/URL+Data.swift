@@ -58,7 +58,6 @@ package extension URL {
         let content = absoluteString.dropFirst(5)
         guard let comma = content.firstIndex(of: ","),
             let separator = content[..<comma].firstIndex(of: ";"),
-            separator != content.startIndex,
             content[..<comma].suffix(7).lowercased() == ";base64"
         else { return nil }
 
@@ -70,6 +69,26 @@ package extension URL {
         guard SVGResourceBudget.consume(.embeddedBytes, decodedCount),
             let data = Data(base64Encoded: String(payload)), data.count == decodedCount
         else { return nil }
-        return (content[..<separator].lowercased(), data)
+        let mime = content[..<separator].lowercased()
+        if !mime.isEmpty { return (mime, data) }
+        // Some exporters omit the media type for a base64 JPEG. Only infer known raster formats.
+        guard let type = data.embeddedRasterMIMEType else { return nil }
+        return (type, data)
+    }
+}
+
+package extension Data {
+    var embeddedRasterMIMEType: String? {
+        if starts(with: [137, 80, 78, 71, 13, 10, 26, 10]) { return "image/png" }
+        if starts(with: [0xFF, 0xD8, 0xFF]) { return "image/jpeg" }
+        if starts(with: "GIF87a".utf8) || starts(with: "GIF89a".utf8) { return "image/gif" }
+        if starts(with: "RIFF".utf8), dropFirst(8).starts(with: "WEBP".utf8) { return "image/webp" }
+        if dropFirst(4).starts(with: "ftyp".utf8) {
+            let brands = dropFirst(8).prefix(64)
+            if brands.range(of: Data("avif".utf8)) != nil || brands.range(of: Data("avis".utf8)) != nil {
+                return "image/avif"
+            }
+        }
+        return nil
     }
 }
