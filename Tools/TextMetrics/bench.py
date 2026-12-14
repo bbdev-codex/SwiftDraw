@@ -44,14 +44,25 @@ def run(args, folder):
             ("mixed", 'writing-mode="vertical-rl"', "A本"),
             ("isolated", 'writing-mode="vertical-rl" text-orientation="upright"', "ب"),
         )
+    elif args.suite == "filtered":
+        cases = (("plain", "", "V"), ("filtered", ' filter="url(#shift)"', "V"))
     else:
         cases = (("straight", "", "V"), ("rotate", 'rotate="15"', "V"))
     for mode, attributes, pattern in cases:
         for count in (128, 1024, 4096, 8192):
             # Fixed output size separates path construction from the cost of drawing more pixels.
+            value = pattern * (count // len(pattern))
+            if args.suite == "filtered":
+                # Keep the surface fixed. Only the filtered group needs the label's bounds.
+                body = (
+                    '<filter id="shift" filterUnits="userSpaceOnUse" x="0" y="0" width="140" height="80">'
+                    '<feOffset dx="1" dy="2"/></filter>'
+                    f'<g{attributes}><text x="10" y="40">{value}</text></g>'
+                )
+            else:
+                body = f'<text x="10" y="40" {attributes}>{value}</text>'
             source.write_text(
-                '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="80">'
-                f'<text x="10" y="40" {attributes}>{pattern * (count // len(pattern))}</text></svg>',
+                f'<svg xmlns="http://www.w3.org/2000/svg" width="140" height="80">{body}</svg>',
                 encoding="utf-8",
             )
             samples = [render(args.cli, source, destination) for _ in range(args.repetitions)]
@@ -71,7 +82,7 @@ def run(args, folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, help="path to swiftdrawcli")
-    parser.add_argument("--suite", choices=("standard", "vertical"), default="standard")
+    parser.add_argument("--suite", choices=("standard", "vertical", "filtered"), default="standard")
     parser.add_argument("--repetitions", type=int, default=3, choices=range(1, 16))
     arguments = parser.parse_args()
     if platform.system() != "Darwin":
