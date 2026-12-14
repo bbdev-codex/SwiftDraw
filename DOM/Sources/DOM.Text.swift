@@ -52,8 +52,27 @@ package extension DOM {
         /// The character data and `<tspan>` children, in document order, with white space already
         /// collapsed. Text built from `value` alone is a single run.
         package var runs: [TextRun]
-        /// The text is laid out along a path instead (its runs replace `value`)
-        package var textPath: TextPath?
+        /// SwiftDraw fork change. Keep the source order of straight and curved sections.
+        /// Ordinary text uses only runs. A section can start a different path or leave one.
+        package enum Section {
+            case inline([TextRun])
+            case path(TextPath)
+
+            package var runs: [TextRun] {
+                switch self {
+                case .inline(let runs): return runs
+                case .path(let path): return path.runs
+                }
+            }
+        }
+
+        package var sections = [Section]()
+        package var textPath: TextPath? {
+            for section in sections {
+                if case .path(let path) = section { return path }
+            }
+            return nil
+        }
 
         package init(x: Coordinate? = nil, y: Coordinate? = nil, value: String) {
             self.x = x
@@ -74,6 +93,8 @@ package extension DOM {
         package var path: Path?
         package var startOffset: Offset?
         package var side: Side?
+        package var textLength: Coordinate?
+        package var lengthAdjust: LengthAdjust?
         package var runs: [TextRun]
 
         package init(href: URL? = nil, runs: [TextRun] = []) {

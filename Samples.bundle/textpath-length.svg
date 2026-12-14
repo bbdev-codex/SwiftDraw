@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="380" height="200" viewBox="0 0 380 200" font-family="Helvetica" font-size="21">
+  <title>Fitting text to the same width along two paths</title>
+  <rect width="380" height="200" rx="8" fill="#f5f6fa"/>
+  <g stroke="#afbfcb" fill="none">
+    <path id="top" d="M20 65 Q190 15 360 65"/>
+    <path id="base" d="M20 135 Q190 185 360 135"/>
+  </g>
+  <g fill="#2d3d5c" text-anchor="middle">
+    <text textLength="250" lengthAdjust="spacingAndGlyphs">
+      <textPath xlink:href="#top" startOffset="50%">Wide lettering</textPath>
+    </text>
+    <text textLength="250" lengthAdjust="spacing">
+      <textPath xlink:href="#base" startOffset="50%">Spaced lettering</textPath>
+    </text>
+  </g>
+</svg>

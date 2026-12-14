@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="380" height="184" viewBox="0 0 380 184" font-family="Helvetica" font-size="21">
+  <title>Spacing and position lists along curves</title>
+  <rect width="380" height="184" rx="8" fill="#f5f6fa"/>
+  <g stroke="#afbfcb" fill="none">
+    <path id="first" d="M20 55 C90 105 230 5 360 55"/>
+    <path id="second" d="M20 141 C90 91 230 191 360 141"/>
+  </g>
+  <g fill="#2d3d5c">
+    <text x="16" letter-spacing="2">
+      <textPath xlink:href="#first">Trail <tspan fill="#416a3e" dx="8" dy="-10">summit</tspan><tspan dy="10"> route</tspan></textPath>
+    </text>
+    <text>
+      <textPath xlink:href="#second">Morning<tspan x="128" fill="#7a3841">Noon</tspan><tspan x="240">Evening</tspan></textPath>
+    </text>
+  </g>
+</svg>

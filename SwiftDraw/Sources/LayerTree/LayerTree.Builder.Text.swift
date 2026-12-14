@@ -71,12 +71,16 @@ extension LayerTree.Builder {
         var position: LayerTree.Point
         /// `lengthAdjust="spacingAndGlyphs"`: the glyph is stretched horizontally about its origin
         var scaleX: LayerTree.Float = 1
+        /// On a path every glyph of a cluster turns about the same typographic midpoint.
+        var pathMidpoint: LayerTree.Float?
     }
 
     /// SVG 2 §11.5.3 text chunk: runs drawn one after the other from an absolute position.
     /// `text-anchor` shifts the chunk as a whole.
     struct TextChunk {
         var runs = [TextRunPlacement]()
+        /// Relative vertical shifts continue across consecutive text paths.
+        var finalY: LayerTree.Float = 0
 
         var anchor: DOM.TextAnchor {
             runs.first?.state.physicalAnchor ?? .start
@@ -249,22 +253,35 @@ extension LayerTree.Builder {
     /// so kerning applies between them; each chunk is shaped on its own. A text node's characters
     /// that flow as the font lays them out are kept together as one run of text. Those with spacing
     /// or `dx` / `dy` between them, or rotated, are placed glyph by glyph from the shaping.
-    func makeTextChunks(for text: DOM.Text, with state: State) -> [TextChunk] {
+    func makeTextChunks(
+        for text: DOM.Text,
+        with state: State,
+        onPath: Bool = false,
+        initialY: LayerTree.Float = 0
+    ) -> [TextChunk] {
         // SwiftDraw fork change. Shaping allocates character, position and per-run state arrays.
         guard SVGResourceBudget.spend(64 * text.value.utf8.count) else { return [] }
-        let (characters, lengths) = collectTextCharacters(for: text, with: state)
+        var characters: [TextCharacter]
+        let lengths: [TextLength]
+        (characters, lengths) = collectTextCharacters(for: text, with: state)
+        if onPath {
+            // SVG 2 §11.8.3. Absolute x positions become path offsets. For horizontal text,
+            // only relative dy moves a glyph off its baseline, and absolute y is ignored.
+            for index in characters.indices { characters[index].y = nil }
+        }
         // a font-size of 0 draws nothing (CoreText would fall back to its default size): such
         // characters keep their index, for the lists and text lengths, but are not laid out
         let isDrawn = characters.map { $0.state.fontSize > 0 }
         var shaped = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
         let drawnIndices = characters.indices.filter { isDrawn[$0] }
-        for (index, shape) in zip(drawnIndices, makeShapedCharacters(for: drawnIndices.map { characters[$0] })) {
+        let shapes = makeShapedCharacters(for: drawnIndices.map { characters[$0] }, onPath: onPath)
+        for (index, shape) in zip(drawnIndices, shapes) {
             shaped[index] = shape
         }
 
         var chunks = [TextChunk]()
         var current = TextChunk()
-        var pen = LayerTree.Point.zero
+        var pen = LayerTree.Point(0, initialY)
 
         struct Segment {
             var string: String
@@ -297,7 +314,7 @@ extension LayerTree.Builder {
                     advance: s.end - s.origin.x,
                     extent: s.extent,
                     rotate: s.rotate,
-                    glyphs: s.isNatural ? nil : s.glyphs,
+                    glyphs: s.isNatural && !onPath ? nil : s.glyphs,
                     usesColorFont: s.usesColorFont
                 )
             )
@@ -372,14 +389,16 @@ extension LayerTree.Builder {
             }
 
             if shape.usesColorFont { segment?.usesColorFont = true }
+            let visualX = pen.x + shape.visualOffset * scale
             segment?.string.append(character.character)
             segment?.glyphs.append(
                 contentsOf: shape.glyphs.map {
                     PlacedGlyph(
                         fontName: $0.fontName,
                         glyph: $0.glyph,
-                        position: LayerTree.Point(pen.x + $0.offset.x * scale, pen.y + $0.offset.y),
-                        scaleX: scale
+                        position: LayerTree.Point(visualX + $0.offset.x * scale, pen.y + $0.offset.y),
+                        scaleX: scale,
+                        pathMidpoint: onPath ? visualX + shape.advance * scale / 2 : nil
                     )
                 }
             )
@@ -393,6 +412,7 @@ extension LayerTree.Builder {
 
             let spacing = spacings[index]
             pen.x += spacing
+            current.finalY = pen.y
             segment?.spacing = spacing
         }
         flush()
@@ -459,7 +479,7 @@ extension LayerTree.Builder {
 
     /// The glyphs of each character, shaped together while consecutive characters share a font
     /// (across text nodes, with their kerning), each text chunk on its own.
-    func makeShapedCharacters(for characters: [TextCharacter]) -> [ShapedCharacter] {
+    func makeShapedCharacters(for characters: [TextCharacter], onPath: Bool = false) -> [ShapedCharacter] {
         var result = [ShapedCharacter]()
         var group = [TextCharacter]()
         var groupFont: (LayerTree.TextAttributes, Bool)?
@@ -467,8 +487,8 @@ extension LayerTree.Builder {
         func shape() {
             guard let (font, ligatures) = groupFont else { return }
             let characters = group.map(\.character)
-            let runs = Self.makeShapedText(String(characters), with: font, ligatures: ligatures)
-            result.append(contentsOf: Self.makeShapedCharacters(runs, for: characters))
+            let runs = Self.makeShapedText(String(characters), with: font, ligatures: ligatures, kerning: !onPath)
+            result.append(contentsOf: Self.makeShapedCharacters(runs, for: characters, visualOrder: onPath))
             group = []
         }
 
@@ -496,6 +516,9 @@ extension LayerTree.Builder {
     /// within a layer; nil when nothing is drawn.
     /// - Parameter isClip: the text is part of a `<clipPath>`: its glyphs are filled white, whatever their paint
     func makeTextContents(from text: DOM.Text, with state: State, isClip: Bool = false) -> LayerTree.Layer.Contents? {
+        if !text.sections.isEmpty {
+            return makeTextSections(from: text, with: state, isClip: isClip)
+        }
         let chunks = makeTextChunks(for: text, with: state)
         // SVG 2 §8.10: paint servers in objectBoundingBox units fill the whole text's box, so every run
         // of a gradient continues where the previous one ends. Measured only when a run needs it.

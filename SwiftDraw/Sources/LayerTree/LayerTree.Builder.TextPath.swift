@@ -104,85 +104,173 @@ extension LayerTree.Builder {
             .concatenated(LayerTree.Transform.translate(tx: point.x, ty: point.y).toMatrix())
     }
 
-    /// - Parameter isClip: the text is part of a `<clipPath>`: its glyphs are filled white, whatever their paint
-    func makeTextPathContents(
-        from textPath: DOM.TextPath,
-        with state: State,
-        isClip: Bool = false
-    ) -> LayerTree.Layer.Contents? {
-        #if canImport(CoreText)
-        guard let geometry = resolveTextPath(textPath) else { return nil }
-        let measure = LayerTree.Path.Measure(geometry.path)
-        guard measure.length > 0 else { return nil }
+    /// SVG 2 §11.8.3. Paths and straight sections share the enclosing lists of positions, but
+    /// each path establishes a fresh baseline. Ordinary text after a path starts at its endpoint.
+    func makeTextSections(from text: DOM.Text, with state: State, isClip: Bool) -> LayerTree.Layer.Contents? {
+        var offset = 0
+        var continuation: LayerTree.Point?
+        var pathY: LayerTree.Float = 0
+        let layer = LayerTree.Layer()
+        for section in text.sections {
+            guard SVGResourceBudget.spend() else { return nil }
+            let sectionState: State
+            switch section {
+            case .inline: sectionState = state
+            case .path(let path): sectionState = createState(for: path, inheriting: state)
+            }
+            guard sectionState.display != .none else { continue }
 
-        // the runs of text, each with the state of its innermost <tspan>, laid out one after the other.
-        // Like WebKit, glyphs on a path are not kerned: each advances by its own width.
-        struct Run {
-            var state: State
-            var glyphs: [String.Glyph]
-            var x: CGFloat
-            var dy: LayerTree.Float
-        }
-        var runs = [Run]()
-        var width = CGFloat(0)
+            let part = DOM.Text(runs: section.runs)
+            let count = part.value.count
+            func slice(_ values: [DOM.Float]) -> [DOM.Float] {
+                Array(values.dropFirst(offset).prefix(count))
+            }
+            part.xList = slice(text.xList)
+            part.yList = slice(text.yList)
+            part.dxList = slice(text.dxList)
+            part.dyList = slice(text.dyList)
+            part.rotateList = slice(text.rotateList)
+            if part.rotateList.isEmpty, let angle = text.rotateList.last { part.rotateList = [angle] }
+            if text.sections.count == 1 {
+                part.textLength = text.textLength
+                part.lengthAdjust = text.lengthAdjust
+            }
+            offset += count
 
-        func layout(_ textRuns: [DOM.TextRun], state: State) {
-            for textRun in textRuns {
-                switch textRun {
-                case .text(let string):
-                    // SwiftDraw fork change. Check text-path work before shaping the run.
-                    guard SVGResourceBudget.spend(64 * string.utf8.count) else { return }
-                    // a font-size of 0 draws nothing (CoreText would fall back to its default size)
-                    guard !string.isEmpty, state.fontSize > 0 else { continue }
-                    let attributes = makeTextAttributes(with: state)
-                    let font = CGProvider.createFont(for: attributes)
-                    let glyphs = string.toGlyphs(
-                        font: font.font,
-                        kerning: false,
-                        rightToLeft: state.direction == .rtl,
-                        synthesis: font.synthesis(for:)
-                    )
-                    runs.append(
-                        Run(
-                            state: state,
-                            glyphs: glyphs,
-                            x: width,
-                            dy: Self.makeBaselineOffset(with: attributes, shifts: state.baselineShifts)
-                        )
-                    )
-                    width += glyphs.reduce(0) { $0 + $1.advance }
-                case .span(let span):
-                    // a <tspan> with display="none" is not drawn and takes no space
-                    let spanState = createState(for: span, inheriting: state)
-                    guard spanState.display != .none else { continue }
-                    layout(span.runs, state: spanState)
+            switch section {
+            case .inline:
+                pathY = 0
+                if let continuation {
+                    if part.xList.isEmpty { part.xList = [continuation.x] }
+                    if part.yList.isEmpty { part.yList = [continuation.y] }
                 }
+                if let contents = makeTextContents(from: part, with: sectionState, isClip: isClip) {
+                    layer.appendContents(contents)
+                }
+            case .path(let path):
+                if let length = path.textLength {
+                    part.textLength = length
+                    part.lengthAdjust = path.lengthAdjust
+                }
+                guard let geometry = resolveTextPath(path) else {
+                    LogSink.missingContent("Unresolved SVG text path")
+                    continuation = nil
+                    continue
+                }
+                // A drawing can use sub-unit coordinates inside a scaled group. Limit the
+                // chord length relative to the glyphs as well as in user-space units.
+                let flatness = min(1, max(0.000001, sectionState.fontSize / 24))
+                let measure = LayerTree.Path.Measure(geometry.path, flatness: flatness)
+                guard measure.length.isFinite, measure.length > 0 else { continue }
+                let start = Self.makeStartOffset(
+                    path.startOffset,
+                    pathLength: measure.length,
+                    calibration: geometry.calibration
+                )
+                let side = path.side ?? .left
+                continuation = measure.position(at: side == .right ? 0 : measure.length)?.point
+                guard start.isFinite else { continue }
+                #if canImport(CoreText)
+                let baseline = TextBaseline(measure: measure, side: side, offset: start)
+                let chunks = makeTextChunks(for: part, with: sectionState, onPath: true, initialY: pathY)
+                pathY = chunks.last?.finalY ?? pathY
+                for chunk in chunks {
+                    guard drawPathText(chunk, along: baseline, into: layer, isClip: isClip) else { return nil }
+                }
+                #endif
             }
         }
+        return layer.contents.isEmpty ? nil : .layer(layer)
+    }
 
-        let pathState = createState(for: textPath, inheriting: state)
-        layout(textPath.runs, state: pathState)
+    #if canImport(CoreText)
+    private struct TextBaseline {
+        let measure: LayerTree.Path.Measure
+        let side: DOM.TextPath.Side
+        let offset: LayerTree.Float
 
-        // the anchor of the text chunk is that of the <textPath>
-        let start =
-            Self.makeStartOffset(textPath.startOffset, pathLength: measure.length, calibration: geometry.calibration)
-            + Self.makeXOffset(width: Double(width), anchor: pathState.physicalAnchor)
-        let side = textPath.side ?? .left
+        func placement(
+            of glyph: PlacedGlyph,
+            shift: LayerTree.Float,
+            baseline: LayerTree.Float,
+            rotation: LayerTree.Float
+        ) -> LayerTree.Transform.Matrix? {
+            guard let midpoint = glyph.pathMidpoint, glyph.scaleX.isFinite, glyph.scaleX > 0,
+                let frame = LayerTree.Builder.makeGlyphTransform(
+                    midpoint: offset + shift + midpoint,
+                    advance: (midpoint - glyph.position.x) * 2,
+                    dy: glyph.position.y + baseline,
+                    along: measure,
+                    side: side
+                )
+            else { return nil }
+            return LayerTree.Transform.scale(sx: glyph.scaleX, sy: 1).toMatrix()
+                .concatenated(LayerTree.Transform.rotate(radians: rotation * .pi / 180).toMatrix())
+                .concatenated(frame)
+        }
+    }
 
-        let layer = LayerTree.Layer()
-        for run in runs where run.state.visibility == .visible {
-            let outlines = CGMutablePath()
-            for glyph in run.glyphs {
-                let midpoint = start + LayerTree.Float(run.x + glyph.x + glyph.advance / 2)
-                guard
-                    let m = Self.makeGlyphTransform(
-                        midpoint: midpoint,
-                        advance: LayerTree.Float(glyph.advance),
-                        dy: run.dy,
-                        along: measure,
-                        side: side
-                    )
+    /// Reuse straight text's shaping, span positions, spacing and fitting. Only the final
+    /// projection of each cluster and its baseline is specific to a curved text section.
+    private func drawPathText(
+        _ chunk: TextChunk,
+        along baseline: TextBaseline,
+        into layer: LayerTree.Layer,
+        isClip: Bool
+    ) -> Bool {
+        let shift = chunk.shift
+        for run in chunk.runs where run.state.visibility == .visible {
+            guard let glyphs = run.glyphs, !glyphs.isEmpty else { continue }
+            var state = run.state
+            if isClip {
+                state.fill = .color(.keyword(.white))
+                state.fillOpacity = 1
+                state.stroke = .color(.none)
+            }
+            state.fillRule = .nonzero
+            let attributes = makeTextAttributes(with: state)
+            let dy = Self.makeBaselineOffset(with: attributes, shifts: state.baselineShifts)
+            let font = CGProvider.createFont(for: attributes)
+            var activeName: String?
+            var face = font.font
+            var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+            var outlines = CGMutablePath()
+
+            func flush() {
+                guard !outlines.isEmpty else { return }
+                layer.appendContents(makeShapeContents(from: .path(outlines.makePath()), with: state))
+                outlines = CGMutablePath()
+            }
+
+            for glyph in glyphs {
+                guard let m = baseline.placement(of: glyph, shift: shift, baseline: dy, rotation: run.rotate)
                 else { continue }
+                if activeName != glyph.fontName {
+                    activeName = glyph.fontName
+                    face = font.face(named: glyph.fontName)
+                    writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+                }
+                #if canImport(ImageIO)
+                if run.usesColorFont, CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs) {
+                    flush()
+                    let placed = LayerTree.GlyphRun(
+                        attributes: attributes,
+                        fontName: glyph.fontName,
+                        glyphs: [glyph.glyph],
+                        positions: [.zero]
+                    )
+                    do {
+                        if let image = try makeColorGlyphLayer(for: placed, face: face) {
+                            image.transform = [.matrix(m)]
+                            layer.appendContents(.layer(image))
+                        }
+                    } catch {
+                        LogSink.missingContent("Could not draw a color glyph on an SVG path")
+                        return false
+                    }
+                    continue
+                }
+                #endif
                 let transform = CGAffineTransform(
                     a: CGFloat(m.a),
                     b: CGFloat(m.b),
@@ -191,21 +279,11 @@ extension LayerTree.Builder {
                     tx: CGFloat(m.tx),
                     ty: CGFloat(m.ty)
                 )
-                outlines.addPath(glyph.path, transform: transform)
+                guard writer.append(glyph.glyph, transform: transform, to: outlines) else { return false }
             }
-            guard !outlines.isEmpty else { continue }
-            var state = run.state
-            if isClip {
-                state.fill = .color(.keyword(.white))
-                state.fillOpacity = 1
-                state.fillRule = .nonzero
-                state.stroke = .color(.none)
-            }
-            layer.appendContents(makeShapeContents(from: .path(outlines.makePath()), with: state))
+            flush()
         }
-        return layer.contents.isEmpty ? nil : .layer(layer)
-        #else
-        return nil
-        #endif
+        return true
     }
+    #endif
 }

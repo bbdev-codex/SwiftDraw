@@ -212,6 +212,22 @@ struct LayerTreeTextPathTests {
     }
 
     @Test
+    func bidiDisplacementKeepsLogicalOffsetsOnVisualGlyphs() throws {
+        let run = Builder.ShapedRun(
+            fontName: "Example",
+            glyphs: [
+                .init(glyph: 2, x: 0, advance: 8, index: 1),
+                .init(glyph: 1, x: 8, advance: 5, index: 0),
+            ]
+        )
+        let characters = Builder.makeShapedCharacters([run], for: Array("אב"), visualOrder: true)
+        try #require(characters.count == 2)
+        #expect(characters[0].glyphs.first?.glyph == 1)
+        #expect(characters[0].visualOffset.isApproximately(8, tolerance: 0.001))
+        #expect(characters[1].visualOffset.isApproximately(-5, tolerance: 0.001))
+    }
+
+    @Test
     func glyphIsCentredOnItsMidpointAndTurnedToThePath() throws {
         // the path heads down (+y): the glyph's x-axis turns to +y and its baseline origin moves back half its advance
         let m = try #require(Builder.makeGlyphTransform(midpoint: 40, advance: 10, along: line))
@@ -379,6 +395,110 @@ struct LayerTreeTextPathTests {
     }
 
     #if canImport(CoreText)
+    @Test
+    func multiplePathsHaveIndependentStartingPoints() throws {
+        let tree = try layer(
+            """
+            <text font-size="16">
+                <textPath href="#p">HH</textPath>
+                <textPath path="M20 145 H180" fill="blue">HH</textPath>
+            </text>
+            """
+        )
+        let boxes = shapes(in: tree).map { $0.0.bounds }
+        try #require(boxes.count == 2)
+        #expect((boxes[1].minX - boxes[0].minX).isApproximately(20, tolerance: 0.001))
+        #expect((boxes[1].minY - boxes[0].minY).isApproximately(45, tolerance: 0.001))
+    }
+
+    @Test
+    func baselineShiftsContinueAcrossPathsWithoutCarryingTheAdvance() throws {
+        let tree = try layer(
+            """
+            <text font-size="16" dy="12">
+                <textPath href="#p">H</textPath>
+                <textPath href="#p">H</textPath>
+            </text>
+            """
+        )
+        let boxes = shapes(in: tree).map { $0.0.bounds }
+        try #require(boxes.count == 2)
+        #expect(boxes[0].maxY.isApproximately(112, tolerance: 0.001))
+        #expect(boxes[1].minY.isApproximately(boxes[0].minY, tolerance: 0.001))
+        #expect(boxes[1].minX.isApproximately(boxes[0].minX, tolerance: 0.001))
+    }
+
+    @Test
+    func unpositionedTextAfterAPathStartsAtItsEndpoint() throws {
+        let tree = try layer(
+            """
+            <text font-size="16"><textPath href="#p">First</textPath>After</text>
+            """
+        )
+        func textPosition(in node: LayerTree.Layer) -> Point? {
+            for item in node.contents {
+                switch item {
+                case .text("After", let position, _): return position
+                case .layer(let child):
+                    if let position = textPosition(in: child) { return position }
+                default: break
+                }
+            }
+            return nil
+        }
+        #expect(textPosition(in: tree) == Point(100, 100))
+        #expect(shapes(in: tree).count == 1)
+    }
+
+    @Test
+    func relativeOffsetsPersistAndAbsoluteYIsIgnored() throws {
+        let tree = try layer(
+            """
+            <text font-size="14" x="8" y="70"><textPath href="#p">H<tspan x="30" y="42" dx="4" dy="-8">H</tspan><tspan x="60">H</tspan></textPath></text>
+            """
+        )
+        let boxes = shapes(in: tree).map { $0.0.bounds }
+        try #require(boxes.count == 3)
+        #expect(boxes[0].minX > 8 && boxes[0].minX < 11)
+        #expect((boxes[1].minX - boxes[0].minX).isApproximately(26, tolerance: 0.001))
+        #expect((boxes[2].minX - boxes[1].minX).isApproximately(26, tolerance: 0.001))
+        #expect((boxes[1].minY - boxes[0].minY).isApproximately(-8, tolerance: 0.001))
+        #expect(boxes[2].minY.isApproximately(boxes[1].minY, tolerance: 0.001))
+    }
+
+    @Test
+    func pathSpacingAndWidthFittingChangeAdvances() throws {
+        func width(_ attributes: String) throws -> Float {
+            let tree = try layer(
+                """
+                <text font-size="12"><textPath href="#p" \(attributes)>HHH</textPath></text>
+                """
+            )
+            return try #require(shapes(in: tree).first?.0.bounds.width)
+        }
+        let normal = try width("")
+        let spaced = try width("letter-spacing='5'")
+        let fitted = try width("textLength='70' lengthAdjust='spacingAndGlyphs'")
+        #expect((spaced - normal).isApproximately(10, tolerance: 0.001))
+        #expect(fitted > 60 && fitted <= 70)
+    }
+
+    @Test
+    func rotationTurnsEachGlyphAboutItsBaselineOrigin() throws {
+        let flat = try layer(#"<text font-size="16"><textPath href='#p'>I</textPath></text>"#)
+        let turned = try layer(#"<text font-size="16" rotate="90"><textPath href='#p'>I</textPath></text>"#)
+        let first = try #require(shapes(in: flat).first?.0.bounds)
+        let second = try #require(shapes(in: turned).first?.0.bounds)
+        #expect(second.width.isApproximately(first.height, tolerance: 0.001))
+        #expect(second.height.isApproximately(first.width, tolerance: 0.001))
+    }
+
+    @Test
+    func undisplayedPathsHaveNoInk() throws {
+        let tree = try layer(#"<text><textPath href='#p' display="none">Hidden</textPath></text>"#)
+        #expect(shapes(in: tree).isEmpty)
+    }
+
     @Test
     func explicitPathLengthScalesOffsetsAfterTransform() throws {
         let tree = try layer(

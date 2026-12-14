@@ -224,11 +224,7 @@ extension LayerTree.Builder {
             state.fill = .color(.keyword(.white))
             state.fillOpacity = 1
             state.stroke = .color(.none)
-            if let textPath = text.textPath {
-                if let contents = makeTextPathContents(from: textPath, with: state, isClip: true) {
-                    l.appendContents(contents)
-                }
-            } else if let contents = makeTextContents(from: text, with: state, isClip: true) {
+            if let contents = makeTextContents(from: text, with: state, isClip: true) {
                 l.appendContents(contents)
             }
             applyMemberClip(of: member, to: l, state: state)

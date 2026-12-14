@@ -113,6 +113,40 @@ struct ParserXMLTextPathTests {
     }
 
     @Test
+    func keepsEveryPathAndItsStraightTextSiblings() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text>First<textPath href="#one">North</textPath><tspan>Mid</tspan>
+                    <textPath>   </textPath><textPath href="#two">South</textPath>Last</text>
+                """
+            )
+        )
+        #expect(text.sections.map { DOM.TextRun.plainText(of: $0.runs) } == ["First", "North", "Mid", "South", "Last"])
+        try #require(text.sections.count == 5)
+        guard case .path(let north) = text.sections[1], case .path(let south) = text.sections[3] else {
+            Issue.record("Expected two independent baselines")
+            return
+        }
+        #expect(north.href?.fragmentID == "one")
+        #expect(south.href?.fragmentID == "two")
+    }
+
+    @Test
+    func invalidPathDoesNotSplitTheSurroundingInlineText() throws {
+        let text = try #require(try parseText("<text>Some <textPath>bad</textPath> text</text>"))
+        #expect(text.value == "Some text")
+        #expect(text.sections.count == 1)
+    }
+
+    @Test
+    func pathOwnsItsFittingParameters() throws {
+        let path = try parseTextPath(#"href='#p' textLength="82" lengthAdjust="spacingAndGlyphs""#)
+        #expect(path.textLength == 82)
+        #expect(path.lengthAdjust == .spacingAndGlyphs)
+    }
+
+    @Test
     func emptyTextPathIsNotParsed() throws {
         #expect(try parseText(#"<text><textPath href='#p'>  </textPath></text>"#) == nil)
     }

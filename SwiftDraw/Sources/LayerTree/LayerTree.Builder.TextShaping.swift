@@ -70,6 +70,8 @@ extension LayerTree.Builder {
         var advance: LayerTree.Float
         var glyphs: [CharacterGlyph]
         var usesColorFont = false
+        /// The signed difference between visual and logical origins in a bidi text run.
+        var visualOffset: LayerTree.Float = 0
     }
 
     /// The glyphs of each character of `text` (grapheme clusters, as Swift's `Character`), from the
@@ -81,7 +83,11 @@ extension LayerTree.Builder {
     /// The glyphs of each of `characters`, shaped as one string. The characters are taken as given:
     /// joined, two of them can merge into one grapheme (a tspan starting with a combining mark),
     /// and each still gets its own glyphs.
-    static func makeShapedCharacters(_ runs: [ShapedRun], for characters: [Character]) -> [ShapedCharacter] {
+    static func makeShapedCharacters(
+        _ runs: [ShapedRun],
+        for characters: [Character],
+        visualOrder: Bool = false
+    ) -> [ShapedCharacter] {
         // UTF-16 offset of the start of each character
         var starts = [Int]()
         var offset = 0
@@ -90,8 +96,12 @@ extension LayerTree.Builder {
             offset += character.utf16.count
         }
         var glyphs = Array(repeating: [(String, ShapedGlyph)](), count: starts.count)
+        var previous = -1
+        var reordered = false
         for run in runs {
             for glyph in run.glyphs {
+                if glyph.index < previous { reordered = true }
+                previous = glyph.index
                 // the last character starting at or before the glyph's index
                 var lower = 0, upper = starts.count
                 while upper - lower > 1 {
@@ -109,13 +119,15 @@ extension LayerTree.Builder {
         return glyphs.map { glyphs in
             let advance = glyphs.reduce(0) { $0 + $1.1.advance }
             let start = advance == 0 ? end : glyphs.map(\.1.x).min() ?? end
+            let displacement = visualOrder && reordered ? start - end : 0
             end += advance
             return ShapedCharacter(
                 advance: advance,
                 glyphs: glyphs.map {
                     CharacterGlyph(fontName: $0.0, glyph: $0.1.glyph, offset: LayerTree.Point($0.1.x - start, -$0.1.y))
                 },
-                usesColorFont: glyphs.contains { $0.1.usesColorFont }
+                usesColorFont: glyphs.contains { $0.1.usesColorFont },
+                visualOffset: displacement
             )
         }
     }
@@ -152,10 +164,16 @@ extension LayerTree.Builder {
     static func makeShapedText(
         _ text: String,
         with attributes: LayerTree.TextAttributes,
-        ligatures: Bool = true
+        ligatures: Bool = true,
+        kerning: Bool = true
     ) -> [ShapedRun] {
         let font = CGProvider.createFont(for: attributes)
-        let line = text.toLine(font: font.font, ligatures: ligatures, rightToLeft: attributes.direction == .rtl)
+        let line = text.toLine(
+            font: font.font,
+            kerning: kerning,
+            ligatures: ligatures,
+            rightToLeft: attributes.direction == .rtl
+        )
         let glyphRuns = CTLineGetGlyphRuns(line)
         var runs = [ShapedRun]()
         // synthesized bold widens each glyph's advance, moving the glyphs after it
@@ -198,7 +216,8 @@ extension LayerTree.Builder {
     static func makeShapedText(
         _ text: String,
         with attributes: LayerTree.TextAttributes,
-        ligatures: Bool = true
+        ligatures: Bool = true,
+        kerning: Bool = true
     ) -> [ShapedRun] {
         []
     }

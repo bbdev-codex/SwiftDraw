@@ -35,11 +35,12 @@ extension XMLParser {
 
     func parseText(_ att: any AttributeParser, element: XML.Element) throws -> DOM.Text? {
         let whiteSpace = parseWhiteSpace(element, att: att) ?? .collapse
-        if let textPath = element.children.first(where: { $0.name == "textPath" }) {
-            // text outside the <textPath> is not drawn
-            guard let path = try parseTextPath(textPath, inheriting: whiteSpace) else { return nil }
-            let text = try parseText(att, value: DOM.TextRun.plainText(of: path.runs))
-            text.textPath = path
+        if element.children.contains(where: { $0.name == "textPath" }) {
+            let sections = try parseTextSections(element, whiteSpace: whiteSpace)
+            guard !sections.isEmpty else { return nil }
+            let text = DOM.Text(runs: sections.flatMap(\.runs))
+            text.sections = sections
+            applyPositions(att, to: text)
             return text
         }
 
@@ -57,6 +58,32 @@ extension XMLParser {
         return anchor
     }
 
+    /// A path establishes its own text chunk. Straight runs before and after it still draw.
+    private func parseTextSections(_ element: XML.Element, whiteSpace: DOM.WhiteSpace) throws -> [DOM.Text.Section] {
+        var sections = [DOM.Text.Section]()
+        var inline = [DOM.TextRun]()
+        func flush() {
+            let runs = DOM.TextRun.collapsingWhitespace(inline, whiteSpace: whiteSpace)
+            if !DOM.TextRun.plainText(of: runs).isEmpty { sections.append(.inline(runs)) }
+            inline.removeAll(keepingCapacity: true)
+        }
+        for node in element.nodes {
+            if case .element(let child) = node, child.name == "textPath" {
+                guard let path = try parseTextPath(child, inheriting: whiteSpace) else { continue }
+                guard path.path != nil || path.href != nil else {
+                    LogSink.missingContent("Missing SVG text path geometry")
+                    continue
+                }
+                flush()
+                sections.append(.path(path))
+            } else if let run = try parseTextRun(node) {
+                inline.append(run)
+            }
+        }
+        flush()
+        return sections
+    }
+
     /// A `<textPath>` with its runs of text and `<tspan>`, or nil when it has no characters to draw.
     func parseTextPath(_ e: XML.Element, inheriting whiteSpace: DOM.WhiteSpace = .collapse) throws -> DOM.TextPath? {
         let att = try parseAttributes(e)
@@ -67,6 +94,7 @@ extension XMLParser {
         guard !DOM.TextRun.plainText(of: runs).isEmpty else { return nil }
 
         let textPath = DOM.TextPath(href: try? att.parseHref(), runs: runs)
+        (textPath.textLength, textPath.lengthAdjust) = parseTextLength(att)
         // SVG 2: a `path` attribute takes precedence over `href`
         if let data = e.attributes["path"] {
             textPath.path = try? parsePath(from: data)
@@ -95,19 +123,19 @@ extension XMLParser {
 
     /// SwiftDraw fork change. Preserve inline links and local text references in document order.
     func parseTextRuns(_ e: XML.Element) throws -> [DOM.TextRun] {
-        var runs = [DOM.TextRun]()
-        for node in e.nodes {
-            switch node {
-            case .text(let text):
-                runs.append(.text(text))
-            case .element(let child) where ["tspan", "a", "tref"].contains(child.name):
-                runs.append(.span(try parseTextSpan(child)))
-            case .element:
-                // other children (<title>, <desc>, nested <textPath>…) draw nothing
-                ()
-            }
+        try e.nodes.compactMap(parseTextRun)
+    }
+
+    private func parseTextRun(_ node: XML.Element.Node) throws -> DOM.TextRun? {
+        switch node {
+        case .text(let text):
+            return .text(text)
+        case .element(let child) where ["tspan", "a", "tref"].contains(child.name):
+            return .span(try parseTextSpan(child))
+        case .element:
+            // Other children (<title>, <desc>, nested <textPath>…) draw nothing.
+            return nil
         }
-        return runs
     }
 
     func parseTextSpan(_ e: XML.Element) throws -> DOM.TextSpan {

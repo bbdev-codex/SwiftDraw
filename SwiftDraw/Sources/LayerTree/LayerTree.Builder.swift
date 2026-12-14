@@ -367,9 +367,6 @@ extension LayerTree {
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
                 guard isVisible else { return nil }
-                if let textPath = text.textPath {
-                    return makeTextPathContents(from: textPath, with: state)
-                }
                 return makeTextContents(from: text, with: state)
             } else if let object = element as? DOM.ForeignObject {
                 return makeLabelContents(from: object, with: state)

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="380" height="200" viewBox="0 0 380 200" font-family="Helvetica" font-size="20">
+  <title>Independent paths and straight text in a single text element</title>
+  <rect width="380" height="200" rx="8" fill="#f5f6fa"/>
+  <g stroke="#afbfcb" fill="none" stroke-width="1">
+    <path id="north" d="M20 88 Q190 -24 360 88"/>
+    <path id="south" d="M20 115 Q190 227 360 115"/>
+  </g>
+  <text fill="#2d3d5c" text-anchor="middle">
+    <textPath xlink:href="#north" startOffset="50%">Northbound service</textPath>
+    <tspan x="190" y="108" font-size="14" fill="#517476">Central Station</tspan>
+    <textPath xlink:href="#south" startOffset="50%" fill="#5a426c">Southbound service</textPath>
+  </text>
+</svg>
