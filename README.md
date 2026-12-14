@@ -7,7 +7,8 @@ loading, viewport and diagnostic APIs, checked PDF output, and improvements to t
 filters, gradients, clipping, markers and embedded labels.
 
 See [loading and rendering in this fork](Documentation/NativeRendering.md),
-[resource limits](Documentation/ResourceLimits.md), [corpus results](Tools/Corpus/RESULTS.md)
+[resource limits](Documentation/ResourceLimits.md), [corpus results](Tools/Corpus/RESULTS.md),
+[performance measurements](Tools/Benchmark/RESULTS.md)
 and [before-and-after examples](Tools/Corpus/Review).
 
 The badges and installation examples in the original guide below refer to upstream.

@@ -1,5 +1,8 @@
 # Measuring SwiftDraw as a library
 
+See [the paired measurements](RESULTS.md) for upstream 0.31.0 and the
+fork, including the raw samples and the effects of validating embedded images.
+
 Run the same optimized command-line client on macOS against two separate
 checkouts. Use Xcode, Swift 6.2 or later and Python 3.10 or later. The client
 and list of inputs come from this directory for both builds. The twelve SVGs

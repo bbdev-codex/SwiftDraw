@@ -920,6 +920,11 @@ reproduced all hashes across 23 groups. Each of the three
 paths matched all 2,822 previous PNGs byte for byte. All PDF byte counts
 (118,229,900 bytes in total), scores, diagnostics and rejections matched.
 The 47 diagnostic and 12 page budget controls also stayed unchanged.
+Repeating the complete `swiftdraw-diff compare --base 0.31.0 --jobs 1 --resvg`
+run produced identical results for all 246 sample rows, including the
+[eight reviewed differences](Review/README.md). The comparison again
+exited with status 1. See [the performance measurements](../Benchmark/RESULTS.md)
+for the cost of parsing and drawing the embedded image.
 
 The 44 distinct SVGs with embedded raster images carry 24 unique
 PNG, JPEG, GIF, WebP and AVIF payloads. Across scales and repeated
