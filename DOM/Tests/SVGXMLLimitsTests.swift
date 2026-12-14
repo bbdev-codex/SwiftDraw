@@ -46,6 +46,30 @@ struct SVGXMLLimitsTests {
         #expect(root.children.first?.innerText == "東京")
     }
 
+    @Test(arguments: ["whitespace", "comment", "instruction", "doctype"])
+    func chargesLongPrologSections(_ kind: String) throws {
+        let spaces = String(repeating: " ", count: 16_384)
+        let prefix =
+            switch kind {
+            case "comment": "<!--\(spaces)-->"
+            case "instruction": "<?layout \(spaces)?>"
+            case "doctype": "<!DOCTYPE svg\(spaces)>"
+            default: spaces
+            }
+        let source = prefix + "<svg/>"
+        #expect(try parse(source).name == "svg")
+        var limits = SVGResourceLimits.untrusted
+        limits.maxWork = 2
+        #expect(throws: SVGResourceLimitError(resource: .work, limit: 2)) {
+            _ = try parse(source, limits: limits)
+        }
+    }
+
+    @Test(arguments: ["<!--unfinished", "<?unfinished", "<!DOCTYPE svg SYSTEM 'unfinished", "<!"])
+    func rejectsIncompletePrologs(_ prefix: String) {
+        #expect(throws: DOMXMLParser.Error.self) { _ = try parse(prefix + "<svg/>") }
+    }
+
     @Test
     func inputBytesAreChargedBeforeDecoding() throws {
         let source = "<svg/>"

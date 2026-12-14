@@ -20,29 +20,51 @@ extension XML {
                 encoding = .utf16LittleEndian
             } else {
                 // The common path only looks at a few bytes and doesn't copy the source.
-                return data.withUnsafeBytes { allowsASCII($0) }
+                return data.withUnsafeBytes { allowsASCII($0.bindMemory(to: UInt8.self)) }
             }
-            guard let string = String(data: data, encoding: encoding) else { return false }
-            return allowsASCII(string.utf8)
+            guard var string = String(data: data, encoding: encoding) else { return false }
+            return string.withUTF8 { allowsASCII($0) }
         }
 
-        private static func allowsASCII<Bytes: Collection>(_ bytes: Bytes) -> Bool where Bytes.Element == UInt8 {
-            var rest = bytes[...]
-            if rest.starts(with: [0xEF, 0xBB, 0xBF]) { rest = rest.dropFirst(3) }
-            while !rest.isEmpty {
-                guard !Task.isCancelled else { return false }
-                rest = rest.drop(while: { $0 == 32 || $0 == 9 || $0 == 10 || $0 == 13 })
-                guard rest.first == UInt8(ascii: "<") else { return false }
+        private static func allowsASCII(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+            var offset = bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0
+            // The SAX parser has no callbacks for a long comment or processing instruction. Charge
+            // the prolog scan in chunks, giving cancelled tasks a chance to stop before parsing.
+            var charged = 0
+            func canContinue() -> Bool {
+                guard offset - charged >= 4096 else { return true }
+                charged = offset
+                return SVGResourceBudget.spend()
+            }
+
+            while offset < bytes.count {
+                guard canContinue() else { return false }
+                let byte = bytes[offset]
+                if byte == 32 || byte == 9 || byte == 10 || byte == 13 {
+                    offset += 1
+                    continue
+                }
+                guard byte == UInt8(ascii: "<") else { return false }
+                let rest = bytes[offset...]
                 if rest.starts(with: "<?".utf8) || rest.starts(with: "<!--".utf8) {
                     let isPI = rest.starts(with: "<?".utf8)
                     let end = isPI ? "?>" : "-->"
-                    rest = rest.dropFirst(isPI ? 2 : 4)
-                    while !rest.isEmpty && !rest.starts(with: end.utf8) { rest = rest.dropFirst() }
-                    rest = rest.dropFirst(end.utf8.count)
+                    let first = isPI ? UInt8(ascii: "?") : UInt8(ascii: "-")
+                    offset += isPI ? 2 : 4
+                    while offset < bytes.count {
+                        guard canContinue() else { return false }
+                        if bytes[offset] == first, bytes[offset...].starts(with: end.utf8) {
+                            offset += end.utf8.count
+                            break
+                        }
+                        offset += 1
+                    }
                 } else if rest.starts(with: "<!DOCTYPE".utf8) {
                     var quote: UInt8?
-                    while let c = rest.first {
-                        rest = rest.dropFirst()
+                    while offset < bytes.count {
+                        guard canContinue() else { return false }
+                        let c = bytes[offset]
+                        offset += 1
                         if let q = quote {
                             if c == q { quote = nil }
                         } else if c == 34 || c == 39 {
