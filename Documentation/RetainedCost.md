@@ -46,3 +46,24 @@ These debug medians compare `2bb03d1` and `0f5badd` on the same Mac as above. Al
 | Alternating Latin and CJK after | 789 | 0.76 | 101.4 | 48.3 |
 | Isolated Arabic before | 3,659 | 2.99 | 84.6 | 30.6 |
 | Isolated Arabic after | 486 | 0.47 | 77.2 | 27.1 |
+
+## Text under a filter
+
+A filtered group needs its label's bounds when establishing the filter region. SwiftDraw now measures the same character cells it draws. This removes a second pass through shaping and a second charge against the document's work budget. The [layout test](../SwiftDraw/Tests/LayerTree/LayerTree.TextBoundingBoxTests.swift) uses a budget that permits one layout and checks that the bounds include a shifted baseline.
+
+The filtered suite compares a plain group with a group translated by `feOffset`. A fixed 140 by 80 filter region keeps surface area independent of the label length. Run the command with the debug CLI from each revision.
+
+```sh
+python3 Tools/TextMetrics/bench.py --suite filtered .build/debug/swiftdrawcli > .build/filtered-bench.json
+```
+
+These three-run medians use macOS 27.2.1 arm64 and Swift 6.4.2. The baseline executable was built at `f5575da`, which has the same renderer as `024aff1`. The candidate was `cc35206`. All eight pairs of PNG hashes matched across the four lengths and two modes.
+
+| 8,192 letters | Wall ms | User CPU s | Max resident MB | Peak footprint MB |
+|---|---:|---:|---:|---:|
+| Plain before | 84.30 | 0.07 | 37.7 | 16.0 |
+| Plain after | 92.25 | 0.07 | 40.2 | 19.1 |
+| Filtered before | 135.14 | 0.12 | 41.3 | 18.7 |
+| Filtered after | 92.10 | 0.07 | 39.0 | 17.1 |
+
+In a second run with seven trials at 8,192 letters, the order of the two executables alternated between trials. The filtered median fell from 141.42 to 95.71 ms. The plain median rose from 90.96 to 94.27 ms, with the same 0.07 seconds of reported user CPU. The plain label's peak footprint was 17.9 MB before and 17.7 MB after in that run. The benefit was clearest on long filtered labels. The 128-letter filtered case in the first run took 22.67 ms before and 23.65 ms after.
