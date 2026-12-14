@@ -39,10 +39,21 @@ import CoreText
 
 extension LayerTree.Builder {
 
+    /// SwiftDraw fork change. A text node owns one immutable snapshot. Long labels
+    /// should not allocate the entire paint, stroke and font state for each character.
+    final class TextRunStyle {
+        let state: State
+
+        init(_ state: State) {
+            self.state = state
+        }
+    }
+
     /// A run of characters placed on the line, with the state of its innermost `<tspan>`
     struct TextRunPlacement {
         var string: String
-        var state: State
+        let style: TextRunStyle
+        var state: State { style.state }
         /// The start of the run on the baseline, before `text-anchor` and the baseline shift
         var origin: LayerTree.Point
         /// from the origin to the end of its last character, without the spacing after it
@@ -110,9 +121,8 @@ extension LayerTree.Builder {
     /// `<tspan>` and its resolved position adjustments (SVG 2 §11.5.2)
     struct TextCharacter {
         var character: Character
-        var state: State
-        /// the text node it belongs to: characters of one node share their state
-        var run: Int
+        let style: TextRunStyle
+        var state: State { style.state }
         var x: LayerTree.Float?
         var y: LayerTree.Float?
         var dx: LayerTree.Float = 0
@@ -159,15 +169,14 @@ extension LayerTree.Builder {
         var characters = [TextCharacter]()
         // in document order, so an ancestor's lists are applied before its descendants'
         var lists = [Lists]()
-        var runCount = 0
 
         func collect(_ runs: [DOM.TextRun], state: State) {
             for run in runs {
                 switch run {
                 case .text(let string):
-                    runCount += 1
+                    let style = TextRunStyle(state)
                     for character in string {
-                        characters.append(TextCharacter(character: character, state: state, run: runCount))
+                        characters.append(TextCharacter(character: character, style: style))
                     }
                 case .span(let span):
                     let spanState = createState(for: span, inheriting: state)
@@ -283,11 +292,16 @@ extension LayerTree.Builder {
         // a font-size of 0 draws nothing (CoreText would fall back to its default size): such
         // characters keep their index, for the lists and text lengths, but are not laid out
         let isDrawn = characters.map { $0.state.fontSize > 0 }
-        var shaped = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
-        let drawnIndices = characters.indices.filter { isDrawn[$0] }
-        let shapes = makeShapedCharacters(for: drawnIndices.map { characters[$0] }, onPath: onPath)
-        for (index, shape) in zip(drawnIndices, shapes) {
-            shaped[index] = shape
+        var shaped: [ShapedCharacter]
+        if isDrawn.contains(false) {
+            let drawnIndices = characters.indices.filter { isDrawn[$0] }
+            let shapes = makeShapedCharacters(for: drawnIndices.map { characters[$0] }, onPath: onPath)
+            shaped = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
+            for (index, shape) in zip(drawnIndices, shapes) {
+                shaped[index] = shape
+            }
+        } else {
+            shaped = makeShapedCharacters(for: characters, onPath: onPath)
         }
 
         var chunks = [TextChunk]()
@@ -296,8 +310,7 @@ extension LayerTree.Builder {
 
         struct Segment {
             var string: String
-            var state: State
-            var run: Int
+            let style: TextRunStyle
             var rotate: LayerTree.Float
             /// `lengthAdjust="spacingAndGlyphs"`: the horizontal scale of its glyphs
             var scale: LayerTree.Float
@@ -320,7 +333,7 @@ extension LayerTree.Builder {
             current.runs.append(
                 TextRunPlacement(
                     string: s.string,
-                    state: s.state,
+                    style: s.style,
                     origin: s.origin,
                     advance: s.end - s.origin.x,
                     extent: s.extent,
@@ -385,7 +398,7 @@ extension LayerTree.Builder {
                 (pen.x + advance).isFinite, (pen.x + advance + spacing).isFinite
             else { return invalidLayout() }
 
-            if var s = segment, s.run == character.run, s.rotate == 0, character.rotate == 0,
+            if var s = segment, s.style === character.style, s.rotate == 0, character.rotate == 0,
                 s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
             {
                 // spacing or a move between two characters: they are no longer where the font puts them
@@ -395,8 +408,7 @@ extension LayerTree.Builder {
                 flush()
                 segment = Segment(
                     string: "",
-                    state: character.state,
-                    run: character.run,
+                    style: character.style,
                     rotate: character.rotate,
                     scale: scale,
                     origin: pen,
@@ -509,13 +521,17 @@ extension LayerTree.Builder {
         }
 
         for character in characters {
+            let isAbsolute = character.x != nil || character.y != nil
+            if !isAbsolute, group.last?.style === character.style {
+                group.append(character)
+                continue
+            }
             var font = makeTextAttributes(with: character.state)
             font.color = .none
             font.anchor = .start
             font.baseline = .auto
             // CSS Text 3 §8.2: letter-spacing turns optional ligatures off
             let key = (font, character.state.letterSpacing == 0)
-            let isAbsolute = character.x != nil || character.y != nil
             if let current = groupFont, current.0 == key.0, current.1 == key.1, !isAbsolute {
                 group.append(character)
             } else {

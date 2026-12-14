@@ -81,6 +81,18 @@ struct LayerTreeTextCharacterTests {
     // MARK: - resolving the lists
 
     @Test
+    func longRunsShareOneSnapshotWithoutLeakingASpansStyle() throws {
+        let prefix = String(repeating: "x", count: 8192)
+        let chars = try characters(#"<text>\#(prefix)<tspan fill="red">AB</tspan>C</text>"#)
+        try #require(chars.count == 8195)
+        #expect(chars[0].style === chars[8191].style)
+        #expect(chars[8192].style === chars[8193].style)
+        #expect(chars[8191].style !== chars[8192].style)
+        #expect(chars[8191].state.fill == chars[8194].state.fill)
+        #expect(chars[8192].state.fill != chars[8194].state.fill)
+    }
+
+    @Test
     func valuesIndexTheCharactersOfTheWholeText() throws {
         let chars = try characters(#"<text x="1 2 3" dx="4">A<tspan>BC</tspan>D</text>"#)
         #expect(String(chars.map(\.character)) == "ABCD")
