@@ -145,6 +145,7 @@ extension XMLParser {
         case "use": ge = try parseUse(att)
         case "switch": ge = try parseSwitch(e)
         case "image": ge = try parseImage(att)
+        case "foreignObject": ge = try parseForeignObject(e, att)
         case "svg": ge = try parseSVG(e)
         case "symbol": ge = try parseSymbol(e, att)
         default: return nil
@@ -388,7 +389,10 @@ extension XMLParser {
     /// `font` sets `font-style`, `font-weight`, `font-size` and `font-family` (CSS Fonts 4 §2.8).
     /// They are CSS properties only, not presentation attributes (SVG 2 §6.6); expanded in place so a
     /// later longhand still overrides them, and an earlier one is overridden. An invalid `font` is dropped.
-    static func expandingShorthands(_ declarations: [CSSDeclaration]) -> [CSSDeclaration] {
+    static func expandingShorthands(
+        _ declarations: [CSSDeclaration],
+        includingLineHeight: Bool = false
+    ) -> [CSSDeclaration] {
         guard declarations.contains(where: { $0.name == "marker" || $0.name == "font" }) else { return declarations }
         return declarations.flatMap { d -> [CSSDeclaration] in
             switch d.name {
@@ -398,7 +402,7 @@ extension XMLParser {
                 }
             case "font":
                 let value = XMLParser.Attributes.removingImportant(from: d.value)
-                return (parseFontShorthand(value) ?? []).map {
+                return (parseFontShorthand(value, includingLineHeight: includingLineHeight) ?? []).map {
                     CSSDeclaration(name: $0.name, value: $0.value, important: d.important)
                 }
             default:

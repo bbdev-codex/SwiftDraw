@@ -51,6 +51,47 @@ package extension XML {
         /// Nesting depth inside an element from a foreign namespace (`<inkscape:foo>`); its whole subtree is dropped.
         private var foreignDepth = 0
         private var elements: [Element]
+        private var label: LabelInput?
+
+        private final class LabelInput {
+            let root: Element
+            let startDepth: Int
+            var remainingElements = 1024
+            var remainingBytes = 65536
+
+            init(root: Element, depth: Int) {
+                self.root = root
+                self.startDepth = depth
+                root.labelChildren = []
+            }
+
+            func acceptsChild(namespaceURI: String?, depth: Int, attributes: [String: String]) -> Bool {
+                guard root.labelError == nil else { return false }
+                guard namespaceURI == DOM.ForeignObject.xhtml else {
+                    root.labelError = "non-XHTML child"
+                    return false
+                }
+                guard depth - startDepth <= 32, remainingElements > 0 else {
+                    root.labelError = "label exceeds the nesting or element limit"
+                    return false
+                }
+                remainingElements -= 1
+                for (key, value) in attributes where !accepts(key) || !accepts(value) {
+                    return false
+                }
+                return true
+            }
+
+            func accepts(_ text: String) -> Bool {
+                guard root.labelError == nil else { return false }
+                remainingBytes -= text.utf8.count
+                guard remainingBytes >= 0 else {
+                    root.labelError = "label exceeds the text and attributes limit"
+                    return false
+                }
+                return true
+            }
+        }
 
         private var currentElement: Element {
             return elements.last!
@@ -101,8 +142,26 @@ package extension XML {
             attributes attributeDict: [String: String] = [:]
         ) {
             guard self.parser === parser else { return }
-            guard foreignDepth == 0, isValidNamespaceURI(namespaceURI) else {
+            guard foreignDepth == 0 else {
                 foreignDepth += 1
+                return
+            }
+
+            if let label {
+                guard label.acceptsChild(namespaceURI: namespaceURI, depth: elements.count, attributes: attributeDict)
+                else {
+                    foreignDepth = 1
+                    return
+                }
+                let child = Element(name: elementName, attributes: attributeDict)
+                child.labelChildren = []
+                currentElement.labelChildren?.append(child)
+                currentElement.nodes.append(.element(child))
+                elements.append(child)
+                return
+            }
+            guard isValidNamespaceURI(namespaceURI) else {
+                foreignDepth = 1
                 return
             }
 
@@ -114,6 +173,10 @@ package extension XML {
 
             if rootNode == nil {
                 rootNode = element
+            }
+            if elementName == "foreignObject" {
+                rootNode?.containsLabels = true
+                label = LabelInput(root: element, depth: elements.count)
             }
         }
 
@@ -127,15 +190,17 @@ package extension XML {
                 foreignDepth -= 1
                 return
             }
-            guard isValidNamespaceURI(namespaceURI), currentElement.name == elementName else {
+            guard elements.last?.name == elementName else {
                 return
             }
 
+            if currentElement === label?.root { label = nil }
             elements.removeLast()
         }
 
         package func parser(_ parser: FoundationXMLParser, foundCharacters string: String) {
             guard foreignDepth == 0, let element = elements.last else { return }
+            if let label, !label.accepts(string) { return }
             element.appendText(string)
         }
     }

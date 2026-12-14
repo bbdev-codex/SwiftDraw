@@ -1,0 +1,190 @@
+// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+
+import Foundation
+import Testing
+@testable import SwiftDrawDOM
+
+struct ParserXMLForeignObjectTests {
+    private func parse(_ body: String) throws -> DOM.SVG {
+        try DOM.SVG.parse(
+            data: Data(
+                """
+                <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" id="diagram">
+                    \(body)
+                </svg>
+                """.utf8
+            )
+        )
+    }
+
+    private func object(_ body: String) throws -> DOM.ForeignObject {
+        let svg = try parse(
+            """
+            <foreignObject width="50%" height="80%">
+                \(body)
+            </foreignObject>
+            """
+        )
+        return try #require(svg.childElements.first as? DOM.ForeignObject)
+    }
+
+    private func elements(in label: DOM.Label) -> [DOM.Label] {
+        label.children.compactMap { node in
+            if case .element(let child) = node { return child }
+            return nil
+        }
+    }
+
+    @Test
+    func stylesheetAndInlineCSSCascadeAcrossNamespaces() throws {
+        let svg = try parse(
+            """
+            <style>
+                #diagram { text-align: center; --ink: #231144 }
+                foreignObject { x: 12px; width: 75%; height: 50px }
+                #diagram .edgeLabel p:first-child { color: var(--ink) !important; margin: 0 }
+                p { font-size: 14px }
+                .edgeLabel p { padding: 1em 4px 10% }
+            </style>
+            <foreignObject width="10" height="10" y="4" style="height: 80%">
+                <div xmlns="http://www.w3.org/1999/xhtml" class="edgeLabel">
+                  <p style="padding-right: 6px; color: red; font-size: 18px">Read</p>
+                  <p>Watch</p>
+                </div>
+            </foreignObject>
+            """
+        )
+        let object = try #require(svg.childElements.first as? DOM.ForeignObject)
+        #expect(object.x == 12)
+        #expect(object.y == 4)
+        #expect(object.width == 150)
+        #expect(object.height == 80)
+        let root = try #require(object.content)
+        #expect(root.align == .center)
+        let container = try #require(elements(in: root).first)
+        let first = try #require(elements(in: container).first)
+        let last = try #require(elements(in: container).last)
+        #expect(first.color == .hex(35, 17, 68))
+        #expect(first.margin.top == .absolute(0))
+        #expect(first.padding.top == .em(1))
+        #expect(first.padding.left == .absolute(4))
+        #expect(first.padding.right == .absolute(6))
+        #expect(first.padding.bottom == .percentage(10))
+        #expect(first.fontSize == .length(18))
+        #expect(last.fontSize == .length(14))
+        #expect(last.margin.top == .em(1))
+        #expect(last.color == nil)
+    }
+
+    @Test
+    func xhtmlDoesNotAffectSurroundingSVG() throws {
+        let svg = try parse(
+            """
+            <foreignObject width="10" height="10">
+                <div xmlns="http://www.w3.org/1999/xhtml">
+                    <style>rect {fill:red}</style>
+                    <svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4" id="r"/></svg>
+                </div>
+            </foreignObject>
+            <rect id="r" width="10" height="12"/>
+            <div xmlns="http://www.w3.org/1999/xhtml"><rect width="8" height="8"/></div>
+            """
+        )
+        #expect(svg.childElements.count == 2)
+        let label = try #require(svg.childElements.first as? DOM.ForeignObject)
+        #expect(label.unsupportedReason != nil)
+        #expect(label.content == nil)
+        #expect(svg.styles.isEmpty)
+        let rect = try #require(svg.childElements.last as? DOM.Rect)
+        #expect(rect.width == 10)
+        #expect(svg.elementsByID?["r"] === rect)
+    }
+
+    @Test
+    func prefixedXHTMLPreservesMixedTextAndMarkup() throws {
+        let foreign = try object(
+            """
+            <h:div xmlns:h="http://www.w3.org/1999/xhtml">A&amp;B<h:b>一</h:b><h:br/>👩🏽‍🚀</h:div>
+            """
+        )
+        let root = try #require(foreign.content)
+        let label = try #require(elements(in: root).first)
+        try #require(label.children.count == 4)
+        guard case .text("A&B") = label.children[0],
+            case .element(let bold) = label.children[1],
+            case .text("一")? = bold.children.first,
+            case .lineBreak = label.children[2],
+            case .text("👩🏽‍🚀") = label.children[3]
+        else {
+            Issue.record("Unexpected XHTML content")
+            return
+        }
+        #expect(bold.fontWeight == .bolder)
+    }
+
+    @Test(arguments: ["16px/1.5", "16px /1.5", "16px/ 1.5", "16px / 1.5"])
+    func keepsLineHeightFromFontShorthand(_ size: String) throws {
+        let foreign = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml" style="font:italic 700 \(size) Helvetica">Test</div>
+            """
+        )
+        let root = try #require(foreign.content)
+        let label = try #require(elements(in: root).first)
+        #expect(label.fontStyle == .italic)
+        #expect(label.fontSize == .length(16))
+        #expect(label.fontWeight == .number(700))
+        #expect(label.fontFamily == [.name("Helvetica")])
+        guard case .multiplier(1.5) = label.lineHeight else {
+            Issue.record("Expected unitless line height")
+            return
+        }
+    }
+
+    @Test
+    func invisibleUnsupportedContentDoesNotDiscardAVisibleLabel() throws {
+        let foreign = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml">Keep<span hidden="">ignore</span>
+              <img src="never-read" style="display:none"/>
+            </div>
+            """
+        )
+        let root = try #require(foreign.content)
+        let label = try #require(elements(in: root).first)
+        #expect(elements(in: label).isEmpty)
+    }
+
+    @Test(arguments: [
+        "<script>bad()</script>",
+        "<img src='file:///not-read.png'/>",
+        "<iframe src='https://example.com'/>",
+        "<video/>",
+        "<div style='background-image:url(external.png)'/>",
+        "<span style='display:grid'>text</span>",
+    ])
+    func rejectsUnsupportedLabels(_ content: String) throws {
+        try assertUnsupported(content)
+    }
+
+    @Test
+    func rejectsOversizedLabels() throws {
+        for content in [
+            String(repeating: "x", count: 65537),
+            String(repeating: "<br/>", count: 1025),
+            String(repeating: "<b>", count: 36) + String(repeating: "</b>", count: 36),
+        ] {
+            try assertUnsupported(content)
+        }
+    }
+
+    private func assertUnsupported(_ content: String) throws {
+        let label = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml">Visible\(content)</div>
+            """
+        )
+        #expect(label.content == nil)
+        #expect(label.unsupportedReason != nil)
+    }
+}

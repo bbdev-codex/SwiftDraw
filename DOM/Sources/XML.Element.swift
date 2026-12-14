@@ -41,6 +41,13 @@ package extension XML {
         /// The child elements and the text between them, in document order
         package var nodes = [Node]()
 
+        // XHTML is visible to CSS selectors and the label parser only. It never contributes SVG
+        // graphics, IDs, stylesheets, fonts, or references to the surrounding document.
+        var labelChildren: [Element]?
+        var selectorChildren: [Element] { labelChildren ?? children }
+        var labelError: String?
+        var containsLabels = false
+
         package var parsedLocation: (line: Int, column: Int)?
 
         package init(name: String, attributes: [String: String] = [:]) {

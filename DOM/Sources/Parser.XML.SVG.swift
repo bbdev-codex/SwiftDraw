@@ -187,7 +187,7 @@ package extension XMLParser {
     /// The elements `parseGraphicsElement(_:)` parses.
     static let graphicsElementNames: Set<String> = [
         "g", "line", "circle", "ellipse", "rect", "polyline", "polygon", "path", "text",
-        "a", "use", "switch", "image", "svg", "symbol",
+        "a", "use", "switch", "image", "foreignObject", "svg", "symbol",
     ]
 
     func parseViewBox(_ data: String?) throws -> DOM.SVG.ViewBox? {

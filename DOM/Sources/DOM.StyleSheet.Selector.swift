@@ -38,6 +38,7 @@ package extension DOM.StyleSheet {
         package var selector: ComplexSelector
         package var attributes: DOM.PresentationAttributes
         package var importantAttributes: DOM.PresentationAttributes
+        var labelDeclarations = [XMLParser.CSSDeclaration]()
 
         package init(
             selector: ComplexSelector,
@@ -423,6 +424,7 @@ package extension DOM.StyleSheet {
         private let specificities: [Specificity]
         private let attributes: [DOM.PresentationAttributes]
         private let importantAttributes: [DOM.PresentationAttributes]
+        private let labelDeclarations: [[XMLParser.CSSDeclaration]]
 
         private var byID = [String: [Int]]()
         private var byClass = [String: [Int]]()
@@ -456,7 +458,8 @@ package extension DOM.StyleSheet {
             self.specificities = selectors.map(\.specificity)
             self.attributes = rules.map(\.attributes)
             self.importantAttributes = rules.map(\.importantAttributes)
-            guard !rules.isEmpty else { return }
+            self.labelDeclarations = root.containsLabels ? rules.map(\.labelDeclarations) : []
+            guard !rules.isEmpty || root.containsLabels else { return }
             self.indexSelectors()
             self.indexElements(root)
         }
@@ -485,7 +488,7 @@ package extension DOM.StyleSheet {
         private func indexElements(_ root: XML.Element) {
             var stack = [root]
             while let e = stack.popLast() {
-                for (i, child) in e.children.enumerated() {
+                for (i, child) in e.selectorChildren.enumerated() {
                     parents[ObjectIdentifier(child)] = e
                     siblingIndex[ObjectIdentifier(child)] = i
                     stack.append(child)
@@ -495,9 +498,7 @@ package extension DOM.StyleSheet {
 
         package var isEmpty: Bool { selectors.isEmpty }
 
-        package func match(_ element: XML.Element) -> Matched? {
-            guard !selectors.isEmpty else { return nil }
-
+        private func matching(_ element: XML.Element) -> [Int] {
             var candidates = universal
             candidates += byType[element.name] ?? []
             if let id = element.attributes["id"] {
@@ -507,14 +508,22 @@ package extension DOM.StyleSheet {
                 candidates += byClass[name] ?? []
             }
 
-            let matching = Set(candidates)
+            return Set(candidates)
                 .filter { matches(rule: $0, at: selectors[$0].compounds.count - 1, element) }
                 .sorted { l, r in
                     specificities[l] == specificities[r] ? l < r : specificities[l] < specificities[r]
                 }
+        }
 
+        func labelStyles(of element: XML.Element) -> [[XMLParser.CSSDeclaration]] {
+            guard !labelDeclarations.isEmpty else { return [] }
+            return matching(element).map { labelDeclarations[$0] }
+        }
+
+        package func match(_ element: XML.Element) -> Matched? {
+            guard !selectors.isEmpty else { return nil }
             var result = Matched()
-            for index in matching {
+            for index in matching(element) {
                 result.attributes = result.attributes.applyingAttributes(attributes[index])
                 result.importantAttributes = result.importantAttributes.applyingAttributes(importantAttributes[index])
             }
@@ -582,7 +591,7 @@ package extension DOM.StyleSheet {
             return result
         }
 
-        private func parent(of element: XML.Element) -> XML.Element? {
+        func parent(of element: XML.Element) -> XML.Element? {
             parents[ObjectIdentifier(element)]
         }
 
@@ -590,7 +599,7 @@ package extension DOM.StyleSheet {
             guard let p = parent(of: element),
                 let i = siblingIndex[ObjectIdentifier(element)], i > 0
             else { return nil }
-            return p.children[i - 1]
+            return p.selectorChildren[i - 1]
         }
 
         private func classes(of element: XML.Element) -> Set<String> {
@@ -645,10 +654,10 @@ package extension DOM.StyleSheet {
                 return parent(of: e) != nil && siblingIndex[ObjectIdentifier(e)] == 0
             case .lastChild:
                 guard let parent = parent(of: e) else { return false }
-                return siblingIndex[ObjectIdentifier(e)] == parent.children.count - 1
+                return siblingIndex[ObjectIdentifier(e)] == parent.selectorChildren.count - 1
             case .onlyChild:
                 guard let parent = parent(of: e) else { return false }
-                return parent.children.count == 1
+                return parent.selectorChildren.count == 1
             case .root:
                 return parent(of: e) == nil
             case .unsupported:
