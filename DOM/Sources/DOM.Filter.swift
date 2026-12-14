@@ -94,6 +94,9 @@ package extension DOM {
             // Filter Effects 1 §9.21 feTurbulence: noise in user space, with no input
             case turbulence(Turbulence)
 
+            // SwiftDraw fork change. Filter Effects 1 §9.20 repeats an input's subregion.
+            case tile
+
             // Filter Effects 1 §9.9 feConvolveMatrix
             case convolveMatrix(ConvolveMatrix)
 

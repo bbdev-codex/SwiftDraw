@@ -1039,7 +1039,9 @@ extension LayerTree.FilterResolver {
         guard
             let rect = makeUnclippedSubregion(
                 for: primitive,
-                inputs: inputs,
+                // SwiftDraw fork change. feTile fills the filter region by default, even with
+                // an explicitly positioned input tile (Filter Effects 1 §§9.4 and 9.20).
+                inputs: primitive.effect == .tile ? [] : inputs,
                 resolved: resolved,
                 region: region,
                 units: units
@@ -1224,6 +1226,8 @@ extension LayerTree.FilterResolver {
             )
         case .turbulence(let turbulence):
             return makeTurbulence(turbulence)
+        case .tile:
+            return .tile
         case .convolveMatrix(let matrix):
             return makeConvolveMatrix(matrix)
         case .image:
@@ -1540,6 +1544,8 @@ private extension LayerTree.Filter {
             return "<feMorphology>"
         case .turbulence:
             return "<feTurbulence>"
+        case .tile:
+            return "<feTile>"
         case .convolveMatrix:
             return "<feConvolveMatrix>"
         case .image:

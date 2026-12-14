@@ -60,7 +60,7 @@ extension LayerTree.FilterLayer {
                 scratch = max(scratch, 9 * UInt64(max(width, height)))
             case .merge:
                 passes = 2 * max(1, primitive.inputs.count)
-            case .blend, .colorMatrix, .componentTransfer:
+            case .blend, .colorMatrix, .componentTransfer, .tile:
                 passes = 4
             case .image, .composite:
                 passes = 2
