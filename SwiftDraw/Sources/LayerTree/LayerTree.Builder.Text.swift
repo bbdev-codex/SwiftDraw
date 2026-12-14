@@ -172,6 +172,54 @@ extension LayerTree.Builder {
         collectTextCharacters(for: text, with: state).lengths
     }
 
+    /// Only hidden labels need this check. Resolve the cascade without allocating character
+    /// arrays or shaping hidden text. Leave diagnostics to the normal layout pass.
+    func hasVisibleText(in text: DOM.Text, isClip: Bool = false) -> Bool {
+        func visibility(of element: DOM.GraphicsElement, inheriting parent: DOM.Visibility) -> DOM.Visibility? {
+            let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
+            guard attributes.display != DOM.DisplayMode.none, isClip || attributes.opacity != 0 else { return nil }
+            return attributes.visibility ?? parent
+        }
+
+        func contains(_ runs: [DOM.TextRun], _ inherited: DOM.Visibility) -> Bool {
+            guard SVGResourceBudget.spend(runs.count) else { return false }
+            for run in runs {
+                switch run {
+                case .text(let value):
+                    if inherited == .visible, !value.isEmpty { return true }
+                case .span(let span):
+                    guard let child = visibility(of: span, inheriting: inherited) else { continue }
+                    if child == .visible, span.unresolvedReference { return true }
+                    if contains(span.runs, child) { return true }
+                }
+            }
+            return false
+        }
+
+        func selected(_ section: DOM.Text.Section) -> Bool {
+            guard SVGResourceBudget.spend() else { return false }
+            switch section {
+            case .inline(let runs): return contains(runs, .hidden)
+            case .path(let path):
+                guard let child = visibility(of: path, inheriting: .hidden) else { return false }
+                return contains(path.runs, child)
+            }
+        }
+        if text.sections.isEmpty && text.omittedSections.isEmpty { return contains(text.runs, .hidden) }
+        return text.sections.contains(where: selected) || text.omittedSections.contains(where: selected)
+    }
+
+    /// Inline elements have no compositing layer of their own. A child can restore visibility,
+    /// but cannot undo a transparent ancestor. Keep the hidden characters for positioning.
+    func textChildState(for element: DOM.GraphicsElement, inheriting parent: State, isClip: Bool) -> State {
+        var state = createState(for: element, inheriting: parent)
+        if !isClip, state.opacity == 0 || parent.opacity == 0 {
+            state.opacity = 0
+            state.visibility = .hidden
+        }
+        return state
+    }
+
     struct TextInput {
         var characters: [TextCharacter]
         var lengths: [TextLength]
@@ -185,6 +233,7 @@ extension LayerTree.Builder {
         for text: DOM.Text,
         with state: State,
         reportMissingReferences: Bool = false,
+        isClip: Bool = false,
         positionSection: ((Int) -> Void)? = nil
     ) -> TextInput {
         // Charge before any character or per-run arrays are allocated.
@@ -233,7 +282,7 @@ extension LayerTree.Builder {
                     }
                     if characters.count > start { finishControls() }
                 case .span(let span):
-                    var spanState = createState(for: span, inheriting: state)
+                    var spanState = textChildState(for: span, inheriting: state, isClip: isClip)
                     // Inline spans share the line's writing mode, but can change glyph orientation.
                     spanState.writingMode = state.writingMode
                     guard spanState.display != .none else { continue }
@@ -803,7 +852,7 @@ extension LayerTree.Builder {
         if !text.sections.isEmpty || !text.omittedSections.isEmpty {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
-        let input = collectTextCharacters(for: text, with: state, reportMissingReferences: true)
+        let input = collectTextCharacters(for: text, with: state, reportMissingReferences: true, isClip: isClip)
         let chunks = makeTextChunks(input, with: state)
         var images = ColorGlyphCache()
         return makeTextContents(
@@ -1180,12 +1229,14 @@ extension LayerTree.Builder {
         face: CTFont? = nil,
         verticalAscent: LayerTree.Float? = nil
     ) -> LayerTree.Float {
-        let font = face ?? CGProvider.createFont(for: attributes).font
         let baseline: DOM.TextBaseline
         switch attributes.baseline {
         case .auto, .inherit: baseline = verticalAscent == nil ? .alphabetic : .central
         default: baseline = attributes.baseline
         }
+        // A plain alphabetic run already sits on its baseline. Avoid resolving the font cascade again.
+        if baseline == .alphabetic, shifts.isEmpty { return 0 }
+        let font = face ?? CGProvider.createFont(for: attributes).font
         var offset = makeYOffset(font: font, baseline: baseline, ascent: verticalAscent)
         for entry in shifts {
             offset -= makeBaselineShift(entry.shift, font: font, fontSize: entry.fontSize)

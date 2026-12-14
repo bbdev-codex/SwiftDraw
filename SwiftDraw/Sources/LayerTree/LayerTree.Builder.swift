@@ -118,11 +118,14 @@ extension LayerTree {
             makeLayer(svg: svg, inheriting: State())
         }
 
-        /// SVG 1.1 §11.6.2: hidden shapes, text and images paint nothing, whatever mask, filter or
-        /// opacity they carry (a filter such as feFlood could otherwise still paint).
-        static func isHiddenLeaf(_ element: DOM.GraphicsElement, _ state: State) -> Bool {
+        /// SVG 1.1 §11.6.2. Skip a wholly hidden leaf before a filter such as feFlood can paint it.
+        /// A text element can have descendants that restore visibility.
+        func isHiddenLeaf(_ element: DOM.GraphicsElement, _ state: State) -> Bool {
+            if let text = element as? DOM.Text {
+                return state.opacity == 0 || (state.visibility != .visible && !hasVisibleText(in: text))
+            }
             guard state.visibility != .visible else { return false }
-            return makeShape(from: element) != nil || element is DOM.Text || element is DOM.Image
+            return Self.makeShape(from: element) != nil || element is DOM.Image
         }
 
         func makeLayer(svg: DOM.SVG, inheriting previousState: State) -> Layer {
@@ -299,8 +302,8 @@ extension LayerTree {
                 // SVG 1.1 §11.6.2: `display="none"` removes the element and its whole subtree from rendering,
                 // before any transform, clip, mask, filter or opacity is built for it;
                 // SVG 2 §5.8: so does a conditional processing attribute that evaluates to false
-                if newState.display == .none || Self.isHiddenLeaf(currentElement, newState)
-                    || !currentElement.passesConditions(languages: languages)
+                if newState.display == .none || !currentElement.passesConditions(languages: languages)
+                    || isHiddenLeaf(currentElement, newState)
                 {
                     if parentLayer == nil {
                         resultLayer = Layer()
@@ -395,7 +398,6 @@ extension LayerTree {
                 let contents = makeShapeContents(from: shape, with: state, pathLength: element.pathLength)
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
-                guard isVisible else { return nil }
                 return makeTextContents(from: text, with: state, filteredLayer: filteredLayer)
             } else if let object = element as? DOM.ForeignObject {
                 return makeLabelContents(from: object, with: state)

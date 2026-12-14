@@ -37,6 +37,11 @@ struct LayerTreeTextDiagnosticTests {
             "<text display='none'><textPath>Hidden</textPath></text>",
             "<text display='none'><tref href='#lost'/></text>",
             "<g visibility='hidden'><text><tref href='#lost'/></text></g>",
+            "<text display='none'><tref visibility='visible' href='#lost'/></text>",
+            "<text visibility='hidden' opacity='0'><tref visibility='visible' href='#lost'/></text>",
+            "<text visibility='hidden'><tspan display='none'><tref visibility='visible' href='#lost'/></tspan></text>",
+            "<text><tspan opacity='0'><tref visibility='visible' href='#lost'/></tspan></text>",
+            "<text visibility='hidden'><textPath><tref href='#lost'/></textPath></text>",
             "<text><textPath visibility='hidden'>Hidden</textPath></text>",
             "<text><textPath><tspan display='none'>Hidden</tspan></textPath></text>",
             "<text><textPath href='#lost'><tspan visibility='hidden'>Hidden</tspan></textPath></text>",
@@ -58,6 +63,9 @@ struct LayerTreeTextDiagnosticTests {
             "<text>Keep<tspan><tref href='other.svg#lost'/></tspan></text>",
             "<text><textPath path='M0 10H50'><tref href='#lost'/></textPath></text>",
             "<text><tspan visibility='hidden'><tref visibility='visible' href='#lost'/></tspan></text>",
+            "<text visibility='hidden'><tref visibility='visible' href='#lost'/></text>",
+            "<g visibility='hidden'><text><tspan><tref style='visibility:visible' href='#lost'/></tspan></text></g>",
+            "<text visibility='collapse'><textPath visibility='visible'><tref href='#lost'/></textPath></text>",
             "<defs><text id='label'><tref href='#lost'/></text></defs><use href='#label'/>",
         ]
     )
@@ -82,6 +90,13 @@ struct LayerTreeTextDiagnosticTests {
     func missingPathTargetStillReportsContentLoss() throws {
         let issues = try diagnostics(for: "<text><textPath href='#lost'>Missing</textPath></text>")
         #expect(issues == [.missingContent("Unresolved SVG text path")])
+    }
+
+    @Test
+    func aVisibleChildOfAnOmittedPathStillNeedsGeometry() throws {
+        let label = "<text visibility='hidden'><textPath><tspan visibility='visible'>B</tspan></textPath></text>"
+        let issues = try diagnostics(for: label)
+        #expect(issues == [.missingContent("Missing SVG text path geometry")])
     }
 
     @Test
@@ -114,6 +129,68 @@ struct LayerTreeTextDiagnosticTests {
     }
 
     #if canImport(CoreGraphics)
+    private func paintedPixels(_ body: String) throws -> [Int] {
+        let xml = """
+            <svg width="96" height="40" font-family="Helvetica" font-size="26" fill="blue">
+              <style>.on { visibility: visible; fill: red }</style>
+              \(body)
+            </svg>
+            """
+        let svg = try SVG(parsingXML: xml, limits: .untrusted)
+        let context = try CGContextTilingTests.makeContext(width: 96, height: 40)
+        try context.draw(svg, limits: .untrusted)
+        let data = try #require(context.data)
+        let bytes = UnsafeRawBufferPointer(start: data, count: context.bytesPerRow * context.height)
+        var pixels = [Int]()
+        for index in stride(from: 0, to: bytes.count, by: 4) where bytes[index + 3] > 32 {
+            pixels.append(index / 4)
+            if bytes[index] <= bytes[index + 2] {
+                Issue.record("An invisible blue run was painted")
+                break
+            }
+        }
+        return pixels
+    }
+
+    @Test(
+        arguments: [
+            "<text y='30' visibility='hidden'>A<tspan visibility='visible' fill='red'>B</tspan>C</text>",
+            "<g visibility='collapse'><text y='30'>A<tspan><a class='on'>B</a></tspan>C</text></g>",
+            "<text visibility='hidden'><textPath path='M0 30H96'>A<tspan class='on'>B</tspan>C</textPath></text>",
+            "<text visibility='hidden'><textPath path='M0 30H96' startOffset='18' class='on'>B</textPath></text>",
+            """
+            <clipPath id="c" visibility="hidden">
+              <text y="30" font-family="Helvetica" font-size="26">A<tspan class="on">B</tspan>C</text>
+            </clipPath>
+            <rect width="96" height="40" fill="red" clip-path="url(#c)"/>
+            """,
+        ]
+    )
+    func aChildCanRestoreVisibilityWhileHiddenGlyphsKeepTheirAdvance(_ body: String) throws {
+        let pixels = try paintedPixels(body)
+        #expect(pixels.count > 40)
+        #expect(pixels.allSatisfy { (15...41).contains($0 % 96) })
+    }
+
+    @Test(
+        arguments: [
+            "<text y='30' display='none'>A<tspan class='on'>B</tspan></text>",
+            "<text y='30' visibility='hidden'>A<tspan>B</tspan></text>",
+            "<text y='30' visibility='hidden' opacity='0'>A<tspan class='on'>B</tspan></text>",
+            "<text y='30' visibility='hidden'><tspan display='none'><tspan class='on'>B</tspan></tspan></text>",
+            "<text y='30'><tspan opacity='0'><tspan class='on'>B</tspan></tspan></text>",
+            """
+            <filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="96" height="40">
+              <feFlood flood-color="red"/>
+            </filter>
+            <text visibility="hidden" filter="url(#f)" y="30">A<tspan>B</tspan></text>
+            """,
+        ]
+    )
+    func visibilityCannotRestoreSuppressedText(_ body: String) throws {
+        #expect(try paintedPixels(body).isEmpty)
+    }
+
     @Test
     func hiddenBrokenLabelsLeaveTheVisibleDrawingAvailable() throws {
         let counts = SVG.DiagnosticCounts()

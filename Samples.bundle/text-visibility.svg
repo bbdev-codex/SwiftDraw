@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="364" height="166" font-family="Helvetica" font-size="16">
+  <title>Each hidden prefix reserves the same space before the visible word</title>
+  <defs><path id="line" d="M126 114H345"/></defs>
+  <style>.show { visibility: visible; fill: #165e5b }</style>
+  <rect width="364" height="166" rx="12" fill="#f4f7fb"/>
+  <path d="M157 14V152" stroke="#9bb6bf"/>
+  <g fill="#324257">
+    <text x="16" y="34">Span</text>
+    <text x="16" y="74">Nested</text>
+    <text x="16" y="114">Path</text>
+    <text x="16" y="154">Opacity</text>
+  </g>
+  <g font-family="Courier, monospace" font-size="26" visibility="hidden" fill="#bd3838">
+    <text x="126" y="34">XX<tspan class="show">READY</tspan>XX</text>
+    <text x="126" y="74">XX<tspan><tspan class="show">READY</tspan></tspan>XX</text>
+    <text><textPath href="#line">XX<tspan class="show">READY</tspan>XX</textPath></text>
+    <text x="126" y="154"><tspan opacity="0"><tspan class="show">XX</tspan></tspan><tspan class="show">READY</tspan></text>
+  </g>
+</svg>
