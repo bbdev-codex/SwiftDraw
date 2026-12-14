@@ -1,0 +1,19 @@
+{
+  "gradient-alpha-overlay": {
+    "size": [288, 154],
+    "checks": [
+      {"label": "Badge highlight on grey", "rect": [24, 12, 30, 4], "color": "#5c5c5c", "tolerance": 4, "coverage": [98, 100]},
+      {"label": "Badge highlight on blue", "rect": [72, 12, 55, 4], "color": "#246ea9", "tolerance": 4, "coverage": [98, 100]},
+      {"label": "Badge shade on blue", "rect": [72, 40, 55, 4], "color": "#17619c", "tolerance": 4, "coverage": [98, 100]},
+      {"label": "Fade starts transparent", "rect": [154, 17, 4, 22], "color": "#fffcf5", "tolerance": 7, "coverage": [95, 100]},
+      {"label": "Fill opacity at the amber stop", "rect": [195, 17, 4, 22], "color": "#f8bb8c", "tolerance": 8, "coverage": [95, 100]},
+      {"label": "Translucent magenta tail", "rect": [270, 17, 4, 22], "color": "#f1d5e1", "tolerance": 7, "coverage": [95, 100]},
+      {"label": "Amber over blue", "rect": [51, 75, 4, 55], "color": "#dd9157", "tolerance": 8, "coverage": [95, 100]},
+      {"label": "Magenta over blue", "rect": [126, 75, 4, 55], "color": "#9081a2", "tolerance": 6, "coverage": [95, 100]},
+      {"label": "Backing between shapes", "rect": [140, 75, 15, 55], "color": "#82a0b7", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Backing outside circular clip", "rect": [160, 95, 10, 12], "color": "#82a0b7", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Opaque center under highlight", "rect": [221, 102, 3, 2], "color": "#f4eee6", "tolerance": 9, "coverage": [95, 100]},
+      {"label": "Translucent radial falloff", "rect": [195, 101, 4, 4], "color": "#d2c09d", "tolerance": 8, "coverage": [95, 100]}
+    ]
+  }
+}

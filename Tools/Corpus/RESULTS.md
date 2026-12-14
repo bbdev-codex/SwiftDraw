@@ -112,3 +112,55 @@ The baseline and each reference passed three.
   overlap. The overlap has the same opacity as the rest of the line in
   SwiftDraw `0bf25c3` and resvg. WebKit produced a darker patch. The SwiftDraw
   pixel test checks the overlap and the neighboring stroke at 50% opacity.
+
+## Native PDF comparison
+
+The [PDF replay tool](README.md#comparing-native-pdf-output-with-direct-drawing)
+compares two ways of drawing the same parsed document. At `0c36539` the
+25 core fixtures passed all 153 region checks with direct drawing at 2×.
+Replaying the exported pages lost the blue fill on two badges. Their
+10%-opacity highlights covered the base colours completely. The docs
+badge differed at 76.92% of ink pixels on white and the verified badge
+at 81.08%. Both kept their labels. All 48 supplemental text checks, 23
+W3C checks and 33 field-diagram checks passed in both drawing paths.
+
+An isolated [gradient fixture](../../Samples.bundle/gradient-alpha-overlay.svg)
+includes both a constant highlight and varying stop alpha. Each row compares
+direct drawing to the same page size at a different output resolution.
+Build the probe at `46f90b2` for the earlier result. It contains the
+`0c36539` renderer unchanged. Use the current fixture and manifest for
+both runs. All 12 [colour checks](paint-regions.json) passed with direct
+drawing. Only the two outside the overlays passed in the earlier PDF.
+
+| Scale | Earlier on white | Earlier on black | 43e8b62 on white | 43e8b62 on black |
+|---|---:|---:|---:|---:|
+| 1× | 64.51% | 66.70% | 0.00% | 0.00% |
+| 2× | 64.27% | 66.34% | 0.00% | 0.00% |
+| 3× | 64.28% | 66.52% | 0.00% | 0.00% |
+
+After the fix both drawing paths passed all 12 checks at every scale.
+WebKit, resvg and SwiftDraw 0.31.0 also passed all 12 in direct drawing
+at 2×. The percentages use the normal blur and channel threshold. A
+score of zero still allows small pixel differences.
+
+At 43e8b62 the 25 core inputs passed all 153 checks in both paths at
+each scale. In 74 of 75 comparisons both scores were below 1%. At 1×,
+the right edges of the two end boxes in the Mermaid 12 diagram differed
+by a pixel, scoring 1.51% on white. The seven labels and arrowheads
+remained present. At 2×, all 23 previously flagged renderable samples
+also scored below 1%, including translucent gradients, blue strokes
+inside masks and a shifted convolution kernel. The intentionally malformed
+sample remains outside that count.
+
+The W3C probes cover specific shapes and text. Four W3C files also use
+relative raster links. The loader reports missing content for these even
+when the probed features pass. The native tool keeps these files in the
+review list and never follows the links.
+
+Opacity ramps add storage to a PDF. Measure the clip in device coordinates
+before sizing that mask. For example, enclosing a rotated gradient in a box
+in gradient space and enclosing the transformed box a second time produced
+a 1792 × 1792 mask on a 512 × 512 page of `smile.svg` in an early build.
+Reading the clip in device space reduced the largest mask to 898 × 898 at
+the same sampling rate. The page shrank from 3,289,844 to 1,023,089 bytes.
+Both corrected pages scored below 1% on both backgrounds at 2×.

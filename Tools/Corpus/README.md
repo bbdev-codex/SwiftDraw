@@ -70,6 +70,26 @@ The tool keeps processing other drawings after a per-file error. For
 example, `Samples.bundle/invalid.svg` intentionally fails to parse.
 Exit 2 indicates a command or report error.
 
+### Gradient opacity and PDF replay
+
+`Samples.bundle/gradient-alpha-overlay.svg` has four probes. A ten-percent
+grey shine covers both halves of a blue status badge. A gradient with a
+transparent start and a translucent amber stop combines with fill opacity.
+The same ramp lies over a partial blue fill below. A clipped radial light
+sits on the right with another translucent highlight above it.
+
+```sh
+"$pdf_tool" --out .build/pdf-paint-2x --regions Tools/Corpus/paint-regions.json Samples.bundle/gradient-alpha-overlay.svg
+```
+
+The twelve [paint checks](paint-regions.json) cover both sides of the
+badge, three positions along the ramp, its effect over the blue backing,
+the clip boundary and the highlight. These expectations use source-over
+composition of the authored sRGB colours and opacities, then composition
+on white. Repeat at 1× and 3× to exercise both sides of the PDF page
+scale. At `0c36539`, all 12 checks passed with direct drawing at every
+resolution. PDF replay passed only the two checks outside the overlays.
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
