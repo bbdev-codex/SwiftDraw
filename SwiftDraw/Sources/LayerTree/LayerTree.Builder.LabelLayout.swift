@@ -85,8 +85,9 @@ extension LayerTree.Builder {
                     style.opacity *= label.opacity
                     if let background = label.background { style.background = background }
                     switch label.vertical {
-                    case .superscript: style.rise += size / 3
-                    case .sub: style.rise -= size / 5
+                    // HTML script offsets use the parent's em plus a CSS pixel of separation.
+                    case .superscript: style.rise += size / 3 + 1
+                    case .sub: style.rise -= size / 5 + 1
                     default: break
                     }
                 }

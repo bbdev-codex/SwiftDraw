@@ -46,7 +46,7 @@ extension LayerTree.Builder.LabelLayout {
             }
             let rtl = inherited.direction == .rtl
             if controls != nil || padding.width > 0 || margin.width > 0 {
-                paragraph.flushSpace(style: style)
+                paragraph.flushSpace()
             }
             if let controls { paragraph.control(controls.open, style: style) }
             paragraph.space(rtl ? margin.right : margin.left, style: style)
@@ -95,13 +95,25 @@ extension LayerTree.Builder.LabelLayout {
             var spacer: Float?
         }
         var runs = [Run]()
-        private var pendingSpace = false
+        private var pendingSpace: Style?
         private var atLineStart = true
 
-        mutating func flushSpace(style: Style) {
-            if pendingSpace {
+        mutating func flushSpace() {
+            if let style = pendingSpace {
                 runs.append(.init(text: " ", style: style))
-                pendingSpace = false
+                pendingSpace = nil
+            }
+        }
+
+        private mutating func flushSpace(into buffer: inout String) {
+            guard pendingSpace != nil else { return }
+            // A space carried across markup belongs to the font and color where it originated.
+            // Otherwise a smaller following subscript changes the spacing of the parent text.
+            if buffer.isEmpty {
+                flushSpace()
+            } else {
+                buffer.append(" ")
+                pendingSpace = nil
             }
         }
 
@@ -119,7 +131,7 @@ extension LayerTree.Builder.LabelLayout {
         }
 
         mutating func lineBreak(style: Style) {
-            pendingSpace = false
+            pendingSpace = nil
             atLineStart = true
             runs.append(.init(text: "\n", style: style))
         }
@@ -133,7 +145,7 @@ extension LayerTree.Builder.LabelLayout {
             var buffer = ""
             for scalar in text.unicodeScalars {
                 if (scalar.value == 10 || scalar.value == 13) && (preserve || style.whiteSpace == .preLine) {
-                    pendingSpace = false
+                    pendingSpace = nil
                     atLineStart = true
                     buffer.append("\n")
                     continue
@@ -141,16 +153,14 @@ extension LayerTree.Builder.LabelLayout {
                 switch scalar.value {
                 case 9, 10, 12, 13, 32:
                     if preserve {
-                        if pendingSpace { buffer.append(" ") }
-                        pendingSpace = false
+                        flushSpace(into: &buffer)
                         buffer.unicodeScalars.append(scalar)
                         atLineStart = false
-                    } else {
-                        pendingSpace = !atLineStart
+                    } else if !atLineStart && pendingSpace == nil {
+                        pendingSpace = style
                     }
                 default:
-                    if pendingSpace { buffer.append(" ") }
-                    pendingSpace = false
+                    flushSpace(into: &buffer)
                     atLineStart = false
                     buffer.unicodeScalars.append(scalar)
                 }

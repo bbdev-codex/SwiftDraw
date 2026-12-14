@@ -176,8 +176,8 @@ extension LayerTree.Builder.LabelLayout {
         var y = top
         for line in text.lines {
             let x = text.style.horizontalOffset(text.width - line.width, rtl: line.rtl)
-            let baseline = (y + line.above).rounded() - top
             for run in line.runs {
+                let baseline = (y + line.above - run.format.style.rise).rounded() - top
                 try draw(run, at: .init(x, baseline), into: layer)
             }
             y += line.above + line.below
@@ -291,7 +291,7 @@ extension LayerTree.Builder.LabelLayout {
         var positions = [CGPoint](repeating: .zero, count: count)
         CTRunGetGlyphs(run.shaped, .init(), &glyphs)
         CTRunGetPositions(run.shaped, .init(), &positions)
-        let y = baseline.y - style.rise
+        let y = baseline.y
         let x = baseline.x + Float(positions[0].x)
         let width = run.format.spacer ?? Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
         if let background = style.background {
