@@ -167,14 +167,14 @@ struct ParserXMLForeignObjectTests {
         try assertUnsupported(content)
     }
 
-    @Test
-    func rejectsOversizedLabels() throws {
-        for content in [
-            String(repeating: "x", count: 65537),
-            String(repeating: "<br/>", count: 1025),
-            String(repeating: "<b>", count: 36) + String(repeating: "</b>", count: 36),
-        ] {
-            try assertUnsupported(content)
+    enum Limit: CaseIterable { case text, elements, nesting }
+
+    @Test(arguments: Limit.allCases)
+    func rejectsOversizedLabels(_ limit: Limit) throws {
+        switch limit {
+        case .text: try assertUnsupported(String(repeating: "x", count: 65537))
+        case .elements: try assertUnsupported(String(repeating: "<br/>", count: 1025))
+        case .nesting: try assertUnsupported(String(repeating: "<b>", count: 36) + String(repeating: "</b>", count: 36))
         }
     }
 

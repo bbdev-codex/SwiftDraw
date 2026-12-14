@@ -1,0 +1,384 @@
+// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+
+import SwiftDrawDOM
+import Testing
+@testable import SwiftDraw
+
+struct ForeignObjectTests {
+    private func layer(_ body: String) throws -> LayerTree.Layer {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg xmlns="http://www.w3.org/2000/svg" width="160" height="100" font-family="Helvetica">
+                  \(body)
+                </svg>
+                """
+        )
+        return LayerTree.Builder(svg: svg).makeLayer()
+    }
+
+    private func runs(in layer: LayerTree.Layer) -> [LayerTree.GlyphRun] {
+        layer.contents.flatMap { item -> [LayerTree.GlyphRun] in
+            switch item {
+            case .glyphs(let run): return [run]
+            case .layer(let child): return runs(in: child)
+            default: return []
+            }
+        }
+    }
+
+    private func plainText(in layer: LayerTree.Layer) -> String {
+        layer.contents.map { item -> String in
+            switch item {
+            case .text(let text, _, _): return text
+            case .layer(let child): return plainText(in: child)
+            default: return ""
+            }
+        }.joined()
+    }
+
+    #if canImport(CoreText) && canImport(ImageIO)
+    @Test
+    func drawsInlineHTMLLabels() throws {
+        let tree = try layer(
+            """
+            <foreignObject x="10" y="20" width="120" height="60">
+              <div xmlns="http://www.w3.org/1999/xhtml"><strong>Read</strong><br/><i>Wait</i></div>
+            </foreignObject>
+            """
+        )
+        let glyphs = runs(in: tree)
+        #expect(glyphs.flatMap(\.glyphs).count == 8)
+        #expect(glyphs.first?.attributes.weight == 700)
+        #expect(glyphs.last?.attributes.isItalic == true)
+    }
+
+    @Test
+    func picksOneSwitchBranch() throws {
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject width="140" height="60" requiredExtensions="http://www.w3.org/1999/xhtml">
+                <div xmlns="http://www.w3.org/1999/xhtml">Read</div>
+              </foreignObject>
+              <text x="20" y="30">fallback</text>
+            </switch>
+            """
+        )
+        #expect(runs(in: tree).flatMap(\.glyphs).count == 4)
+        #expect(plainText(in: tree).isEmpty)
+    }
+
+    private func glyphPositions(
+        in layer: LayerTree.Layer,
+        matrix: LayerTree.Transform.Matrix = .identity
+    ) -> [LayerTree.Point] {
+        let transform = layer.transform.toMatrix().concatenated(matrix)
+        return layer.contents.flatMap { item -> [LayerTree.Point] in
+            switch item {
+            case .glyphs(let run): return run.positions.map { transform.transform(point: $0) }
+            case .layer(let child): return glyphPositions(in: child, matrix: transform)
+            default: return []
+            }
+        }
+    }
+
+    private func countImages(in layer: LayerTree.Layer) -> Int {
+        layer.contents.reduce(into: 0) { count, item in
+            switch item {
+            case .image: count += 1
+            case .layer(let child): count += countImages(in: child)
+            default: break
+            }
+        }
+    }
+
+    private func label(_ content: String, style: String, width: Int = 130) throws -> LayerTree.Layer {
+        try layer(
+            """
+            <foreignObject x="10" y="5" width="\(width)" height="80">
+              <div xmlns="http://www.w3.org/1999/xhtml" style="\(style)">\(content)</div>
+            </foreignObject>
+            """
+        )
+    }
+
+    @Test
+    func diagramsNetUsesOnePixelCenteringBox() throws {
+        let tree = try layer(
+            """
+            <g transform="translate(-0.5,-0.5)">
+              <switch>
+                <foreignObject style="overflow:visible;text-align:left" width="100%" height="100%">
+                  <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:unsafe center;
+                    justify-content:unsafe center;width:126px;height:1px;padding-top:48px;margin-left:9px">
+                    <div style="box-sizing:border-box;font-size:0;text-align:center;color:#000">
+                      <div style="display:inline-block;font-size:15px;font-family:Helvetica;
+                        color:var(--ge-adaptive-fg,#000000);line-height:1.2;white-space:normal">
+                        <b>Gateway</b><br/>port 80</div>
+                    </div>
+                  </div>
+                </foreignObject>
+                <text x="72" y="52">fallback</text>
+              </switch>
+            </g>
+            """
+        )
+        let glyphs = runs(in: tree)
+        #expect(glyphs.first?.attributes.weight == 700)
+        #expect(glyphs.last?.attributes.weight == 400)
+        #expect(glyphs.first?.attributes.color == .black)
+        #expect(plainText(in: tree).isEmpty)
+        let points = glyphPositions(in: tree)
+        let first = try #require(points.first)
+        let last = try #require(points.last)
+        #expect((39...43).contains(first.x))
+        #expect((41...45).contains(first.y))
+        #expect((last.y - first.y).isApproximately(18, tolerance: 0.001))
+        #expect(last.x > 85)
+    }
+
+    @Test
+    func mermaidParagraphInheritsInlineStyleAndCentersWithinExplicitWidth() throws {
+        let tree = try layer(
+            """
+            <style>
+                .label { text-align: center }
+                .label p { margin: 0 }
+                .nodeLabel { color: #28253d }
+            </style>
+            <g class="label" transform="translate(7,10)">
+                <foreignObject width="120" height="21">
+                  <div xmlns="http://www.w3.org/1999/xhtml"
+                    style="display:table;white-space:nowrap;line-height:1.5;font-size:14px;width:120px">
+                    <span class="nodeLabel"><p>Read</p></span>
+                  </div>
+                </foreignObject>
+            </g>
+            """
+        )
+        let glyphs = runs(in: tree)
+        #expect(glyphs.flatMap(\.glyphs).count == 4)
+        #expect(glyphs.first?.attributes.color == LayerTree.Color(40, 37, 61))
+        let first = try #require(glyphPositions(in: tree).first)
+        #expect((49...52).contains(first.x))
+        #expect((22...26).contains(first.y))
+    }
+
+    @Test
+    func positionsRespectRelativePaddingMarginsAndInheritedFontSize() throws {
+        let tree = try label("Hello", style: "font-size:20px;padding:0.5em 10%;margin:2px 5px", width: 100)
+        let first = try #require(glyphPositions(in: tree).first)
+        #expect(first.x.isApproximately(25, tolerance: 0.001))
+        #expect((30...38).contains(first.y))
+    }
+
+    @Test(arguments: [("normal", 2), ("pre-line", 2), ("nowrap", 1), ("pre", 1)])
+    func wrapsAtWordBoundaries(_ whiteSpace: String, lines: Int) throws {
+        let tree = try label("Read Read", style: "white-space:\(whiteSpace);font-size:16px;line-height:20px", width: 43)
+        let positions = glyphPositions(in: tree)
+        let first = try #require(positions.first)
+        let last = try #require(positions.last)
+        #expect((last.y - first.y).isApproximately(Float((lines - 1) * 20), tolerance: 0.001))
+    }
+
+    @Test
+    func unbreakableWordsOnlyEmergencyWrapOnRequest() throws {
+        let ordinary = try label("abcdefghijk", style: "font-size:16px", width: 30)
+        let breaking = try label("abcdefghijk", style: "font-size:16px;overflow-wrap:anywhere", width: 30)
+        #expect(Set(glyphPositions(in: ordinary).map(\.y)).count == 1)
+        #expect(Set(glyphPositions(in: breaking).map(\.y)).count >= 3)
+    }
+
+    @Test
+    func collapsesSpacesAcrossRunsAndPreservesNonbreakingSpaces() throws {
+        let tree = try label("  A \n <b>  B</b>   C&#160;&#160;D  ", style: "font-size:16px")
+        #expect(runs(in: tree).flatMap(\.glyphs).count == 8)
+    }
+
+    @Test
+    func preformattedLineBreaksAndBlankLines() throws {
+        let tree = try label("A\n\nB<br/>C", style: "white-space:pre;line-height:1.5;font-size:14px")
+        let positions = glyphPositions(in: tree)
+        try #require(positions.count == 3)
+        #expect((positions[1].y - positions[0].y).isApproximately(42, tolerance: 0.001))
+        #expect((positions[2].y - positions[1].y).isApproximately(21, tolerance: 0.001))
+    }
+
+    @Test
+    func nestedStylesAndVisibility() throws {
+        let tree = try label(
+            """
+            <span style="visibility:hidden">skip</span><b style="color:blue">A<i>B</i></b>
+            """,
+            style: "color:red"
+        )
+        let glyphs = runs(in: tree)
+        let visible = glyphs.filter { $0.attributes.weight == 700 }
+        #expect(visible.allSatisfy { $0.attributes.color == LayerTree.Color(0, 0, 255) })
+        #expect(visible.last?.attributes.isItalic == true)
+        #expect(visible.flatMap(\.glyphs).count == 2)
+        #expect(glyphs.flatMap(\.glyphs).count <= 3)
+    }
+
+    @Test
+    func bidiRightToLeftAndCJKFallback() throws {
+        let tree = try label("שלום", style: "direction:rtl;font-size:16px")
+        let positions = glyphPositions(in: tree)
+        let left = try #require(positions.map(\.x).min())
+        #expect(left > 85)
+        let cjk = try label("漢字かな", style: "font-size:18px")
+        let glyphs = runs(in: cjk).flatMap(\.glyphs)
+        #expect(glyphs.count == 4)
+        #expect(!glyphs.contains(0))
+    }
+
+    @Test
+    func colorEmojiSurviveBetweenTextRuns() throws {
+        let tree = try label("A😀B", style: "font-size:16px")
+        #expect(countImages(in: tree) >= 1)
+        #expect(runs(in: tree).flatMap(\.glyphs).count == 2)
+    }
+
+    @Test(arguments: ["display='none' width='100'", "width='0'", "width='100' opacity='0'"])
+    func selectingHiddenOrZeroSizeSupportedContentSuppressesFallback(_ attributes: String) throws {
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject \(attributes) height="40">
+                <div xmlns="http://www.w3.org/1999/xhtml">first</div>
+              </foreignObject>
+              <text x="0" y="10">fallback</text>
+            </switch>
+            """
+        )
+        #expect(plainText(in: tree).isEmpty)
+    }
+
+    @Test
+    func clipsOnlyWhenRequested() throws {
+        func clips(in layer: LayerTree.Layer) -> [LayerTree.Rect] {
+            var results = layer.clip.compactMap { $0.shape.bounds }
+            for item in layer.contents {
+                if case .layer(let child) = item { results += clips(in: child) }
+            }
+            return results
+        }
+        let tree = try layer(
+            """
+            <foreignObject width="80" height="50" overflow="hidden">
+              <div xmlns="http://www.w3.org/1999/xhtml" style="width:55px;height:20px;overflow:clip">
+                <span style="white-space:nowrap">Clip the long label</span>
+              </div>
+            </foreignObject>
+            """
+        )
+        let regions = clips(in: tree)
+        #expect(regions.contains(LayerTree.Rect(x: 0, y: 0, width: 80, height: 50)))
+        #expect(regions.contains(LayerTree.Rect(x: 0, y: 0, width: 55, height: 20)))
+        let visible = try label("No clip", style: "overflow:visible")
+        #expect(clips(in: visible).isEmpty)
+    }
+
+    @Test
+    func directionalStartAndEndAlignmentsMirror() throws {
+        let left = try label("Read", style: "direction:ltr;text-align:start")
+        let right = try label("Read", style: "direction:rtl;text-align:start")
+        let end = try label("Read", style: "direction:rtl;text-align:end")
+        let leftX = try #require(glyphPositions(in: left).first?.x)
+        let rightX = try #require(glyphPositions(in: right).first?.x)
+        let endX = try #require(glyphPositions(in: end).first?.x)
+        #expect(leftX.isApproximately(10, tolerance: 0.001))
+        #expect(endX.isApproximately(leftX, tolerance: 0.001))
+        #expect(rightX > 90)
+    }
+
+    @Test
+    func deepestSupportedBlockTreePreservesText() throws {
+        let nested = String(repeating: "<div>", count: 31) + "Read" + String(repeating: "</div>", count: 31)
+        let tree = try label(nested, style: "font-size:16px")
+        #expect(runs(in: tree).flatMap(\.glyphs).count == 4)
+    }
+
+    @Test
+    func excessiveLineCountDiscardsTheEntireBranch() throws {
+        let manyLines = String(repeating: "A\n", count: 4097)
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject width="100" height="80">
+                <div xmlns="http://www.w3.org/1999/xhtml" style="white-space:pre">\(manyLines)</div>
+              </foreignObject>
+              <text x="0" y="10">fallback</text>
+            </switch>
+            """
+        )
+        #expect(plainText(in: tree) == "fallback")
+        #expect(runs(in: tree).isEmpty)
+    }
+
+    @Test
+    func checkedLayoutSurfacesBudgetExhaustion() throws {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg xmlns="http://www.w3.org/2000/svg" width="120" height="60">
+                    <foreignObject width="120" height="60">
+                        <div xmlns="http://www.w3.org/1999/xhtml">A costly label</div>
+                    </foreignObject>
+                </svg>
+                """
+        )
+        var limits = SVGResourceLimits()
+        limits.maxWork = 1
+        #expect(throws: SVGResourceLimitError(resource: .work, limit: 1)) {
+            try SVGResourceBudget.run(limits: limits) {
+                LayerTree.Builder(svg: svg).makeLayer()
+            }
+        }
+    }
+    #endif
+
+    @Test(arguments: ["requiredExtensions='unknown'", "systemLanguage='zz-ZZ'"])
+    func failingConditionsChooseTheNextBranch(_ condition: String) throws {
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject width="100" height="40" \(condition)>
+                <div xmlns="http://www.w3.org/1999/xhtml">first</div>
+              </foreignObject>
+              <text x="20" y="30">fallback</text>
+            </switch>
+            """
+        )
+        #expect(plainText(in: tree) == "fallback")
+        #expect(runs(in: tree).isEmpty)
+    }
+
+    @Test
+    func unsupportedContentNeverLeavesAPartialLabel() throws {
+        let tree = try layer(
+            """
+            <foreignObject width="100" height="40">
+                <div xmlns="http://www.w3.org/1999/xhtml">partial<img src="ignored"/>discarded</div>
+            </foreignObject>
+            """
+        )
+        #expect(plainText(in: tree).isEmpty)
+        #expect(runs(in: tree).isEmpty)
+    }
+
+    @Test
+    func unsupportedContentUsesFallback() throws {
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject width="100" height="40">
+                <video xmlns="http://www.w3.org/1999/xhtml">unsupported</video>
+              </foreignObject>
+              <text x="20" y="30">fallback</text>
+            </switch>
+            """
+        )
+        #expect(plainText(in: tree) == "fallback")
+        #expect(runs(in: tree).isEmpty)
+    }
+}

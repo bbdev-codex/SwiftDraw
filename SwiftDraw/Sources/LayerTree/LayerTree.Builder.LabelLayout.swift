@@ -1,0 +1,307 @@
+// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+
+#if canImport(CoreText) && canImport(ImageIO)
+import CoreText
+import Foundation
+import SwiftDrawDOM
+
+extension LayerTree.Builder {
+    /// A single bounded, synchronous layout pass per foreignObject. Fonts and intermediate Core Text
+    /// objects live only for this pass. Its output is an ordinary, resolution-independent display list.
+    final class LabelLayout {
+        let builder: LayerTree.Builder
+        var fonts = [FontKey: Font]()
+        var textBoxes = [ObjectIdentifier: TextBox]()
+        var remainingLines = 4096
+        var remainingGlyphs = 65536
+
+        init(builder: LayerTree.Builder) {
+            self.builder = builder
+        }
+
+        func layer(for object: DOM.ForeignObject, content: DOM.Label, state: State) throws -> LayerTree.Layer {
+            let available = LayerTree.Size(object.width, object.height)
+            let style = Style(
+                family: state.fontFamily,
+                size: state.fontSize,
+                weight: state.fontWeight,
+                slant: state.fontStyle,
+                color: state.color,
+                spacing: state.letterSpacing,
+                visible: state.visibility == .visible
+            )
+            let box = try layout(content, parent: style, available: available, fit: false, root: true)
+            try drawText(in: box.layer, offset: 0)
+            return box.placed(x: object.x, y: object.y)
+        }
+
+        struct Style {
+            var family: [DOM.FontFamily]
+            var size: Float
+            var weight: Int
+            var slant: DOM.FontStyle
+            var color: DOM.Color
+            var spacing: Float
+            var visible: Bool
+            var lineHeight = DOM.Label.LineHeight.normal
+            var align = DOM.Label.Alignment.start
+            var direction = DOM.Label.Direction.ltr
+            var whiteSpace = DOM.Label.WhiteSpace.normal
+            var breakWords = false
+            var underline = false
+            var strike = false
+            var rise: Float = 0
+            var background: DOM.Color?
+            var opacity: Float = 1
+
+            func inheriting(_ label: DOM.Label) throws -> Style {
+                var style = self
+                if let family = label.fontFamily { style.family = family }
+                if let size = label.fontSize { style.size = size.resolved(inheriting: self.size) }
+                guard style.size.isFinite, (0...4096).contains(style.size) else {
+                    throw LabelIssue("label exceeds the font size limit")
+                }
+                if let weight = label.fontWeight { style.weight = weight.resolved(inheriting: self.weight) }
+                if let slant = label.fontStyle { style.slant = slant }
+                if let color = label.color, color != .currentColor { style.color = color }
+                if let spacing = label.letterSpacing { style.spacing = try style.length(spacing, basis: style.size) }
+                if let lineHeight = label.lineHeight {
+                    if case .length(let length) = lineHeight {
+                        style.lineHeight = .length(.absolute(try style.length(length, basis: style.size)))
+                    } else {
+                        style.lineHeight = lineHeight
+                    }
+                }
+                if let visible = label.visible { style.visible = visible }
+                if let align = label.align { style.align = align }
+                if let direction = label.direction { style.direction = direction }
+                if let whiteSpace = label.whiteSpace { style.whiteSpace = whiteSpace }
+                if let breakWords = label.breakWords { style.breakWords = breakWords }
+                if let underline = label.underline { style.underline = underline }
+                if let strike = label.strike { style.strike = strike }
+                if label.display == .inline {
+                    style.opacity *= label.opacity
+                    if let background = label.background { style.background = background }
+                    switch label.vertical {
+                    case .superscript: style.rise += size / 3
+                    case .sub: style.rise -= size / 5
+                    default: break
+                    }
+                }
+                return style
+            }
+
+            func length(_ value: DOM.DashLength, basis: Float) throws -> Float {
+                let result: Float
+                switch value {
+                case .em(let em): result = em * size
+                case .absolute(let length): result = length
+                case .percentage(let percent): result = percent * basis / 100
+                }
+                guard result.isFinite, abs(result) <= 1_048_576 else {
+                    throw LabelIssue("invalid label dimension")
+                }
+                return result
+            }
+
+            func horizontalOffset(_ free: Float, rtl: Bool) -> Float {
+                switch align {
+                case .center: return free / 2
+                case .left: return 0
+                case .right: return free
+                case .start: return rtl ? free : 0
+                case .end: return rtl ? 0 : free
+                }
+            }
+        }
+
+        struct Insets {
+            let top: Float
+            let right: Float
+            let bottom: Float
+            let left: Float
+            var width: Float { left + right }
+            var height: Float { top + bottom }
+
+            init(_ insets: DOM.Label.Insets, style: Style, width: Float) throws {
+                // CSS 2.1 §8: percentages on all four sides refer to the containing block's width.
+                self.top = try style.length(insets.top, basis: width)
+                self.right = try style.length(insets.right, basis: width)
+                self.bottom = try style.length(insets.bottom, basis: width)
+                self.left = try style.length(insets.left, basis: width)
+            }
+        }
+
+        struct Box {
+            let layer: LayerTree.Layer
+            let width: Float
+            let height: Float
+            var inline = false
+
+            func placed(x: Float, y: Float) -> LayerTree.Layer {
+                if x != 0 || y != 0 {
+                    layer.transform.insert(.translate(tx: x, ty: y), at: 0)
+                }
+                return layer
+            }
+        }
+
+        func newLayer() throws -> LayerTree.Layer {
+            guard SVGResourceBudget.consume(.layers, 1) else {
+                try SVGResourceBudget.check()
+                throw LabelIssue("label exceeds the layer limit")
+            }
+            return LayerTree.Layer()
+        }
+
+        func rectangle(_ rect: LayerTree.Rect, color: DOM.Color, style: Style) -> LayerTree.Layer.Contents {
+            var state = State()
+            state.fill = .color(color)
+            state.fillOpacity = style.opacity
+            state.color = style.color
+            return builder.makeShapeContents(from: .rect(within: rect, radii: .zero), with: state)
+        }
+    }
+}
+
+extension LayerTree.Builder.LabelLayout {
+    private struct Axis {
+        let fixed: Float?
+        let minimum: Float
+        let maximum: Float
+
+        init(
+            length: DOM.DashLength?,
+            minLength: DOM.DashLength?,
+            maxLength: DOM.DashLength?,
+            style: Style,
+            basis: Float,
+            border: Float,
+            root: Bool
+        ) throws {
+            func resolve(_ value: DOM.DashLength) throws -> Float {
+                max(0, try style.length(value, basis: basis) - border)
+            }
+            self.fixed = root ? basis : try length.map(resolve)
+            self.minimum = try minLength.map(resolve) ?? 0
+            self.maximum = try maxLength.map(resolve) ?? .greatestFiniteMagnitude
+        }
+
+        func resolve(_ proposed: Float) -> Float {
+            max(minimum, min(maximum, fixed ?? proposed))
+        }
+    }
+
+    private func layout(
+        _ label: DOM.Label,
+        parent: Style,
+        available: LayerTree.Size,
+        fit: Bool,
+        root: Bool = false
+    ) throws -> Box {
+        try SVGResourceBudget.check()
+        let style = try parent.inheriting(label)
+        let margin = try Insets(label.margin, style: style, width: available.width)
+        let padding = try Insets(label.padding, style: style, width: available.width)
+        let x = try Axis(
+            length: label.width,
+            minLength: label.minWidth,
+            maxLength: label.maxWidth,
+            style: style,
+            basis: available.width,
+            border: label.borderBox ? padding.width : 0,
+            root: root
+        )
+        let y = try Axis(
+            length: label.height,
+            minLength: label.minHeight,
+            maxLength: label.maxHeight,
+            style: style,
+            basis: available.height,
+            border: label.borderBox ? padding.height : 0,
+            root: root
+        )
+        let flex = label.display == .flex || label.display == .inlineFlex
+        let row = flex && !label.column
+        let inline = label.display == .inlineBlock || label.display == .inlineFlex
+        let table = label.display == .tableCell || label.display == .table
+        let shrink = (fit || inline || table) && x.fixed == nil
+        let proposed = LayerTree.Size(
+            x.resolve(available.width - padding.width - margin.width),
+            y.resolve(available.height - padding.height - margin.height)
+        )
+
+        var flow = Flow()
+        try flow.collect(label.children, style: style)
+        flow.flush()
+        var children = [Box]()
+        for item in flow.items {
+            let child: Box
+            switch item {
+            case .inline(let paragraph):
+                child = try typeset(paragraph, style: style, width: proposed.width, fit: shrink || flex)
+            case .block(let block, let inherited):
+                child = try layout(block, parent: inherited, available: proposed, fit: shrink || flex)
+            }
+            children.append(child)
+        }
+        let intrinsic = children.reduce(LayerTree.Size.zero) { size, child in
+            LayerTree.Size(
+                row ? size.width + child.width : max(size.width, child.width),
+                row ? max(size.height, child.height) : size.height + child.height
+            )
+        }
+        let width = x.resolve(shrink ? intrinsic.width : proposed.width)
+        let height = y.resolve(intrinsic.height)
+        let frame = LayerTree.Rect(x: 0, y: 0, width: width + padding.width, height: height + padding.height)
+        let layer = try newLayer()
+        if margin.left != 0 || margin.top != 0 {
+            layer.transform = [.translate(tx: margin.left, ty: margin.top)]
+        }
+        layer.opacity = label.opacity
+        if style.visible, let background = label.background, frame.width > 0, frame.height > 0 {
+            layer.appendContents(rectangle(frame, color: background, style: style))
+        }
+        if label.clip {
+            layer.clip = [.init(shape: .rect(within: frame, radii: .zero), transform: .identity)]
+        }
+        var offset: Float = 0
+        if flex {
+            let free = row ? width - intrinsic.width : height - intrinsic.height
+            offset = Self.flexOffset(label.justifyContent, free: free)
+        } else if label.vertical == .middle {
+            offset = (height - intrinsic.height) / 2
+        } else if label.vertical == .bottom {
+            offset = height - intrinsic.height
+        }
+        for child in children {
+            var across: Float = 0
+            if flex {
+                across = Self.flexOffset(label.alignItems, free: row ? height - child.height : width - child.width)
+            } else if child.inline {
+                across = style.horizontalOffset(width - child.width, rtl: style.direction == .rtl)
+            }
+            let x = padding.left + (row ? offset : across)
+            let y = padding.top + (row ? across : offset)
+            layer.appendContents(.layer(child.placed(x: x, y: y)))
+            offset += row ? child.width : child.height
+        }
+        return Box(
+            layer: layer,
+            width: frame.width + margin.width,
+            height: frame.height + margin.height,
+            inline: inline
+        )
+    }
+
+    /// Negative free space is intentional. diagrams.net centers a multiline label in a one-pixel
+    /// high flex box and uses the top padding to set its vertical anchor.
+    private static func flexOffset(_ alignment: DOM.Label.Alignment, free: Float) -> Float {
+        switch alignment {
+        case .center: return free / 2
+        case .end, .right: return free
+        default: return 0
+        }
+    }
+}
+#endif
