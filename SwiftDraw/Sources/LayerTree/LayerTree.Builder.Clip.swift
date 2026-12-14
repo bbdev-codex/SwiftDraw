@@ -64,7 +64,7 @@ extension LayerTree.Builder {
     func makeClip(id: String, bounds: () -> LayerTree.Rect?) -> Clip? {
         // SwiftDraw fork change. Charge each clip visit, even when many shapes share its geometry.
         guard let clip = definitions.clipPaths[id],
-            SVGResourceBudget.spend(1 + clip.childElements.count),
+            SVGResourceBudget.spend(),
             SVGResourceBudget.allows(.referenceDepth, activeClips.count + 1)
         else { return nil }
 
@@ -101,7 +101,14 @@ extension LayerTree.Builder {
         let rule = own.clipRule ?? .nonzero
         // `visibility` is inherited: a hidden <clipPath> hides its children unless they say `visible`
         let visibility = own.visibility ?? .visible
-        let members = clip.childElements.flatMap { makeClipMembers(for: $0, inheriting: rule, visibility: visibility) }
+        // SwiftDraw fork change. Even a basic rectangle needs style resolution, a matrix
+        // and retained geometry on every placement of a shared clip. Vector clips use
+        // no layers, so their member lists need an independent bound before allocation.
+        var members = [ClipMember]()
+        for element in clip.childElements {
+            guard SVGResourceBudget.spend(16) else { return nil }
+            members.append(contentsOf: makeClipMembers(for: element, inheriting: rule, visibility: visibility))
+        }
         let nested = own.clipPath?.fragmentID
 
         let shapes = members.compactMap { member -> LayerTree.ClipShape? in
@@ -124,6 +131,7 @@ extension LayerTree.Builder {
             content.transform = [.matrix(space)]
         }
         for member in members {
+            guard SVGResourceBudget.spend() else { return nil }
             content.appendContents(.layer(makeClipMaskLayer(for: member)))
         }
 

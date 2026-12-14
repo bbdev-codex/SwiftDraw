@@ -638,9 +638,9 @@ extension LayerTree.Builder {
             stroke = .color(.none)
         }
 
-        let dashes: (lengths: [LayerTree.Float], offset: LayerTree.Float)
+        let dashes: (lengths: [LayerTree.Float], offset: LayerTree.Float, components: Int)
         if case .color(.none) = stroke {
-            dashes = ([], 0)
+            dashes = ([], 0, 0)
         } else {
             dashes = makeDashPattern(with: state, shape: shape, pathLength: pathLength)
         }
@@ -652,6 +652,7 @@ extension LayerTree.Builder {
             miterLimit: state.strokeLineMiterLimit,
             dashArray: dashes.lengths,
             dashOffset: dashes.offset,
+            dashComponentCount: dashes.components,
             opacity: state.strokeOpacity
         )
     }
@@ -693,9 +694,9 @@ extension LayerTree.Builder {
         with state: State,
         shape: LayerTree.Shape?,
         pathLength: DOM.Float?
-    ) -> (lengths: [LayerTree.Float], offset: LayerTree.Float) {
+    ) -> (lengths: [LayerTree.Float], offset: LayerTree.Float, components: Int) {
         guard !state.strokeDashArray.isEmpty, SVGResourceBudget.spend(state.strokeDashArray.count * 4) else {
-            return ([], 0)
+            return ([], 0, 0)
         }
         let measure = shape?.dashMeasurement(calibrated: pathLength != nil)
         let measured = measure?.length ?? 0
@@ -714,7 +715,7 @@ extension LayerTree.Builder {
         // SVG 1.1 §11.4: odd-length lists repeat to even length and a zero sum renders solid.
         var lengths = state.strokeDashArray.map(calibrated)
         guard lengths.allSatisfy({ $0 >= 0 && $0.isFinite }), lengths.contains(where: { $0 > 0 }) else {
-            return ([], 0)
+            return ([], 0, 0)
         }
         if lengths.count % 2 == 1 {
             lengths += lengths
@@ -729,11 +730,11 @@ extension LayerTree.Builder {
         guard let count = Int(exactly: components) else {
             // An unrepresentable count exceeds even a caller-supplied Int.max limit.
             _ = SVGResourceBudget.consume(.pathSegments, -1)
-            return ([], 0)
+            return ([], 0, 0)
         }
-        guard SVGResourceBudget.consume(.pathSegments, count) else { return ([], 0) }
+        guard SVGResourceBudget.consume(.pathSegments, count) else { return ([], 0, 0) }
         let offset = calibrated(state.strokeDashOffset)
-        return (lengths, offset.isFinite ? offset : 0)
+        return (lengths, offset.isFinite ? offset : 0, count)
     }
 
     /// SVG 1.1 §11.2: a paint server that resolves wins; otherwise the fallback colour (`none` paints nothing).

@@ -59,6 +59,70 @@ struct SVGCheckedDrawingTests {
         try ctx.draw(adjacent, limits: limits)
     }
 
+    enum Replay: CaseIterable {
+        case stroke, fill, clip, outline, dash
+    }
+
+    @Test(arguments: Replay.allCases)
+    func eachNativeUseOfSharedGeometryCountsTowardsWork(_ operation: Replay) throws {
+        let ctx = try Self.bitmap()
+        let renderer = CGRenderer(context: ctx)
+        let path = CGMutablePath()
+        path.move(to: .zero)
+        for index in 1...128 {
+            path.addLine(to: CGPoint(x: CGFloat(index) / 4, y: index.isMultiple(of: 2) ? 8 : 16))
+        }
+        let command: RendererCommand<CGTypes>
+        switch operation {
+        case .stroke: command = .stroke(path)
+        case .fill: command = .fill(path, rule: .winding)
+        case .clip: command = .setClip(path: path, rule: .winding)
+        case .outline: command = .clipStrokeOutline(path)
+        case .dash: command = .setLineDash(phase: 0, lengths: Array(repeating: 2, count: 128))
+        }
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 160
+        let initial = ctx.ctm
+        let clip = ctx.boundingBoxOfClipPath
+        try SVGExecution.run(limits: limits) { renderer.perform([.pushState, command, .popState]) }
+        #expect(throws: SVG.LimitError(resource: .work, limit: 160)) {
+            try SVGExecution.run(limits: limits) {
+                renderer.perform([.pushState, command, .translate(tx: 4, ty: 2), command, .popState])
+            }
+        }
+        #expect(ctx.ctm == initial)
+        #expect(ctx.boundingBoxOfClipPath == clip)
+    }
+
+    @Test(arguments: [false, true])
+    func surfaceWorkAccumulatesAcrossSiblingGroups(usePattern: Bool) throws {
+        let body: String
+        let definitions: String
+        if usePattern {
+            definitions = """
+                <defs>
+                    <pattern id="p" patternUnits="userSpaceOnUse" width="16" height="16">\(rect)</pattern>
+                </defs>
+                """
+            body = #"<rect width="16" height="16" fill="url(#p)"/>"#
+        } else {
+            definitions = ""
+            body = #"<g opacity="0.5">"# + rect + "</g>"
+        }
+        let one = try image(definitions + body)
+        let two = try image(definitions + body + body)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 110
+        let ctx = try Self.bitmap()
+        try ctx.draw(two, limits: limits)
+        ctx.scaleBy(x: 4, y: 4)
+        try ctx.draw(one, limits: limits)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 110)) {
+            try ctx.draw(two, limits: limits)
+        }
+        try ctx.draw(two, limits: .untrusted)
+    }
+
     private func filtered(_ primitives: String, repeatCount: Int = 1) throws -> SVG {
         let defs = """
             <defs>

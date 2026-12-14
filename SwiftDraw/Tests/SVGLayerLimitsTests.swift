@@ -98,6 +98,107 @@ struct SVGLayerLimitsTests {
         }
     }
 
+    enum MarkerContent: CaseIterable {
+        case path, polygon, clip, pattern, dash
+
+        func layer(placements: Int, complex: Bool) throws -> LayerTree.Layer {
+            let points = String(repeating: "1 1 2 1 2 2 1 2 ", count: complex ? 64 : 1)
+            let path = #"<path d="M0 0 L\#(points)Z"/>"#
+            let content: String
+            switch self {
+            case .path:
+                content = path
+            case .polygon:
+                content = #"<polygon points="\#(points)"/>"#
+            case .clip:
+                content = #"<rect width="3" height="3" clip-path="url(#clip)"/>"#
+            case .pattern:
+                content = #"<rect width="3" height="3" fill="url(#tile)"/>"#
+            case .dash:
+                let dash = complex ? "0.03125" : "1"
+                content = #"<line x2="8" stroke="red" stroke-dasharray="\#(dash)"/>"#
+            }
+            let vertices = (1...placements).map { "L\($0) 2" }.joined()
+            let xml = """
+                <svg width="64" height="64">
+                    <defs>
+                        <clipPath id="clip" transform="translate(1)">\(path)</clipPath>
+                        <pattern id="tile" patternUnits="userSpaceOnUse" width="3" height="3">\(path)</pattern>
+                        <marker id="tip" overflow="visible">\(content)</marker>
+                    </defs>
+                    <path d="M0 2\(vertices)L60 2" marker-mid="url(#tip)"/>
+                </svg>
+                """
+            let document = try DOM.SVG.parse(data: Data(xml.utf8))
+            return LayerTree.Builder(svg: document).makeLayer()
+        }
+    }
+
+    @Test(arguments: MarkerContent.allCases)
+    func cachedMarkerGeometryIsChargedAtEachPlacement(_ content: MarkerContent) throws {
+        func render(_ layer: LayerTree.Layer, work: Int) throws -> Int {
+            var limits = SVG.Limits.untrusted
+            limits.maxWork = work
+            return try SVGExecution.run(limits: limits) {
+                let generator = LayerTree.CommandGenerator(
+                    provider: LayerTreeProvider(),
+                    size: .zero,
+                    options: .default
+                )
+                return generator.renderCommands(for: layer, colorConverter: .default).count
+            }
+        }
+
+        // Build the tree outside the budget to isolate command generation from parsing.
+        let one = try content.layer(placements: 1, complex: true)
+        let simple = try content.layer(placements: 16, complex: false)
+        let repeated = try content.layer(placements: 16, complex: true)
+        let count = try render(one, work: 1_500)
+        #expect(count > 0)
+        #expect(try render(simple, work: 1_500) > count)
+        #expect(try render(repeated, work: 50_000) > count)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1_500)) {
+            _ = try render(repeated, work: 1_500)
+        }
+    }
+
+    @Test
+    func filterBoundsChargeRepeatedPathsAndKeepTransformedExtrema() throws {
+        let one = try MarkerContent.path.layer(placements: 1, complex: true)
+        let repeated = try MarkerContent.path.layer(placements: 16, complex: true)
+        let generator = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1_500
+        let first = try SVGExecution.run(limits: limits) { generator.makeBounds(for: one) }
+        #expect(first == LayerTree.Rect(x: 0, y: 2, width: 60, height: 2))
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1_500)) {
+            _ = try SVGExecution.run(limits: limits) { generator.makeBounds(for: repeated) }
+        }
+        #expect(generator.makeBounds(for: repeated) == first)
+    }
+
+    @Test
+    func sharedVectorClipsBoundTheNumberOfRetainedMembers() throws {
+        let members = (0..<32).map { #"<rect x="\#(2 * $0)" width="1" height="4"/>"# }.joined()
+        let xml = #"<svg width="64" height="64"><clipPath id="clip">\#(members)</clipPath></svg>"#
+        let document = try DOM.SVG.parse(data: Data(xml.utf8))
+        let builder = LayerTree.Builder(svg: document)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1_000
+        let clip = try SVGExecution.run(limits: limits) { builder.makeClip(id: "clip", bounds: { nil }) }
+        guard case .shapes(let shapes, _) = clip else {
+            Issue.record("Separated rectangles should use a vector clip")
+            return
+        }
+        #expect(shapes.count == 32)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1_000)) {
+            try SVGExecution.run(limits: limits) {
+                _ = builder.makeClip(id: "clip", bounds: { nil })
+                _ = builder.makeClip(id: "clip", bounds: { nil })
+            }
+        }
+    }
+
     @Test
     func generatedGradientSamplesAreChargedBeforeConversion() throws {
         var gradient = LayerTree.Gradient(stops: [
@@ -118,6 +219,31 @@ struct SVGLayerLimitsTests {
         }
         let expanded = try SVGExecution.run(limits: .untrusted) { gradient.resolved(using: .default) }
         #expect(expanded.stops.count > 2)
+    }
+
+    @Test
+    func sharedPatternCyclesAlsoChargeRejectedEdges() throws {
+        func rejectedReferences(siblings: Int, work: Int) throws -> Int {
+            let shape = #"<rect width="1" height="1" fill="url(#loop)"/>"#
+            let references = String(repeating: shape, count: 64)
+            let patterns = (0..<siblings).map { #"<pattern id="p\#($0)">\#(shape)</pattern>"# }.joined()
+            let xml = """
+                <svg width="32" height="32">
+                    <defs><pattern id="loop">\(references)</pattern>\(patterns)</defs>
+                </svg>
+                """
+            let document = try DOM.SVG.parse(data: Data(xml.utf8))
+            let builder = LayerTree.Builder(svg: document)
+            var limits = SVG.Limits.untrusted
+            limits.maxWork = work
+            return try SVGExecution.run(limits: limits) { builder.makeInvalidReferences().count }
+        }
+
+        #expect(try rejectedReferences(siblings: 1, work: 10_000) == 64)
+        #expect(try rejectedReferences(siblings: 64, work: 100_000) == 64)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 10_000)) {
+            _ = try rejectedReferences(siblings: 64, work: 10_000)
+        }
     }
 
     @Test

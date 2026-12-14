@@ -141,6 +141,8 @@ extension LayerTree {
         var miterLimit: Float
         var dashArray: [Float] = []
         var dashOffset: Float = 0
+        /// SwiftDraw fork change. Upper bound on expanded dash geometry per placement of a shared stroke.
+        var dashComponentCount: Int = 0
         /// stroke-opacity for paint servers; a colour carries it in its alpha.
         var opacity: Float = 1.0
         /// The box objectBoundingBox paint servers resolve against, when it is not the shape's own
