@@ -161,6 +161,14 @@ extension XMLParser {
         let elementAtt = try parseElementAttributes(att)
         ge.id = elementAtt.id
         ge.class = elementAtt.class
+        if let value = e.attributes["pathLength"] {
+            switch e.name {
+            case "path", "line", "circle", "ellipse", "rect", "polygon", "polyline":
+                ge.pathLength = Self.parseNonnegativeNumber(value)
+            default:
+                break
+            }
+        }
         parseConditionalAttributes(att, into: ge)
 
         ge.attributes = attributes
