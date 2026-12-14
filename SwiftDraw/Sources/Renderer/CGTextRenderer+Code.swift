@@ -57,43 +57,51 @@ public extension CGTextRenderer {
         api: CGTextRenderer.API,
         precision: Int
     ) throws -> String {
-        let svg = try DOM.SVG.parse(fileURL: fileURL)
-        let size = makeSize(svg: svg, size: size)
-        let identifier = fileURL.lastPathComponent
-            .replacingOccurrences(of: ".\(fileURL.pathExtension)", with: "")
-            .replacingOccurrences(of: "_", with: " ")
-            .replacingOccurrences(of: "-", with: " ")
-            .capitalized
-            .replacingOccurrences(of: " ", with: "")
+        // SwiftDraw fork change. Charge the source and layer expansion to a single operation.
+        try SVGExecution.run(limits: .default) {
+            let svg = try DOM.SVG.parse(fileURL: fileURL)
+            let size = makeSize(svg: svg, size: size)
+            let identifier = fileURL.lastPathComponent
+                .replacingOccurrences(of: ".\(fileURL.pathExtension)", with: "")
+                .replacingOccurrences(of: "_", with: " ")
+                .replacingOccurrences(of: "-", with: " ")
+                .capitalized
+                .replacingOccurrences(of: " ", with: "")
 
-        return cgCodeText(
-            api: api,
-            name: identifier,
-            svg: svg,
-            size: size,
-            options: options,
-            precision: precision
-        )
+            return cgCodeText(
+                api: api,
+                name: identifier,
+                svg: svg,
+                size: size,
+                options: options,
+                precision: precision
+            )
+        }
     }
 
     static func render(data: Data, options: SVG.Options, api: CGTextRenderer.API, precision: Int) throws -> String {
-        let svg = try DOM.SVG.parse(data: data)
-        let size = makeSize(svg: svg, size: nil)
-        return cgCodeText(
-            api: api,
-            name: "Image",
-            svg: svg,
-            size: size,
-            options: options,
-            precision: precision
-        )
+        try SVGExecution.run(limits: .default) {
+            let svg = try DOM.SVG.parse(data: data)
+            let size = makeSize(svg: svg, size: nil)
+            return cgCodeText(
+                api: api,
+                name: "Image",
+                svg: svg,
+                size: size,
+                options: options,
+                precision: precision
+            )
+        }
     }
 
     static func renderPath(from svgPath: String) throws -> String {
-        let domPath = try XMLParser().parsePath(from: svgPath)
-        let layerPath = try LayerTree.Builder.createPath(from: domPath)
-        let formatter = CoordinateFormatter(delimeter: .commaSpace, precision: .capped(max: 3))
-        return renderPath(from: layerPath, formatter: formatter)
+        try SVGExecution.run(limits: .default) {
+            try SVGExecution.charge(.inputBytes, svgPath.utf8.count)
+            let domPath = try XMLParser().parsePath(from: svgPath)
+            let layerPath = try LayerTree.Builder.createPath(from: domPath)
+            let formatter = CoordinateFormatter(delimeter: .commaSpace, precision: .capped(max: 3))
+            return renderPath(from: layerPath, formatter: formatter)
+        }
     }
 
     private static func makeSize(svg: DOM.SVG, size: Size?) -> LayerTree.Size {

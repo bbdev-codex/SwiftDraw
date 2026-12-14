@@ -34,7 +34,6 @@ public import Foundation
 
 #if canImport(CoreGraphics)
 import CoreGraphics
-import Darwin
 
 public final class SVGGCache: Sendable {
 
@@ -99,38 +98,10 @@ public final class SVGGCache: Sendable {
         init(fileURL url: URL, options: SVG.Options, viewport: CGSize?) throws {
             self.options = options
             self.viewport = viewport
-            try Task.checkCancellation()
-            let limit = SVG.Limits.default.maxInputBytes
-            guard url.isFileURL, ["", "localhost"].contains(url.host?.lowercased() ?? ""),
-                url.user == nil, url.password == nil, url.port == nil
-            else { throw CocoaError(.fileReadUnsupportedScheme) }
-
-            // Check the open descriptor itself. A replacement with a pipe must not block waiting for a writer.
-            let fd = url.withUnsafeFileSystemRepresentation { path -> Int32 in
-                guard let path else { return -1 }
-                return open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+            // SwiftDraw fork change. Share the bounded regular-file reader with all XML entry points.
+            self.data = try SVGExecution.run(limits: .default) {
+                try SVGLocalFile.contents(of: url)
             }
-            guard fd >= 0 else { throw CocoaError(.fileReadUnknown) }
-            defer { _ = Darwin.close(fd) }
-            var info = stat()
-            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
-                throw CocoaError(.fileReadUnsupportedScheme)
-            }
-            guard info.st_size <= limit else { throw SVG.LimitError(resource: .inputBytes, limit: limit) }
-            var data = Data()
-            var buffer = [UInt8](repeating: 0, count: min(max(1, Int(info.st_size)), 64 * 1024))
-            while true {
-                try Task.checkCancellation()
-                let count = Darwin.read(fd, &buffer, buffer.count)
-                if count == 0 { break }
-                if count == -1 && errno == EINTR { continue }
-                guard count > 0 else { throw CocoaError(.fileReadUnknown) }
-                guard count <= limit - data.count else {
-                    throw SVG.LimitError(resource: .inputBytes, limit: limit)
-                }
-                data.append(buffer, count: count)
-            }
-            self.data = data
         }
     }
 

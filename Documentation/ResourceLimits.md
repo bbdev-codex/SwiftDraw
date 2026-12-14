@@ -110,6 +110,10 @@ The implementation also bounds the product of nonzero taps and pixels at 268,435
 
 ## Resource handling
 
+- All file-based entry points, including Swift source and SF Symbol generators, read local regular
+  files only. File size is checked against the remaining source allowance before allocating and again
+  while reading. Source and symbol generators use the default parse and layer limits. Explicit
+  symbol variants share the same operation. Generated text itself can exceed the size of the input.
 - On platforms with a system zlib module, the XML parser reads one gzip member for SVGZ
   files and embedded images. It verifies the checksum and length and rejects truncated,
   concatenated and trailing data. Each 16 KiB chunk shares the enclosing document's byte

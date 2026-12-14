@@ -76,20 +76,23 @@ public struct SFSymbolRenderer {
     }
 
     public func render(regular: URL, ultralight: URL?, black: URL?) throws -> String {
-        let regularDOM = try DOM.SVG.parse(fileURL: regular)
-        let ultralightDOM = try makeVariant(
-            regular: regular,
-            explicit: ultralight,
-            scale: ultralightStrokeScale,
-            variant: .ultralight
-        )
-        let blackDOM = try makeVariant(
-            regular: regular,
-            explicit: black,
-            scale: blackStrokeScale,
-            variant: .black
-        )
-        return try render(default: regularDOM, ultralight: ultralightDOM, black: blackDOM)
+        // SwiftDraw fork change. Charge the source and layer expansion to a single operation.
+        try SVGExecution.run(limits: .default) {
+            let regularDOM = try DOM.SVG.parse(fileURL: regular)
+            let ultralightDOM = try makeVariant(
+                regular: regular,
+                explicit: ultralight,
+                scale: ultralightStrokeScale,
+                variant: .ultralight
+            )
+            let blackDOM = try makeVariant(
+                regular: regular,
+                explicit: black,
+                scale: blackStrokeScale,
+                variant: .black
+            )
+            return try render(default: regularDOM, ultralight: ultralightDOM, black: blackDOM)
+        }
     }
 
     private func makeVariant(
