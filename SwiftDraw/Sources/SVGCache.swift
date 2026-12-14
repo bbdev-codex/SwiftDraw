@@ -34,21 +34,55 @@ public import Foundation
 
 #if canImport(CoreGraphics)
 import CoreGraphics
+import Dispatch
 
 public final class SVGGCache: Sendable {
 
     public static let shared = SVGGCache()
 
-    nonisolated(unsafe) private let cache: NSCache<NSURL, Entry>
+    // SwiftDraw fork change. Admission and eviction use the same lock. A hit retains an
+    // immutable snapshot while the file is read, never holding that lock during I/O.
+    private let storage = Mutex(Storage())
+    private let budget: Int
+    // Only assigned at creation and cancelled on deinit. Dispatch serializes delivery.
+    private let pressure = DispatchSource.makeMemoryPressureSource(
+        eventMask: [.warning, .critical],
+        queue: .global(qos: .utility)
+    )
 
+    /// A zero limit preserves the original unlimited-cost behavior. A negative limit disables admission.
     public init(totalCostLimit: Int = defaultTotalCostLimit) {
-        self.cache = NSCache()
-        cache.totalCostLimit = totalCostLimit
+        budget = totalCostLimit == 0 ? Int.max : max(0, totalCostLimit)
+        pressure.setEventHandler { [weak self] in self?.removeAll() }
+        pressure.activate()
+    }
+
+    deinit {
+        pressure.cancel()
+    }
+
+    /// Estimated retained bytes including rendering commands, XML snapshots and URL keys.
+    /// This excludes the caller's references and transient rendering allocations.
+    public var currentCost: Int { storage.withLock { $0.cost } }
+
+    /// Discard cached drawings. Existing copies held by a caller remain usable.
+    public func removeAll() {
+        let retired = storage.withLock { state in
+            let entries = state.entries
+            state = Storage()
+            return entries
+        }
+        // Let images and command buffers deallocate outside of the lock.
+        withExtendedLifetime(retired) {}
+    }
+
+    private func lookup(_ url: URL) -> Entry? {
+        storage.withLock { $0.lookup(url) }
     }
 
     /// Explicitly inserted values are caller-managed. Automatically cached files must still match on disk.
     public func svg(fileURL: URL) -> SVG? {
-        guard let entry = cache.object(forKey: fileURL as NSURL) else { return nil }
+        guard let entry = lookup(fileURL) else { return nil }
         if let source = entry.source {
             guard source.options == .default, source.viewport == nil,
                 source == (try? Source(fileURL: fileURL, options: .default, viewport: nil))
@@ -62,35 +96,82 @@ public final class SVGGCache: Sendable {
     }
 
     func svg(fileURL: URL, matching source: Source) -> SVG? {
-        guard let entry = cache.object(forKey: fileURL as NSURL), source == entry.source else { return nil }
+        guard let entry = lookup(fileURL), source == entry.source else { return nil }
         return entry.value
     }
 
     func setSVG(_ svg: SVG, for fileURL: URL, source: Source?) {
         let snapshot = (source?.data.count ?? 0).addingReportingOverflow(fileURL.absoluteString.utf8.count)
         let cost = svg.retainedByteCost.addingReportingOverflow(snapshot.partialValue)
-        let limit = cache.totalCostLimit
-        // NSCache's limit is advisory. A single oversize document must not displace
-        // every other entry or leave a stale caller-managed value at the same URL.
-        guard !snapshot.overflow, !cost.overflow, limit == 0 || cost.partialValue <= limit else {
-            cache.removeObject(forKey: fileURL as NSURL)
-            return
+        let bytes = snapshot.overflow || cost.overflow ? nil : cost.partialValue
+        let retired = storage.withLock { state in
+            state.insert(Entry(value: svg, source: source), key: fileURL, bytes: bytes, limit: budget)
         }
-        cache.setObject(Entry(svg, source: source), forKey: fileURL as NSURL, cost: cost.partialValue)
+        withExtendedLifetime(retired) {}
     }
 
-    private final class Entry: NSObject {
+    private struct Entry: Sendable {
         let value: SVG
         let source: Source?
+    }
 
-        init(_ value: SVG, source: Source?) {
-            self.value = value
-            self.source = source
+    /// The dictionary owns each value once. URL links avoid cycles and recursive teardown.
+    private struct Storage {
+        struct Item {
+            let entry: Entry
+            let bytes: Int
+            var older: URL?
+            var newer: URL?
+        }
+
+        var entries: [URL: Item] = [:]
+        var oldest: URL?
+        var newest: URL?
+        var cost = 0
+
+        mutating func lookup(_ key: URL) -> Entry? {
+            guard let item = entries[key] else { return nil }
+            if key != newest {
+                unlink(item)
+                append(item.entry, key: key, bytes: item.bytes)
+            }
+            return item.entry
+        }
+
+        mutating func insert(_ entry: Entry, key: URL, bytes: Int?, limit: Int) -> [Entry] {
+            var retired = [Entry]()
+            if let previous = remove(key) { retired.append(previous) }
+            // An oversize replacement must invalidate the old value without evicting unrelated files.
+            guard let bytes, bytes >= 0, bytes <= limit else { return retired }
+            while cost > limit - bytes, let first = oldest, let removed = remove(first) {
+                retired.append(removed)
+            }
+            append(entry, key: key, bytes: bytes)
+            cost += bytes
+            return retired
+        }
+
+        private mutating func remove(_ key: URL) -> Entry? {
+            guard let item = entries.removeValue(forKey: key) else { return nil }
+            cost -= item.bytes
+            unlink(item)
+            return item.entry
+        }
+
+        private mutating func unlink(_ item: Item) {
+            if let older = item.older { entries[older]?.newer = item.newer } else { oldest = item.newer }
+            if let newer = item.newer { entries[newer]?.older = item.older } else { newest = item.older }
+        }
+
+        private mutating func append(_ entry: Entry, key: URL, bytes: Int) {
+            entries[key] = Item(entry: entry, bytes: bytes, older: newest, newer: nil)
+            if let newest { entries[newest]?.newer = key } else { oldest = key }
+            newest = key
         }
     }
 
     /// Retain one immutable snapshot per URL. A concurrent replacement can cause a cache miss, never a stale hit.
-    struct Source: Equatable {
+    struct Source: Equatable, Sendable {
         let options: SVG.Options
         let viewport: CGSize?
         let data: Data
