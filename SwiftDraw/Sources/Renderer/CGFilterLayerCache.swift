@@ -66,21 +66,28 @@ final class CGFilterLayerCache: Sendable {
         var size: CGSize?
         var entries = [Int: [Entry]]()
         var hits = 0
-        // set when held by the shared caches, to update its cost there
-        var sharedKey: SharedKey?
+        // SwiftDraw fork change. Track each bitmap once on admission. Recounting every layer on
+        // each insert made a first draw of many small filtered elements quadratic.
+        var byteCount = 0
+        var shared: (key: SharedKey, commandBytes: Int)?
         // the fill running in the background, which other draws wait for rather than start another
         var fillTask: Task<Void, Never>?
         // callers waiting for fillTask
         var fillWaiters = 0
 
-        var byteCount: Int {
-            entries.values.joined().reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+        mutating func discardEntries() {
+            entries.removeAll()
+            byteCount = 0
         }
     }
 
     private let state = Mutex(State())
 
-    init() {}
+    let byteLimit: Int
+
+    init(byteLimit: Int = CGFilterLayerCache.sharedCostLimit) {
+        self.byteLimit = max(0, byteLimit)
+    }
 
     /// Empties the cache unless it was filled drawing an SVG with the same commands at the same size.
     func prepare(for svg: SVG, size: CGSize) {
@@ -88,7 +95,7 @@ final class CGFilterLayerCache: Sendable {
             if size == $0.size, let commands = $0.commands, Self.isSame(commands, svg.commands) { return }
             $0.commands = svg.commands
             $0.size = size
-            $0.entries.removeAll()
+            $0.discardEntries()
         }
     }
 
@@ -96,7 +103,7 @@ final class CGFilterLayerCache: Sendable {
         state.withLock {
             $0.commands = nil
             $0.size = nil
-            $0.entries.removeAll()
+            $0.discardEntries()
         }
     }
 
@@ -123,20 +130,26 @@ final class CGFilterLayerCache: Sendable {
     }
 
     func store(_ entry: Entry) {
-        let shared: (key: SharedKey, cost: Int)? = state.withLock {
-            var layer = $0.entries[entry.key.index, default: []]
-            layer.removeAll { $0.key == entry.key }
-            if layer.count >= Self.maxEntriesPerLayer {
-                layer.removeFirst(layer.count - Self.maxEntriesPerLayer + 1)
+        let (cost, overflow) = entry.image.bytesPerRow.multipliedReportingOverflow(by: entry.image.height)
+        guard !overflow, cost > 0, cost <= byteLimit else { return }
+        state.withLock {
+            var layer = $0.entries[entry.key.index] ?? []
+            var retained = $0.byteCount
+            // Existing entries have already passed the overflow and byte checks. At most
+            // nine slices of this layer are considered, independent of the other layers.
+            if let same = layer.firstIndex(where: { $0.key == entry.key }) {
+                retained -= layer.remove(at: same).image.estimatedCost
             }
+            while !layer.isEmpty && (layer.count >= Self.maxEntriesPerLayer || retained > byteLimit - cost) {
+                retained -= layer.removeFirst().image.estimatedCost
+            }
+            guard retained <= byteLimit - cost else { return }
             layer.append(entry)
             $0.entries[entry.key.index] = layer
-            guard let sharedKey = $0.sharedKey else { return nil }
-            return (sharedKey, $0.byteCount)
-        }
-
-        if let shared {
-            Self.sharedCaches.setObject(self, forKey: shared.key, cost: shared.cost)
+            $0.byteCount = retained + cost
+            if let shared = $0.shared {
+                Self.sharedCaches.setObject(self, forKey: shared.key, cost: shared.commandBytes + $0.byteCount)
+            }
         }
     }
 
@@ -168,15 +181,27 @@ final class CGFilterLayerCache: Sendable {
     ///
     /// A view's own state does not last: a row of a LazyVStack is destroyed when scrolled away and created
     /// again when scrolled back, which would evaluate every filter again. The shared caches are held in an
-    /// NSCache costed by the bytes of their bitmaps, so they are bounded and evicted under memory pressure.
+    /// NSCache costed by command storage and bitmaps. Its global cost limit is advisory. An individual
+    /// drawing can never admit more bitmap bytes than its remaining allowance.
     static func shared(for svg: SVG, size: CGSize) -> CGFilterLayerCache {
         let key = SharedKey(commands: svg.commands, size: size)
         if let cache = sharedCaches.object(forKey: key) {
             return cache
         }
-        let cache = CGFilterLayerCache()
-        cache.state.withLock { $0.sharedKey = key }
-        sharedCaches.setObject(cache, forKey: key, cost: 0)
+        // A plain SVG will never offer a bitmap to this cache. Do not retain its commands
+        // under a zero-cost key for every view size encountered while scrolling or resizing.
+        guard svg.commands.contains(where: { if case .pushFilterLayer = $0 { true } else { false } }) else {
+            return CGFilterLayerCache(byteLimit: 0)
+        }
+        let retained = svg.retainedByteCost
+        guard retained < sharedCostLimit else { return CGFilterLayerCache(byteLimit: 0) }
+        let cache = CGFilterLayerCache(byteLimit: sharedCostLimit - retained)
+        cache.state.withLock {
+            $0.commands = key.commands
+            $0.size = key.size
+            $0.shared = (key, retained)
+        }
+        sharedCaches.setObject(cache, forKey: key, cost: retained)
         return cache
     }
 
@@ -262,12 +287,13 @@ final class CGFilterLayerDraw {
 /// The bitmap gets the device space and clip the deferred draw had, and rasterizes filter layers as that
 /// context would, so the entries it stores are the ones the draw looks up when repeated.
 struct CGFilterLayerFill: Sendable {
-    var cache: CGFilterLayerCache
-    var toDevice: CGAffineTransform
+    let cache: CGFilterLayerCache
+    let toDevice: CGAffineTransform
     // the clip of the context in its user space
-    var clip: CGRect
-    var isVector: Bool
-    var draw: @Sendable (CGContext, CGFilterLayerDraw) -> Void
+    let clip: CGRect
+    let isVector: Bool
+    let draw: @Sendable (CGContext, CGFilterLayerDraw) -> Void
+    private let size: (width: Int, height: Int)
 
     /// nil when the context's clip is not within positive device space, which a bitmap can not cover
     init?(
@@ -277,34 +303,39 @@ struct CGFilterLayerFill: Sendable {
     ) {
         let toDevice = context.userSpaceToDeviceSpaceTransform
         let clip = context.boundingBoxOfClipPath
-        guard !clip.isNull, !clip.isInfinite else { return nil }
-        let device = clip.applying(toDevice)
-        guard !device.isEmpty, device.minX >= 0, device.minY >= 0, device.maxX.isFinite, device.maxY.isFinite,
-            device.maxX * device.maxY <= CGFloat(Self.maxPixels)
+        guard cache.byteLimit > 0, !clip.isNull, !clip.isInfinite,
+            let size = Self.bitmapSize(for: clip.applying(toDevice))
         else { return nil }
         self.cache = cache
+        self.size = size
         self.toDevice = toDevice
         self.clip = clip
         self.isVector = !context.isBitmapContext
         self.draw = draw
     }
 
-    static let maxPixels = 8192 * 8192
+    // A thin fractional clip may have tiny area and still require an enormous row or
+    // column after rounding up. Include any offset from the origin in the allocation.
+    static func bitmapSize(for device: CGRect) -> (width: Int, height: Int)? {
+        guard !device.isNull, !device.isInfinite, !device.isEmpty, device.minX >= 0, device.minY >= 0 else {
+            return nil
+        }
+        let size = CGSize(width: device.maxX, height: device.maxY)
+        guard SVG.canRasterize(size: size, scale: 1) else { return nil }
+        let bounds = SVG.makeBounds(size: size, scale: 1)
+        return (bounds.pixelsWide, bounds.pixelsHigh)
+    }
 
     /// Fills the cache in the background; a fill already running is waited for instead.
     func perform() async {
+        guard !Task.isCancelled else { return }
         let fill = self
         await cache.fill { fill.replay() }
     }
 
     func replay() {
-        let device = clip.applying(toDevice)
-        guard
-            let bitmap = CGContext.makeFilterLayer(
-                width: Int(device.maxX.rounded(.up)),
-                height: Int(device.maxY.rounded(.up)),
-                colorSpace: nil
-            )
+        guard !Task.isCancelled,
+            let bitmap = CGContext.makeFilterLayer(width: size.width, height: size.height, colorSpace: nil)
         else { return }
         // a bitmap's device space has its own transform (y down from the first row): the CTM undoes it
         let base = bitmap.userSpaceToDeviceSpaceTransform
