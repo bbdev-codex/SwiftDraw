@@ -138,6 +138,60 @@ struct LayerTreeTextBoundingBoxTests {
     }
 
     @Test
+    func filteredTextChargesForOneLayoutAndKeepsTheShiftedBounds() throws {
+        let label = String(repeating: "A", count: 256)
+        let svg = try parse(
+            """
+            <filter id="blur"><feGaussianBlur stdDeviation="1"/></filter>
+            <g filter="url(#blur)"><text y="30" dy="0 60">\(label)</text></g>
+            """
+        )
+        var limits = SVG.Limits.untrusted
+        // One layout costs 64 units per byte, plus font resolution and
+        // layer traversal. A second full layout would exceed this budget.
+        limits.maxWork = 24_000
+        let layer = try SVGExecution.run(limits: limits) { LayerTree.Builder(svg: svg).makeLayer() }
+        let measured = layers(in: layer).compactMap(\.textBounds)
+        try #require(measured.count == 1)
+        #expect(measured[0].height > 60)
+    }
+
+    @Test
+    func shiftedCellsShareOneRunAndContributeToGradientBounds() throws {
+        let svg = try parse(#"<text x="10" y="100" dy="0 60 -80" fill="url(#g)">ABC</text>"#)
+        let text = try #require(svg.childElements.first as? DOM.Text)
+        let builder = LayerTree.Builder(svg: svg)
+        let root = builder.createState(for: svg, inheriting: .init())
+        let state = builder.createState(for: text, inheriting: root)
+        let runs = builder.makeTextChunks(for: text, with: state).flatMap(\.runs)
+        try #require(runs.count == 1)
+        #expect(runs[0].baselines == 80...160)
+        let font = CGProvider.createFont(for: builder.makeTextAttributes(with: state)).font
+        let bounds = try #require(builder.makeTextBounds(for: text, with: state))
+        #expect(bounds.y.isApproximately(80 - Float(CTFontGetAscent(font)), tolerance: 0.001))
+        #expect((bounds.y + bounds.height).isApproximately(160 + Float(CTFontGetDescent(font)), tolerance: 0.001))
+        let fills = shapes(in: builder.makeLayer()).map(\.1)
+        try #require(!fills.isEmpty)
+        #expect(fills.allSatisfy { $0.boundingBox == bounds })
+    }
+
+    @Test
+    func verticalOffsetsExpandTheCellUnionAcrossColumns() throws {
+        func bounds(_ dx: String) throws -> LayerTree.Rect {
+            let svg = try parse(#"<text x="90" y="10" writing-mode="vertical-rl" dx="\#(dx)">ABC</text>"#)
+            let text = try #require(svg.childElements.first as? DOM.Text)
+            let builder = LayerTree.Builder(svg: svg)
+            let state = builder.createState(for: text, inheriting: .init())
+            return try #require(builder.makeTextBounds(for: text, with: state))
+        }
+        let plain = try bounds("0")
+        let shifted = try bounds("0 -30 70")
+        #expect(shifted.x.isApproximately(plain.x - 30, tolerance: 0.001))
+        #expect(shifted.width.isApproximately(plain.width + 70, tolerance: 0.001))
+        #expect(shifted.height.isApproximately(plain.height, tolerance: 0.001))
+    }
+
+    @Test
     func everyRunOfTextIsPaintedAcrossTheWholeText() throws {
         let svg = try parse(#"<text x="10" y="100" fill="url(#g)">Te<tspan font-weight="bold">xt</tspan></text>"#)
         let text = try #require(svg.childElements.first as? DOM.Text)

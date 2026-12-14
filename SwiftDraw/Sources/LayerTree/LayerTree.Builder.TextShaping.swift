@@ -117,7 +117,7 @@ extension LayerTree.Builder {
                         let item = characters[index]
                         return item.style !== style || (item.dx != 0 && !(index == first && offsetX))
                             || (item.dy != 0 && !(index == first && offsetY)) || item.rotate != 0
-                            || spacings[index] != 0
+                            || spacings[index] != 0 || item.controls != nil
                     }
                 if positioned {
                     if let index = order.first, index != 0 {
@@ -304,7 +304,8 @@ extension LayerTree.Builder {
         with attributes: LayerTree.TextAttributes,
         ligatures: Bool = true,
         kerning: Bool = true,
-        verticalForms: Bool = false
+        verticalForms: Bool = false,
+        sourceIndices: [Int] = []
     ) -> [ShapedRun] {
         let font = CGProvider.createFont(for: attributes)
         let line = text.toLine(
@@ -317,7 +318,9 @@ extension LayerTree.Builder {
             language: attributes.language
         )
         let metrics = verticalForms ? synthesizedVerticalMetrics(font: font.font, attributes: attributes) : nil
-        return shapedRuns(line, verticalForms: verticalForms, metrics: metrics) { _ in font }
+        return shapedRuns(line, verticalForms: verticalForms, metrics: metrics, sourceIndices: sourceIndices) { _ in
+            font
+        }
     }
 
     /// Read the native runs from a single-font line or an attributed paragraph.
@@ -395,7 +398,8 @@ extension LayerTree.Builder {
         with attributes: LayerTree.TextAttributes,
         ligatures: Bool = true,
         kerning: Bool = true,
-        verticalForms: Bool = false
+        verticalForms: Bool = false,
+        sourceIndices: [Int] = []
     ) -> [ShapedRun] {
         []
     }

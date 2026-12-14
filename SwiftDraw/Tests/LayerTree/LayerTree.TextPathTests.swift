@@ -552,6 +552,68 @@ struct LayerTreeTextPathTests {
     }
 
     @Test
+    func fullyUndisplayedPathContentDoesNotSetAContinuationPoint() throws {
+        let tree = try layer(
+            """
+            <text x="24" y="32"><textPath href="#p"><tspan display="none">X</tspan></textPath>After</text>
+            """
+        )
+        #expect(textPosition(in: tree) == Point(24, 32))
+        #expect(shapes(in: tree).isEmpty)
+    }
+
+    @Test
+    func discardedPathControlsLeaveTheNextListValueForStraightText() throws {
+        let tree = try layer(
+            """
+            <text x="0 90" y="0 40"><textPath href="#p">&#x2067;A&#x2069;&#x00AD;</textPath>After</text>
+            """
+        )
+        #expect(textPosition(in: tree) == Point(90, 40))
+    }
+
+    @Test
+    func hiddenChildrenOnAPathLeaveTheNextCoordinatesForStraightText() throws {
+        let tree = try layer(
+            """
+            <style>.skip { display: none }</style>
+            <text x="0 90" y="0 40" dx="0 3" dy="0 7"><textPath href="#p">A<tspan
+              display="none">B</tspan><tspan class="skip">C</tspan></textPath>After</text>
+            """
+        )
+        #expect(textPosition(in: tree) == Point(93, 47))
+    }
+
+    @Test(arguments: [
+        "<tspan visibility='hidden'>B</tspan>", "<tspan>&#x0306;</tspan>", "<tspan font-size='0'>B</tspan>",
+    ])
+    func aSeparateAddressablePathCharacterConsumesItsSlot(_ span: String) throws {
+        let tree = try layer(
+            """
+            <text x="0 24 90" y="0 0 40"><textPath href="#p">и\(span)</textPath>After</text>
+            """
+        )
+        #expect(textPosition(in: tree) == Point(90, 40))
+    }
+
+    @Test
+    func hiddenInlineTextDoesNotAdvanceThePathPositionOrRotationLists() throws {
+        let hidden = try layer(
+            """
+            <text x="20 45 80" rotate="0 30 60">A<tspan display="none">B</tspan><textPath href="#p">HH</textPath></text>
+            """
+        )
+        let plain = try layer(
+            """
+            <text x="20 45 80" rotate="0 30 60">A<textPath href="#p">HH</textPath></text>
+            """
+        )
+        let expected = shapes(in: plain).map { $0.0.bounds }
+        try #require(expected.count == 2)
+        #expect(shapes(in: hidden).map { $0.0.bounds } == expected)
+    }
+
+    @Test
     func unpositionedTextAfterAPathStartsAtItsEndpoint() throws {
         let tree = try layer(
             """

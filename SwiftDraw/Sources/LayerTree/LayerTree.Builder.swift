@@ -315,11 +315,9 @@ extension LayerTree {
                 }
 
                 let isFiltered = parentIsFiltered || !layer.filters.isEmpty
-                if let contents = makeContents(from: currentElement, with: newState) {
+                let filteredLayer = isFiltered ? contentLayer : nil
+                if let contents = makeContents(from: currentElement, with: newState, filteredLayer: filteredLayer) {
                     contentLayer.appendContents(contents)
-                    if isFiltered, let text = currentElement as? DOM.Text {
-                        contentLayer.textBounds = makeTextBounds(for: text, with: newState)
-                    }
                 } else if let container = currentElement as? any ContainerElement {
                     // Push children in reverse so they are processed in the original order
                     guard SVGResourceBudget.spend(container.childElements.count) else { return Layer() }
@@ -384,7 +382,11 @@ extension LayerTree {
             return (l, contents)
         }
 
-        func makeContents(from element: DOM.GraphicsElement, with state: State) -> Layer.Contents? {
+        func makeContents(
+            from element: DOM.GraphicsElement,
+            with state: State,
+            filteredLayer: Layer? = nil
+        ) -> Layer.Contents? {
             // SVG 1.1 §11.6.2: `visibility` hides graphics only; a child may set `visible` again
             let isVisible = state.visibility == .visible
             if let shape = Builder.makeShape(from: element) {
@@ -393,7 +395,7 @@ extension LayerTree {
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
                 guard isVisible else { return nil }
-                return makeTextContents(from: text, with: state)
+                return makeTextContents(from: text, with: state, filteredLayer: filteredLayer)
             } else if let object = element as? DOM.ForeignObject {
                 return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {

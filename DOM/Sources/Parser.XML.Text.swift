@@ -95,6 +95,9 @@ extension XMLParser {
     /// A `<textPath>` with its runs of text and `<tspan>`, or nil when it has no characters to draw.
     func parseTextPath(_ e: XML.Element, inheriting whiteSpace: DOM.WhiteSpace = .collapse) throws -> DOM.TextPath? {
         let att = try parseAttributes(e)
+        let inheritedSize = lengthContext.fontSize
+        defer { lengthContext.fontSize = inheritedSize }
+        lengthContext.fontSize = try textFontSize(e)
         let runs = DOM.TextRun.collapsingWhitespace(
             try parseTextRuns(e),
             whiteSpace: parseWhiteSpace(e, att: att) ?? whiteSpace
@@ -107,7 +110,7 @@ extension XMLParser {
         if let data = e.attributes["path"] {
             textPath.path = try? parsePath(from: data)
         }
-        textPath.startOffset = try? att.parse("startOffset") { try Self.parseTextPathOffset($0) }
+        textPath.startOffset = try? att.parse("startOffset") { try parseTextPathOffset($0) }
         textPath.side = e.attributes["side"].flatMap {
             DOM.TextPath.Side(rawValue: $0.trimmingCharacters(in: .whitespaces))
         }
@@ -115,18 +118,21 @@ extension XMLParser {
         return textPath
     }
 
-    static func parseTextPathOffset(_ value: String) throws -> DOM.TextPath.Offset {
-        var scanner = XMLParser.Scanner(text: value)
-        let number = try scanner.scanDouble()
-        if scanner.scanStringIfPossible("%") {
-            return .percentage(DOM.Float(number))
+    /// Percentages refer to the measured path. All other units, including em
+    /// and ex, resolve in the font context of the textPath itself.
+    private func parseTextPathOffset(_ value: String) throws -> DOM.TextPath.Offset {
+        let token = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if token.hasSuffix("%") {
+            var scanner = XMLParser.Scanner(text: token)
+            let percent = DOM.Float(try scanner.scanDouble())
+            guard percent.isFinite, scanner.scanStringIfPossible("%"), scanner.isEOF else {
+                throw XMLParser.Error.invalid
+            }
+            return .percentage(percent)
         }
-        switch scanner.scanUnit() {
-        case let unit?:
-            return .length(DOM.Float(number.apply(unit: unit)))
-        case nil:
-            return .length(DOM.Float(number))
-        }
+        let length = try resolveLength(token, .horizontal)
+        guard length.isFinite else { throw XMLParser.Error.invalid }
+        return .length(length)
     }
 
     /// SwiftDraw fork change. Preserve inline links and local text references in document order.
@@ -146,17 +152,20 @@ extension XMLParser {
         }
     }
 
-    func parseTextSpan(_ e: XML.Element) throws -> DOM.TextSpan {
-        // `em` lengths of the span (and of its children) are relative to its own font-size
-        let fontSize = lengthContext.fontSize
-        defer { lengthContext.fontSize = fontSize }
-        let att = try parseAttributes(e)
-        lengthContext.fontSize = self.fontSize(
+    private func textFontSize(_ e: XML.Element) throws -> DOM.Float {
+        fontSize(
             attributes: try parsePresentationAttributes(e),
             style: parseStyleDeclarations(e),
             matched: styleContext.matcher?.match(e),
-            inheriting: fontSize
+            inheriting: lengthContext.fontSize
         )
+    }
+
+    func parseTextSpan(_ e: XML.Element) throws -> DOM.TextSpan {
+        let att = try parseAttributes(e)
+        let inheritedSize = lengthContext.fontSize
+        defer { lengthContext.fontSize = inheritedSize }
+        lengthContext.fontSize = try textFontSize(e)
 
         let span = DOM.TextSpan()
         try applyTextContentAttributes(of: e, att: att, to: span)

@@ -82,10 +82,41 @@ struct ParserXMLTextPathTests {
         #expect(textPath.startOffset == offset)
     }
 
-    @Test
-    func invalidStartOffsetIsIgnored() throws {
-        let textPath = try parseTextPath(#"href='#p' startOffset="abc""#)
+    @Test(arguments: ["abc", "5pxjunk", "20%junk", "5%%", "2cap", "1e80", "1e80%"])
+    func invalidStartOffsetIsIgnored(_ value: String) throws {
+        let textPath = try parseTextPath(#"href='#p' startOffset="\#(value)""#)
         #expect(textPath.startOffset == nil)
+    }
+
+    @Test(arguments: ["font-size='24'", "style='font-size: 2em'", "class='path'"])
+    func pathUnitsUseTheComputedFontSizeAndRestoreTheParent(_ style: String) throws {
+        let text = try #require(
+            try parseText(
+                """
+                <style>.path { font-size: 24px }</style>
+                <text font-size="12"><textPath href="#p" \(style) startOffset=" 2em " textLength="7ex">
+                  <tspan dx="1em">A</tspan></textPath><tspan dx="1em">B</tspan></text>
+                """
+            )
+        )
+        let path = try #require(text.textPath)
+        #expect(path.startOffset == .length(48))
+        #expect(path.textLength == 84)
+        guard case .span(let span)? = path.runs.last, case .span(let sibling)? = text.runs.last
+        else {
+            Issue.record("Missing text spans")
+            return
+        }
+        #expect(span.dxList == [24])
+        #expect(sibling.dxList == [12])
+    }
+
+    @Test
+    func relativeStartOffsetDistinguishesExAndPathPercentages() throws {
+        let ex = try parseTextPath("href='#p' font-size='24' startOffset='-3ex'")
+        let percent = try parseTextPath("href='#p' font-size='24' startOffset=' 25% '")
+        #expect(ex.startOffset == .length(-36))
+        #expect(percent.startOffset == .percentage(25))
     }
 
     @Test(arguments: [

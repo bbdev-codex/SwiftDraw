@@ -168,37 +168,40 @@ extension LayerTree.Builder {
             guard sectionState.display != .none else { continue }
 
             let part = DOM.Text(runs: section.runs)
-            let count = part.value.count
-            func slice(_ values: [DOM.Float]) -> [DOM.Float] {
-                Array(values.dropFirst(offset).prefix(count))
-            }
-            part.xList = slice(text.xList)
-            part.yList = slice(text.yList)
-            part.dxList = slice(text.dxList)
-            part.dyList = slice(text.dyList)
-            part.rotateList = slice(text.rotateList)
-            if part.rotateList.isEmpty, let angle = text.rotateList.last { part.rotateList = [angle] }
             if text.sections.count == 1 {
                 part.textLength = text.textLength
                 part.lengthAdjust = text.lengthAdjust
             }
-            offset += count
-
-            switch section {
-            case .inline:
-                pathY = 0
-                if let continuation {
+            if case .path(let path) = section, let length = path.textLength {
+                part.textLength = length
+                part.lengthAdjust = path.lengthAdjust
+            }
+            let input = collectTextCharacters(for: part, with: sectionState) { count in
+                func slice(_ values: [DOM.Float]) -> [DOM.Float] {
+                    Array(values.dropFirst(offset).prefix(count))
+                }
+                part.xList = slice(text.xList)
+                part.yList = slice(text.yList)
+                part.dxList = slice(text.dxList)
+                part.dyList = slice(text.dyList)
+                part.rotateList = slice(text.rotateList)
+                if part.rotateList.isEmpty, let angle = text.rotateList.last { part.rotateList = [angle] }
+                if case .inline = section, let continuation {
                     if part.xList.isEmpty { part.xList = [continuation.x] }
                     if part.yList.isEmpty { part.yList = [continuation.y] }
                 }
-                if let contents = makeTextContents(from: part, with: sectionState, isClip: isClip) {
+                offset += count
+            }
+
+            guard !input.characters.isEmpty else { continue }
+            switch section {
+            case .inline:
+                pathY = 0
+                let chunks = makeTextChunks(input, with: sectionState)
+                if let contents = makeTextContents(from: part, chunks: chunks, with: sectionState, isClip: isClip) {
                     layer.appendContents(contents)
                 }
             case .path(let path):
-                if let length = path.textLength {
-                    part.textLength = length
-                    part.lengthAdjust = path.lengthAdjust
-                }
                 guard let geometry = resolveTextPath(path) else {
                     LogSink.missingContent("Unresolved SVG text path")
                     continuation = nil
@@ -220,7 +223,7 @@ extension LayerTree.Builder {
                 guard start.isFinite else { continue }
                 #if canImport(CoreText)
                 let baseline = TextBaseline.path(measure, side: side, layout: layout)
-                let chunks = makeTextChunks(for: part, with: sectionState, onPath: true, initialY: pathY)
+                let chunks = makeTextChunks(input, with: sectionState, onPath: true, initialY: pathY)
                 pathY = chunks.last?.finalY ?? pathY
                 for chunk in chunks {
                     guard drawProjectedText(chunk, on: path, along: baseline, into: layer, isClip: isClip) else {
@@ -237,11 +240,12 @@ extension LayerTree.Builder {
     func makeVerticalTextContents(
         _ chunks: [TextChunk],
         for text: DOM.Text,
-        isClip: Bool
+        isClip: Bool,
+        textBounds: () -> LayerTree.Rect?
     ) -> LayerTree.Layer.Contents? {
         let layer = LayerTree.Layer()
         let needsBounds = chunks.contains { chunk in chunk.runs.contains { needsOutlines(for: $0.state) } }
-        let bounds = needsBounds ? Self.makeTextBounds(for: chunks, builder: self) : nil
+        let bounds = needsBounds ? textBounds() : nil
         for chunk in chunks {
             guard
                 drawProjectedText(

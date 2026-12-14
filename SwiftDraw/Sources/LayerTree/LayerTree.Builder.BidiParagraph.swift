@@ -24,6 +24,45 @@ extension DOM.UnicodeBidi {
 }
 
 extension LayerTree.Builder {
+    /// Keep authored and style-generated controls in the line passed to
+    /// Core Text. Map its UTF-16 offsets back to visible SVG characters.
+    struct TextShapingBuffer {
+        private(set) var text = ""
+        private(set) var sourceIndices = [Int]()
+        private var sourceLength = 0
+
+        mutating func appendControls(_ controls: String) {
+            guard !controls.isEmpty else { return }
+            if sourceIndices.isEmpty { sourceIndices = Array(0..<sourceLength) }
+            sourceIndices.append(contentsOf: repeatElement(-1, count: controls.utf16.count))
+            text.append(controls)
+        }
+
+        mutating func append(_ value: String) {
+            let end = sourceLength + value.utf16.count
+            if !sourceIndices.isEmpty { sourceIndices.append(contentsOf: sourceLength..<end) }
+            sourceLength = end
+            text.append(value)
+        }
+
+        mutating func append(_ items: ArraySlice<TextCharacter>) {
+            var start = items.startIndex
+            for index in items.indices {
+                guard let controls = items[index].controls else { continue }
+                if start < index { append(String(items[start..<index].map(\.character))) }
+                appendControls(controls.before)
+                append(String(items[index].character))
+                appendControls(controls.after)
+                start = index + 1
+            }
+            if start < items.endIndex { append(String(items[start...].map(\.character))) }
+        }
+
+        mutating func finishRun() {
+            text.removeAll(keepingCapacity: true)
+        }
+    }
+
     /// One scope per embedding or isolate. Color and font changes inside it
     /// share the scope, while adjacent isolated spans stay independent.
     final class TextBidiScope {
@@ -66,7 +105,11 @@ extension LayerTree.Builder {
         mode: DOM.UnicodeBidi
     ) -> Bool {
         guard chunk.first?.style !== chunk.last?.style else { return false }
-        if direction == .rtl || mode != .normal || chunk.contains(where: { $0.style.scope != nil }) { return true }
+        if direction == .rtl || mode != .normal
+            || chunk.contains(where: { $0.style.scope != nil || $0.controls != nil })
+        {
+            return true
+        }
         // Avoid attributed layout for ordinary multi-style Latin and CJK labels.
         guard chunk.contains(where: { $0.character.unicodeScalars.contains { $0.value >= 0x0590 } }) else {
             return false
@@ -94,16 +137,14 @@ extension LayerTree.Builder {
         var fonts = [CGProvider.SyntheticFont]()
         var previous: (LayerTree.TextAttributes, Bool)?
         var attributes = [NSAttributedString.Key: Any]()
-        var pending = ""
+        var buffer = TextShapingBuffer()
         func flush() {
-            guard !pending.isEmpty else { return }
-            line.append(NSAttributedString(string: pending, attributes: attributes))
-            pending.removeAll(keepingCapacity: true)
+            guard !buffer.text.isEmpty else { return }
+            line.append(NSAttributedString(string: buffer.text, attributes: attributes))
+            buffer.finishRun()
         }
 
         var scope: TextBidiScope?
-        var sourceIndices = [Int]()
-        var sourceLength = 0
         var start = chunk.startIndex
         while start < chunk.endIndex {
             guard !Task.isCancelled else { return nil }
@@ -141,17 +182,11 @@ extension LayerTree.Builder {
             }
             controls += TextBidiScope.transition(from: scope, to: style.scope)
             scope = style.scope
-            let text = String(chunk[start..<end].map(\.character))
             if !controls.isEmpty {
                 guard SVGResourceBudget.spend(16 * controls.utf16.count) else { return nil }
-                if sourceIndices.isEmpty { sourceIndices = Array(0..<sourceLength) }
-                sourceIndices.append(contentsOf: repeatElement(-1, count: controls.utf16.count))
-                pending.append(controls)
+                buffer.appendControls(controls)
             }
-            let nextLength = sourceLength + text.utf16.count
-            if !sourceIndices.isEmpty { sourceIndices.append(contentsOf: sourceLength..<nextLength) }
-            sourceLength = nextLength
-            pending.append(text)
+            buffer.append(chunk[start..<end])
             start = end
         }
         flush()
@@ -161,7 +196,7 @@ extension LayerTree.Builder {
             return nil
         }
         let shaped = CTTypesetterCreateLine(typesetter, CFRange(location: 0, length: line.length))
-        return Self.shapedRuns(shaped, sourceIndices: sourceIndices) { attributes in
+        return Self.shapedRuns(shaped, sourceIndices: buffer.sourceIndices) { attributes in
             guard let index = (attributes[Self.fontIndexKey.rawValue] as? NSNumber)?.intValue,
                 fonts.indices.contains(index)
             else { return first }
