@@ -61,6 +61,7 @@ extension LayerTree {
         var hasBackdropBlends: Bool { active.hasBackdropBlends }
         // Document boundaries isolate reference names but cannot reset the native call-stack budget.
         let ancestorDepth: Int
+        var embeddedDocumentDepth: Int { ancestorDepth + active.depth + active.switchDepth + 1 }
         // References dropped because they are recursive, found once per document.
         let recursion = Recursion()
         // The clip paths being resolved (SD8): cycles are dropped without spending the reference budget.
@@ -368,13 +369,13 @@ extension LayerTree {
             if let last = filters.last {
                 l.filters = last.primitives
                 l.filterRegion = last.region
-                l.filterImages = makeFilterImages(for: last.primitives)
+                prepareFilterImages(for: l)
                 for filter in filters.dropLast().reversed() {
                     guard SVGResourceBudget.consume(.layers, 1) else { return nil }
                     let inner = Layer()
                     inner.filters = filter.primitives
                     inner.filterRegion = filter.region
-                    inner.filterImages = makeFilterImages(for: filter.primitives)
+                    prepareFilterImages(for: inner)
                     contents.appendContents(.layer(inner))
                     contents = inner
                 }
@@ -406,7 +407,7 @@ extension LayerTree {
                     return try Builder.makeImageContents(
                         from: image,
                         languages: languages,
-                        depth: ancestorDepth + active.depth + active.switchDepth + 1,
+                        depth: embeddedDocumentDepth,
                         overflow: attributes.overflow ?? .hidden,
                         payload: payload
                     )

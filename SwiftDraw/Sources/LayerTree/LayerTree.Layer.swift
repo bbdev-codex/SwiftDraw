@@ -51,6 +51,14 @@ extension LayerTree {
         /// The elements `<feImage>` primitives of `filters` draw, by primitive index (Filter Effects 1 §9.15),
         /// in the layer's user space
         var filterImages: [Int: Layer] = [:]
+        // SwiftDraw fork change. The viewport for an SVG data URL in feImage is
+        // resolved when generating commands. Carry the builder's reference chain
+        // and language preferences across that boundary.
+        struct FilterImageContext: Hashable {
+            let depth: Int
+            let languages: [String]
+        }
+        var filterImageContext: FilterImageContext?
         /// The contents are one shape's fill, stroke and markers in a `paint-order` other than the
         /// default, with the shape split into a fill-only and a stroke-only `.shape`.
         var isPaintOrdered = false
@@ -118,6 +126,7 @@ extension LayerTree {
             filters.hash(into: &hasher)
             filterRegion.hash(into: &hasher)
             filterImages.hash(into: &hasher)
+            filterImageContext.hash(into: &hasher)
             isPaintOrdered.hash(into: &hasher)
             textBounds.hash(into: &hasher)
         }
@@ -128,7 +137,8 @@ extension LayerTree {
                 && lhs.transform == rhs.transform && lhs.clip == rhs.clip && lhs.clipRule == rhs.clipRule
                 && lhs.clipUnits == rhs.clipUnits && lhs.mask == rhs.mask && lhs.maskIsClip == rhs.maskIsClip
                 && lhs.maskType == rhs.maskType && lhs.filters == rhs.filters && lhs.filterRegion == rhs.filterRegion
-                && lhs.filterImages == rhs.filterImages && lhs.isPaintOrdered == rhs.isPaintOrdered
+                && lhs.filterImages == rhs.filterImages && lhs.filterImageContext == rhs.filterImageContext
+                && lhs.isPaintOrdered == rhs.isPaintOrdered
                 && lhs.textBounds == rhs.textBounds
         }
     }

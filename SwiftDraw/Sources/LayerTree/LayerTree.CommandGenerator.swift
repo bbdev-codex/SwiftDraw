@@ -1032,7 +1032,12 @@ extension LayerTree.FilterResolver {
                 positions[index] = primitives.count
                 primitives.append(
                     LayerTree.FilterLayer.Primitive(
-                        effect: makeFilterImage(image, element: layer.filterImages[index], placement: placement),
+                        effect: makeFilterImage(
+                            image,
+                            element: layer.filterImages[index],
+                            context: layer.filterImageContext,
+                            placement: placement
+                        ),
                         inputs: sources,
                         subregion: subregion,
                         colorInterpolation: colorInterpolation
@@ -1157,6 +1162,7 @@ extension LayerTree.FilterResolver {
     func makeFilterImage(
         _ image: DOM.Filter.Image,
         element: LayerTree.Layer?,
+        context: LayerTree.Layer.FilterImageContext?,
         placement: LayerTree.Rect?
     ) -> LayerTree.FilterLayer.Effect {
         guard let placement else { return .flood(.none) }
@@ -1166,14 +1172,28 @@ extension LayerTree.FilterResolver {
                 layer.transform = [.translate(tx: placement.x, ty: placement.y)]
             }
             layer.appendContents(.layer(element))
-        } else if let decoded = image.href?.decodedData,
-            var bitmap = LayerTree.Image(mimeType: decoded.mimeType, data: decoded.data)
-        {
-            bitmap.origin = placement.origin
-            bitmap.width = placement.width
-            bitmap.height = placement.height
-            bitmap.preserveAspectRatio = image.preserveAspectRatio
-            layer.appendContents(.image(bitmap))
+        } else if let href = image.href, href.isDataURL, let context {
+            // SwiftDraw fork change. Use the same image loader, clipping, resource
+            // limits and isolated child document as an ordinary <image>.
+            let source = DOM.Image(href: href)
+            source.x = placement.x
+            source.y = placement.y
+            source.width = placement.width
+            source.height = placement.height
+            source.preserveAspectRatio = image.preserveAspectRatio
+            do {
+                let contents = try LayerTree.Builder.makeImageContents(
+                    from: source,
+                    languages: context.languages,
+                    depth: context.depth
+                )
+                layer.appendContents(contents)
+            } catch {
+                if SVGResourceBudget.spend(0) {
+                    LogSink.missingContent("Could not decode an embedded filter image.")
+                }
+                return .flood(.none)
+            }
         } else {
             return .flood(.none)
         }

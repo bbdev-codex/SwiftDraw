@@ -243,6 +243,41 @@ struct LayerTreeFilterImageTests {
         #expect(image.isPixelated)
     }
 
+    // SwiftDraw fork change. The primitive's resolved subregion is the viewport for
+    // an embedded SVG without intrinsic dimensions, even when the size uses percentages.
+    @Test(arguments: [
+        ("viewBox='0 0 10 10'", "xMidYMid meet", LayerTree.Rect(x: 40, y: 10, width: 40, height: 40)),
+        ("viewBox='0 0 10 10'", "none", LayerTree.Rect(x: 20, y: 10, width: 80, height: 40)),
+        ("width='100%' height='100%'", "none", LayerTree.Rect(x: 20, y: 10, width: 80, height: 40)),
+    ])
+    func embeddedSVGUsesResolvedViewport(size: String, fit: String, bounds: LayerTree.Rect) throws {
+        let xml = "<svg \(size)><rect width='100%' height='100%'/></svg>"
+        let href = "data:image/svg+xml;base64,\(Data(xml.utf8).base64EncodedString())"
+        let primitive = """
+            <feImage x="20" y="10" width="80" height="40" href="\(href)" preserveAspectRatio="\(fit)"/>
+            """
+        let filter = try makeFilterLayer(primitive)
+        let image = try #require(filter.image)
+        #expect(image.layer.bounds == bounds)
+        #expect(image.layer.images.isEmpty)
+    }
+
+    @Test
+    func filterDocumentsKeepTheCallersLanguagePreference() throws {
+        let xml = """
+            <svg width="80" height="40"><switch>
+                <rect systemLanguage="ja" width="9" height="10"/>
+                <rect width="70" height="30"/>
+            </switch></svg>
+            """
+        let href = "data:image/svg+xml;base64,\(Data(xml.utf8).base64EncodedString())"
+        let primitive = "<feImage x='20' y='10' width='80' height='40' href='\(href)'/>"
+        let japanese = try makeFilterLayer(primitive, languages: ["ja-JP"])
+        let english = try makeFilterLayer(primitive, languages: ["en"])
+        #expect(japanese.image?.layer.bounds == LayerTree.Rect(x: 20, y: 10, width: 9, height: 10))
+        #expect(english.image?.layer.bounds == LayerTree.Rect(x: 20, y: 10, width: 70, height: 30))
+    }
+
     // the renderer is handed what each feImage draws, after the filter layer is pushed
     @Test
     func commandsCarryTheContents() throws {
@@ -319,8 +354,11 @@ struct LayerTreeFilterImageTests {
 
 private extension LayerTreeFilterImageTests {
 
-    func makeFilterLayer(_ primitive: String, primitiveUnits: String = "userSpaceOnUse") throws -> LayerTree.FilterLayer
-    {
+    func makeFilterLayer(
+        _ primitive: String,
+        primitiveUnits: String = "userSpaceOnUse",
+        languages: [String] = LayerTree.Builder.preferredLanguages
+    ) throws -> LayerTree.FilterLayer {
         let svg = try DOM.SVG.parse(
             xml: ##"""
                 <svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
@@ -338,7 +376,7 @@ private extension LayerTreeFilterImageTests {
                 </svg>
                 """##
         )
-        let layer = LayerTree.Builder(svg: svg).makeLayer()
+        let layer = LayerTree.Builder(svg: svg, languages: languages).makeLayer()
         let generator = LayerTree.CommandGenerator(
             provider: LayerTreeProvider(),
             size: .init(200, 200),

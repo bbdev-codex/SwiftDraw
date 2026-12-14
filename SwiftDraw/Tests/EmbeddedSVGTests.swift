@@ -128,6 +128,63 @@ struct EmbeddedSVGTests {
         #expect(try pixel(svg, 50, 30) == blue)
     }
 
+    private func filtered(_ xml: String, fit: String = "xMidYMid meet") -> String {
+        """
+        <svg width="100" height="60">
+          <style>.ink { fill: red }</style>
+          <filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="60">
+            <feImage x="10" y="10" width="80" height="40" preserveAspectRatio="\(fit)"
+                href="data:image/svg+xml;base64,\(Data(xml.utf8).base64EncodedString())"/>
+          </filter>
+          <rect width="100" height="60" fill="red" filter="url(#f)"/>
+        </svg>
+        """
+    }
+
+    @Test
+    func embeddedFilterImagesUseTheirOwnStyleAndSubregion() throws {
+        let svg = try SVG(parsing: Data(filtered(child).utf8), limits: .untrusted)
+        #expect(try pixel(svg, 20, 30) == clear)
+        #expect(try pixel(svg, 50, 30) == blue)
+        #expect(try pixel(svg, 80, 30) == clear)
+        let fill = try SVG(parsing: Data(filtered(child, fit: "none").utf8), limits: .untrusted)
+        #expect(try pixel(fill, 20, 30) == blue)
+        #expect(try pixel(fill, 80, 30) == blue)
+        #expect(try pixel(fill, 95, 30) == clear)
+    }
+
+    enum Nesting: CaseIterable, Sendable { case filterInFilter, filterInImage, imageInFilter }
+
+    @Test(arguments: Nesting.allCases)
+    func referencesAcrossFiltersAndImagesShareDepth(_ nesting: Nesting) throws {
+        let nested: String
+        switch nesting {
+        case .filterInFilter: nested = filtered(filtered(child))
+        case .filterInImage: nested = embed(filtered(child))
+        case .imageInFilter: nested = filtered(embed(child))
+        }
+        var limits = SVG.Limits.untrusted
+        limits.maxReferenceDepth = 1
+        #expect(throws: SVG.LimitError(resource: .referenceDepth, limit: 1)) {
+            _ = try SVG(parsing: Data(nested.utf8), limits: limits)
+        }
+        let svg = try SVG(parsing: Data(nested.utf8), limits: .untrusted)
+        #expect(try pixel(svg, 50, 30) == blue)
+    }
+
+    @Test
+    func invalidFilterImageReportsMissingContentAndKeepsResourceErrors() throws {
+        let counts = SVG.DiagnosticCounts()
+        let svg = try SVG(parsing: Data(filtered("<svg").utf8), limits: .untrusted, diagnostics: counts.record)
+        #expect(counts[.missingContent] == 1)
+        #expect(try pixel(svg, 50, 30) == clear)
+        var limits = SVG.Limits.untrusted
+        limits.maxEmbeddedBytes = 20
+        #expect(throws: SVG.LimitError(resource: .embeddedBytes, limit: 20)) {
+            _ = try SVG(parsing: Data(filtered(child).utf8), limits: limits)
+        }
+    }
+
     @Test
     func anIntentionallyHiddenImageNeedsNoResource() throws {
         let xml = "<svg width='100' height='60'><image href='file:///missing.svg' width='0' height='10'/></svg>"

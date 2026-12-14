@@ -44,21 +44,26 @@ extension LayerTree.Builder {
     /// filter applies to; the layer tree places it in the primitive subregion. An image `href`, a missing or
     /// non-graphics element, and a reference back to an element being built (the filtered element itself, or
     /// an ancestor) have no entry: the primitive is then an image or transparent black.
-    func makeFilterImages(for primitives: [LayerTree.FilterPrimitive]) -> [Int: LayerTree.Layer] {
-        var images = [Int: LayerTree.Layer]()
-        for (index, primitive) in primitives.enumerated() {
-            guard case .image(let image) = primitive.effect,
-                let element = referencedElement(of: image)
-            else { continue }
+    func prepareFilterImages(for target: LayerTree.Layer) {
+        for (index, primitive) in target.filters.enumerated() {
+            guard case .image(let image) = primitive.effect else { continue }
+            // SwiftDraw fork change. Defer decoding until the unclipped subregion is known.
+            if image.href?.isDataURL == true {
+                target.filterImageContext = .init(
+                    depth: embeddedDocumentDepth,
+                    languages: languages
+                )
+                continue
+            }
+            guard let element = referencedElement(of: image) else { continue }
             let layer = building(FilterImageKey(element: ObjectIdentifier(element)), cycle: nil) {
                 () -> LayerTree.Layer? in
                 buildingContents {
                     makeLayer(from: element, inheriting: makeInheritedState(from: ancestors(of: element)))
                 }
             }
-            images[index] = layer
+            target.filterImages[index] = layer
         }
-        return images
     }
 
     /// The element an `href` of the form `#id` references; nil for an image or a missing element.

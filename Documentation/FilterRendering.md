@@ -7,6 +7,13 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
 
 ## Rendering choices
 
+- `feImage` accepts a local element reference or an embedded raster or SVG data URL.
+  For a child SVG the unclipped primitive subregion supplies the viewport. Its
+  `preserveAspectRatio` on `feImage` determines alignment and fitting. The child has
+  its own styles, IDs and fonts. It keeps the caller's language preferences, byte
+  and rendering budgets, and reference depth even when an `image` and a filter
+  refer to one another through several embedded documents. Malformed embedded
+  images report missing content. External files and network addresses never load.
 - Gaussian blurs default to linear light. Mixed colours use floating-point planes to
   preserve dark shades and avoid dark bands between complementary colours. Explicit
   `color-interpolation-filters="sRGB"` uses the encoded components. When all downstream
