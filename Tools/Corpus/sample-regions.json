@@ -26,6 +26,19 @@
       {"label": "No ink past fitted width", "rect": [329, 182, 20, 21], "color": "#233750", "tolerance": 86, "coverage": [0, 0]}
     ]
   },
+  "text-bidi-styles": {
+    "size": [360, 290],
+    "checks": [
+      {"label": "Bold digits before Hebrew", "rect": [124, 61, 26, 21], "color": "#b44535", "tolerance": 72, "coverage": [15, 60]},
+      {"label": "No bold digits after Hebrew", "rect": [190, 61, 30, 21], "color": "#b44535", "tolerance": 72, "coverage": [0, 0]},
+      {"label": "Language row begins with 2", "rect": [126, 120, 10, 3], "color": "#233750", "tolerance": 86, "coverage": [52, 94]},
+      {"label": "English unit after Hebrew", "rect": [224, 103, 36, 21], "color": "#276858", "tolerance": 25, "coverage": [12, 50]},
+      {"label": "Bold digits in RTL label", "rect": [240, 204, 27, 20], "color": "#b44535", "tolerance": 72, "coverage": [15, 60]},
+      {"label": "No bold digits after Hebrew in RTL label", "rect": [270, 204, 27, 20], "color": "#b44535", "tolerance": 72, "coverage": [0, 0]},
+      {"label": "English unit before Hebrew", "rect": [200, 246, 36, 21], "color": "#276858", "tolerance": 25, "coverage": [12, 50]},
+      {"label": "No unit after Hebrew in RTL label", "rect": [296, 246, 39, 21], "color": "#276858", "tolerance": 12, "coverage": [0, 0]}
+    ]
+  },
   "text-closed-path": {
     "size": [480, 240],
     "checks": [

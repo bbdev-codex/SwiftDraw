@@ -141,3 +141,11 @@ Compared with `6e8f797`, the mean difference against WebKit moved from 20.93% to
 The [sample region commands](../Tools/Corpus/README.md#text-and-label-samples) include 26 checks for the language, mixed-direction and compass samples. At all three pixel scales, the pre-language renderer from `0f5badd` passed 13. It missed four regional strokes, six reading-order checks and three parts of the compass labels. The renderer at `575e9ec` passed all 26. WebKit passed 23 and resvg passed 17. The compass alone illustrates the limit of pixel comparisons. At 2×, WebKit and resvg differed by only 0.20% while both omitted the same parts of the labels.
 
 At the same scale, all 50 external `textPath` cases kept their previous match counts compared with `600a1d3`. Thirty-seven were within 1% of WebKit and 32 within 1% of resvg. The mean difference stayed at 7.30% against WebKit and moved from 6.88% to 6.82% against resvg. To reproduce the comparison, run the report command above against `"$suite/text/textPath"` using each CLI.
+
+### Styled numbers and units
+
+The [distance labels](../Samples.bundle/text-bidi-styles.svg) repeat one phrase with a bold number or separate language tags. Eight [region checks](../Tools/Corpus/sample-regions.json) test whether the number and unit stay in the same visual order as in the plain row for each base direction. The green checks use a narrow tolerance to exclude antialiased edges of the blue letters.
+
+Run the [sample commands](../Tools/Corpus/README.md#text-and-label-samples) with the SVG from `3c0cbec` and pass `--swiftdraw-path` with the CLI for each revision. On macOS 27.2.1 (26B131), the debug arm64 CLI at `575e9ec` passed one of eight checks at 1×, 2× and 3×. The CLI at `3c0cbec` and WebKit 22625.2.8.11.9 passed all eight at every scale. resvg 0.51.0 passed five at 1× and six at 2× and 3×. Font smoothing was off.
+
+At 2× the whole-image difference fell from 36.57% to 5.72% against WebKit and from 46.93% to 44.62% against resvg. The two references differed by 45.99%. Small glyph offsets still affect the pixel scores, so inspect the order and letter shapes as well as the measurements.

@@ -249,11 +249,11 @@ kerning are exact. Review the images when a renderer disagrees.
 
 ## Text and label samples
 
-Use [sample-regions.json](sample-regions.json) to verify the nine
+Use [sample-regions.json](sample-regions.json) to verify the ten
 [SwiftDraw samples](../../Samples.bundle) that exercise XHTML labels, color
 glyphs, bidirectional text, regional glyphs, vertical layouts and text on paths.
 When resvg and WebKit disagree on text, the comparison's default text
-verdict follows resvg. These 101 checks independently
+verdict follows resvg. These 109 checks independently
 measure the requested layout on each renderer. They can also be applied to the
 complete `Samples.bundle` report.
 
@@ -263,6 +263,7 @@ for scale in 1 2 3; do
   "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$output" \
     Samples.bundle/foreign-object-flex.svg \
     Samples.bundle/text-bidi.svg \
+    Samples.bundle/text-bidi-styles.svg \
     Samples.bundle/text-closed-path.svg \
     Samples.bundle/text-color-glyphs.svg \
     Samples.bundle/text-language.svg \
@@ -285,6 +286,10 @@ done
   The right-to-left row starts visually with “km”. The override reads
   “321 CBA” from left to right. Check the red bet second from the right
   and the fitted word between the two guides.
+* In the styled distance labels, compare the bold red “23” and green “km”
+  with the plain row above each pair. From left to right, the default order
+  is “23”, Hebrew, “km”. The RTL order is “km”, “23”, Hebrew. The checks
+  also look for misplaced red and green ink where the Hebrew word belongs.
 * On the two circular paths, look for “NORTHERN SKY” across the top of
   the first circle and “SOUTHERN SKY” inside the second at the bottom.
   Each label should cross its midpoint. Check both halves separately.
