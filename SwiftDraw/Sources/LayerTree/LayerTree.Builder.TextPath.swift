@@ -175,7 +175,9 @@ extension LayerTree.Builder {
                 let chunks = makeTextChunks(for: part, with: sectionState, onPath: true, initialY: pathY)
                 pathY = chunks.last?.finalY ?? pathY
                 for chunk in chunks {
-                    guard drawPathText(chunk, along: baseline, into: layer, isClip: isClip) else { return nil }
+                    guard drawPathText(chunk, on: path, along: baseline, into: layer, isClip: isClip) else {
+                        return nil
+                    }
                 }
                 #endif
             }
@@ -214,6 +216,7 @@ extension LayerTree.Builder {
     /// projection of each cluster and its baseline is specific to a curved text section.
     private func drawPathText(
         _ chunk: TextChunk,
+        on textPath: DOM.TextPath,
         along baseline: TextBaseline,
         into layer: LayerTree.Layer,
         isClip: Bool
@@ -231,6 +234,9 @@ extension LayerTree.Builder {
             let attributes = makeTextAttributes(with: state)
             let dy = Self.makeBaselineOffset(with: attributes, shifts: state.baselineShifts)
             let font = CGProvider.createFont(for: attributes)
+            let decorations = decorationGeometry(for: run, isClip: isClip)
+            let ink = decorations.isEmpty ? layer : LayerTree.Layer()
+            var decoratedMidpoint: LayerTree.Float?
             var activeName: String?
             var face = font.font
             var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
@@ -238,13 +244,19 @@ extension LayerTree.Builder {
 
             func flush() {
                 guard !outlines.isEmpty else { return }
-                layer.appendContents(makeShapeContents(from: .path(outlines.makePath()), with: state))
+                ink.appendContents(makeShapeContents(from: .path(outlines.makePath()), with: state))
                 outlines = CGMutablePath()
             }
 
             for glyph in glyphs {
                 guard let m = baseline.placement(of: glyph, shift: shift, baseline: dy, rotation: run.rotate)
                 else { continue }
+                if !decorations.isEmpty, let midpoint = glyph.pathMidpoint, midpoint != decoratedMidpoint {
+                    decorations.forEach {
+                        $0.append(width: (midpoint - glyph.position.x) * 2 / glyph.scaleX, transform: m)
+                    }
+                    decoratedMidpoint = midpoint
+                }
                 if activeName != glyph.fontName {
                     activeName = glyph.fontName
                     face = font.face(named: glyph.fontName)
@@ -262,7 +274,7 @@ extension LayerTree.Builder {
                     do {
                         if let image = try makeColorGlyphLayer(for: placed, face: face) {
                             image.transform = [.matrix(m)]
-                            layer.appendContents(.layer(image))
+                            ink.appendContents(.layer(image))
                         }
                     } catch {
                         LogSink.missingContent("Could not draw a color glyph on an SVG path")
@@ -282,6 +294,19 @@ extension LayerTree.Builder {
                 guard writer.append(glyph.glyph, transform: transform, to: outlines) else { return false }
             }
             flush()
+            if !decorations.isEmpty {
+                for geometry in decorations {
+                    if let lines = decorationContents(geometry, on: \.behind, for: textPath) {
+                        layer.appendContents(lines)
+                    }
+                }
+                ink.contents.forEach(layer.appendContents)
+                for geometry in decorations {
+                    if let strike = decorationContents(geometry, on: \.inFront, for: textPath) {
+                        layer.appendContents(strike)
+                    }
+                }
+            }
         }
         return true
     }

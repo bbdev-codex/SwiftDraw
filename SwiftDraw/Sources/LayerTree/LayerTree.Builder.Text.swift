@@ -368,7 +368,7 @@ extension LayerTree.Builder {
             pen.y += character.dy
 
             if var s = segment, s.run == character.run, s.rotate == 0, character.rotate == 0,
-                s.scale == scale, !isAbsolute
+                s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
             {
                 // spacing or a move between two characters: they are no longer where the font puts them
                 if s.spacing != 0 || isMoved { s.isNatural = false }
@@ -534,6 +534,14 @@ extension LayerTree.Builder {
         for chunk in chunks {
             let shift = chunk.shift
             for run in chunk.runs {
+                #if canImport(CoreText)
+                let decorations = decorationGeometry(for: run, shift: shift, isClip: isClip)
+                for geometry in decorations {
+                    if let lines = decorationContents(geometry, on: \.behind, for: text, bounds: textBounds) {
+                        contents.append(lines)
+                    }
+                }
+                #endif
                 if let runContents = makeTextRunContents(
                     run,
                     shift: shift,
@@ -543,6 +551,13 @@ extension LayerTree.Builder {
                 ) {
                     contents.append(runContents)
                 }
+                #if canImport(CoreText)
+                for geometry in decorations {
+                    if let strike = decorationContents(geometry, on: \.inFront, for: text, bounds: textBounds) {
+                        contents.append(strike)
+                    }
+                }
+                #endif
             }
         }
 
