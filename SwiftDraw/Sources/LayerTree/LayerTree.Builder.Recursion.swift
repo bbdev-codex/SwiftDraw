@@ -171,9 +171,12 @@ extension LayerTree.Builder {
             var visited: Set<ReferencedContainer> = [start]
             var stack = [start]
             while let container = stack.popLast() {
-                for (reference, target) in edgesOf(container) where !invalid.contains(reference) {
+                // SwiftDraw fork change. A rejected edge can still be visited by every
+                // other pattern that reaches its container. Bound those lookups too.
+                for (reference, target) in edgesOf(container) {
                     steps += 1
                     guard steps <= Self.maxRecursionSteps, SVGResourceBudget.spend(8) else { return invalid }
+                    if invalid.contains(reference) { continue }
                     if target == start {
                         invalid.insert(reference)
                     } else if visited.insert(target).inserted {
@@ -256,23 +259,26 @@ extension LayerTree.Builder {
             state = createReferencedState(for: marker, inheriting: makeInheritedState(from: marker.ancestors))
         }
 
-        struct Item {
-            var element: DOM.GraphicsElement
+        // SwiftDraw fork change. Share the unvisited siblings and inherited state.
+        // A wide group should cost one frame before its first child is charged.
+        struct Frame {
+            var siblings: ArraySlice<DOM.GraphicsElement>
             var state: State
             var instance: [ObjectIdentifier]
             /// The element a `<use>` draws, which may be a `<symbol>`
             var isUseTarget = false
         }
         var references = [(Reference, ReferencedContainer)]()
-        var stack = children.reversed().map { Item(element: $0, state: state, instance: []) }
+        var stack = [Frame(siblings: children[...], state: state, instance: [])]
         var steps = 0
-        while let item = stack.popLast() {
+        while var frame = stack.popLast() {
+            guard let element = frame.siblings.popFirst() else { continue }
             // an element drawn by uses fanning out at every level is visited once per copy
             steps += 1
             guard steps <= Self.maxRecursionSteps, SVGResourceBudget.spend(8) else { break }
-            let element = item.element
-            let instance = item.instance
-            let state = createReferencedState(for: element, inheriting: item.state)
+            if !frame.siblings.isEmpty { stack.append(frame) }
+            let instance = frame.instance
+            let state = createReferencedState(for: element, inheriting: frame.state)
             guard state.display != .none else { continue }
 
             let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
@@ -306,15 +312,11 @@ extension LayerTree.Builder {
                 guard !instance.contains(key), instance.count < Self.maxReferenceDepth, !isRecursive(use),
                     let target = use.href.fragmentID.flatMap(svg.firstGraphicsElement)
                 else { continue }
-                stack.append(Item(element: target, state: state, instance: instance + [key], isUseTarget: true))
-            } else if !(element is DOM.Symbol) || item.isUseTarget,
+                stack.append(Frame(siblings: [target], state: state, instance: instance + [key], isUseTarget: true))
+            } else if !(element is DOM.Symbol) || frame.isUseTarget,
                 let container = element as? any ContainerElement
             {
-                stack.append(
-                    contentsOf: container.childElements.reversed().map {
-                        Item(element: $0, state: state, instance: instance)
-                    }
-                )
+                stack.append(Frame(siblings: container.childElements[...], state: state, instance: instance))
             }
         }
         return references
@@ -328,13 +330,15 @@ extension LayerTree.Builder {
 
         var result = false
         var visited: Set<ObjectIdentifier> = [key]
-        var stack = [DOM.GraphicsElement]()
+        var stack = [ArraySlice<DOM.GraphicsElement>]()
         if let target = use.href.fragmentID.flatMap(svg.firstGraphicsElement) {
-            stack.append(target)
+            stack.append([target])
         }
-        search: while let element = stack.popLast() {
+        search: while var siblings = stack.popLast() {
+            guard let element = siblings.popLast() else { continue }
             recursion.useSteps += 1
             guard recursion.useSteps <= Self.maxUseRecursionSteps, SVGResourceBudget.spend() else { break }
+            if !siblings.isEmpty { stack.append(siblings) }
             if let inner = element as? DOM.Use {
                 if inner === use {
                     result = true
@@ -343,10 +347,10 @@ extension LayerTree.Builder {
                 if visited.insert(ObjectIdentifier(inner)).inserted,
                     let target = inner.href.fragmentID.flatMap(svg.firstGraphicsElement)
                 {
-                    stack.append(target)
+                    stack.append([target])
                 }
             } else if let container = element as? any ContainerElement {
-                stack.append(contentsOf: container.childElements)
+                stack.append(container.childElements[...])
             }
         }
         recursion.recursiveUses[key] = result

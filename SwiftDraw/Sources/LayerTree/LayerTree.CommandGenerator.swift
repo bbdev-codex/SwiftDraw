@@ -268,6 +268,9 @@ extension LayerTree {
             fill: FillAttributes,
             colorConverter: any ColorConverter
         ) -> [RendererCommand<P.Types>] {
+            // SwiftDraw fork change. A cached marker can draw the same complex shape at
+            // every vertex. Even a path-cache hit hashes all of the shape's segments.
+            guard SVGResourceBudget.spend(shape.geometryWork) else { return [] }
             var commands = [RendererCommand<P.Types>]()
             let path = makeCachedPath(from: shape)
 
@@ -486,7 +489,9 @@ extension LayerTree {
         }
 
         func renderCommands(forDash stroke: StrokeAttributes) -> [RendererCommand<P.Types>] {
-            guard !stroke.dashArray.isEmpty else { return [] }
+            guard !stroke.dashArray.isEmpty,
+                SVGResourceBudget.spend(max(stroke.dashArray.count, stroke.dashComponentCount))
+            else { return [] }
             return [
                 .setLineDash(
                     phase: provider.createFloat(from: stroke.dashOffset),
@@ -655,7 +660,12 @@ extension LayerTree {
 
         func renderCommands(forClip shapes: [ClipShape], using rule: FillRule?) -> [RendererCommand<P.Types>] {
             guard !shapes.isEmpty else { return [] }
-            let paths = shapes.map { makeCachedPath(from: $0.transformedShape) }
+            // Bound each visit before transforming and combining any shared clip paths.
+            var paths = [P.Types.Path]()
+            for clip in shapes {
+                guard SVGResourceBudget.spend(clip.shape.geometryWork) else { return [] }
+                paths.append(makeCachedPath(from: clip.transformedShape))
+            }
 
             let rule = provider.createFillRule(from: rule ?? .nonzero)
 
@@ -1361,33 +1371,47 @@ extension LayerTree.FilterResolver {
         // Work from the parent transform down instead of recursively copying and transforming every
         // descendant point once per ancestor. The depth of a filtered group need not consume call stack.
         var stack: [(LayerTree.Layer, LayerTree.Transform.Matrix, Bool)] = [(layer, .identity, false)]
-        var points = [LayerTree.Point]()
+        // SwiftDraw fork change. Keep only the two extrema across the entire traversal.
+        var minimum = LayerTree.Point.maximum
+        var maximum = LayerTree.Point.minimum
+        var hasBounds = false
+        func include(_ rect: LayerTree.Rect, applying transform: LayerTree.Transform.Matrix) {
+            for corner in rect.corners {
+                let point = transform.transform(point: corner)
+                minimum = minimum.minimum(combining: point)
+                maximum = maximum.maximum(combining: point)
+            }
+            hasBounds = true
+        }
         while let (current, transform, ancestorMeasured) = stack.popLast() {
             guard SVGResourceBudget.spend(1 + current.contents.count) else { return nil }
             let isTextMeasured = ancestorMeasured || current.textBounds != nil
             if let bounds = current.textBounds {
-                points.append(contentsOf: bounds.corners.map(transform.transform(point:)))
+                include(bounds, applying: transform)
             }
             for contents in current.contents {
                 switch contents {
                 case .shape(let shape, _, _):
+                    guard SVGResourceBudget.spend(shape.geometryWork) else { return nil }
                     if let rect = shape.bounds {
-                        points.append(contentsOf: rect.corners.map(transform.transform(point:)))
+                        include(rect, applying: transform)
                     }
                 case .image(let image):
                     if let width = image.width, let height = image.height {
                         let rect = LayerTree.Rect(x: image.origin.x, y: image.origin.y, width: width, height: height)
-                        points.append(contentsOf: rect.corners.map(transform.transform(point:)))
+                        include(rect, applying: transform)
                     }
                 case .text, .glyphs:
                     guard isTextMeasured else { return nil }
                 case .layer(let child):
+                    guard child.transform.isEmpty || SVGResourceBudget.spend(child.transform.count) else { return nil }
                     let matrix = child.transform.toMatrix().concatenated(transform)
                     stack.append((child, matrix, isTextMeasured))
                 }
             }
         }
-        return points.isEmpty ? nil : .makeBounds(between: points)
+        guard hasBounds else { return nil }
+        return LayerTree.Rect(x: minimum.x, y: minimum.y, width: maximum.x - minimum.x, height: maximum.y - minimum.y)
     }
 
     static func logUnsupportedFilters(_ filters: [LayerTree.FilterPrimitive], options: SVG.Options) {
@@ -1538,6 +1562,20 @@ private extension LayerTree.StrokeAttributes {
         let cap: LayerTree.Float = cap == .square ? LayerTree.Float(2).squareRoot() : 1
         let join: LayerTree.Float = join == .miter ? max(1, miterLimit) : 1
         return width / 2 * max(cap, join)
+    }
+}
+
+// SwiftDraw fork change. Estimate traversal by the equivalent path's segment count
+// without converting a basic shape into a path just to measure it.
+private extension LayerTree.Shape {
+    var geometryWork: Int {
+        switch self {
+        case .line(let points): points.count
+        case .polygon(let points): points.count + 1
+        case .path(let path): path.segments.count
+        case .rect(_, let radii): radii == .zero ? 5 : 10
+        case .ellipse: 6
+        }
     }
 }
 

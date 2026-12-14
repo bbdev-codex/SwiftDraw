@@ -763,6 +763,9 @@ struct CGRenderer: Renderer {
         guard SVGExecution.consume(.commands, commands.count) else { return }
         var scopes = [DrawingScope]()
         var masks = [SVGExecution.SurfaceReservation]()
+        // SwiftDraw fork change. Commands retain immutable paths for this traversal.
+        // Count each object once, but charge every native use of its geometry.
+        var pathSegments = [ObjectIdentifier: Int]()
         defer {
             while let scope = scopes.popLast() {
                 switch scope {
@@ -776,6 +779,20 @@ struct CGRenderer: Renderer {
         for command in commands {
             guard SVGExecution.spend() else { return }
             switch command {
+            case .fill(let path, _), .stroke(let path), .clipStrokeOutline(let path), .setClip(let path, _):
+                let key = ObjectIdentifier(path)
+                let count: Int
+                if let cached = pathSegments[key] {
+                    count = cached
+                } else {
+                    var elements = 0
+                    path.applyWithBlock { _ in elements += 1 }
+                    pathSegments[key] = elements
+                    count = elements
+                }
+                guard SVGExecution.spend(count) else { return }
+            case .setLineDash(_, let lengths):
+                guard lengths.isEmpty || SVGExecution.spend(lengths.count) else { return }
             case .pushState:
                 scopes.append(.state(maskCount: masks.count))
             case .clipToMask(let contents):
@@ -789,9 +806,11 @@ struct CGRenderer: Renderer {
             case .pushTransparencyLayer:
                 let clip = ctx.boundingBoxOfClipPath
                 let size = clip.isEmpty ? .zero : clip.applying(ctx.userSpaceToDeviceSpaceTransform).integral.size
-                guard let hold = SVGExecution.SurfaceReservation(pixels: SVGExecution.pixelCount(size)) else {
-                    return
-                }
+                // Sibling groups reuse surface memory but each one composites the full clip.
+                let pixels = SVGExecution.pixelCount(size)
+                guard let hold = SVGExecution.SurfaceReservation(pixels: pixels),
+                    SVGExecution.spend(pixels / 64)
+                else { return }
                 scopes.append(.transparency(hold))
             case .pushFilterLayer:
                 scopes.append(.filter)
@@ -865,8 +884,9 @@ struct CGRenderer: Renderer {
         if budget != nil {
             // Check both large tile surfaces and tiny tiles repeated over a large area. A pattern's
             // callback can be invoked by Core Graphics later, so it retains its document's budget.
-            reservation = SVGExecution.SurfaceReservation(pixels: SVGExecution.pixelCount(bounds.size))
-            guard reservation != nil, SVGExecution.spend(repeats) else { return }
+            let pixels = SVGExecution.pixelCount(bounds.size)
+            reservation = SVGExecution.SurfaceReservation(pixels: pixels)
+            guard reservation != nil, SVGExecution.spend(repeats), SVGExecution.spend(pixels / 64) else { return }
         } else if repeats < 0 || repeats > SVG.Limits.default.maxWork || !SVG.canRasterize(size: bounds.size, scale: 1)
         {
             // A legacy raster export cannot report a limit error. Skip invalid pattern paint.
