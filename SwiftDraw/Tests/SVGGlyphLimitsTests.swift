@@ -10,6 +10,28 @@ import Testing
 
 struct SVGGlyphLimitsTests {
     @Test
+    func transformedGlyphContoursMatchCoreGraphicsAppend() {
+        let glyph = CGMutablePath()
+        glyph.move(to: .zero)
+        glyph.addLine(to: CGPoint(x: 4, y: 0))
+        glyph.addQuadCurve(to: CGPoint(x: 3, y: 8), control: CGPoint(x: 6, y: 4))
+        glyph.addCurve(
+            to: CGPoint(x: 0, y: 1),
+            control1: CGPoint(x: -4, y: 5),
+            control2: CGPoint(x: -2, y: 1)
+        )
+        glyph.closeSubpath()
+        let expected = CGMutablePath()
+        let actual = CGMutablePath()
+        for index in 0..<64 {
+            let transform = CGAffineTransform(a: 0, b: 2, c: 1, d: 0, tx: CGFloat(index) * 16, ty: 10)
+            expected.addPath(glyph, transform: transform)
+            actual.appendGlyph(glyph, applying: transform)
+        }
+        #expect(actual == expected)
+    }
+
+    @Test
     func chargesEveryCopyOfAnOutline() throws {
         let path = CGMutablePath()
         path.move(to: .zero)

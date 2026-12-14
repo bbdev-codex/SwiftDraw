@@ -173,7 +173,7 @@ extension String {
         let path = CGMutablePath()
         for glyph in toGlyphs(font: font, rightToLeft: rightToLeft, synthesis: synthesis) {
             guard !Task.isCancelled else { return nil }
-            path.addPath(glyph.path, transform: CGAffineTransform(translationX: glyph.x, y: 0))
+            path.appendGlyph(glyph.path, applying: CGAffineTransform(translationX: glyph.x, y: 0))
         }
         return path
     }
