@@ -81,6 +81,61 @@ struct FilterLightingTests {
     }
 
     @Test
+    func inverseSpotFocusCancelsDiffuseFalloffInsideTheCone() throws {
+        let input = FilterBitmap(width: 3, height: 3)
+        let spot = try model(
+            .spot(origin: SIMD3(1.5, 1.5, 1), target: SIMD3(1.5, 1.5, 0), exponent: -1, coneAngle: 50)
+        )
+        let tint = SIMD4<Float>(0.25, 0.5, 0.75, 1)
+        let pixels = input.lit(by: spot, color: tint, transform: .identity, linear: false)
+        // On this flat plane N·L is exactly the cosine of the angle to the beam axis.
+        // Their product with exponent -1 equals 1 at the centre and at 45 degrees.
+        #expect(pixels.pixel(x: 1, y: 1) == [64, 128, 191, 255])
+        #expect(pixels.pixel(x: 1, y: 2) == [64, 128, 191, 255])
+        #expect(pixels.pixel(x: 2, y: 2) == [0, 0, 0, 255])
+    }
+
+    @Test(arguments: [false, true])
+    func extremeFocusSaturatesOnlyIlluminatedChannels(linear: Bool) throws {
+        let input = FilterBitmap(width: 3, height: 3)
+        let spot = try model(
+            .spot(
+                origin: SIMD3(1.5, 1.5, 1),
+                target: SIMD3(1.5, 1.5, 0),
+                exponent: -Float.greatestFiniteMagnitude,
+                coneAngle: 50
+            ),
+            exponent: 4
+        )
+        let tint = SIMD4<Float>(0, 0, 0.25, 1)
+        let pixels = input.lit(by: spot, color: tint, transform: .identity, linear: linear)
+        #expect(pixels.pixel(x: 1, y: 1) == [0, 0, linear ? 13 : 64, linear ? 13 : 64])
+        #expect(pixels.pixel(x: 1, y: 2) == [0, 0, 255, 255])
+        #expect(pixels.pixel(x: 2, y: 2) == [0, 0, 0, 0])
+    }
+
+    @Test
+    func opposingExtremeExponentsPreserveTheHighlight() throws {
+        let input = FilterBitmap(width: 2, height: 1)
+        let source = DOM.Filter.Light.spot(
+            origin: SIMD3(0.5, 0.5, 0),
+            target: SIMD3(1.5, 0.5, -1),
+            exponent: -4096,
+            coneAngle: nil
+        )
+        let surface = try model(source, exponent: 4096)
+        let tint = SIMD4<Float>(0, 0.25, 0.5, 1)
+        let pixels = input.lit(by: surface, color: tint, transform: .identity, linear: false)
+        // The light grazes the surface at pixel 1. The halfway vector and the beam
+        // each make a 45 degree angle, giving (1/√2)^4096 × (1/√2)^-4096 = 1.
+        #expect(pixels.pixel(x: 1, y: 0) == [0, 64, 128, 128])
+        // Pure diffuse light has zero contribution at grazing incidence.
+        let diffuse = try model(source)
+        let dark = input.lit(by: diffuse, color: tint, transform: .identity, linear: false)
+        #expect(dark.pixel(x: 1, y: 0) == [0, 0, 0, 255])
+    }
+
+    @Test
     func mirroredDeviceCoordinatesPreserveUserLightDirection() throws {
         let input = FilterBitmap(width: 3, height: 1)
         let light = try model(.point(SIMD3(0.5, 0.5, 1)))

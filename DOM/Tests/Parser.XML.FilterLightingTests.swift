@@ -81,6 +81,28 @@ struct ParserXMLFilterLightingTests {
         #expect(lighting.specularExponent == DOM.Float(exponent))
     }
 
+    @Test(
+        arguments: [
+            ("-10", -10), ("-.125", -0.125), ("0", 0), ("256", 256),
+            ("-Infinity", 1), ("NaN", 1), ("-1e200", 1),
+        ] as [(String, DOM.Float)]
+    )
+    func preservesFiniteSpotFocusIndependentlyOfHighlightSharpness(value: String, expected: DOM.Float) throws {
+        let primitive = try parse(
+            """
+            <feSpecularLighting specularExponent="8">
+              <feSpotLight z="10" specularExponent="\(value)"/>
+            </feSpecularLighting>
+            """
+        )
+        guard case .lighting(let lighting) = primitive.effect else {
+            Issue.record("Expected specular lighting")
+            return
+        }
+        #expect(lighting.specularExponent == 8)
+        #expect(lighting.source == .spot(origin: SIMD3(0, 0, 10), target: .zero, exponent: expected, coneAngle: nil))
+    }
+
     @Test(arguments: ["0", "-1 2", "1 2 3", "NaN", "5e99"])
     func invalidKernelUsesNativeSpacing(_ value: String) throws {
         let primitive = try parse(

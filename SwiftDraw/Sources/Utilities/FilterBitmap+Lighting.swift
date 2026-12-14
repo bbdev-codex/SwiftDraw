@@ -4,7 +4,7 @@ import Foundation
 import SwiftDrawDOM
 
 extension FilterBitmap {
-    // Filter Effects 1 §§9.11 and 9.19. Work in the coordinate system of the
+    // Filter Effects 1 §§9.10 and 9.19. Work in the coordinate system of the
     // filtered element. In particular, a transform also transforms the light.
     func lit(
         by model: LayerTree.FilterLayer.Lighting,
@@ -157,15 +157,29 @@ private struct LightingShader {
             let u = Double(inverse.a) * px + Double(inverse.c) * py + Double(inverse.tx)
             let v = Double(inverse.b) * px + Double(inverse.d) * py + Double(inverse.ty)
             let direction = Vector(position.x - u, position.y - v, position.z - Double(alpha) * height).unit
+            alignment = normal.dot(exponent == nil ? direction : direction.halfwayToEye)
             if case .spot(_, let axis, let threshold, let focus) = light {
                 let cosine = direction.dot(axis)
                 guard cosine > 0, cosine >= threshold else { return exponent == nil ? 0xff00_0000 : 0 }
+                if focus < 0 {
+                    // The beam can amplify a dim reflection. Combine both powers before
+                    // exponentiating so they can cancel even when each would overflow
+                    // or underflow. A finite gain keeps zero colour components zero.
+                    let power = exponent ?? 1
+                    guard alignment > 0 || power == 0 else { return pixel(strength: 0) }
+                    let reflection = power == 0 ? 0 : power * log(min(1, alignment))
+                    let gain = exp(focus * log(min(1, cosine)) + reflection)
+                    return pixel(strength: min(gain, Double.greatestFiniteMagnitude))
+                }
                 strength = pow(min(1, cosine), focus)
             }
-            alignment = normal.dot(exponent == nil ? direction : direction.halfwayToEye)
         }
         let cosine = min(1, max(0, alignment))
         strength *= exponent.map { pow(cosine, $0) } ?? cosine
+        return pixel(strength: strength)
+    }
+
+    private func pixel(strength: Double) -> UInt32 {
         let r = Float(color.x * strength)
         let g = Float(color.y * strength)
         let b = Float(color.z * strength)
