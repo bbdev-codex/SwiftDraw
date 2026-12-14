@@ -1,0 +1,166 @@
+file	base	candidate	farther	base WebKit %	candidate WebKit %	base resvg %	candidate resvg %	WebKit vs resvg %
+filters/feColorMatrix/type=saturate-with-a-large-coefficient	all differ	all differ	-	14.522	14.522	6.394	6.394	12.774
+filters/feConvolveMatrix/edgeMode=wrap-with-matrix-larger-than-target	all differ	all differ	-	42.429	42.429	10.126	10.126	40.410
+filters/feConvolveMatrix/targetX=-1	all differ	all differ	-	73.446	73.446	76.691	76.691	19.106
+filters/feDiffuseLighting/complex-transform	references agree	match	-	71.155	0.402	71.570	0.000	0.389
+filters/feDiffuseLighting/diffuseConstant=5	references agree	match	-	64.376	0.000	64.376	0.000	0.000
+filters/feDiffuseLighting/lighting-color=inherit	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/linearRGB-color-interpolation	references agree	match	-	70.050	0.000	69.708	0.000	0.000
+filters/feDiffuseLighting/multiple-light-sources	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/no-light-source	references agree	match	-	90.959	0.000	90.959	0.000	0.000
+filters/feDiffuseLighting/single-light-source	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/single-light-source-with-comment	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/single-light-source-with-desc	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/single-light-source-with-invalid-child	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/single-light-source-with-title	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/single-light-source-with-title-and-desc	references agree	match	-	81.071	0.001	79.928	0.000	0.001
+filters/feDiffuseLighting/surfaceScale=-10	references agree	match	-	81.068	0.001	79.918	0.000	0.001
+filters/feDiffuseLighting/surfaceScale=0	references agree	match	-	71.656	0.001	70.378	0.000	0.001
+filters/feDiffuseLighting/surfaceScale=1.33	references agree	match	-	72.522	0.001	71.054	0.000	0.001
+filters/feDiffuseLighting/surfaceScale=5	references agree	match	-	76.918	0.001	75.402	0.000	0.001
+filters/feDistantLight/only-elevation	references agree	match	-	72.163	0.001	70.658	0.000	0.001
+filters/feFlood/complex-transform	all differ	all differ	-	4.787	4.787	4.132	4.132	1.803
+filters/feMerge/color-interpolation-filters=linearRGB	references agree	match	-	3.973	1.962	1.848	0.000	0.230
+filters/feMerge/color-interpolation-filters=sRGB	references agree	match	-	2.987	0.976	1.848	0.000	0.110
+filters/feMerge/complex-transform	references agree	match	-	2.845	1.318	2.012	0.000	0.045
+filters/fePointLight/complex-transform	all differ	all differ	-	82.204	5.586	82.956	4.501	4.933
+filters/fePointLight/primitiveUnits=objectBoundingBox	all differ	all differ	-	90.453	3.217	94.716	92.046	92.926
+filters/feSpecularLighting/specularExponent=256	references agree	match	-	64.313	0.579	64.384	0.000	0.627
+filters/feSpecularLighting/with-feDistantLight	references agree	match	-	91.284	0.232	89.999	0.000	0.001
+filters/feSpecularLighting/with-feSpotLight	references agree	match	-	74.415	0.000	73.337	0.000	0.000
+filters/feSpotLight/complex-transform	all differ	all differ	-	84.299	20.635	84.148	5.877	19.791
+filters/feSpotLight/primitiveUnits=objectBoundingBox	all differ	all differ	-	95.371	3.199	94.716	70.088	71.378
+filters/feSpotLight/specularExponent=-10	all differ	all differ	-	95.371	66.926	80.027	1.344	66.996
+filters/feTile/complex-transform	all differ	all differ	-	59.392	27.092	59.921	36.614	35.940
+filters/feTile/empty-region	references agree	match	-	85.118	0.000	85.118	0.000	0.000
+filters/feTile/simple-case	references agree	match	-	73.906	0.000	74.481	0.484	0.484
+filters/feTile/with-region	references agree	match	-	47.305	0.000	49.023	0.459	0.459
+filters/feTile/with-subregion-2	all differ	all differ	-	86.509	28.512	85.470	1.088	38.824
+filters/filter-functions/two-urls	all differ	all differ	-	92.078	92.078	2.422	2.422	93.360
+filters/filter/default-color-interpolation-filters	references agree	match	-	9.930	0.091	9.465	0.000	0.000
+filters/filter/with-region-and-subregion	all differ	all differ	-	7.004	7.004	2.469	2.469	4.037
+masking/clipPath/clip-rule-from-parent-node	references agree	match	-	23.401	0.000	23.401	0.000	0.000
+masking/clipPath/clipping-with-complex-text-1	all differ	all differ	-	23.688	23.688	10.893	10.893	25.639
+masking/clipPath/malformed-path-child	references agree	match	-	100.000	0.000	100.000	0.000	0.000
+masking/clipPath/overlapped-shapes-with-evenodd	references agree	match	-	17.176	0.000	17.259	0.000	0.000
+paint-servers/radialGradient/negative-r	all differ	all differ	yes	70.493	90.959	87.378	90.959	89.485
+painting/context/with-gradient-on-text-decoration-in-use	match	all differ	yes	0.000	12.339	12.311	13.154	12.317
+painting/context/with-text	all differ	all differ	-	8.590	6.099	4.046	2.962	7.439
+painting/display/none-on-tref	references agree	match	-	40.638	0.000	40.502	0.000	0.000
+painting/image-rendering/optimizeSpeed-on-SVG	references agree	match	-	81.730	0.000	81.763	0.000	0.000
+painting/marker/on-ArcTo	references agree	references agree	-	4.402	4.402	4.383	4.383	0.000
+painting/marker/orient=auto-on-M-L-L-Z-Z-Z	all differ	all differ	-	6.643	6.643	4.613	4.613	5.133
+painting/mix-blend-mode/darken	references agree	match	-	45.291	0.000	45.296	0.000	0.000
+painting/mix-blend-mode/multiply	references agree	match	-	45.291	0.000	45.296	0.000	0.000
+painting/overflow/inherit-on-marker	references agree	match	-	18.605	0.000	18.429	0.000	0.000
+painting/overflow/inherit-on-marker-without-parent	references agree	match	-	18.605	0.000	18.429	0.000	0.000
+painting/stroke-dasharray/n-0	all differ	all differ	-	4.490	4.490	1.148	1.148	3.368
+painting/stroke-dasharray/path-length	references agree	match	-	34.354	0.000	34.354	0.000	0.000
+painting/stroke-dasharray/path-length-on-rect	references agree	match	-	51.514	0.000	51.827	0.797	0.797
+painting/stroke-dasharray/path-length-zero	references agree	match	-	24.508	0.000	24.508	0.000	0.000
+painting/stroke-linecap/zero-length-path-with-square	references agree	match	-	23.778	0.000	23.778	0.000	0.000
+painting/stroke-miterlimit/valid-value	references agree	match	-	12.436	0.000	12.436	0.000	0.000
+painting/stroke/control-points-clamping-1	references agree	match	-	2.378	0.000	2.689	0.511	0.508
+painting/stroke/line-as-curve-1	references agree	match	-	3.293	0.000	3.281	0.000	0.000
+painting/stroke/line-as-curve-2	all differ	all differ	-	5.596	1.762	7.365	3.544	2.215
+structure/a/inside-text	references agree	match	-	40.805	0.000	40.858	0.000	0.000
+structure/a/inside-tspan	references agree	match	-	18.851	0.000	18.911	0.000	0.000
+structure/a/on-tspan	references agree	match	-	24.531	0.000	24.829	0.000	0.000
+structure/image/embedded-gif	references agree	match	-	80.299	0.000	80.356	0.000	0.000
+structure/image/embedded-jpeg-without-mime	references agree	match	-	80.067	0.000	80.173	0.000	0.000
+structure/image/embedded-svg	references agree	match	-	81.730	0.000	81.763	0.000	0.000
+structure/image/embedded-svg-with-text	all differ	all differ	-	41.032	2.514	42.092	19.817	20.406
+structure/image/external-svg-with-transform	references agree	match	-	65.319	0.000	65.327	0.000	0.000
+structure/image/nested-embedded-png	references agree	match	-	93.977	0.000	95.027	0.000	0.000
+structure/image/nested-external-png	references agree	match	-	87.714	0.000	93.781	0.000	0.000
+structure/image/objectBoundingBox-clip-on-sliced-image	references agree	match	-	67.487	0.000	66.191	0.000	0.000
+structure/image/preserveAspectRatio=none-on-svg	references agree	match	-	69.887	0.000	70.004	0.000	0.000
+structure/image/preserveAspectRatio=xMidYMid-meet-on-svg	references agree	match	-	63.762	0.000	63.815	0.000	0.000
+structure/style/invalid-type	references agree	match	-	90.959	0.000	90.959	0.000	0.000
+structure/svg/attribute-value-via-ENTITY-reference	match	no output	-	0.000	-	0.000	-	0.000
+structure/svg/background-color	references agree	match	-	37.067	0.000	37.067	0.000	0.000
+structure/svg/background-color-with-viewbox	references agree	match	-	37.067	0.000	37.067	0.000	0.000
+structure/svg/elements-via-ENTITY-reference-1	match	no output	-	0.000	-	0.000	-	0.000
+structure/svg/elements-via-ENTITY-reference-2	match	no output	-	0.000	-	0.000	-	0.000
+structure/svg/elements-via-ENTITY-reference-3	match	no output	-	0.000	-	0.000	-	0.000
+structure/svg/negative-size	one reference	no output	-	99.989	-	-	-	-
+structure/svg/nested-svg-with-overflow-auto	references agree	match	-	76.262	0.000	76.281	0.000	0.000
+structure/svg/nested-svg-with-overflow-visible	references agree	match	-	76.262	0.000	76.281	0.000	0.000
+structure/svg/not-UTF-8-encoding	one reference	one reference	-	1.585	1.585	-	-	-
+structure/svg/zero-size	no output	no output	-	-	-	-	-	-
+structure/systemLanguage/on-svg	one reference	one reference	-	-	-	0.000	0.000	-
+structure/transform/extra-spaces	references agree	match	-	38.808	0.000	38.808	0.000	0.000
+text/alignment-baseline/hanging-with-underline	all differ	all differ	-	16.206	9.394	9.168	3.353	11.887
+text/alignment-baseline/two-textPath-with-middle-on-first	references agree	match	-	19.547	0.000	19.749	0.501	0.481
+text/color-font/colrv0	all differ	all differ	-	44.534	44.534	35.609	35.609	43.400
+text/color-font/compound-emojis	all differ	all differ	-	15.327	1.035	26.015	31.023	31.154
+text/color-font/compound-emojis-and-coordinates-list	all differ	all differ	-	39.684	20.039	39.168	48.773	49.580
+text/color-font/writing-mode=tb	all differ	all differ	-	31.737	1.308	26.193	32.711	33.147
+text/direction/rtl-with-vertical-writing-mode	all differ	all differ	-	45.852	44.313	41.925	45.208	40.349
+text/dominant-baseline/hanging	all differ	all differ	-	38.695	38.695	32.594	32.594	34.248
+text/font-size/named-value-without-a-parent	all differ	all differ	-	13.586	13.586	18.234	18.234	18.249
+text/font-size/negative-size	all differ	all differ	-	1.316	1.316	8.014	8.014	8.041
+text/lengthAdjust/text-on-path	references agree	match	-	32.239	0.000	32.085	0.000	0.009
+text/lengthAdjust/vertical	all differ	all differ	-	40.030	38.772	45.823	35.638	41.556
+text/lengthAdjust/with-underline	all differ	all differ	-	35.139	24.484	11.248	12.549	36.058
+text/letter-spacing/mixed-scripts	all differ	all differ	-	31.098	30.153	30.163	27.115	27.054
+text/letter-spacing/on-Arabic	all differ	all differ	-	22.383	22.383	25.833	25.833	23.654
+text/text-anchor/arabic-with-dx	match	all differ	yes	0.000	32.886	33.413	34.890	33.439
+text/text-anchor/on-tspan-with-arabic	all differ	all differ	-	48.613	48.613	39.795	39.795	51.312
+text/text-decoration/all-types-inline	all differ	all differ	-	23.171	1.274	22.633	28.107	28.775
+text/text-decoration/all-types-nested	all differ	all differ	-	23.171	1.274	22.633	28.107	28.775
+text/text-decoration/indirect-with-multiple-colors	all differ	all differ	-	25.957	15.899	20.167	22.248	29.088
+text/text-decoration/style-resolving-4	all differ	all differ	-	19.354	1.142	11.043	23.033	23.572
+text/text-decoration/tspan-decoration	references agree	match	-	9.480	0.000	10.305	0.732	0.312
+text/text-decoration/underline-with-dy-list-1	all differ	all differ	-	25.320	20.025	7.844	8.507	26.249
+text/text-decoration/underline-with-dy-list-2	all differ	all differ	-	22.879	16.686	7.586	6.453	21.523
+text/text-decoration/underline-with-dy-on-arabic	all differ	all differ	-	34.210	32.225	45.356	46.898	46.260
+text/text-decoration/underline-with-rotate-list-3	all differ	all differ	-	26.412	24.131	8.840	9.474	24.128
+text/text-decoration/underline-with-rotate-list-4	all differ	all differ	-	23.526	19.174	8.108	6.247	18.004
+text/text-decoration/with-paint-order-on-tspan	all differ	all differ	-	12.938	7.122	11.337	11.189	12.726
+text/text-rendering/with-underline	all differ	all differ	-	28.203	20.844	8.032	8.442	28.768
+text/text/complex-graphemes-and-coordinates-list	all differ	all differ	-	4.139	4.139	4.496	4.496	3.528
+text/text/rotate	all differ	all differ	-	28.949	28.949	5.630	5.630	28.702
+text/text/rotate-on-Arabic	all differ	all differ	yes	32.102	37.407	41.626	43.177	42.149
+text/text/rotate-with-less-values-than-characters	all differ	all differ	-	28.961	28.961	4.574	4.574	28.741
+text/text/rotate-with-more-values-than-characters	all differ	all differ	-	28.671	28.671	4.573	4.573	28.423
+text/text/rotate-with-multiple-values	all differ	all differ	-	28.671	28.671	4.573	4.573	28.423
+text/text/rotate-with-multiple-values-and-complex-text	all differ	all differ	-	14.998	14.998	49.182	49.182	49.479
+text/text/rotate-with-multiple-values-underline-and-pattern	all differ	all differ	yes	31.114	31.996	7.597	7.876	31.793
+text/text/x-and-y-with-multiple-values-and-arabic-text	all differ	all differ	-	31.045	31.045	46.302	46.302	50.484
+text/textLength/arabic	all differ	all differ	-	26.634	39.686	40.359	30.388	42.899
+text/textPath/arabic-with-dy	all differ	all differ	-	31.096	27.025	31.590	31.807	32.671
+text/textPath/complex	all differ	all differ	-	40.731	26.829	40.683	41.827	45.775
+text/textPath/link-to-rect	references agree	match	-	35.693	0.000	36.002	0.377	0.249
+text/textPath/mixed-children-1	all differ	all differ	-	15.087	9.863	14.823	9.660	2.706
+text/textPath/mixed-children-2	all differ	all differ	-	27.030	17.317	26.940	17.316	11.049
+text/textPath/side=right	references agree	references agree	-	42.871	42.871	42.974	42.974	0.256
+text/textPath/startOffset-with-zero-pathLength	references agree	match	-	11.255	0.000	11.255	0.000	0.000
+text/textPath/tspan-with-absolute-position	references agree	match	-	26.009	0.000	26.015	0.000	0.010
+text/textPath/tspan-with-relative-position	references agree	match	-	25.899	0.000	26.170	0.583	0.620
+text/textPath/two-paths	references agree	match	-	19.776	0.000	19.844	0.355	0.369
+text/textPath/very-long-text	all differ	all differ	yes	9.608	12.970	9.770	12.903	11.439
+text/textPath/with-coordinates-on-text	references agree	match	-	30.220	0.000	30.390	0.000	0.000
+text/textPath/with-error-path	all differ	all differ	-	37.236	37.236	6.908	6.908	36.987
+text/textPath/with-letter-spacing	references agree	match	-	29.020	0.000	28.946	0.080	0.010
+text/textPath/with-path-and-xlink-href	all differ	all differ	-	46.232	46.234	19.422	19.438	46.129
+text/tref/link-to-a-complex-text	references agree	match	-	27.873	0.000	27.827	0.000	0.000
+text/tref/link-to-a-non-text-element	references agree	match	-	35.590	0.000	35.575	0.000	0.000
+text/tref/link-to-text	references agree	match	-	35.590	0.000	35.575	0.000	0.000
+text/tref/position-attributes	references agree	match	-	35.590	0.000	35.575	0.000	0.000
+text/tref/style-attributes	references agree	match	-	35.590	0.000	35.575	0.000	0.000
+text/tref/with-a-title-child	references agree	match	-	26.599	0.000	26.463	0.000	0.000
+text/tref/with-text	references agree	match	-	26.599	0.000	26.463	0.000	0.000
+text/tref/xml-space	references agree	match	-	18.810	0.000	18.740	0.000	0.000
+text/tspan/arabic-with-dy	all differ	all differ	-	35.851	35.851	36.032	36.032	37.832
+text/tspan/bidi-reordering	all differ	all differ	-	17.978	8.246	31.262	26.804	28.092
+text/tspan/nested	all differ	all differ	-	16.310	16.310	6.644	6.644	17.344
+text/tspan/text-shaping-across-multiple-tspan-2	all differ	all differ	-	26.097	26.097	30.080	30.080	39.544
+text/tspan/tspan-bbox-2	all differ	all differ	-	7.537	1.140	6.591	2.556	3.881
+text/writing-mode/mixed-languages-with-tb	all differ	all differ	-	40.363	24.972	41.301	26.879	25.725
+text/writing-mode/mixed-languages-with-tb-and-underline	all differ	all differ	-	34.466	20.265	35.691	18.212	25.611
+text/writing-mode/tb-and-punctuation	all differ	all differ	-	29.481	5.791	32.697	23.064	23.056
+text/writing-mode/tb-with-alignment	all differ	all differ	-	49.660	45.802	48.617	40.071	46.538
+text/writing-mode/tb-with-negative-dy-and-text-anchor	all differ	all differ	-	54.767	45.789	54.375	35.816	49.141
+text/writing-mode/tb-with-rotate	all differ	all differ	-	38.155	27.156	39.993	21.742	27.392
+text/writing-mode/tb-with-rotate-and-underline	all differ	all differ	-	40.638	29.453	43.267	27.107	32.324

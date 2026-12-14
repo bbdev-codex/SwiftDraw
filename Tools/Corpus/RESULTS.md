@@ -1,5 +1,7 @@
 # Visual comparison results
 
+See the [integrated comparison](#revision-8ba0bbe) for the full CLI and native PDF measurements.
+
 ## Baseline
 
 SwiftDraw 0.31.0 (`9bbffd2`) was measured on macOS 27.2.1 (26B131)
@@ -383,3 +385,233 @@ first restored all 16 checks on each path at all three scales. The
 rotated underline in `rotate-with-multiple-values-underline-and-pattern`.
 At 2× the green coverage there rose from 1.36% to 7.95% on both paths.
 All 23 review checks passed after the fix at all three scales.
+
+## Revision 8ba0bbe
+
+This run uses SwiftDraw `8ba0bbe7d053aa8166786468fa23a0bba01dfdd4`,
+[WebKit](https://webkit.org/) 22625.2.8.11.9 and
+[resvg 0.51.0](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests)
+on macOS 27.2.1 (26B131). Each tool ran serially with system fonts and
+font smoothing disabled for the [reference comparisons](README.md).
+See the [image gallery](Replay/README.md), [per-file scores](Replay/scores.tsv)
+and [paired external cases](resvg-8ba0bbe.tsv).
+
+The CLI renders each SVG for comparison with the two references. The
+WebKit and resvg columns count scores **below 1%** among available
+comparisons. The native tool draws a transparent bitmap and replays a
+PDF of the same drawing. A page counts in the PDF below 1% column only
+when both white and black backgrounds pass. All three paths have their
+own region checks. An unavailable check stays in its denominator.
+
+| Set | Scale | CLI images | WebKit | resvg | CLI checks | PDF images | PDF below 1% | Bitmap checks | PDF checks |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Core | 1× | 25/25 | 21/25 | 18/25 | 153/153 | 25/25 | 24/25 | 153/153 | 153/153 |
+| Core | 2× | 25/25 | 20/25 | 18/25 | 153/153 | 25/25 | 25/25 | 153/153 | 153/153 |
+| Core | 3× | 25/25 | 22/25 | 18/25 | 153/153 | 25/25 | 25/25 | 153/153 | 153/153 |
+| Samples | 1× | 243/244 | 201/243 | 188/243 | 249/249 | 243/244 | 235/243 | 249/249 | 249/249 |
+| Samples | 2× | 243/244 | 204/243 | 190/243 | 249/249 | 243/244 | 243/243 | 249/249 | 249/249 |
+| Samples | 3× | 243/244 | 209/243 | 189/243 | 249/249 | 243/244 | 242/243 | 249/249 | 249/249 |
+| W3C | 1× | 40/41 | 31/40 | 33/40 | 23/23 | 40/41 | 39/40 | 23/23 | 23/23 |
+| W3C | 2× | 40/41 | 36/40 | 34/40 | 23/23 | 40/41 | 40/40 | 23/23 | 23/23 |
+| W3C | 3× | 40/41 | 36/40 | 34/40 | 23/23 | 40/41 | 40/40 | 23/23 | 23/23 |
+| Field diagrams | 1× | 3/3 | 2/3 | 1/3 | 33/33 | 3/3 | 3/3 | 33/33 | 33/33 |
+| Field diagrams | 2× | 3/3 | 2/3 | 0/3 | 33/33 | 3/3 | 3/3 | 33/33 | 33/33 |
+| Field diagrams | 3× | 3/3 | 2/3 | 0/3 | 33/33 | 2/3 | 2/2 | 16/33 | 16/33 |
+| Text and marker review | 1× | 5/5 | 0/5 | 0/5 | 23/23 | 5/5 | 5/5 | 23/23 | 23/23 |
+| Text and marker review | 2× | 5/5 | 0/5 | 0/5 | 23/23 | 5/5 | 5/5 | 23/23 | 23/23 |
+| Text and marker review | 3× | 5/5 | 0/5 | 0/5 | 23/23 | 5/5 | 5/5 | 23/23 | 23/23 |
+| Selected resvg | 1× | 12/12 | 11/12 | 11/12 | 28/28 | 12/12 | 11/12 | 28/28 | 28/28 |
+| Selected resvg | 2× | 12/12 | 12/12 | 12/12 | 28/28 | 12/12 | 12/12 | 28/28 | 28/28 |
+| Selected resvg | 3× | 12/12 | 12/12 | 11/12 | 28/28 | 12/12 | 12/12 | 28/28 | 28/28 |
+| Valid stress inputs | 1× | 6/6 | 6/6 | 6/6 | — | 6/6 | 6/6 | — | — |
+| Valid stress inputs | 2× | 6/6 | 6/6 | 6/6 | — | 6/6 | 6/6 | — | — |
+| Valid stress inputs | 3× | 6/6 | 6/6 | 6/6 | — | 6/6 | 6/6 | — | — |
+| Full resvg | 2× | 1,814/1,820 | 1,366/1,813 | 1,599/1,813 | 51/51 | 1,813/1,820 | 1,812/1,813 | 51/51 | 51/51 |
+
+The full resvg row includes the 12 selected and five review inputs above.
+For resvg the full run uses 1,350 reference PNGs and 469 CLI attempts.
+The smaller runs use the resvg CLI alone for that comparison. The [W3C rows](https://www.w3.org/Graphics/SVG/Test/Overview.html)
+cover a static selection. The field diagrams come from
+[lowRISC Ibex](https://github.com/lowRISC/ibex/blob/9e035cd6f950fd7481bffec9ddc61727295c1fdf/doc/03_reference/images/blockdiagram.svg)
+and the [calculus](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_preliminaries/calculus.md)
+and [sequence](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
+chapters of *Dive into Deep Learning*. The six valid [stress cases](README.md#large-and-malformed-inputs)
+also produced 960 × 540 CLI images at 1×. Five malformed or over-limit
+inputs exited with code 70 and left no output.
+
+### Reference comparison at 2×
+
+[Pairing identical inputs and references](README.md#comparing-separate-runs)
+with SwiftDraw 0.31.0 gives 1,735 matches against either available engine,
+up from 1,563 of 1,820. Of the 81 baseline misses where the two references
+agreed, 79 now match at least one. There are no new misses of that kind.
+The two remaining cases are the [middle marker on a single arc](#geometry)
+and [the side of a text path](../../Documentation/SVGText.md#reference-differences-worth-checking).
+All 23 [review checks](review-regions.json) pass on the CLI, bitmap and PDF
+at all three scales.
+
+The [165 cases for review](resvg-8ba0bbe.tsv) include 76 three-way
+disagreements, six rejected SVGs and two cases with only one usable
+reference. Six rows moved farther from a reference by the paired rule.
+The [negative radius](#gradient-templates-and-invalid-radii) uses the
+authored fallback or no paint. [Arabic offsets and rotations](../../Documentation/SVGText.md#mixed-direction-comparison)
+affect two rows. The other three cover a gradient underline, a rotated
+patterned underline and the label after a full text path. See the
+[earlier review](#external-comparison) for these three.
+
+Compared with `024aff1`, five [convolution cases](../../Documentation/FilterRendering.md#convolution-and-pdf-replay)
+moved from agreement with WebKit to agreement with resvg. They use a
+zero divisor or missing, empty, short or long coefficient lists. The
+number matching either reference stayed the same.
+
+### Missing content and unavailable comparisons
+
+* The native reports flag missing content in `render-groups-01-b`,
+  `struct-symbol-01-b`, `struct-use-01-t` and `text-bidi-01-t`. Their relative
+  PNG links point to `sign.png`, `struct-symbol-01.png`, `20x20.png` and
+  `inline2.png` respectively. A matching pair of native images can omit the
+  same external content. Keep these four W3C cases under review even
+  when all measured regions pass.
+* The sample bundle includes deliberately malformed `invalid.svg`.
+  W3C `coords-viewattr-01-b` uses an internal DTD subset. In the full
+  resvg run the CLI rejects four internal DTD subsets and two invalid
+  root sizes, one zero and one negative. See [input limits](../../Documentation/ResourceLimits.md).
+* The full resvg run flags 25 native inputs for missing content. These
+  include 20 image cases with file, URL or recursive references, one
+  marker containing an image, three invalid or missing text-path links
+  and an external `tref`. No page went from fully transparent to visible
+  or the reverse between the two native paths.
+* The seventh native rejection, [a skewed merge](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/filters/feMerge/complex-transform.svg),
+  reached the filter work limit on PDF export. Its 200 × 200 view box
+  produces a 400 × 400 point page. At twice the page resolution the
+  skewed surface and the two stages of a linear-light blur put estimated
+  work at 74.4 million units, above the 67,108,864 limit.
+* The [Ibex manifest](field-regions.json) requests 3072 × 2118 pixels at
+  3×. That exceeds both the 2400-pixel edge and 4,194,304-pixel area
+  limits. The CLI passed all 17 checks. The two native paths each
+  recorded 17 unavailable, giving 492/509 checks across the seven
+  smaller sets at 3×. Rerunning just this drawing with automatic sizing
+  produced a 2400 × 1656 bitmap and a 202,947-byte PDF with zero
+  difference on both backgrounds. The `field-auto` row keeps this result
+  separate from the required 3× size.
+
+### Sampling at different replay scales
+
+On the seven smaller sets 323/334 exported pages were below 1% on both
+backgrounds at 1×, 334/334 at 2× and 332/333 at 3×. The bitmap and replay
+each passed all 509 checks at 1× and 2×. The CLI passed all 509 at every
+scale.
+
+The 11 flagged 1× pages all contain filters. Their rasterized groups are
+fixed when the page is written. At 1× the bitmap takes samples on a
+different grid. For example, the green squares in `feTile/simple-case`
+retain their count and placement while the edges soften in replay.
+The four strips of `filters-comptran-01-b` retain their colors but differ
+along the edges of the bands. Mermaid 12 retains its labels and arrows.
+The other cases include shadows, lighting, component transfers, embedded
+images and convolution. Only the convolution sample exceeded 1% at 3×.
+Review each score in the [data](Replay/scores.tsv) separately from
+missing content and failed checks.
+
+### Convolution spacing
+
+[This sample](../../Samples.bundle/filter-feConvolveMatrix.svg) contains
+a 5 × 5 blur, sharpening, embossing, a three-pixel shift, a horizontal
+wrap and a deliberate coefficient error. For the 300 × 200 drawing,
+the page is 600 × 400 points at all three replay scales. By default,
+adjacent samples in the bitmap are one pixel apart. The page uses
+one point before taking extra samples for antialiasing, as described in
+[Filter rendering](../../Documentation/FilterRendering.md#convolution-and-pdf-replay).
+At 1×, the lower-left shift therefore covers three pixels in the bitmap
+and 1.5 pixels in replay. At 3×, it covers three and 4.5 pixels,
+respectively. See the [1× images](Replay/README.md#default-convolution-spacing).
+
+The table gives white and black percentage differences for each
+variant. The [single shift](../../Samples.bundle/filter-kernel-spacing.svg)
+isolates the distance from the other effects. With `kernelUnitLength="1"`
+the two rows align and all shift scores are zero. In the complete sample,
+that setting also removes the 3× discrepancy. At 1× the complete sample
+still differs by 1.51% on white. The red lower-right cell passed its
+[check](filter-regions.json) in every run.
+
+| Artwork and kernel spacing | 1× white / black | 2× white / black | 3× white / black |
+|---|---:|---:|---:|
+| Full, default | 16.14 / 12.59 | 0 / 0 | 2.85 / 2.50 |
+| Full, 0.5 user units | 6.33 / 3.98 | 0 / 0 | 0.02 / 0.01 |
+| Full, 1 user unit | 1.51 / 0.55 | 0 / 0 | 0 / 0 |
+| Shift, default | 11.72 / 11.80 | 0 / 0 | 4.91 / 6.76 |
+| Shift, 1 user unit | 0 / 0 | 0 / 0 | 0 / 0 |
+
+To repeat this test, start with a new directory and the
+[native tool](README.md#comparing-native-pdf-output-with-direct-drawing).
+Compare the original drawing and the shift test with its explicit
+distance removed. The other files supply fixed distances in user units. Review any output at or above 1%.
+
+```sh
+folder=.build/kernel-control
+mkdir -p "$folder/svg"
+cp Samples.bundle/filter-feConvolveMatrix.svg "$folder/svg/full-default.svg"
+cp Samples.bundle/filter-kernel-spacing.svg "$folder/svg/shift-one.svg"
+sed 's/kernelUnitLength="1" //' "$folder/svg/shift-one.svg" > "$folder/svg/shift-default.svg"
+sed 's/<feConvolveMatrix /<feConvolveMatrix kernelUnitLength=".5" /g' \
+  "$folder/svg/full-default.svg" > "$folder/svg/full-half.svg"
+sed 's/<feConvolveMatrix /<feConvolveMatrix kernelUnitLength="1" /g' \
+  "$folder/svg/full-default.svg" > "$folder/svg/full-one.svg"
+python3 - "$folder" <<'PY'
+import json, sys
+from pathlib import Path
+
+folder = Path(sys.argv[1])
+check = json.loads(Path("Tools/Corpus/filter-regions.json").read_text())["filter-feConvolveMatrix"]
+cases = {path.stem: check for path in (folder / "svg").glob("full-*.svg")}
+(folder / "regions.json").write_text(json.dumps(cases, indent=2))
+PY
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out "$folder/pdf-$scale" --regions "$folder/regions.json" "$folder/svg"
+done
+```
+
+### Fractional morphology follow-up
+
+At `8ba0bbe` only the [fractional erosion](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/filters/feMorphology/fractional-radius.svg)
+exceeded 1% among the 1,813 exported resvg pages. The SVG calls for a
+green square completely covering a smaller red one. The bitmap showed
+no red. At 2× the page showed red in all 1,276 perimeter pixels. Native
+difference was 5.41% on white and 6.02% on black.
+
+With radius 10.25, the bitmap rounds 20.5 pixels down to 20. The
+oversampled page used 41 internal samples, equivalent to 20.5 pixels at
+replay. In a control with the red rectangle removed, alpha at pixel
+(140, 300) was 255 in the bitmap and 92 in replay. Even an integral
+radius of 10 left alpha 216 there in replay because resampling blended
+the edge with transparent neighbours.
+
+The [page-grid fix](../../Documentation/FilterRendering.md#rendering-choices)
+at `43030b9` restored alpha 255 in both controls. Replaying the original
+drawing left zero visible red pixels. Both difference scores became zero
+and the PDF shrank from 35,926 to 13,515 bytes. The [focused measurements](Replay/morphology.tsv)
+cover the 17 external morphology cases, `filter-feMorphology.svg` and
+`visual/filters.svg`. All 57 direct bitmaps and the 19 CLI images at 2× were
+byte-identical across the change. The count below 1% on both backgrounds
+rose from 17 to 18 of 19 at 1× and from 18 to 19 at 2×. All 19 stayed
+below 1% at 3×. The original integration table retains its earlier scores.
+
+At 3× the sample `filter-feMorphology.svg` changed from zero difference
+to 0.40% on white and 0.65% on black. The existing `radius=0.5` gradient
+still differs by 7.25% on black at 1×. The half-unit radius rounds down
+to zero at that resolution and to one pixel on the 400 × 400 point page.
+
+### Reading the data
+
+[Each row](Replay/scores.tsv) gives the input set, requested scale,
+relative SVG name without its extension and CLI status. CLI dimensions
+describe the requested bitmap. The next three percentages compare the
+CLI with WebKit, the CLI with resvg, then WebKit with resvg. The reference
+source is `png` for a sibling image or `cli` for a resvg invocation.
+Native dimensions give the requested or capped output. The two PDF
+percentages compare replay to the native bitmap over white and black.
+`native review` flags rendering errors, missing content, one-sided
+transparency, scores at or above 1%, and failed or unavailable bitmap
+and PDF checks. A dash means no value or flag applies. The last three
+columns give passed checks over expected checks. Classification
+uses unrounded percentages.

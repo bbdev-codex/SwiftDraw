@@ -196,6 +196,60 @@ for scale in 1 2 3; do
 done
 ```
 
+### Running all sample checks together
+
+At `8ba0bbe` the sample run used all 249 checks across 26 drawings. Combine
+the [text](sample-regions.json), [filter](filter-regions.json),
+[overlay](paint-regions.json), [template](gradient-recovery-regions.json),
+[mask](mask-regions.json), [pattern](pattern-regions.json) and
+[replay](replay-regions.json) expectations before rendering so that
+each set has a single `checks.json`.
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+Path(".build").mkdir(exist_ok=True)
+
+def combine(target, names):
+    checks = {}
+    for name in names:
+        path = Path("Tools/Corpus") / (name + "-regions.json")
+        group = json.loads(path.read_text())
+        if checks.keys() & group.keys():
+            raise ValueError(f"Duplicate drawing in {path}")
+        checks.update(group)
+    Path(".build", target).write_text(json.dumps(checks, indent=2))
+
+combine("all-sample-regions.json", ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "replay"))
+combine("all-resvg-regions.json", ("resvg", "review"))
+PY
+
+regions=.build/all-sample-regions.json
+for scale in 1 2 3; do
+  output=".build/all-samples-${scale}x"
+  "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$output" Samples.bundle
+  "$diff_tool" check "$regions" "$output"
+  "$pdf_tool" --scale "$scale" --out "$output-pdf" --regions "$regions" Samples.bundle
+done
+```
+
+The deliberately malformed `invalid.svg` requires review in each PDF
+run. Check the failed filenames and review counts in `pdf-scores.json`
+even when all region checks pass.
+
+The second file joins 51 checks on 17 cases from the
+[external suite](#external-test-suites).
+Reuse the 2× reference report from that section and run a matching native
+comparison. The full set contains deliberately invalid inputs.
+
+```sh
+"$diff_tool" check .build/all-resvg-regions.json .build/resvg-2x
+"$pdf_tool" --scale 2 --out .build/pdf-resvg-2x --regions .build/all-resvg-regions.json \
+  .build/corpus-inputs/resvg/tests
+```
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
@@ -437,6 +491,10 @@ python3 Tools/Corpus/compare-runs.py .build/resvg-0.31.0 .build/resvg-d4ec609 \
   --out .build/review.tsv
 ```
 
+For [the integrated run](RESULTS.md#revision-8ba0bbe), replace `d4ec609`
+with `8ba0bbe` in the loop and the input path to `compare-runs.py`.
+Keep a separate TSV for each revision.
+
 The [saved TSV](resvg-d4ec609.tsv) includes all cases in which the two
 references agreed and the baseline missed both, any candidate outside
 both tolerances, absent output, incomplete references and increases
@@ -457,7 +515,8 @@ applying the tool's default text policy.
 
 Five of the external images have their own [23 targeted checks](review-regions.json).
 The fetcher copies them to `resvg/review`. These probes are separate from
-the 28 checks in `resvg-regions.json`. Run them on a separate report since
+the 28 checks in `resvg-regions.json`. Use separate reports or
+[combine the two manifests](#running-all-sample-checks-together) since
 each check invocation replaces `checks.json`.
 
 ```sh
