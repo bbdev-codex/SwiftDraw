@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="-30 -30 60 60" style="background:#11808880">
+  <title>Transparent teal viewport and an orange point at the origin</title>
+  <circle r="20" fill="#e95e12"/>
+  <path d="M-15 0h30M0-15v30" stroke="white" stroke-width="2"/>
+</svg>

@@ -398,6 +398,17 @@ extension XMLParser {
                 result = result.applyingAttributes(att)
             }
         }
+        // SwiftDraw fork change. CSS-only declarations do not double as SVG presentation attributes.
+        // Resolve the solid-color shorthand and longhand together in authored order.
+        for declaration in declarations {
+            switch declaration.name {
+            case "background", "background-color":
+                if let color = try? parseFill(declaration.value).getColor() {
+                    result.backgroundColor = color
+                }
+            default: continue
+            }
+        }
         return result
     }
 

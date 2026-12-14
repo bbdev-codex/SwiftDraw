@@ -38,6 +38,8 @@ package extension DOM {
     // (parsed documents: element.attributes --> matched rules --> element.style --> !important rules --> !important style)
 
     struct PresentationAttributes {
+        /// CSS background of the outer SVG viewport. This property is not inherited.
+        package var backgroundColor: DOM.Color?
         package var opacity: DOM.Float?
         package var display: DOM.DisplayMode?
         package var visibility: DOM.Visibility?
@@ -198,6 +200,7 @@ extension DOM.PresentationAttributes {
     func applyingAttributes(_ att: Self) -> Self {
         var merged = DOM.PresentationAttributes()
 
+        merged.backgroundColor = att.backgroundColor ?? backgroundColor
         merged.opacity = att.opacity ?? opacity
         merged.display = att.display ?? display
         merged.visibility = att.visibility ?? visibility

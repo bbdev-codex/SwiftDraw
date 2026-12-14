@@ -123,14 +123,12 @@ extension LayerTree {
 
         func makeLayer(svg: DOM.SVG, inheriting previousState: State) -> Layer {
             // a root removed by `display` has no viewport mapping either
-            if DOM.presentationAttributes(for: svg, styles: self.svg.styles).display == DOM.DisplayMode.none {
-                return Layer()
-            }
+            let attributes = DOM.presentationAttributes(for: svg, styles: self.svg.styles)
+            guard attributes.display != DOM.DisplayMode.none else { return Layer() }
             let l = makeLayer(from: svg, inheriting: previousState)
             // SVG 2: the root's own `transform` applies outside the viewBox mapping, in the viewport,
             // where its transform-origin percentages resolve. The outermost <svg> has a CSS box, so its
             // transform-origin defaults to `50% 50%` rather than `0 0` (as in resvg and browsers).
-            let attributes = DOM.presentationAttributes(for: svg, styles: self.svg.styles)
             let rootTransform = Builder.createTransforms(
                 from: attributes.transform ?? [],
                 origin: attributes.transformOrigin ?? .init(x: .fraction(0.5), y: .fraction(0.5)),
@@ -146,6 +144,22 @@ extension LayerTree {
                     height: svg.height,
                     preserveAspectRatio: svg.preserveAspectRatio
                 )
+            // SwiftDraw fork change. The background fills the CSS viewport, including
+            // letterboxing and negative viewBox origins. It precedes every document child.
+            if let color = attributes.backgroundColor, color != .none,
+                (attributes.visibility ?? previousState.visibility) == .visible
+            {
+                let viewport = Builder.makeViewportClip(
+                    viewBox: svg.viewBox,
+                    width: svg.width,
+                    height: svg.height,
+                    preserveAspectRatio: svg.preserveAspectRatio
+                )
+                let current = attributes.color.flatMap { $0 == .currentColor ? nil : $0 } ?? previousState.color
+                let fill = FillAttributes(color: Color.create(from: color, current: current), rule: .nonzero)
+                let stroke = StrokeAttributes(color: .none, width: 0, cap: .butt, join: .miter, miterLimit: 4)
+                l.contents.insert(.shape(.rect(within: viewport, radii: .zero), stroke, fill), at: 0)
+            }
             // `slice` lets the viewBox overflow the viewport, which clips it (also when drawn into a larger context).
             // layer.clip applies after layer.transform, so the viewport is expressed in viewBox space.
             if let par = svg.preserveAspectRatio, par.align != .none, par.meetOrSlice == .slice {
