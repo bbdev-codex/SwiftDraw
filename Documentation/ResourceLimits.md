@@ -43,10 +43,13 @@ The cache estimate counts the native stops and any retained source stops for var
 
 SVG masks also charge sampling work before allocation. A single clip enclosing all mask content
 can narrow the surface to its overlap with the destination. Bitmap drawing allows a pixel around
-the edge for antialiasing. A PDF mask gets extra space to keep Quartz interpolation from fading
-the edges of small masked shapes at thumbnail scales. A mask wholly outside the destination
-hides the target without allocating a surface. When the mask has no common enclosing clip,
-the renderer uses the destination clip.
+the edge for antialiasing. PDF masks usually get extra space for Quartz interpolation. An
+object-relative mask that starts with a rectangle aligned to device pixels can use that exact
+rectangle if it lies inside the mask region and contains all subsequent fills. This keeps the
+outer edge from fading at thumbnail scales. Strokes, gradients, nested states and fractional or
+rotated edges retain the extra margin. A mask wholly outside the destination hides the target
+without allocating a surface. When the mask has no common enclosing clip, the renderer uses
+the destination clip.
 
 ## Presets
 
