@@ -264,6 +264,17 @@ extension LayerTree.Builder {
         var characters: [TextCharacter]
         let lengths: [TextLength]
         (characters, lengths) = collectTextCharacters(for: text, with: state)
+        // SwiftDraw fork change. Finite inputs can overflow after resolving em lengths
+        // or fitting a textLength. A NaN cannot be used to construct a ClosedRange.
+        func invalidLayout() -> [TextChunk] {
+            LogSink.missingContent("SVG text layout exceeded the coordinate range")
+            return []
+        }
+        guard initialY.isFinite,
+            characters.allSatisfy({
+                $0.state.fontSize.isFinite && $0.state.letterSpacing.isFinite && $0.state.wordSpacing.isFinite
+            })
+        else { return invalidLayout() }
         if onPath {
             // SVG 2 §11.8.3. Absolute x positions become path offsets. For horizontal text,
             // only relative dy moves a glyph off its baseline, and absolute y is ignored.
@@ -366,6 +377,13 @@ extension LayerTree.Builder {
             }
             pen.x += character.dx
             pen.y += character.dy
+            let advance = shape.advance * scale
+            let visualX = pen.x + shape.visualOffset * scale
+            let spacing = spacings[index]
+            guard pen.x.isFinite, pen.y.isFinite, (character.rotate * .pi).isFinite,
+                scale.isFinite, advance.isFinite, visualX.isFinite,
+                (pen.x + advance).isFinite, (pen.x + advance + spacing).isFinite
+            else { return invalidLayout() }
 
             if var s = segment, s.run == character.run, s.rotate == 0, character.rotate == 0,
                 s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
@@ -389,7 +407,6 @@ extension LayerTree.Builder {
             }
 
             if shape.usesColorFont { segment?.usesColorFont = true }
-            let visualX = pen.x + shape.visualOffset * scale
             segment?.string.append(character.character)
             segment?.glyphs.append(
                 contentsOf: shape.glyphs.map {
@@ -402,7 +419,6 @@ extension LayerTree.Builder {
                     )
                 }
             )
-            let advance = shape.advance * scale
             let cell = min(pen.x, pen.x + advance)...max(pen.x, pen.x + advance)
             pen.x += advance
             segment?.end = pen.x
@@ -410,7 +426,6 @@ extension LayerTree.Builder {
                 segment?.extent = min(extent.lowerBound, cell.lowerBound)...max(extent.upperBound, cell.upperBound)
             }
 
-            let spacing = spacings[index]
             pen.x += spacing
             current.finalY = pen.y
             segment?.spacing = spacing
@@ -419,6 +434,7 @@ extension LayerTree.Builder {
         if !current.runs.isEmpty {
             chunks.append(current)
         }
+        guard chunks.allSatisfy({ $0.shift.isFinite }) else { return invalidLayout() }
         return chunks
     }
 
