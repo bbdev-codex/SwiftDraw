@@ -33,6 +33,14 @@ until after a normal draw returns. A draw into a caller-owned PDF context can on
 that occur before the call returns.
 An oversized stream throws `SVG.PDFError.byteLimitExceeded`. No partial data is returned.
 
+PDF gradients retain vector colour shading and the outline of the painted shape. If every stop has
+the same alpha, the renderer combines it with the fill or stroke opacity. For varying stop alpha,
+Core Graphics needs a separate soft mask. The renderer samples the visible mask at up to twice the
+PDF page resolution, within a 16 Mi pixel ceiling. The mask counts towards `maxSurfacePixels` until
+the gradient has been drawn. Sampling costs one setup unit plus one unit per 16 mask pixels
+against `maxWork`. Direct bitmap drawing uses the native gradient without this extra surface.
+The cache estimate counts the native stops and any retained source stops for varying alpha.
+
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.

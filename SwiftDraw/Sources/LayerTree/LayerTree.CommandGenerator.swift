@@ -764,11 +764,10 @@ extension LayerTree {
 
             let converted = stops.resolved(using: colorConverter)
             guard !converted.stops.isEmpty else { return [] }
-            let gradient = provider.createGradient(from: converted)
+            let (gradient, alpha) = provider.createGradientPaint(from: converted, opacity: opacity)
             let start = provider.createPoint(from: pathStart)
             let end = provider.createPoint(from: pathEnd)
-            let apha = provider.createFloat(from: opacity)
-            commands.append(.setAlpha(apha))
+            commands.append(.setAlpha(alpha))
             commands.append(.drawLinearGradient(gradient, from: start, to: end))
             return commands
         }
@@ -793,9 +792,8 @@ extension LayerTree {
 
             let converted = gradient.gradient.resolved(using: colorConverter)
             guard !converted.stops.isEmpty else { return [] }
-            let gradient = provider.createGradient(from: converted)
-            let apha = provider.createFloat(from: opacity)
-            commands.append(.setAlpha(apha))
+            let (gradient, alpha) = provider.createGradientPaint(from: converted, opacity: opacity)
+            commands.append(.setAlpha(alpha))
             commands.append(
                 .drawRadialGradient(
                     gradient,

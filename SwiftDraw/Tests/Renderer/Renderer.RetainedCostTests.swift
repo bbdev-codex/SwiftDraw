@@ -24,6 +24,24 @@ struct RendererRetainedCostTests {
         #expect(document(commands).retainedByteCost == expected + path.estimatedCost)
     }
 
+    @Test(arguments: [true, false])
+    func sharedGradientStorageCountsAllStopsOnce(translucent: Bool) {
+        let stops: [LayerTree.Gradient.Stop] = [
+            .init(offset: 0, color: .gray(white: 1, a: 1), opacity: 1),
+            .init(offset: 0.3, color: .gray(white: 0.5, a: translucent ? 0.4 : 1), opacity: 1),
+            .init(offset: 1, color: .gray(white: 0, a: 1), opacity: 1),
+        ]
+        let gradient = CGProvider().createGradient(from: LayerTree.Gradient(stops: stops))
+        let commands: [Command] = [
+            .drawLinearGradient(gradient, from: .zero, to: CGPoint(x: 80, y: 0)),
+            .drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 20),
+        ]
+        let base = MemoryLayout<SVG>.stride + commands.capacity * MemoryLayout<Command>.stride
+        let native = stops.count * 5 * MemoryLayout<CGFloat>.stride
+        let source = translucent ? stops.capacity * MemoryLayout<LayerTree.Gradient.Stop>.stride : 0
+        #expect(document(commands).retainedByteCost == base + native + source)
+    }
+
     @Test
     func equalButSeparatelyAllocatedPathsBothCount() {
         let first = CGMutablePath()

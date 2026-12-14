@@ -41,7 +41,7 @@ struct CGTypes: RendererTypes, Sendable {
     typealias Size = CGSize
     typealias Rect = CGRect
     typealias Color = CGColor
-    typealias Gradient = CGGradient
+    typealias Gradient = CGGradientPaint
     typealias Path = CGPath
     typealias Pattern = CGTransformingPattern
     typealias Transform = CGAffineTransform
@@ -148,7 +148,15 @@ struct CGProvider: RendererTypeProvider {
         }
     }
 
-    func createGradient(from gradient: LayerTree.Gradient) -> CGGradient {
+    func createGradient(from gradient: LayerTree.Gradient) -> CGGradientPaint {
+        CGGradientPaint(
+            original: makeGradient(gradient),
+            stopCount: gradient.stops.count,
+            translucent: gradient.isOpaque ? nil : gradient
+        )
+    }
+
+    func makeGradient(_ gradient: LayerTree.Gradient) -> CGGradient {
         let colors = gradient.stops.map { createColor(from: $0.color) } as CFArray
         var points = gradient.stops.map { createFloat(from: $0.offset) }
 
@@ -926,15 +934,23 @@ struct CGRenderer: Renderer {
     }
 
     private func clip(toMask contents: [RendererCommand<CGTypes>], reserving: (Int) -> Bool) {
-        let visible = ctx.boundingBoxOfClipPath
-        guard !visible.isNull, !visible.isEmpty else { return }
-        guard !visible.isInfinite else {
-            // no bounds to size the mask by: leave the contents unmasked
-            return
+        clipToMask(reserving: reserving) { mask in
+            // The bitmap's default space is its pixel grid. CGPattern matrices are relative to that.
+            CGRenderer(context: mask, baseCTM: .identity).perform(contents)
         }
+    }
 
+    // SwiftDraw fork change. A PDF gradient can supply its alpha plane to the same bounded mask renderer.
+    func clipToMask(reserving: (Int) -> Bool, draw: (CGContext) -> Void) {
+        // Ask for the clip bounds in device coordinates. Transforming an axis-aligned
+        // bounding box back from a rotated or sheared gradient can grow it far beyond
+        // the page, wasting mask pixels and reducing the resolution of the visible part.
         let toDevice = ctx.userSpaceToDeviceSpaceTransform
-        let deviceRect = visible.applying(toDevice).integral
+        ctx.saveGState()
+        ctx.concatenate(toDevice.inverted())
+        let deviceRect = ctx.boundingBoxOfClipPath.integral
+        ctx.restoreGState()
+        guard !deviceRect.isNull, !deviceRect.isEmpty, !deviceRect.isInfinite else { return }
         let oversample: CGFloat = ctx.isBitmapContext ? 1 : 2
         guard
             let mask = CGContext.makeLuminanceMask(
@@ -948,8 +964,7 @@ struct CGRenderer: Renderer {
             return
         }
         mask.concatenate(toDevice)
-        // the bitmap's default space is its pixel grid: CGPattern matrices are relative to that
-        CGRenderer(context: mask, baseCTM: .identity).perform(contents)
+        draw(mask)
 
         guard SVGExecution.current == nil || SVGExecution.spend() else { return }
         guard let image = mask.makeImage() else {
@@ -997,30 +1012,34 @@ struct CGRenderer: Renderer {
         popState()
     }
 
-    func draw(linear gradient: CGGradient, from start: CGPoint, to end: CGPoint) {
-        ctx.drawLinearGradient(
-            gradient,
-            start: start,
-            end: end,
-            options: [.drawsAfterEndLocation, .drawsBeforeStartLocation]
-        )
+    func draw(linear gradient: CGGradientPaint, from start: CGPoint, to end: CGPoint) {
+        draw(gradient) { context, paint in
+            context.drawLinearGradient(
+                paint,
+                start: start,
+                end: end,
+                options: [.drawsAfterEndLocation, .drawsBeforeStartLocation]
+            )
+        }
     }
 
     func draw(
-        radial gradient: CGGradient,
+        radial gradient: CGGradientPaint,
         startCenter: CGPoint,
         startRadius: CGFloat,
         endCenter: CGPoint,
         endRadius: CGFloat
     ) {
-        ctx.drawRadialGradient(
-            gradient,
-            startCenter: startCenter,
-            startRadius: startRadius,
-            endCenter: endCenter,
-            endRadius: endRadius,
-            options: [.drawsAfterEndLocation, .drawsBeforeStartLocation]
-        )
+        draw(gradient) { context, paint in
+            context.drawRadialGradient(
+                paint,
+                startCenter: startCenter,
+                startRadius: startRadius,
+                endCenter: endCenter,
+                endRadius: endRadius,
+                options: [.drawsAfterEndLocation, .drawsBeforeStartLocation]
+            )
+        }
     }
 
     // The following commands are drawn into a bitmap covering the filter region in device pixels,
