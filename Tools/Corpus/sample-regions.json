@@ -1,0 +1,53 @@
+{
+  "foreign-object-flex": {
+    "size": [360, 130],
+    "checks": [
+      {"label": "Download in bold", "rect": [45, 49, 77, 15], "color": "#194f43", "tolerance": 76, "coverage": [22, 40]},
+      {"label": "9 of 12 items", "rect": [38, 67, 91, 16], "color": "#194f43", "tolerance": 76, "coverage": [7, 32]},
+      {"label": "Download line gap", "rect": [45, 64, 77, 2], "color": "#d6f3eb", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Upload in bold", "rect": [248, 48, 55, 15], "color": "#643e1d", "tolerance": 70, "coverage": [22, 40]},
+      {"label": "Queued in italics", "rect": [248, 67, 59, 15], "color": "#643e1d", "tolerance": 72, "coverage": [7, 32]},
+      {"label": "Upload line gap", "rect": [270, 64, 32, 2], "color": "#fff0d4", "tolerance": 8, "coverage": [100, 100]}
+    ]
+  },
+  "text-color-glyphs": {
+    "size": [420, 154],
+    "checks": [
+      {"label": "Globe oceans", "rect": [17, 16, 32, 32], "color": "#2856bd", "tolerance": 70, "coverage": [18, 68]},
+      {"label": "Globe continents", "rect": [17, 16, 32, 32], "color": "#cedc66", "tolerance": 72, "coverage": [3, 36]},
+      {"label": "Earth", "rect": [55, 17, 74, 29], "color": "#132a45", "tolerance": 84, "coverage": [11, 44]},
+      {"label": "Clear above separator", "rect": [128, 19, 22, 8], "color": "#132a45", "tolerance": 84, "coverage": [0, 0]},
+      {"label": "CJK fallback", "rect": [151, 17, 62, 30], "color": "#132a45", "tolerance": 84, "coverage": [10, 44]},
+      {"label": "Clear past CJK", "rect": [218, 17, 154, 29], "color": "#132a45", "tolerance": 84, "coverage": [0, 0]},
+      {"label": "Compass needle", "rect": [17, 62, 32, 33], "color": "#cd3346", "tolerance": 80, "coverage": [1, 14]},
+      {"label": "Compass bezel", "rect": [17, 62, 32, 33], "color": "#858585", "tolerance": 44, "coverage": [11, 64]},
+      {"label": "Course with tracking", "rect": [58, 66, 112, 26], "color": "#132a45", "tolerance": 84, "coverage": [9, 39]},
+      {"label": "Tracking gap", "rect": [169, 64, 9, 27], "color": "#132a45", "tolerance": 84, "coverage": [0, 0]},
+      {"label": "Heading and degree sign", "rect": [178, 66, 70, 26], "color": "#132a45", "tolerance": 84, "coverage": [9, 39]},
+      {"label": "Red sail stripes", "rect": [17, 108, 34, 32], "color": "#eb342f", "tolerance": 75, "coverage": [4, 32]},
+      {"label": "Yellow sail stripes", "rect": [17, 108, 34, 32], "color": "#ead41c", "tolerance": 74, "coverage": [4, 32]},
+      {"label": "Hull", "rect": [18, 133, 33, 8], "color": "#80503c", "tolerance": 57, "coverage": [12, 72]},
+      {"label": "Stretched Gulf Stream", "rect": [62, 111, 198, 28], "color": "#132a45", "tolerance": 84, "coverage": [9, 39]},
+      {"label": "Clear above speed separator", "rect": [260, 112, 28, 8], "color": "#132a45", "tolerance": 84, "coverage": [0, 0]},
+      {"label": "Stretched speed", "rect": [286, 111, 73, 28], "color": "#132a45", "tolerance": 84, "coverage": [9, 39]}
+    ]
+  },
+  "text-writing-direction": {
+    "size": [380, 216],
+    "checks": [
+      {"label": "Arabic start on left", "rect": [84, 18, 104, 31], "color": "#1c3355", "tolerance": 96, "coverage": [6, 34]},
+      {"label": "No mirrored Arabic", "rect": [194, 18, 108, 31], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]},
+      {"label": "Hebrew end on right", "rect": [192, 60, 108, 24], "color": "#1c3355", "tolerance": 96, "coverage": [8, 36]},
+      {"label": "No mirrored Hebrew", "rect": [84, 60, 104, 24], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]},
+      {"label": "Centered units on left", "rect": [124, 103, 34, 23], "color": "#1c3355", "tolerance": 96, "coverage": [9, 40]},
+      {"label": "Initial k stem on left", "rect": [126, 106, 4, 15], "color": "#1c3355", "tolerance": 96, "coverage": [18, 78]},
+      {"label": "Centered number on left", "rect": [161, 103, 27, 23], "color": "#1c3355", "tolerance": 96, "coverage": [9, 40]},
+      {"label": "Centered Hebrew on right", "rect": [194, 103, 61, 26], "color": "#1c3355", "tolerance": 96, "coverage": [9, 40]},
+      {"label": "Hebrew crosses right of center", "rect": [213, 107, 7, 14], "color": "#1c3355", "tolerance": 96, "coverage": [9, 58]},
+      {"label": "Distance starts on right", "rect": [192, 145, 89, 23], "color": "#1c3355", "tolerance": 96, "coverage": [9, 41]},
+      {"label": "No mirrored Distance", "rect": [100, 145, 88, 23], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]},
+      {"label": "Course span ends on left", "rect": [113, 182, 75, 23], "color": "#1c3355", "tolerance": 96, "coverage": [9, 41]},
+      {"label": "No mirrored Course", "rect": [193, 182, 79, 23], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]}
+    ]
+  }
+}
