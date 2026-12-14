@@ -199,6 +199,26 @@ package final class SVGResourceBudget: Sendable {
     }
 
     package static func consume(_ resource: Resource, _ amount: Int) -> Bool {
+        account(resource, amount, committing: true)
+    }
+
+    /// A size check before a file allocation must include bytes already parsed in enclosing
+    /// scopes. Leave the charge to XML parsing, so a file and equivalent Data have the same cost.
+    static func checkInputSize(_ size: Int, appending bytes: Int = 0) throws {
+        let total = size.addingReportingOverflow(bytes)
+        let amount = total.overflow ? -1 : total.partialValue
+        guard current != nil else {
+            try Task.checkCancellation()
+            let limit = SVGResourceLimits.default.maxInputBytes
+            guard amount >= 0, amount <= limit else {
+                throw SVGResourceLimitError(resource: .inputBytes, limit: limit)
+            }
+            return
+        }
+        if !account(.inputBytes, amount, committing: false) { try check() }
+    }
+
+    private static func account(_ resource: Resource, _ amount: Int, committing: Bool) -> Bool {
         guard !Task.isCancelled else { return false }
         var scope = current
         while let budget = scope {
@@ -210,7 +230,7 @@ package final class SVGResourceBudget: Sendable {
                     state.failure = SVGResourceLimitError(resource: resource, limit: limit)
                     return false
                 }
-                state.used[resource] = used + amount
+                if committing { state.used[resource] = used + amount }
                 return true
             }
             guard accepted else { return false }

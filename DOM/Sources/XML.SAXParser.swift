@@ -136,7 +136,8 @@ package extension XML {
         }
 
         package static func parse(contentsOf url: URL) throws -> Element {
-            let data = try Data(contentsOf: url)
+            // SwiftDraw fork change. Code and symbol generators share the bounded local reader.
+            let data = try SVGLocalFile.contents(of: url)
             return try parse(data: data)
         }
 
