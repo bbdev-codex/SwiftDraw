@@ -32,6 +32,25 @@ import Testing
 
 struct RendererCGTextTests {
 
+    // SwiftDraw fork change. Separate clips would intersect the silhouettes and hide the entire fill.
+    @Test(arguments: ["nonzero", "evenodd"])
+    func disjointClipAddsBothPathsBeforeClippingOnce(_ rule: String) throws {
+        let svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="20">
+              <clipPath id="panes" clip-rule="\(rule)">
+                <rect x="2" y="2" width="18" height="16"/>
+                <rect x="28" y="2" width="18" height="16"/>
+              </clipPath>
+              <rect width="48" height="20" fill="navy" clip-path="url(#panes)"/>
+            </svg>
+            """
+        let code = try CGTextRenderer.render(data: Data(svg.utf8), options: .default, api: .uiKit, precision: 2)
+        let geometry = code.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.hasPrefix("ctx.addPath(") || $0.hasPrefix("ctx.clip(") }
+        let clip = rule == "evenodd" ? "ctx.clip(using: .evenOdd)" : "ctx.clip()"
+        #expect(geometry == ["ctx.addPath(path)", "ctx.addPath(path1)", clip])
+    }
+
     @Test func linesCode() throws {
         let code = try CGTextRenderer.render(svgNamed: "lines.svg")
         let expected = """

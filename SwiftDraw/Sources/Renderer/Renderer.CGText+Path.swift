@@ -10,12 +10,9 @@ import Foundation
 
 extension CGTextRenderer {
 
-    func createOrGetPath(_ path: [LayerTree.Shape]) -> String {
-        guard path.count == 1 else {
-            fatalError("not yet supported")
-        }
-        let code = renderPath(from: path[0])
-        return createOrGetPath(code)
+    // SwiftDraw fork change. Each shape can share its declaration across compound paths.
+    func createOrGetPath(_ shape: LayerTree.Shape) -> String {
+        createOrGetPath(renderPath(from: shape))
     }
 
     func getSimpleRect(from path: [LayerTree.Shape]) -> String? {
