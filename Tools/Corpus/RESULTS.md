@@ -56,3 +56,44 @@ denominator. Only selected images in the external suites have region checks.
   output. Other comparison gaps involved WebKit's `structure/systemLanguage/on-svg`
   and resvg's `structure/svg/negative-size` and `structure/svg/not-UTF-8-encoding`.
   These are excluded only from the applicable pixel denominators above.
+
+## Reviewed reference disagreements
+
+### Text samples
+
+On revision `c598f92`, the default text comparison flagged three changes
+against resvg. All three images matched WebKit within 0.42% at 2×. Replaying
+the same PNGs through [36 targeted checks](sample-regions.json) distinguished
+the expected improvements from lost content.
+
+| Sample at 2× | SwiftDraw 0.31.0 | SwiftDraw c598f92 | WebKit | resvg |
+|---|---:|---:|---:|---:|
+| XHTML flex labels | 0/6 | 6/6 | 6/6 | 0/6 |
+| Color glyphs | 10/17 | 17/17 | 17/17 | 6/17 |
+| Bidirectional anchors | 9/13 | 13/13 | 13/13 | 7/13 |
+
+Both SwiftDraw `c598f92` and WebKit also passed all 36 at 1× and 3×.
+The two XHTML labels each gained a bold heading, a second line and a gap
+between the lines. The globe, compass and sailboat regained their colors.
+The Arabic start and Hebrew end moved to their intended sides of the axis.
+On this host resvg chose the single-line SVG alternatives, rendered rows of
+missing-glyph boxes and reversed the two RTL anchors. Font availability is
+part of the environment for reproducing these observations.
+
+### Geometry
+
+* In `painting/marker/on-ArcTo`, both references draw an extra arrow at
+  an internal curve subdivision. The SVG path contains one moveto and
+  [one elliptical arc segment](https://www.w3.org/TR/SVG2/paths.html#PathDataEllipticalArcCommands).
+  The [marker positioning rules](https://www.w3.org/TR/SVG2/painting.html#VertexMarkerProperties)
+  place mid markers at intermediate vertices. SwiftDraw keeps the two
+  authored endpoints, as checked by `LayerTreeMarkerTests.arcIsOneSegment`.
+* With `pathLength="0"` and `stroke-dasharray="0 10"`, a round line cap
+  produces a dot at the start of the line. The [path length rules](https://www.w3.org/TR/SVG2/paths.html#PathLengthAttribute)
+  keep the first zero dash and extend the gap beyond the line. WebKit
+  painted a continuous stroke. SwiftDraw `7025fbf` matched resvg's dot
+  with 0.00% difference at 2×.
+* In `stroke-square-points`, two subpaths of the same translucent stroke
+  overlap. The overlap has the same opacity as the rest of the line in
+  SwiftDraw `0bf25c3` and resvg. WebKit produced a darker patch. The SwiftDraw
+  pixel test checks the overlap and the neighboring stroke at 50% opacity.
