@@ -47,6 +47,7 @@ extension LayerTree.Builder {
     /// clip path's content coordinates and the clip-rule it resolves to.
     struct ClipMember {
         var element: DOM.GraphicsElement
+        var shape: LayerTree.Shape?
         var transform: LayerTree.Transform.Matrix
         var rule: LayerTree.FillRule
         /// A `clip-path` on the member itself (SVG 1.1 §14.3.5): it clips the member before the union.
@@ -104,16 +105,20 @@ extension LayerTree.Builder {
         let nested = own.clipPath?.fragmentID
 
         let shapes = members.compactMap { member -> LayerTree.ClipShape? in
-            guard let shape = Self.makeShape(from: member.element) else { return nil }
+            guard let shape = member.shape else { return nil }
             return LayerTree.ClipShape(shape: shape, transform: member.transform.concatenated(space))
         }
         let rules = Set(members.map(\.rule))
 
-        if shapes.count == members.count, rules.count <= 1, nested == nil, members.allSatisfy({ $0.clipID == nil }) {
+        if shapes.count == members.count, rules.count <= 1, nested == nil,
+            members.allSatisfy({ $0.clipID == nil }), canCombineClipShapes(shapes)
+        {
             // a clip path without any shape clips everything away
             return .shapes(shapes.isEmpty ? [.empty] : shapes, rules.first ?? .nonzero)
         }
 
+        // Account for one layer per silhouette, plus content, region and mask.
+        guard SVGResourceBudget.consume(.layers, members.count + 3) else { return nil }
         let content = LayerTree.Layer()
         if space != .identity {
             content.transform = [.matrix(space)]
@@ -131,6 +136,27 @@ extension LayerTree.Builder {
         let mask = LayerTree.Layer()
         mask.appendContents(.layer(region))
         return .mask(mask)
+    }
+
+    // SwiftDraw fork change. CSS Masking §6.1 unions each child's silhouette. Even-odd
+    // paths and opposite nonzero windings can both cancel when concatenated. Keep a single
+    // vector clip where the bounds prove separation, with linear work for large lists.
+    private func canCombineClipShapes(_ shapes: [LayerTree.ClipShape]) -> Bool {
+        guard shapes.count > 1 else { return true }
+        var occupied: LayerTree.Rect?
+        for shape in shapes {
+            guard let bounds = shape.shape.bounds?.applying(shape.transform) else { return false }
+            if let previous = occupied {
+                guard
+                    bounds.minX >= previous.maxX || previous.minX >= bounds.maxX
+                        || bounds.minY >= previous.maxY || previous.minY >= bounds.maxY
+                else { return false }
+                occupied = previous.union(bounds)
+            } else {
+                occupied = bounds
+            }
+        }
+        return true
     }
 
     /// The shapes and text a `<clipPath>` child contributes: a `<use>` contributes the shape or text
@@ -161,17 +187,24 @@ extension LayerTree.Builder {
                     return member
                 }
             }
-        } else if Self.makeShape(from: element) != nil || element is DOM.Text {
-            return [
-                ClipMember(
-                    element: element,
-                    transform: transform,
-                    rule: rule,
-                    clipID: attributes.clipPath?.fragmentID
-                )
-            ]
         }
-        return []
+
+        let shape = Self.makeShape(from: element)
+        guard shape != nil || element is DOM.Text else { return [] }
+        // CoreGraphics ignores a clip containing no path data. Discard empty members so
+        // an entirely empty definition uses the explicit zero-sized clip.
+        if case let .path(path) = shape, !path.segments.contains(where: { !$0.isMove && !$0.isClose }) {
+            return []
+        }
+        return [
+            ClipMember(
+                element: element,
+                shape: shape,
+                transform: transform,
+                rule: rule,
+                clipID: attributes.clipPath?.fragmentID
+            )
+        ]
     }
 
     func makeClipMaskLayer(for member: ClipMember) -> LayerTree.Layer {
@@ -179,7 +212,7 @@ extension LayerTree.Builder {
         if member.transform != .identity {
             l.transform = [.matrix(member.transform)]
         }
-        if let shape = Self.makeShape(from: member.element) {
+        if let shape = member.shape {
             var state = State()
             state.fill = .color(.keyword(.white))
             state.fillRule = member.rule

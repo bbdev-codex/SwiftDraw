@@ -330,11 +330,11 @@ package extension XMLParser {
     // not just the <defs> node
     func parseSVGDefs(_ e: XML.Element) throws -> DOM.SVG.Defs {
         var defs = DOM.SVG.Defs()
-        defs.clipPaths = try parseClipPaths(e)
         defs.linearGradients = try parseLinearGradients(e)
         defs.radialGradients = try parseRadialGradients(e)
         var containers = ReferencedContainers()
         try parseReferencedContainers(e, ancestry: Ancestry(element: e, parent: nil), into: &containers)
+        defs.clipPaths = containers.clipPaths
         defs.masks = containers.masks
         defs.patterns = containers.patterns
         defs.markers = containers.markers
@@ -374,19 +374,6 @@ package extension XMLParser {
         }
 
         return defs
-    }
-
-    func parseClipPaths(_ e: XML.Element) throws -> [DOM.ClipPath] {
-        var clipPaths = [DOM.ClipPath]()
-
-        for n in e.children {
-            if n.name == "clipPath" {
-                try appendSkippingInvalid(&clipPaths, n, parseClipPath)
-            } else {
-                clipPaths.append(contentsOf: try parseClipPaths(n))
-            }
-        }
-        return clipPaths
     }
 
     func parseClipPath(_ e: XML.Element) throws -> DOM.ClipPath {

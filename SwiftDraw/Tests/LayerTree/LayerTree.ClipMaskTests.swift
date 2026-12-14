@@ -213,6 +213,36 @@ struct LayerTreeClipMaskTests {
         #expect(clips(c).first?.rule == .evenodd)
     }
 
+    // SwiftDraw fork change. The definition inherits from its ancestors in document order.
+    @Test(arguments: [#"clip-rule="evenodd""#, #"style="clip-rule: evenodd""#, #"class="holes""#])
+    func clipRuleFromAncestors(_ attribute: String) throws {
+        let c = try commands(
+            """
+            <style>.holes { clip-rule: evenodd; }</style>
+            <g \(attribute)><defs>
+              <clipPath id="c"><rect width="10" height="10"/></clipPath>
+              <clipPath id="solid" style="clip-rule: nonzero"><rect width="10" height="10"/></clipPath>
+            </defs></g>
+            <rect width="50" height="50" clip-path="url(#c)"/>
+            <rect width="50" height="50" clip-path="url(#solid)"/>
+            """
+        )
+        #expect(clips(c).map(\.rule) == [.evenodd, .nonzero])
+    }
+
+    @Test
+    func clipVisibilityFromAncestorCanBeOverridden() throws {
+        let c = try commands(
+            """
+            <g visibility="hidden">
+              <clipPath id="c"><rect width="10" height="10"/><rect x="20" width="5" height="10" visibility="visible"/></clipPath>
+            </g>
+            <rect width="50" height="50" clip-path="url(#c)"/>
+            """
+        )
+        assertRect(clips(c).first?.bounds, 20, 0, 5, 10)
+    }
+
     @Test
     func clipRuleOnChildOverridesClipPath() throws {
         let c = try commands(
@@ -245,6 +275,40 @@ struct LayerTreeClipMaskTests {
             """
         )
         #expect(clips(c).first?.rule == .evenodd)
+    }
+
+    @Test
+    func disjointChildrenCanShareAVectorClip() throws {
+        let c = try commands(
+            """
+            <clipPath id="c" clip-rule="evenodd">
+              <rect width="10" height="10"/>
+              <rect width="10" height="10" transform="translate(20 0)"/>
+            </clipPath>
+            <rect width="50" height="50" clip-path="url(#c)"/>
+            """
+        )
+        #expect(clips(c).map(\.rule) == [.evenodd])
+        #expect(maskContents(c) == nil)
+    }
+
+    @Test
+    func unionMaskLayersShareTheDocumentBudget() throws {
+        let body = """
+            <clipPath id="c" clip-rule="evenodd">
+              <rect width="10" height="10"/>
+              <rect width="10" height="10" transform="translate(5 0)"/>
+            </clipPath>
+            <rect width="50" height="50" clip-path="url(#c)"/>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxLayers = 7
+        let rendered = try SVGExecution.run(limits: limits) { try commands(body) }
+        #expect(maskContents(rendered) != nil)
+        limits.maxLayers = 6
+        #expect(throws: SVG.LimitError(resource: .layers, limit: 6)) {
+            _ = try SVGExecution.run(limits: limits) { try commands(body) }
+        }
     }
 
     @Test

@@ -82,6 +82,38 @@ struct CGClipMaskTests {
         #expect(colors(14) == .red)
     }
 
+    // SwiftDraw fork change. Winding is evaluated for each child before their silhouettes are combined.
+    @MainActor
+    @Test(arguments: ["evenodd", "nonzero"])
+    func overlappingChildrenAreUnioned(_ rule: String) throws {
+        let colors = try render(
+            """
+            <clipPath id="c" clip-rule="\(rule)">
+              <path d="M2 0h8v16h-8z"/>
+              <path d="M6 0v16h8v-16z"/>
+            </clipPath>
+            <rect width="16" height="16" fill="red" clip-path="url(#c)"/>
+            """
+        )
+        #expect(colors(0) == .white)
+        #expect(colors(3) == .red)
+        #expect(colors(8) == .red)
+        #expect(colors(12) == .red)
+        #expect(colors(15) == .white)
+    }
+
+    @MainActor
+    @Test(arguments: ["", "M 1 1", "M 0 0 Z"])
+    func emptyPathClipsAwayEverything(_ data: String) throws {
+        let colors = try render(
+            """
+            <clipPath id="c"><path d="\(data)"/></clipPath>
+            <rect width="16" height="16" fill="red" clip-path="url(#c)"/>
+            """
+        )
+        #expect(colors(8) == .white)
+    }
+
     @Test
     func useInsideClipPath() throws {
         let colors = try render(
