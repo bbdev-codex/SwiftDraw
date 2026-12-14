@@ -176,7 +176,7 @@ extension XMLParser {
         ge.importantStyle = style.important
         ge.matchedStyle = matched
 
-        if let id = ge.id, referenceContext.firstWithID.contains(ObjectIdentifier(e)),
+        if let id = ge.id, referenceContext.firstWithID[id] === e,
             referenceContext.elements[id] == nil
         {
             referenceContext.elements[id] = ge

@@ -56,7 +56,7 @@ package extension XMLParser {
             if isRoot {
                 styleContext.matcher = nil
                 lengthContext.symbolViewports = [:]
-                referenceContext.firstWithID = []
+                referenceContext.firstWithID = [:]
                 referenceContext.elements = [:]
             }
         }
@@ -153,13 +153,12 @@ package extension XMLParser {
 
     /// The XML elements that are the first in the document with their id: as `getElementById`,
     /// a `<use>` references only the first, whatever its kind.
-    static func firstElementsWithID(within root: XML.Element) -> Set<ObjectIdentifier> {
-        var seen = Set<String>()
-        var first = Set<ObjectIdentifier>()
+    static func firstElementsWithID(within root: XML.Element) -> [String: XML.Element] {
+        var first = [String: XML.Element]()
         var stack = [root]
         while let element = stack.popLast() {
-            if let id = element.attributes["id"], seen.insert(id).inserted {
-                first.insert(ObjectIdentifier(element))
+            if let id = element.attributes["id"], first[id] == nil {
+                first[id] = element
             }
             stack.append(contentsOf: element.children.reversed())
         }
@@ -187,7 +186,7 @@ package extension XMLParser {
             } else if isWalked && !isGraphics {
                 // <defs>, <clipPath>, <mask>, <pattern> and <marker> are found anywhere in the document
                 reachesChildren = true
-            } else if isGraphics, referenceContext.firstWithID.contains(ObjectIdentifier(element)) {
+            } else if isGraphics, let id = element.attributes["id"], referenceContext.firstWithID[id] === element {
                 // parses (and registers) its subtree too
                 _ = try parseGraphicsElements([element])
                 continue

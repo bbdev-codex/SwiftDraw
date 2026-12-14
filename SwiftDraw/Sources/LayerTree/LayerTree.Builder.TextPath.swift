@@ -46,12 +46,13 @@ extension LayerTree.Builder {
         if let path = textPath.path {
             return try? Self.createPath(from: path)
         }
-        guard let id = textPath.href?.fragmentID,
+        guard let reference = textPath.href, reference.absoluteString.hasPrefix("#"),
+            let id = reference.fragmentID, SVGResourceBudget.consume(.references, 1),
             let element = svg.firstGraphicsElement(with: id),
             let shape = Self.makeShape(from: element)
         else { return nil }
 
-        let path = shape.path
+        let path = shape.equivalentPath
         let transform = createTransforms(from: DOM.presentationAttributes(for: element, styles: svg.styles))
         guard !transform.isEmpty else { return path }
         return path.applying(matrix: transform.toMatrix())

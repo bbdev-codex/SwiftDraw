@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="360" height="134" viewBox="0 0 360 134" font-family="Helvetica" font-size="18">
+  <title>Inline links and local character data</title>
+  <defs>
+    <text id="caption" fill="red">Build <tspan font-weight="bold">ready</tspan></text>
+    <text id="count">24</text>
+  </defs>
+  <style>
+    text a { fill: #21588e }
+    text tref { font-weight: bold }
+  </style>
+  <rect width="360" height="134" rx="8" fill="#eff3f7"/>
+  <g fill="#223348">
+    <text x="16" y="31"><a href="#caption">Read the <tspan font-style="italic">release</tspan> notes</a></text>
+    <text x="16" y="66">Status <tref xlink:href="#caption" x="109" fill="#246447"/></text>
+    <text x="16" y="101">Tests <tref href="#count" x="109"/> passed<tref href="#caption" display="none"/></text>
+  </g>
+</svg>
