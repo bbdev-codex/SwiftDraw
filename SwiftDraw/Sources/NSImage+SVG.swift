@@ -79,6 +79,8 @@ public extension SVG {
     func rasterize(with size: CGSize? = nil, scale: CGFloat = 0) -> NSImage {
         let scale = scale == 0 ? (NSScreen.main?.backingScaleFactor ?? 1.0) : scale
         let size = size ?? self.size
+        // SwiftDraw fork change. Avoid invalid sizes even for a deferred rasterization.
+        guard Self.canRasterize(size: size, scale: scale) else { return NSImage(size: .zero) }
         let imageSize = NSSize(width: size.width * scale, height: size.height * scale)
 
         let image = NSImage(size: imageSize, flipped: true) { rect in
@@ -92,6 +94,7 @@ public extension SVG {
 
     func pngData(scale: CGFloat = 0) throws -> Data {
         let scale = scale == 0 ? SVG.defaultScale : scale
+        guard Self.canRasterize(size: size, scale: scale) else { throw Error("Invalid or oversized bitmap") }
         let (bounds, pixelsWide, pixelsHigh) = Self.makeBounds(size: size, scale: scale)
         guard let bitmap = makeBitmap(width: pixelsWide, height: pixelsHigh, isOpaque: false),
             let ctx = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext
@@ -105,13 +108,14 @@ public extension SVG {
         ctx.draw(self, in: bounds, baseCTM: base)
 
         guard let data = bitmap.representation(using: .png, properties: [:]) else {
-            throw Error("Failed to retrieve jpeg data")
+            throw Error("Failed to retrieve png data")
         }
         return data
     }
 
     func jpegData(scale: CGFloat = 0, compressionQuality quality: CGFloat = 1) throws -> Data {
         let scale = scale == 0 ? SVG.defaultScale : scale
+        guard Self.canRasterize(size: size, scale: scale) else { throw Error("Invalid or oversized bitmap") }
         let (bounds, pixelsWide, pixelsHigh) = Self.makeBounds(size: size, scale: scale)
         guard let bitmap = makeBitmap(width: pixelsWide, height: pixelsHigh, isOpaque: true),
             let ctx = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext
@@ -154,7 +158,7 @@ extension SVG {
 
     // An sRGB bitmap: its context draws in sRGB and PNG/JPEG data is tagged sRGB.
     func makeBitmap(width: Int, height: Int, isOpaque: Bool) -> NSBitmapImageRep? {
-        guard width > 0 && height > 0 else { return nil }
+        guard Self.canRasterize(size: CGSize(width: width, height: height), scale: 1) else { return nil }
         return NSBitmapImageRep(
             bitmapDataPlanes: nil,
             pixelsWide: width,

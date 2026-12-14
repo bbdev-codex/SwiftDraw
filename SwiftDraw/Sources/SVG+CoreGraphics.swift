@@ -32,6 +32,7 @@
 #if canImport(CoreGraphics)
 public import CoreGraphics
 public import Foundation
+import SwiftDrawDOM
 
 public extension CGContext {
 
@@ -89,7 +90,9 @@ extension CGContext {
         }
         filters?.cache.prepare(for: svg, size: rect.size)
         let size = svg.size
-        guard size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite,
+            rect.width > 0, rect.height > 0, rect.minX.isFinite, rect.minY.isFinite
+        else { return }
 
         // whole tiles from rect's origin, the last row and column may overhang rect
         let grid = CGRect(
@@ -99,6 +102,7 @@ extension CGContext {
                 height: ceil(rect.height / size.height) * size.height
             )
         )
+        guard grid.width.isFinite, grid.height.isFinite else { return }
         saveGState()
         clip(to: grid)
         drawTiles(svg, from: CGRect(origin: .zero, size: size), in: grid, tileScale: tileScale, filters: filters)
@@ -179,15 +183,18 @@ extension CGContext {
         guard source.width > 0, source.height > 0 else { return }
         let visible = rect.intersection(boundingBoxOfClipPath)
         guard !visible.isNull, !visible.isEmpty else { return }
-        let tiles = Self.tiles(of: source.size, in: rect, visible: visible)
-
-        if tiles.count > 1, !isPDFContext,
+        guard let grid = Self.tileGrid(of: source.size, in: rect, visible: visible) else { return }
+        if grid.columns.count > 1 || grid.rows.count > 1, !isPDFContext,
             let image = makeTileImage(svg, from: source, scale: tileScale ?? deviceScale, filters: filters)
         {
             draw(image, in: CGRect(origin: rect.origin, size: source.size), byTiling: true)
             return
         }
-        for tile in tiles {
+        // A vector destination repeats the entire command stream per tile.
+        let budget = SVG.Limits.default.maxWork / max(1, svg.commands.count)
+        guard grid.columns.count <= budget / grid.rows.count else { return }
+        for tile in Self.tiles(of: source.size, in: rect, visible: visible) {
+            guard !Task.isCancelled else { return }
             saveGState()
             clip(to: tile)
             drawStretched(svg, from: source, in: tile, filters: filters)
@@ -208,9 +215,10 @@ extension CGContext {
     // source of svg rasterized at scale pixels per point. Drawn with draw(_:in:) the image lands
     // exactly where the vector drawing would, whichever way the context is flipped.
     func makeTileImage(_ svg: SVG, from source: CGRect, scale: CGFloat, filters: CGFilterLayerDraw? = nil) -> CGImage? {
-        let width = Int(ceil(source.width * scale))
-        let height = Int(ceil(source.height * scale))
-        guard width > 0, height > 0, width * height <= Self.maxTilePixels,
+        guard SVG.canRasterize(size: source.size, scale: scale),
+            let width = Int(exactly: ceil(source.width * scale)),
+            let height = Int(exactly: ceil(source.height * scale)),
+            width <= Self.maxTilePixels / height,
             let bitmap = CGContext.makeFilterLayer(
                 width: width,
                 height: height,
@@ -239,17 +247,13 @@ extension CGContext {
 
     // tiles of size laid out from rect's origin, limited to those intersecting visible
     static func tiles(of size: CGSize, in rect: CGRect, visible: CGRect) -> [CGRect] {
-        let cols = Int(ceil(rect.width / size.width))
-        let rows = Int(ceil(rect.height / size.height))
-        let c0 = max(0, Int(floor((visible.minX - rect.minX) / size.width)))
-        let c1 = min(cols, Int(ceil((visible.maxX - rect.minX) / size.width)))
-        let r0 = max(0, Int(floor((visible.minY - rect.minY) / size.height)))
-        let r1 = min(rows, Int(ceil((visible.maxY - rect.minY) / size.height)))
-        guard c0 < c1, r0 < r1 else { return [] }
+        guard let grid = tileGrid(of: size, in: rect, visible: visible),
+            grid.columns.count <= 262_144 / grid.rows.count
+        else { return [] }
         var tiles = [CGRect]()
-        tiles.reserveCapacity((c1 - c0) * (r1 - r0))
-        for r in r0..<r1 {
-            for c in c0..<c1 {
+        tiles.reserveCapacity(grid.columns.count * grid.rows.count)
+        for r in grid.rows {
+            for c in grid.columns {
                 tiles.append(
                     CGRect(
                         x: rect.minX + CGFloat(c) * size.width,
@@ -262,12 +266,35 @@ extension CGContext {
         }
         return tiles
     }
+
+    // SwiftDraw fork change. Determine the repeat count before allocating any tile array.
+    private static func tileGrid(
+        of size: CGSize,
+        in rect: CGRect,
+        visible: CGRect
+    ) -> (columns: Range<Int>, rows: Range<Int>)? {
+        guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite,
+            let cols = Int(exactly: ceil(rect.width / size.width)),
+            let rows = Int(exactly: ceil(rect.height / size.height)),
+            let left = Int(exactly: floor((visible.minX - rect.minX) / size.width)),
+            let right = Int(exactly: ceil((visible.maxX - rect.minX) / size.width)),
+            let top = Int(exactly: floor((visible.minY - rect.minY) / size.height)),
+            let bottom = Int(exactly: ceil((visible.maxY - rect.minY) / size.height))
+        else { return nil }
+        let c0 = max(0, left), c1 = min(cols, right)
+        let r0 = max(0, top), r1 = min(rows, bottom)
+        guard c0 < c1, r0 < r1,
+            c1 - c0 <= SVG.Limits.default.maxWork / (r1 - r0)
+        else { return nil }
+        return (c0..<c1, r0..<r1)
+    }
 }
 
 public extension SVG {
 
     func pdfData() throws -> Data {
         let (bounds, pixelsWide, pixelsHigh) = Self.makeBounds(size: size, scale: 1)
+        guard pixelsWide > 0, pixelsHigh > 0 else { throw Error("Invalid PDF page size") }
         var mediaBox = CGRect(x: 0.0, y: 0.0, width: CGFloat(pixelsWide), height: CGFloat(pixelsHigh))
 
         let data = NSMutableData()
@@ -299,6 +326,10 @@ public extension SVG {
 extension SVG {
 
     static func makeBounds(size: CGSize, scale: CGFloat) -> (bounds: CGRect, pixelsWide: Int, pixelsHigh: Int) {
+        guard size.width > 0, size.height > 0, scale > 0,
+            let width = Int(exactly: ceil(size.width * scale)), width > 0,
+            let height = Int(exactly: ceil(size.height * scale)), height > 0
+        else { return (.zero, 0, 0) }
         let bounds = CGRect(
             x: 0,
             y: 0,
@@ -306,11 +337,24 @@ extension SVG {
             height: size.height * scale
         )
 
-        return (
-            bounds: bounds,
-            pixelsWide: Int(exactly: ceil(bounds.width)) ?? 0,
-            pixelsHigh: Int(exactly: ceil(bounds.height)) ?? 0
-        )
+        return (bounds, width, height)
+    }
+
+    // SwiftDraw fork change. A narrow image may fit the area budget and still exceed safe row
+    // dimensions. Validate both axes at the final backing scale before entering a system allocator.
+    static func canRasterize(size: CGSize, scale: CGFloat) -> Bool {
+        guard size.width > 0, size.height > 0, scale > 0, scale.isFinite else { return false }
+        let width = ceil(size.width * scale)
+        let height = ceil(size.height * scale)
+        #if os(watchOS)
+        let maxPixels = 4 * 1024 * 1024
+        #elseif os(macOS)
+        let maxPixels = 64 * 1024 * 1024
+        #else
+        let maxPixels = 24 * 1024 * 1024
+        #endif
+        return width >= 1 && height >= 1 && width <= 32768 && height <= 32768
+            && width * height <= CGFloat(maxPixels)
     }
 }
 
