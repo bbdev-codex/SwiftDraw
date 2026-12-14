@@ -152,6 +152,40 @@ struct SVGCheckedDrawingTests {
         try ctx.draw(pattern(side: 4), limits: limits)
     }
 
+    @Test(arguments: [
+        #"width="256" height="0.004""#,
+        #"width="4" height="4" patternTransform="scale(0.001 64)""#,
+    ])
+    func countsPartialTilesAlongEachAxis(_ attributes: String) throws {
+        let ctx = try Self.bitmap()
+        let svg = try image(
+            """
+            <defs>
+              <pattern id="p" \(attributes) patternUnits="userSpaceOnUse">\(rect)</pattern>
+            </defs>
+            <rect width="16" height="16" fill="url(#p)"/>
+            """
+        )
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 512
+        limits.maxWork = 512
+        #expect(throws: SVG.LimitError(resource: .work, limit: 512)) {
+            try ctx.draw(svg, limits: limits)
+        }
+    }
+
+    @Test
+    func partialTileCountIncludesBothEdgesAndPatternOrigin() {
+        let pattern = CGTransformingPattern(
+            bounds: CGRect(x: 1, y: 1, width: 10, height: 10),
+            contents: []
+        )
+        #expect(pattern.repeatCount(in: .zero) == 0)
+        #expect(pattern.repeatCount(in: CGRect(x: 1, y: 1, width: 10, height: 10)) == 1)
+        #expect(pattern.repeatCount(in: CGRect(x: 0, y: 0, width: 10, height: 10)) == 4)
+        #expect(pattern.repeatCount(in: CGRect(x: -1, y: -1, width: 30, height: 20)) == 12)
+    }
+
     @Test
     func aMidDrawFailurePreservesCallerStateAndPath() throws {
         let ctx = try Self.bitmap()
