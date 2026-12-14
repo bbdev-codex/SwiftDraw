@@ -47,6 +47,7 @@ extension LayerTree.Builder {
         var advance: LayerTree.Float
         /// the UTF-16 offset in the text of the character it comes from
         var index: Int
+        var usesColorFont = false
     }
 
     /// Glyphs of one face, in line order
@@ -68,6 +69,7 @@ extension LayerTree.Builder {
     struct ShapedCharacter: Equatable {
         var advance: LayerTree.Float
         var glyphs: [CharacterGlyph]
+        var usesColorFont = false
     }
 
     /// The glyphs of each character of `text` (grapheme clusters, as Swift's `Character`), from the
@@ -112,7 +114,8 @@ extension LayerTree.Builder {
                 advance: advance,
                 glyphs: glyphs.map {
                     CharacterGlyph(fontName: $0.0, glyph: $0.1.glyph, offset: LayerTree.Point($0.1.x - start, -$0.1.y))
-                }
+                },
+                usesColorFont: glyphs.contains { $0.1.usesColorFont }
             )
         }
     }
@@ -161,6 +164,7 @@ extension LayerTree.Builder {
             let run = unsafeBitCast(CFArrayGetValueAtIndex(glyphRuns, runIndex), to: CTRun.self)
             let face = text.resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font.font)
             let boldOffset = font.synthesis(for: face).contains(.bold) ? String.syntheticBoldOffset(for: face) : 0
+            let usesColorFont = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
             let count = CTRunGetGlyphCount(run)
             guard count > 0 else { continue }
             var ids = [CGGlyph](repeating: 0, count: count)
@@ -180,7 +184,8 @@ extension LayerTree.Builder {
                         x: LayerTree.Float(positions[i].x + boldAdvance),
                         y: LayerTree.Float(positions[i].y),
                         advance: LayerTree.Float(advances[i].width + boldOffset),
-                        index: indices[i]
+                        index: indices[i],
+                        usesColorFont: usesColorFont
                     )
                 )
                 boldAdvance += boldOffset

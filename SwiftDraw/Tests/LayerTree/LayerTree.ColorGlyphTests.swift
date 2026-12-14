@@ -35,6 +35,46 @@ struct ColorGlyphTests {
         return try builder.makeColorGlyphLayer(for: run, face: font)
     }
 
+    @Test(arguments: ["", "letter-spacing='2'", "textLength='166' lengthAdjust='spacingAndGlyphs'", "stroke='black'"])
+    func colorFallbackAndOrdinaryTextShareTheBaseline(_ placement: String) throws {
+        let svg = try #require(
+            SVG(
+                xml: """
+                    <svg width="220" height="60">
+                        <text x="6" y="42" font-size="32" font-family="Helvetica" \(placement)>🌍 Earth</text>
+                    </svg>
+                    """
+            )
+        )
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 220,
+                height: 60,
+                bitsPerComponent: 8,
+                bytesPerRow: 880,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.translateBy(x: 0, y: 60)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(svg)
+        let pixels = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
+        var color = 0
+        var text = 0
+        for y in 9...47 {
+            for x in 0..<220 {
+                let pixel = 4 * (y * 220 + x)
+                guard pixels[pixel + 3] > 140 else { continue }
+                if x < 50, abs(Int(pixels[pixel]) - Int(pixels[pixel + 2])) > 30 { color += 1 }
+                if x > 65, pixels[pixel] < 20, pixels[pixel + 2] < 20 { text += 1 }
+            }
+        }
+        #expect(color > 150)
+        #expect(text > 100)
+    }
+
     @Test
     func ordinaryGlyphsKeepTheirVectorOutlines() throws {
         #expect(try draw("A", face: "Helvetica") == nil)

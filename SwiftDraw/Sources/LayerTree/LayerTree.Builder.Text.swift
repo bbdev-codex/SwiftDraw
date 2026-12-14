@@ -56,6 +56,7 @@ extension LayerTree.Builder {
         /// characters are not laid out as the font would on its own: spacing or `dx` / `dy` within
         /// it, or a rotated character. nil draws `string` as text.
         var glyphs: [PlacedGlyph]?
+        var usesColorFont = false
 
         var horizontalExtent: ClosedRange<LayerTree.Float> {
             if let extent { return extent }
@@ -274,6 +275,7 @@ extension LayerTree.Builder {
             var glyphs = [PlacedGlyph]()
             /// laid out as the font would on its own: drawn as text
             var isNatural = true
+            var usesColorFont = false
             /// where its last character ends, before the spacing after it
             var end: LayerTree.Float
             /// the spacing after its last character
@@ -293,7 +295,8 @@ extension LayerTree.Builder {
                     advance: s.end - s.origin.x,
                     extent: s.extent,
                     rotate: s.rotate,
-                    glyphs: s.isNatural ? nil : s.glyphs
+                    glyphs: s.isNatural ? nil : s.glyphs,
+                    usesColorFont: s.usesColorFont
                 )
             )
             segment = nil
@@ -366,6 +369,7 @@ extension LayerTree.Builder {
                 )
             }
 
+            if shape.usesColorFont { segment?.usesColorFont = true }
             segment?.string.append(character.character)
             segment?.glyphs.append(
                 contentsOf: shape.glyphs.map {
@@ -559,6 +563,7 @@ extension LayerTree.Builder {
             at: LayerTree.Point(run.origin.x + shift, run.origin.y),
             with: state,
             rotate: run.rotate,
+            usesColorFont: run.usesColorFont,
             for: text,
             bounds: bounds
         )
@@ -625,6 +630,7 @@ extension LayerTree.Builder {
         at point: LayerTree.Point,
         with state: State,
         rotate: LayerTree.Float = 0,
+        usesColorFont: Bool = false,
         for text: DOM.Text? = nil,
         bounds: () -> LayerTree.Rect? = { nil }
     ) -> LayerTree.Layer.Contents? {
@@ -635,6 +641,52 @@ extension LayerTree.Builder {
         point.y += baseline
         let rotation = rotate == 0 ? [] : Self.makeRotation(rotate, about: point)
         let glyphRuns = glyphs.map { Self.makeGlyphRuns($0, attributes: att, baseline: baseline) }
+
+        #if canImport(CoreText) && canImport(ImageIO)
+        if usesColorFont {
+            // Keep Core Text's visual order for natural runs, including right-to-left fallback faces.
+            // Letter spacing, rotations or explicit positions already supplied the glyph origins.
+            let runs =
+                glyphRuns
+                ?? Self.makeShapedText(string, with: att).map { run in
+                    LayerTree.GlyphRun(
+                        attributes: att,
+                        fontName: run.fontName,
+                        glyphs: run.glyphs.map(\.glyph),
+                        positions: run.glyphs.map { LayerTree.Point(point.x + $0.x, point.y - $0.y) }
+                    )
+                }
+            let font = CGProvider.createFont(for: att)
+            let layer = LayerTree.Layer()
+            layer.transform = rotation
+            for run in runs {
+                do {
+                    if let color = try makeColorGlyphLayer(for: run, face: font.face(named: run.fontName)) {
+                        layer.appendContents(.layer(color))
+                    } else if needsOutlines(for: state), let outline = CGProvider.createGlyphPath(from: run) {
+                        var paint = state
+                        paint.fillRule = .nonzero
+                        let content = makeShapeContents(
+                            from: .path(outline.makePath()),
+                            with: paint,
+                            boundingBox: bounds()
+                        )
+                        if let text {
+                            layer.appendContents(makePaintedContents(content, for: text, with: paint))
+                        } else {
+                            layer.appendContents(content)
+                        }
+                    } else {
+                        layer.appendContents(.glyphs(run))
+                    }
+                } catch {
+                    LogSink.missingContent("Could not draw a color glyph run.")
+                    return nil
+                }
+            }
+            return .layer(layer)
+        }
+        #endif
 
         #if canImport(CoreText)
         // text painted with a paint server or a stroke is drawn as its glyph outlines, through the
