@@ -47,6 +47,64 @@ struct SVGEmbeddedResourceTests {
             }
         }
     }
+
+    @Test(
+        arguments: [
+            ("data:", "x"),
+            ("data:image/png;base64,", "A"),
+            ("data:image/png;base64,", "%41"),
+        ] as [(String, String)]
+    )
+    func malformedURLsPayForTheScanBeforeDecoding(header: String, unit: String) throws {
+        let url = try #require(URL(maybeData: header + String(repeating: unit, count: 4_097)))
+        var limits = SVG.Limits.untrusted
+        limits.maxEmbeddedBytes = 0
+        try SVGExecution.run(limits: limits) { #expect(url.decodedData == nil) }
+        limits.maxWork = 128
+        #expect(throws: SVG.LimitError(resource: .work, limit: 128)) {
+            _ = try SVGExecution.run(limits: limits) { url.decodedData }
+        }
+    }
+
+    @Test
+    func anImageDefinitionSharesItsPayloadAcrossUses() throws {
+        let image = #"<image id="picture" width="4" height="4" href="data:image/png;base64,AQID"/>"#
+        let xml = """
+            <svg width="16" height="8">
+                <defs>\(image)</defs><use href="#picture"/><use href="#picture" x="8"/>
+            </svg>
+            """
+        let document = try DOM.SVG.parse(data: Data(xml.utf8))
+        let builder = LayerTree.Builder(svg: document)
+        var limits = SVG.Limits.untrusted
+        limits.maxEmbeddedBytes = 2
+        #expect(throws: SVG.LimitError(resource: .embeddedBytes, limit: 2)) {
+            _ = try SVGExecution.run(limits: limits) { builder.makeLayer() }
+        }
+        limits.maxEmbeddedBytes = 3
+        let draws = try SVGExecution.run(limits: limits) {
+            let layer = builder.makeLayer()
+            let generator = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
+            return generator.renderCommands(for: layer, colorConverter: .default).filter {
+                if case .draw = $0 { return true }
+                return false
+            }
+        }
+        #expect(draws.count == 2)
+    }
+
+    @Test
+    func invalidPayloadIsScannedOnlyOncePerImageDefinition() throws {
+        let url = try #require(URL(maybeData: "data:image/png;base64," + String(repeating: "A", count: 4_097)))
+        let image = DOM.Image(href: url)
+        let builder = LayerTree.Builder(svg: DOM.SVG(width: 10, height: 10))
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 300
+        try SVGExecution.run(limits: limits) {
+            #expect(builder.makeContents(from: image, with: .init()) == nil)
+            #expect(builder.makeContents(from: image, with: .init()) == nil)
+        }
+    }
 }
 
 #if canImport(CoreGraphics)
@@ -160,6 +218,33 @@ struct SVGRasterLimitsTests {
             #expect(pixels[i + 2] < 100)
             #expect(pixels[i + 3] == 255)
         }
+    }
+
+    @Test
+    func repeatedInvalidRasterSharesTheFailedProbeAcrossPlacements() throws {
+        let generator = LayerTree.CommandGenerator(provider: CGProvider(), size: .zero, options: .default)
+        let first = LayerTree.Image(bitmap: .png(Data([1, 2, 3])))
+        var second = first
+        second.origin = .init(8, 4)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1
+        try SVGExecution.run(limits: limits) {
+            #expect(generator.renderCommands(for: first).isEmpty)
+            #expect(generator.renderCommands(for: second).isEmpty)
+        }
+    }
+
+    @Test
+    func imageLimitFailureDoesNotCacheABrokenBitmap() throws {
+        let generator = LayerTree.CommandGenerator(provider: CGProvider(), size: .zero, options: .default)
+        let image = LayerTree.Image(bitmap: .png(try raster(width: 4, height: 4)))
+        var limits = SVG.Limits.untrusted
+        limits.maxImagePixels = 15
+        #expect(throws: SVG.LimitError(resource: .imagePixels, limit: 15)) {
+            _ = try SVGExecution.run(limits: limits) { generator.renderCommands(for: image) }
+        }
+        let draws = try SVGExecution.run(limits: .untrusted) { generator.renderCommands(for: image) }
+        #expect(draws.count == 1)
     }
 
     @Test

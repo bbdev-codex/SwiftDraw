@@ -275,11 +275,15 @@ extension LayerTree.Builder {
         from image: DOM.Image,
         languages: [String] = preferredLanguages,
         depth: Int = 1,
-        overflow: DOM.Overflow = .hidden
+        overflow: DOM.Overflow = .hidden,
+        payload: (mimeType: String, data: Data)? = nil
     ) throws -> LayerTree.Layer.Contents {
         if let w = image.width, w <= 0 { return .layer(.init()) }
         if let h = image.height, h <= 0 { return .layer(.init()) }
-        guard let decoded = image.href.decodedData else { throw LayerTree.Error.invalid("Cannot decode image") }
+        // SwiftDraw fork change. Reuse the payload a document builder has already decoded.
+        guard let decoded = payload ?? image.href.decodedData else {
+            throw LayerTree.Error.invalid("Cannot decode image")
+        }
         if decoded.mimeType == "image/svg+xml" {
             return try .layer(
                 makeEmbeddedSVG(decoded.data, in: image, languages: languages, depth: depth, overflow: overflow)

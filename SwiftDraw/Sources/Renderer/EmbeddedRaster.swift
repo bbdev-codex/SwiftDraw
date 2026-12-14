@@ -34,7 +34,8 @@ extension LayerTree.Image.Bitmap {
         }
 
         let metadataOptions = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard SVGExecution.spend(), data.embeddedRasterMIMEType == mime,
+        // Even a rejected container may require an ImageIO metadata scan.
+        guard SVGExecution.spend(1 + data.count / 16), data.embeddedRasterMIMEType == mime,
             let source = CGImageSourceCreateWithData(data as CFData, metadataOptions),
             let uti = CGImageSourceGetType(source) as String?, supports(uti),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, metadataOptions) as? [CFString: Any],
