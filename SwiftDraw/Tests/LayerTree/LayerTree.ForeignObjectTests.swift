@@ -347,10 +347,10 @@ struct ForeignObjectTests {
                 </svg>
                 """
         )
-        var limits = SVGResourceLimits()
+        var limits = SVG.Limits()
         limits.maxWork = 1
-        #expect(throws: SVGResourceLimitError(resource: .work, limit: 1)) {
-            try SVGResourceBudget.run(limits: limits) {
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1)) {
+            try SVGExecution.run(limits: limits) {
                 LayerTree.Builder(svg: svg).makeLayer()
             }
         }

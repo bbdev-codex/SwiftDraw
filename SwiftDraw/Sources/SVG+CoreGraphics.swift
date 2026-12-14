@@ -32,7 +32,6 @@
 #if canImport(CoreGraphics)
 public import CoreGraphics
 public import Foundation
-import SwiftDrawDOM
 
 public extension CGContext {
 

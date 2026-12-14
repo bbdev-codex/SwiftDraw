@@ -6,7 +6,7 @@ import Testing
 
 struct SVGGeometryLimitsTests {
     private func parse(_ xml: String, limits: SVGResourceLimits = .untrusted) throws -> DOM.SVG {
-        try SVGResourceBudget.run(limits: limits) {
+        try SVGResourceBudget.run(configuration: limits) {
             try DOM.SVG.parse(data: Data(xml.utf8))
         }
     }

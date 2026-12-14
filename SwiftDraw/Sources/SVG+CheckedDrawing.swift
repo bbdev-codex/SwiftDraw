@@ -2,7 +2,7 @@
 
 #if canImport(CoreGraphics)
 public import CoreGraphics
-public import SwiftDrawDOM
+import SwiftDrawDOM
 
 public extension SVG {
     enum DrawingError: Error, Equatable, Sendable {
