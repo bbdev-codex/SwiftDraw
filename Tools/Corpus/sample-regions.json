@@ -50,6 +50,43 @@
       {"label": "No mirrored Course", "rect": [193, 182, 79, 23], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]}
     ]
   },
+  "text-vertical": {
+    "size": [300, 290],
+    "checks": [
+      {"label": "Opening corner bracket", "rect": [225, 34, 18, 13], "color": "#233750", "tolerance": 100, "coverage": [4, 40]},
+      {"label": "Upright 日", "rect": [218, 48, 24, 25], "color": "#233750", "tolerance": 100, "coverage": [6, 48]},
+      {"label": "Upright 本", "rect": [218, 75, 24, 26], "color": "#233750", "tolerance": 100, "coverage": [6, 48]},
+      {"label": "Upright 語", "rect": [218, 103, 24, 27], "color": "#233750", "tolerance": 100, "coverage": [8, 63]},
+      {"label": "Full stop", "rect": [216, 132, 27, 23], "color": "#233750", "tolerance": 100, "coverage": [1, 12]},
+      {"label": "Closing corner bracket", "rect": [216, 154, 19, 19], "color": "#233750", "tolerance": 100, "coverage": [3, 30]},
+      {"label": "Clear before Tokyo", "rect": [138, 19, 24, 40], "color": "#233750", "tolerance": 92, "coverage": [0, 0]},
+      {"label": "Tokyo kanji", "rect": [138, 64, 24, 54], "color": "#233750", "tolerance": 92, "coverage": [7, 47]},
+      {"label": "Sideways Tokyo", "rect": [136, 125, 25, 67], "color": "#276858", "tolerance": 44, "coverage": [8, 42]},
+      {"label": "Gap between Tokyo and globe", "rect": [138, 193, 24, 5], "color": "#276858", "tolerance": 44, "coverage": [0, 0]},
+      {"label": "Globe meridians", "rect": [138, 200, 24, 24], "color": "#48b7e0", "tolerance": 62, "coverage": [6, 74]},
+      {"label": "Clear after globe", "rect": [138, 230, 24, 36], "color": "#233750", "tolerance": 92, "coverage": [0, 0]},
+      {"label": "Upright A", "rect": [61, 189, 18, 21], "color": "#233750", "tolerance": 80, "coverage": [9, 49]},
+      {"label": "Upright B", "rect": [61, 217, 18, 21], "color": "#233750", "tolerance": 80, "coverage": [13, 57]},
+      {"label": "Upright C", "rect": [61, 245, 18, 21], "color": "#233750", "tolerance": 80, "coverage": [9, 49]},
+      {"label": "Space between B and C", "rect": [61, 239, 18, 5], "color": "#233750", "tolerance": 95, "coverage": [0, 0]}
+    ]
+  },
+  "text-vertical-path": {
+    "size": [320, 250],
+    "checks": [
+      {"label": "Path start 縦", "rect": [98, 30, 23, 24], "color": "#233750", "tolerance": 96, "coverage": [8, 61]},
+      {"label": "Path center き", "rect": [149, 27, 22, 22], "color": "#233750", "tolerance": 96, "coverage": [5, 47]},
+      {"label": "Path end 例", "rect": [197, 29, 25, 24], "color": "#233750", "tolerance": 96, "coverage": [8, 53]},
+      {"label": "Clear before centered run", "rect": [71, 33, 22, 27], "color": "#233750", "tolerance": 96, "coverage": [0, 0]},
+      {"label": "Clear after centered run", "rect": [227, 33, 22, 27], "color": "#233750", "tolerance": 96, "coverage": [0, 0]},
+      {"label": "South entrance", "rect": [59, 90, 22, 48], "color": "#233750", "tolerance": 96, "coverage": [6, 44]},
+      {"label": "East entrance", "rect": [149, 90, 22, 48], "color": "#233750", "tolerance": 96, "coverage": [6, 44]},
+      {"label": "West entrance", "rect": [239, 90, 22, 48], "color": "#233750", "tolerance": 96, "coverage": [6, 44]},
+      {"label": "Sideways South", "rect": [61, 159, 18, 48], "color": "#276858", "tolerance": 62, "coverage": [7, 46]},
+      {"label": "Sideways East", "rect": [151, 159, 18, 38], "color": "#276858", "tolerance": 62, "coverage": [7, 46]},
+      {"label": "Sideways West", "rect": [241, 159, 18, 43], "color": "#276858", "tolerance": 62, "coverage": [7, 46]}
+    ]
+  },
   "textpath-length": {
     "size": [380, 200],
     "checks": [
