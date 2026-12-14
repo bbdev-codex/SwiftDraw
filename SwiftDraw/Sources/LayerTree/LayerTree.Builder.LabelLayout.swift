@@ -142,6 +142,7 @@ extension LayerTree.Builder {
             var inline = false
             var blockMargins: Insets?
             var marginAdjustment: Float = 0
+            var baseline: Float?
 
             func placed(x: Float, y: Float) -> LayerTree.Layer {
                 if x != 0 || y != 0 {
@@ -197,7 +198,7 @@ extension LayerTree.Builder.LabelLayout {
         }
     }
 
-    private func layout(
+    func layout(
         _ label: DOM.Label,
         parent: Style,
         available: LayerTree.Size,
@@ -237,14 +238,14 @@ extension LayerTree.Builder.LabelLayout {
         )
 
         var flow = Flow()
-        try flow.collect(label.children, style: style, width: proposed.width)
+        try flow.collect(label.children, style: style, width: proposed.width, flex: flex)
         flow.flush()
         var children = [Box]()
         for item in flow.items {
             let child: Box
             switch item {
             case .inline(let paragraph):
-                child = try typeset(paragraph, style: style, width: proposed.width, fit: shrink || flex)
+                child = try typeset(paragraph, style: style, available: proposed, fit: shrink || flex)
             case .block(let block, let inherited):
                 child = try layout(block, parent: inherited, available: proposed, fit: shrink || flex)
             }
@@ -283,11 +284,12 @@ extension LayerTree.Builder.LabelLayout {
         if flex {
             let free = row ? width - intrinsic.width : height - intrinsic.height
             offset = Self.flexOffset(label.justifyContent, free: free)
-        } else if label.vertical == .middle {
+        } else if !inline && label.vertical == .middle {
             offset = (height - intrinsic.height) / 2
-        } else if label.vertical == .bottom {
+        } else if !inline && label.vertical == .bottom {
             offset = height - intrinsic.height
         }
+        var lastBaseline: Float?
         for child in children {
             offset += child.marginAdjustment
             var across: Float = 0
@@ -298,6 +300,7 @@ extension LayerTree.Builder.LabelLayout {
             }
             let x = padding.left + (row ? offset : across)
             let y = padding.top + (row ? across : offset)
+            if let baseline = child.baseline { lastBaseline = margin.top + y + baseline }
             layer.appendContents(.layer(child.placed(x: x, y: y)))
             offset += row ? child.width : child.height
         }
@@ -306,7 +309,8 @@ extension LayerTree.Builder.LabelLayout {
             width: frame.width + margin.width,
             height: frame.height + margin.height,
             inline: inline,
-            blockMargins: label.display == .block ? margin : nil
+            blockMargins: label.display == .block ? margin : nil,
+            baseline: label.clip ? nil : lastBaseline
         )
     }
 

@@ -230,6 +230,34 @@ struct ForeignObjectTests {
     }
 
     @Test
+    func inlineBlockKeepsSurroundingTextOnOneBaseline() throws {
+        let tree = try label(
+            "H<span style='display:inline-block;font-size:12px;padding:0 4px'>H</span>H",
+            style: "line-height:1.5"
+        )
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 3)
+        #expect(points[1].x > points[0].x + 12)
+        #expect(points[2].x > points[1].x + 10)
+        #expect(points[0].y.isApproximately(points[1].y, tolerance: 0.001))
+        #expect(points[0].y.isApproximately(points[2].y, tolerance: 0.001))
+    }
+
+    @Test
+    func inlineBlockWrapsAsOneUnit() throws {
+        let tree = try label(
+            "ABC <span style='display:inline-block;width:40px;white-space:nowrap'>XY</span>",
+            style: "font-size:16px;line-height:20px",
+            width: 55
+        )
+        let points = glyphPositions(in: tree)
+        try #require(points.count >= 5)
+        let last = try #require(points.last)
+        #expect((last.y - points[0].y).isApproximately(20, tolerance: 0.001))
+        #expect(last.y.isApproximately(points[points.count - 2].y, tolerance: 0.001))
+    }
+
+    @Test
     func preformattedLineBreaksAndBlankLines() throws {
         let tree = try label("A\n\nB<br/>C", style: "white-space:pre;line-height:1.5;font-size:14px")
         let positions = glyphPositions(in: tree)
@@ -361,6 +389,15 @@ struct ForeignObjectTests {
         let nested = String(repeating: "<div>", count: 31) + "Read" + String(repeating: "</div>", count: 31)
         let tree = try label(nested, style: "font-size:16px")
         #expect(runs(in: tree).flatMap(\.glyphs).count == 4)
+    }
+
+    @Test
+    func deepestInlineBlockTreeRetainsEveryLabel() throws {
+        let nested =
+            String(repeating: "A<span style='display:inline-block'>", count: 31)
+            + "B" + String(repeating: "</span>", count: 31)
+        let tree = try label(nested, style: "font-size:12px", width: 400)
+        #expect(runs(in: tree).flatMap(\.glyphs).count == 32)
     }
 
     @Test

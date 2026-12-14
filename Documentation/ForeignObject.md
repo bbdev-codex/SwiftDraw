@@ -29,7 +29,7 @@ SwiftDraw renders a static XHTML subset inside SVG `foreignObject` on platforms 
 | Typography | Font families, relative and absolute size, numeric weight, style, `font` shorthand, letter spacing, line height, color, background color, underline, strike-through and nested emphasis |
 | Writing systems | Core Text shaping, bidirectional paragraphs with `dir` or `direction`, inline `bdi` isolates and `bdo` overrides, installed font fallback, CJK, combining characters and color emoji |
 | Wrapping | Normal collapsed space, explicit breaks, `nowrap`, `pre`, `pre-wrap`, `pre-line`, and emergency wrapping on request |
-| Geometry | Fixed and relative block dimensions, min/max sizes, collapsed paragraph margins, inline and block padding, border-box sizing, inline-block and single-cell table sizing, horizontal alignment, top/middle/bottom block alignment and overflow clips |
+| Geometry | Fixed and relative block dimensions, min/max sizes, collapsed paragraph margins, inline and block padding, border-box sizing, mixed inline-block badges, single-cell table sizing, horizontal alignment, top/middle/bottom block alignment and overflow clips |
 | Flex | Row or column label placement with start, center and end alignment on both axes. Negative free space is allowed for the one-pixel containers used by diagrams.net |
 
 The embedding viewport clips by default to keep neighboring diagram nodes clear. Explicit `overflow="visible"` allows the label to extend beyond its viewport. Inline direction changes follow the [Unicode mappings in CSS Writing Modes](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi).
@@ -44,7 +44,7 @@ The parser stores mixed text and inline elements in source order. XHTML IDs, sty
 
 A `switch` uses the first supported direct child whose conditions match. The XHTML extension URI is recognized for `foreignObject`. Unsupported material can select a later SVG fallback and produces a warning. An intentionally hidden or zero-size supported branch consumes the selection. If there is no applicable fallback, SwiftDraw reports missing content and omits the unsupported label as a whole. On platforms without Core Text and ImageIO, the same fallback rules apply.
 
-This is a diagram label layout engine. It does not implement general web-page layout. Examples of differences include multi-cell table sizing, floats, positioned HTML, grid, full flex sizing, inline formatting that mixes text with several inline-block boxes, general margin collapse across empty blocks, CSS animations and arbitrary CSS expressions. Unknown decorative CSS properties may be ignored. Fonts and glyph availability depend on the host. A static SVG text branch gives exporters a portable fallback.
+This is a diagram label layout engine. It does not implement general web-page layout. Examples of differences include multi-cell table sizing, floats, positioned HTML, grid, full flex sizing, general margin collapse across empty blocks, CSS animations and arbitrary CSS expressions. Unknown decorative CSS properties may be ignored. Fonts and glyph availability depend on the host. A static SVG text branch gives exporters a portable fallback.
 
 Per-label ceilings protect both checked and unchecked calls. Checked operations also charge the enclosing work, layer and image budgets.
 
@@ -100,4 +100,4 @@ On macOS 27.2.1 with WebKit 22625.2.8.11.9, font smoothing disabled and resvg 0.
 
 The visible residuals for Mermaid 12 concentrated along the outlines of filtered nodes. Removing just the drop-shadow filter in a temporary comparison left all labels intact and reduced the 2× difference to 0.00%. Removing only the labels left 9.06% difference against WebKit and 0.00% against resvg. This isolates the discrepancy to filtered-edge rasterization. resvg does not provide an XHTML reference for these labels.
 
-All six focused label samples were below 0.36% difference against WebKit at each scale and reported 0.00% at 2×. In the 364-case typography sweep, the mean absolute y displacement fell from 0.9408 to 0.0077 CSS px after the font and baseline correction. The largest measured residual was 0.0260 CSS px. These are observations on one system. Installed fonts, font revisions and rendering engines can change the numbers.
+All seven focused label samples were below 0.36% difference against WebKit at each scale and reported 0.00% at 2×. In the 364-case typography sweep, the mean absolute y displacement fell from 0.9408 to 0.0077 CSS px after the font and baseline correction. The largest measured residual was 0.0260 CSS px. These are observations on one system. Installed fonts, font revisions and rendering engines can change the numbers.

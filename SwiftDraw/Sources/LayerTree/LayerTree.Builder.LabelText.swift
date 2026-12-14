@@ -67,6 +67,7 @@ extension LayerTree.Builder.LabelLayout {
         let style: Style
         let font: Font
         let spacer: Float?
+        let box: Box?
     }
 
     struct TextBox {
@@ -109,6 +110,10 @@ extension LayerTree.Builder.LabelLayout {
             // 1.6 × 16px do not drift across pixel boundaries in a multiline label.
             let height = (specifiedHeight * 64).rounded(.down) / 64
             let baseline = (height + font.ascent - font.descent) / 2 + style.rise
+            include(height: height, baseline: baseline)
+        }
+
+        mutating func include(height: Float, baseline: Float) {
             above = hasMetrics ? max(above, baseline) : baseline
             below = hasMetrics ? max(below, height - baseline) : height - baseline
             hasMetrics = true
@@ -117,7 +122,8 @@ extension LayerTree.Builder.LabelLayout {
 
     private static let styleKey = NSAttributedString.Key("SwiftDrawLabelStyle")
 
-    func typeset(_ paragraph: Paragraph, style: Style, width: Float, fit: Bool) throws -> Box {
+    func typeset(_ paragraph: Paragraph, style: Style, available: LayerTree.Size, fit: Bool) throws -> Box {
+        let width = available.width
         let text = NSMutableAttributedString(string: "")
         let paragraphStyle = Self.paragraphStyle(direction: style.direction)
         var formats = [RunStyle]()
@@ -128,12 +134,20 @@ extension LayerTree.Builder.LabelLayout {
                 .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
                 Self.styleKey: NSNumber(value: formats.count),
             ]
-            if let spacer = run.spacer {
-                attributes[.init(kCTRunDelegateAttributeName as String)] = try Self.spacer(width: spacer)
+            var box: Box?
+            if let element = run.box {
+                var embedded = try layout(element, parent: run.style, available: available, fit: true)
+                if element.vertical == .middle {
+                    embedded.baseline = (embedded.height + Float(CTFontGetXHeight(face.face))) / 2
+                }
+                box = embedded
+            }
+            if let space = box?.width ?? run.spacer {
+                attributes[.init(kCTRunDelegateAttributeName as String)] = try Self.spacer(width: max(0, space))
             } else if run.style.spacing != 0 {
                 attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
             }
-            formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer))
+            formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer, box: box))
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
         let typesetter = CTTypesetterCreateWithAttributedString(text)
@@ -142,7 +156,7 @@ extension LayerTree.Builder.LabelLayout {
         let layer = try newLayer()
         textBoxes[ObjectIdentifier(layer)] = TextBox(style: style, width: measuredWidth, lines: lines)
         let height = lines.reduce(Float.zero) { $0 + $1.above + $1.below }
-        return Box(layer: layer, width: measuredWidth, height: height)
+        return Box(layer: layer, width: measuredWidth, height: height, baseline: lines.last.map { height - $0.below })
     }
 
     /// Inline padding and margins consume horizontal space during line breaking without painting
@@ -177,8 +191,18 @@ extension LayerTree.Builder.LabelLayout {
         for line in text.lines {
             let x = text.style.horizontalOffset(text.width - line.width, rtl: line.rtl)
             for run in line.runs {
-                let baseline = (y + line.above - run.format.style.rise).rounded() - top
-                try draw(run, at: .init(x, baseline), into: layer)
+                let baseline = y + line.above - run.format.style.rise
+                if let box = run.format.box {
+                    var origin = CGPoint.zero
+                    guard CTRunGetGlyphCount(run.shaped) > 0 else { continue }
+                    CTRunGetPositions(run.shaped, CFRange(location: 0, length: 1), &origin)
+                    let dy = baseline - top - (box.baseline ?? box.height)
+                    let embedded = box.placed(x: x + Float(origin.x), y: dy)
+                    try drawText(in: embedded, offset: top)
+                    layer.appendContents(.layer(embedded))
+                } else {
+                    try draw(run, at: .init(x, baseline.rounded() - top), into: layer)
+                }
             }
             y += line.above + line.below
         }
@@ -254,7 +278,11 @@ extension LayerTree.Builder.LabelLayout {
                         if style.direction == .auto, CTRunGetStringRange(run).location == start {
                             line.rtl = CTRunGetStatus(run).contains(.rightToLeft)
                         }
-                        try line.include(format.style, font: format.font)
+                        if let box = format.box {
+                            line.include(height: box.height, baseline: (box.baseline ?? box.height) + format.style.rise)
+                        } else {
+                            try line.include(format.style, font: format.font)
+                        }
                         line.runs.append(.init(shaped: run, face: face, format: format))
                     }
                 }
