@@ -23,6 +23,53 @@ XHTML label can give identical pixels. The draw.io diagram needs two pale blue
 boxes, an arrow and two lines of text in each box. The Graphviz diagram uses
 ordinary SVG text, where system font metrics and anchor handling can differ.
 
+## Comparing native PDF output with direct drawing
+
+`swiftdraw-pdf-diff` links this checkout of SwiftDraw. It uses only native
+rendering and runs serially. Rebuild it after editing the library.
+Give each run a new output folder. Existing folders are refused.
+
+```sh
+swift build --package-path Tools/swiftdraw-diff -c release -j 1 --product swiftdraw-pdf-diff
+pdf_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-pdf-diff
+"$pdf_tool" --out .build/pdf-core-2x --regions Tools/Corpus/regions.json Tools/Corpus/Fixtures
+"$pdf_tool" --out .build/pdf-samples-2x --regions Tools/Corpus/sample-regions.json Samples.bundle
+```
+
+The tool parses an SVG once with `.untrusted` limits and uses a 300 × 150
+viewport only for unresolved dimensions. It draws directly into a transparent
+sRGB bitmap and exports a single PDF page at twice the intrinsic size,
+preserving fractional dimensions up to a 2048-point long edge. A 16 MiB
+limit applies to the PDF bytes. Core Graphics reopens the page, checks the
+media box and draws it into a second bitmap. The rendered size defaults to
+2× the intrinsic dimensions. Set `--scale 1` or `--scale 3` to test other
+resolutions. A supplied region manifest sets the point dimensions for listed
+outputs so the same checks also apply to diagrams with fractional dimensions.
+The raster size is capped at 2400 pixels per edge and 4,194,304 pixels in
+total. An explicit manifest size exceeding those caps fails the comparison.
+
+Inspect `pages/` for the PDFs and `direct/` and `pdf/` for transparent PNGs.
+`pdf-scores.json` records the percentage of differing ink pixels after
+composition on white and black. Black detects missing white marks that
+would disappear against a white background. Black composites are inverted
+before scoring to exclude empty space. The same blur and channel threshold
+apply as in `swiftdraw-diff`. Nonzero scores produce red highlights in
+`diff-white/` and `diff-black/`. Inspect the originals when interpreting
+differences due to sampling of filters, masks and antialiasing.
+
+With `--regions`, the tool also produces `checks.json` for both drawing
+paths, with PDF as the candidate. To repeat checks without drawing again,
+run `swiftdraw-diff check` with the manifest and report directory.
+Both renderings can omit the same content. Consult the reference renderings
+when a label, arrow or other region fails in both.
+
+Exit 1 requests review if either score is at least `--match` percent
+(default 1), a render fails, one image is fully transparent and the other
+is visible, the parser reports missing content, or a PDF region fails.
+The tool keeps processing other drawings after a per-file error. For
+example, `Samples.bundle/invalid.svg` intentionally fails to parse.
+Exit 2 indicates a command or report error.
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source

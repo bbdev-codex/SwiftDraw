@@ -1,0 +1,121 @@
+// SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
+
+import CoreGraphics
+import Foundation
+import SwiftDrawDiffCore
+import Testing
+@testable import swiftdraw_pdf_diff
+
+struct PDFTests {
+    private let svg = Data(
+        """
+        <svg xmlns="http://www.w3.org/2000/svg" width="32.25" height="18">
+          <rect width="32.25" height="7" fill="#e32341"/>
+          <rect y="9" width="32.25" height="9" fill="#005023" fill-opacity=".6"/>
+        </svg>
+        """.utf8
+    )
+
+    @Test(arguments: [1, 2, 3])
+    func orientationAndOpacity(scale: Int) throws {
+        let drawing = try NativeDrawing(data: svg, scale: scale, viewport: PointSize(width: 32, height: 18))
+        #expect(drawing.pageSize == CGSize(width: 64.5, height: 36))
+        #expect(drawing.pixels == PointSize(width: 32 * scale, height: 18 * scale))
+        let direct = try drawing.direct()
+        let replay = try drawing.replay(drawing.export())
+        #expect(direct.rgba[0..<4] == [227, 35, 65, 255])
+        #expect(direct.rgba.last == 153)
+        #expect(replay.rgba[0..<4] == [227, 35, 65, 255])
+        #expect(replay.rgba.last == 153)
+        #expect(!drawing.incomplete)
+    }
+
+    @Test
+    func unresolvedViewportAndExternalImageDiagnosticsRemainVisible() throws {
+        let data = Data(#"<svg><image href="other.png" width="35" height="15"/></svg>"#.utf8)
+        let drawing = try NativeDrawing(data: data, scale: 2)
+        #expect(drawing.pixels == PointSize(width: 600, height: 300))
+        #expect(drawing.incomplete)
+    }
+
+    @Test
+    func detectsLostWhiteShapes() throws {
+        let size = PointSize(width: 8, height: 8)
+        let clear = try Raster(size: size) { _ in }
+        let white = try Raster(size: size) { context in
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        #expect(clear.transparent)
+        #expect(!white.transparent)
+        #expect(clear.composite(overBlack: false) == white.composite(overBlack: false))
+        let difference = try #require(
+            Diff.compare(clear.composite(overBlack: true), white.composite(overBlack: true), blur: 1)
+        )
+        #expect(difference.score == 1)
+    }
+
+    @Test
+    func capsVeryLargeViewportsAndRejectsInvalidSizes() throws {
+        let data = Data(#"<svg width="12000" height="12000"><circle r="2"/></svg>"#.utf8)
+        let drawing = try NativeDrawing(data: data, scale: 3)
+        #expect(drawing.pageSize == CGSize(width: 2048, height: 2048))
+        #expect(drawing.pixels == PointSize(width: 2048, height: 2048))
+        #expect(throws: Options.Error.self) {
+            try Raster(size: PointSize(width: 2400, height: 2400)) { _ in }
+        }
+        #expect(throws: Options.Error.self) {
+            try Raster(size: PointSize(width: 0, height: 1)) { _ in }
+        }
+        #expect(throws: Options.Error.self) {
+            try Raster(size: PointSize(width: 2401, height: 1)) { _ in }
+        }
+    }
+
+    @Test
+    func producesSemanticResultsAndKeepsPriorOutput() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let output = directory.appendingPathComponent("run")
+        let manifest = directory.appendingPathComponent("regions.json")
+        try svg.write(to: directory.appendingPathComponent("label.svg"))
+        let data = Data(
+            """
+            {"label":{"size":[32,18],"checks":[
+              {"label":"Red","rect":[0,0,31,6],"color":"#e32341","tolerance":2,"coverage":[99,100]},
+              {"label":"Absent label","rect":[0,9,31,8],"color":"#000000","tolerance":8,"coverage":[8,100]}
+            ]}}
+            """.utf8
+        )
+        try data.write(to: manifest)
+        let command = try PDFCommand(arguments: ["--out", output.path, "--regions", manifest.path, directory.path])
+        #expect(try command.run() == 1)
+        let checks = try RegionReport(manifest: data, directory: output)
+        #expect(checks.candidate == "pdf")
+        #expect(checks.results.map(\.renderer) == ["pdf", "direct"])
+        #expect(checks.results.map { $0.measurements.map(\.passed) } == [[true, false], [true, false]])
+        #expect(FileManager.default.fileExists(atPath: output.appendingPathComponent("checks.json").path))
+        let saved = output.appendingPathComponent("pages/label.pdf")
+        let before = try Data(contentsOf: saved)
+        #expect(throws: (any Error).self) { try command.run() }
+        #expect(try Data(contentsOf: saved) == before)
+    }
+
+    @Test
+    func parseFailuresDoNotStopOtherFiles() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Data("<svg>".utf8).write(to: directory.appendingPathComponent("bad.svg"))
+        try svg.write(to: directory.appendingPathComponent("good.svg"))
+        var options = Options()
+        options.inputs = [directory]
+        var report = PDFReport(scale: 1, match: 1)
+        for input in options.svgFiles() { report.append(input, viewport: nil, output: directory) }
+        #expect(report.results.map(\.name) == ["bad", "good"])
+        #expect(report.results.map { $0.needsReview(match: 1) } == [true, false])
+        #expect(report.results[0].error != nil)
+        #expect(report.results[1].error == nil)
+    }
+}

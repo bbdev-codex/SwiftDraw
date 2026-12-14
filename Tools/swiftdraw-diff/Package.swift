@@ -1,5 +1,7 @@
 // swift-tools-version:6.2
 
+// The companion swiftdraw-pdf-diff checks native PDF export against direct Core Graphics drawing.
+//
 // Private, macOS-only dev tool: scores SwiftDraw's rendering against WebKit and, optionally, resvg.
 // It runs three SVG → PNG renderers and diffs their PNGs:
 //
@@ -24,10 +26,12 @@ let package = Package(
     name: "swiftdraw-diff",
     platforms: [.macOS(.v26)],
     products: [
-        .executable(name: "swiftdraw-diff", targets: ["swiftdraw-diff"])
+        .executable(name: "swiftdraw-diff", targets: ["swiftdraw-diff"]),
+        .executable(name: "swiftdraw-pdf-diff", targets: ["swiftdraw-pdf-diff"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/swiftlang/swift-subprocess.git", .upToNextMinor(from: "1.0.2"))
+        .package(name: "SwiftDraw", path: "../.."),
+        .package(url: "https://github.com/swiftlang/swift-subprocess.git", .upToNextMinor(from: "1.0.2")),
     ],
     targets: [
         .target(name: "SwiftDrawDiffCore", swiftSettings: .upcomingFeatures),
@@ -37,6 +41,19 @@ let package = Package(
                 "SwiftDrawDiffCore",
                 .product(name: "Subprocess", package: "swift-subprocess"),
             ],
+            swiftSettings: .upcomingFeatures
+        ),
+        .executableTarget(
+            name: "swiftdraw-pdf-diff",
+            dependencies: [
+                "SwiftDrawDiffCore",
+                .product(name: "SwiftDraw", package: "SwiftDraw"),
+            ],
+            swiftSettings: .upcomingFeatures
+        ),
+        .testTarget(
+            name: "SwiftDrawPDFDiffTests",
+            dependencies: ["swiftdraw-pdf-diff", "SwiftDrawDiffCore"],
             swiftSettings: .upcomingFeatures
         ),
         .testTarget(
