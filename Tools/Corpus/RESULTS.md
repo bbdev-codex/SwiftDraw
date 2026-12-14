@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [the latest verification and diagnostics](#revision-6a6c294),
+See [the latest verification and visibility checks](#revision-9dc19d8),
+[the earlier diagnostic controls](#revision-6a6c294),
 [the native run and sample comparisons](#revision-e67ff0e) and
 [the earlier full CLI and native measurements](#revision-8ba0bbe).
 
@@ -790,3 +791,91 @@ flag, full transparency, check counts and PNG changes.
   Self-references, a pair of mutually recursive uses and references to
   an enclosing group or nested SVG terminate without a diagnostic. Each
   leaves the adjacent blue mark intact.
+
+## Revision 9dc19d8
+
+[9dc19d8](https://github.com/bbdev-codex/SwiftDraw/tree/9dc19d85963e696f34512c60532c023bc65afa51)
+restores visible words inside hidden text. **All 2,819 existing CLI
+images, 2,819 native bitmaps and 2,819 PDF replays** matched their
+[6a6c294](#revision-6a6c294) counterparts byte for byte. Three existing
+drawings gained a missing-content diagnostic. Existing page sizes, PDF
+byte counts, scores and candidate region measurements stayed the same.
+
+The [verification table](Replay/verification-9dc19d8.tsv) includes the
+new [visibility sample](../../Samples.bundle/text-visibility.svg).
+Release builds ran serially on macOS 27.2.1 (26B131) with
+`--filter-downsampling 4` for the native paths. Counts include the
+overlap between the smaller sets and the 1,820 resvg files.
+
+| Set | Scale | CLI PNGs | CLI checks | PDF exports | Below 1% on both mattes | Checks per native path |
+|---|---:|---:|---:|---:|---:|---:|
+| Seven smaller sets | 1× | 336/338 | 545/545 | 336/338 | 325/336 | 537/537 |
+| Seven smaller sets | 2× | 336/338 | 545/545 | 336/338 | 336/336 | 537/537 |
+| Seven smaller sets | 3× | 336/338 | 545/545 | 335/338 | 334/335 | 520/537 |
+| [Full resvg](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests) | 2× | 1,814/1,820 | 51/51 | 1,814/1,820 | 1,814/1,814 | 51/51 |
+| Ibex with automatic sizing | 3× | — | — | 1/1 | 1/1 | — |
+
+The oversized 3× Ibex request still fails explicitly. The separate
+2,400 × 1,656 replay leaves its 17 original checks unavailable. In all,
+the CLI passed 1,686/1,686 checks and each native path passed
+1,645/1,662. The [same scaled filter pages](#sampling-at-different-replay-scales)
+remain above threshold. All 12 [page budget cases](README.md#checking-the-filter-work-limit)
+matched their earlier images and measurements at factors 1 and 4.
+The [stress run](README.md#large-and-malformed-inputs) rendered six
+valid files and rejected five invalid or excessive inputs.
+
+Only matching SVG, candidate and reference PNG hashes qualified for
+reuse. The verification table uses the [earlier hash format](#revision-6a6c294)
+and includes reference hashes for successful CLI outputs. WebKit had
+no reference for `structure/systemLanguage/on-svg` and resvg had none
+for `structure/svg/not-UTF-8-encoding`. We rendered the visibility and
+harbor lights samples afresh at all scales using WebKit 22625.2.8.11.9
+and resvg 0.51.0 with font smoothing off. Harbor lights scored below
+1% against both engines at every scale.
+
+### Restoring visible text
+
+The [visibility checks](README.md#checking-visible-text-inside-hidden-groups)
+test each letter in four aligned words, plus the clear regions on each
+side. Each SwiftDraw path improved from **8/28 to 28/28** at every scale.
+The earlier renderer left all four words blank. Both releases scored
+zero difference between the native bitmap and replay, so that comparison
+alone would have missed the omission.
+
+| CLI difference on `text-visibility` | 1× | 2× | 3× |
+|---|---:|---:|---:|
+| Earlier vs WebKit | 5.68% | 5.25% | 5.12% |
+| Current vs WebKit | 0.01% | 0.26% | 0.00% |
+| Earlier vs resvg | 6.27% | 5.80% | 5.61% |
+| Current vs resvg | 0.56% | 0.52% | 0.50% |
+
+WebKit passed all 28 checks. At each scale resvg passed 27 and painted
+`XX` inside the zero-opacity prefix on the last row. The
+[paired scores](Replay/visibility-9dc19d8.tsv) also cover nine
+self-contained controls at 2×. The two reference runs for each input
+and scale produced identical PNGs per engine. In `visibility-clip`
+SwiftDraw and resvg paint the blue letters through a text clip, while
+WebKit leaves a blank image. In `visibility-zero-opacity` SwiftDraw
+and WebKit leave the area clear while resvg paints the letters.
+Both independent engines save images on white. Their control counts
+therefore include failed black-background checks even where the
+visible content agrees. SwiftDraw keeps transparency on all three paths.
+
+### Filter images and missing labels
+
+The full resvg set increased from 31 to 34 reports. All additions
+come from [filters/feImage](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests/tests/filters/feImage).
+`simple-case` and `svg` name external files. `link-to-an-invalid-element`
+references a rectangle without width or height. The [filter policy](../../Documentation/FilterRendering.md)
+leaves the unavailable primitive transparent and reports the omission.
+
+The [47 controls](Replay/controls-9dc19d8.tsv) combine the 26 earlier
+drawings with [21 new ones](README.md#checking-active-filter-images-and-text-references).
+Each SwiftDraw path improved from **193/201 to 201/201**. Four restored
+words account for the eight additional checks across CSS, nested spans,
+path text and clipping. Six other controls gained a diagnostic without
+changing pixels. Four involve an external image, a missing fragment,
+an invalid rectangle or a gradient used as an image. Two require a
+missing text reference or path inside a hidden parent. Malformed image
+data still triggers a report. Valid local images, empty or unused
+primitives, cycles and fully suppressed text avoid false reports.

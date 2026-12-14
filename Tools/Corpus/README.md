@@ -204,12 +204,14 @@ done
 
 ### Running all sample checks together
 
-At `8ba0bbe` the sample run used all 249 checks across 26 drawings. Combine
-the [text](sample-regions.json), [filter](filter-regions.json),
+The native sample run uses 277 checks across 27 drawings. The CLI adds
+eight [harbor lights](#checking-the-filter-work-limit) checks at the
+browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
-[mask](mask-regions.json), [pattern](pattern-regions.json) and
-[replay](replay-regions.json) expectations before rendering so that
-each set has a single `checks.json`.
+[mask](mask-regions.json), [pattern](pattern-regions.json),
+[replay](replay-regions.json) and [visibility](visibility-regions.json)
+expectations before rendering. Keep the earlier 249 checks in a separate
+file for comparisons before `9dc19d8`.
 
 ```sh
 python3 - <<'PY'
@@ -227,8 +229,24 @@ def combine(target, names):
             raise ValueError(f"Duplicate drawing in {path}")
         checks.update(group)
     Path(".build", target).write_text(json.dumps(checks, indent=2))
+    return checks
 
-combine("all-sample-regions.json", ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "replay"))
+groups = ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "replay")
+legacy = combine("legacy-sample-regions.json", groups)
+current = combine("all-sample-regions.json", (*groups, "visibility"))
+
+# The 200 × 200 native viewport maps to 150 × 150 in the browser.
+name = "filter-linear-skew-budget"
+sample = json.loads(Path("Tools/Corpus/filter-page.json").read_text())[name]
+for record in [sample, *sample["checks"]]:
+    key = "rect" if "rect" in record else "size"
+    assert all(v % 4 == 0 for v in record[key])
+    record[key] = [3 * v // 4 for v in record[key]]
+for prefix, checks in [("legacy-", legacy), ("", current)]:
+    assert name not in checks
+    checks[name] = sample
+    Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
+
 combine("all-resvg-regions.json", ("resvg", "review"))
 PY
 
@@ -236,8 +254,9 @@ regions=.build/all-sample-regions.json
 for scale in 1 2 3; do
   output=".build/all-samples-${scale}x"
   "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$output" Samples.bundle
-  "$diff_tool" check "$regions" "$output"
-  "$pdf_tool" --scale "$scale" --out "$output-pdf" --regions "$regions" Samples.bundle
+  "$diff_tool" check .build/cli-sample-regions.json "$output"
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --out "$output-pdf" --regions "$regions" Samples.bundle
 done
 ```
 
@@ -245,14 +264,15 @@ The deliberately malformed `invalid.svg` requires review in each PDF
 run. Check the failed filenames and review counts in `pdf-scores.json`
 even when all region checks pass.
 
-The second file joins 51 checks on 17 cases from the
+The resvg manifest joins 51 checks on 17 cases from the
 [external suite](#external-test-suites).
 Reuse the 2× reference report from that section and run a matching native
 comparison. The full set contains deliberately invalid inputs.
 
 ```sh
 "$diff_tool" check .build/all-resvg-regions.json .build/resvg-2x
-"$pdf_tool" --scale 2 --out .build/pdf-resvg-2x --regions .build/all-resvg-regions.json \
+"$pdf_tool" --scale 2 --filter-downsampling 4 --out .build/pdf-resvg-2x \
+  --regions .build/all-resvg-regions.json \
   .build/corpus-inputs/resvg/tests
 ```
 
@@ -280,31 +300,18 @@ done
 
 Both native previews use a 200 × 200 viewport. The browser comparison
 uses a 150 × 150 viewport for the square sample with only a `viewBox`.
-To repeat the 257 CLI checks, start with `.build/all-sample-regions.json`
-from the previous section. Scale the eight sample rectangles by ¾ before
-checking the saved 2× comparison. Leave their colour and coverage limits
-unchanged.
+The [combined manifests](#running-all-sample-checks-together) apply
+the ¾ adjustment only to the CLI viewport and rectangles. Colour and
+coverage limits stay the same. To repeat the earlier 257 CLI checks
+use the 245 samples from `e67ff0e` and the matching legacy manifest.
 
 ```sh
+snapshot=.build/inputs-e67ff0e
+mkdir -p "$snapshot"
+git archive e67ff0e Samples.bundle | tar -xf - -C "$snapshot"
 "$diff_tool" compare --base 0.31.0 --head e67ff0e --resvg --scale 2 --jobs 1 \
-  --out .build/samples-e67ff0e Samples.bundle
-python3 - <<'PY'
-import json
-from pathlib import Path
-
-name = "filter-linear-skew-budget"
-sample = json.loads(Path("Tools/Corpus/filter-page.json").read_text())[name]
-for record in [sample, *sample["checks"]]:
-    key = "rect" if "rect" in record else "size"
-    assert all(v % 4 == 0 for v in record[key])
-    record[key] = [3 * v // 4 for v in record[key]]
-
-regions = json.loads(Path(".build/all-sample-regions.json").read_text())
-assert name not in regions
-regions[name] = sample
-Path(".build/cli-sample-regions.json").write_text(json.dumps(regions))
-PY
-"$diff_tool" check .build/cli-sample-regions.json .build/samples-e67ff0e
+  --out .build/samples-e67ff0e "$snapshot/Samples.bundle"
+"$diff_tool" check .build/legacy-cli-sample-regions.json .build/samples-e67ff0e
 ```
 
 The comparison exits with status 1 for the [eight flagged cases](RESULTS.md#revision-e67ff0e).
@@ -333,6 +340,101 @@ CLI rendering of a single control, use the same dimensions.
 ```sh
 .build/release/swiftdrawcli "$controls/svg/filter-meet.svg" \
   --format png --size 100x60 --scale 2x --output "$controls/meet.png"
+```
+
+### Checking visible text inside hidden groups
+
+The [visibility manifest](visibility-regions.json) checks five glyphs
+between two clear regions in each row of
+[text-visibility.svg](../../Samples.bundle/text-visibility.svg). To
+rerun the [visibility comparison](RESULTS.md#revision-9dc19d8) with a
+saved release binary, set `cli` to its path and `revision` to its short
+commit hash. Set `$pdf_tool` to the PDF tool built at that revision.
+Keep the new sample, manifest and `$diff_tool` fixed for both runs.
+
+```sh
+drawing=Samples.bundle/text-visibility.svg
+regions=Tools/Corpus/visibility-regions.json
+for scale in 1 2 3; do
+  output=".build/visibility-$revision-$scale"
+  "$diff_tool" report --swiftdraw-path "$cli" --resvg --no-cache --jobs 1 \
+    --scale "$scale" --out "$output" "$drawing"
+  "$diff_tool" check "$regions" "$output"
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --regions "$regions" --out "$output-pdf" "$drawing"
+done
+```
+
+The [full sample run](#running-all-sample-checks-together) includes
+these 28 checks. Both legacy manifests omit them.
+
+### Checking active filter images and text references
+
+The [additional generator](visibility-controls.py) creates 21 drawings
+at 100 × 60. Run the [26 original controls](#checking-reference-and-label-diagnostics)
+unchanged alongside these. Both generators require a new output directory.
+
+```sh
+extra=.build/visibility-controls
+python3 Tools/Corpus/visibility-controls.py "$extra"
+"$pdf_tool" --scale 2 --filter-downsampling 4 --regions "$extra/regions.json" \
+  --out "$extra/native-$revision" "$extra/svg"
+```
+
+The [control table](Replay/controls-9dc19d8.tsv) records expected
+diagnostics and blank images. The intentionally missing content gives
+the native command status 1. Count 68 checks per path here and 133 in
+the earlier set. The following CLI run uses both sets without sending
+missing or external references to independent renderers.
+
+```sh
+controls=.build/diagnostic-controls
+for dataset in "$controls" "$extra"; do
+  out="$dataset/cli-$revision"
+  python3 - "$dataset" "$out" "$cli" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+dataset, out, cli = map(Path, sys.argv[1:])
+images = out / "swiftdraw"
+images.mkdir(parents=True)
+results = []
+for source in sorted((dataset / "svg").glob("*.svg")):
+    subprocess.run([cli, source, "--format", "png", "--size", "100x60", "--scale", "2x",
+                    "--output", images / (source.stem + ".png")], check=True)
+    results.append({"name": source.stem})
+(out / "scores.json").write_text(json.dumps({"scale": 2, "results": results}))
+PY
+  "$diff_tool" check "$dataset/regions.json" "$out"
+done
+```
+
+For fresh, independent reference images use these nine self-contained
+controls. The region check uses a subset of the same manifest. Inspect the
+reference columns separately because both engines render on white.
+
+```sh
+output="$extra/references-$revision"
+"$diff_tool" report --swiftdraw-path "$cli" --resvg --no-cache --jobs 1 \
+  --scale 2 --out "$output" "$extra/svg/filter-image-local.svg" \
+  "$extra/svg/visibility-css.svg" "$extra/svg/visibility-nested.svg" \
+  "$extra/svg/visibility-path.svg" "$extra/svg/visibility-clip.svg" \
+  "$extra/svg/visibility-plain.svg" "$extra/svg/visibility-inherited.svg" \
+  "$extra/svg/visibility-zero-opacity.svg" "$extra/svg/visibility-display-none.svg"
+python3 - "$extra" "$output" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+extra, output = map(Path, sys.argv[1:])
+regions = json.loads((extra / "regions.json").read_text())
+names = {row["name"] for row in json.loads((output / "scores.json").read_text())["results"]}
+assert len(names) == 9
+(output / "regions.json").write_text(json.dumps({k: regions[k] for k in sorted(names)}))
+PY
+"$diff_tool" check "$output/regions.json" "$output"
 ```
 
 ## Fixture provenance

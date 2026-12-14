@@ -1,0 +1,35 @@
+{
+  "text-visibility": {
+    "size": [364, 166],
+    "checks": [
+      {"label": "Span prefix stays clear", "rect": [126, 16, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Span R in the word column", "rect": [158, 16, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Span E in the word column", "rect": [174, 16, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Span A in the word column", "rect": [189, 16, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Span D in the word column", "rect": [205, 16, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Span Y in the word column", "rect": [220, 16, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Span suffix stays clear", "rect": [238, 16, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested prefix stays clear", "rect": [126, 56, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested R in the word column", "rect": [158, 56, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Nested E in the word column", "rect": [174, 56, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Nested A in the word column", "rect": [189, 56, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Nested D in the word column", "rect": [205, 56, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Nested Y in the word column", "rect": [220, 56, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Nested suffix stays clear", "rect": [238, 56, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path prefix stays clear", "rect": [126, 96, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path R in the word column", "rect": [158, 96, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Path E in the word column", "rect": [174, 96, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Path A in the word column", "rect": [189, 96, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Path D in the word column", "rect": [205, 96, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Path Y in the word column", "rect": [220, 96, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Path suffix stays clear", "rect": [238, 96, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Opacity prefix stays clear", "rect": [126, 136, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Opacity R in the word column", "rect": [158, 136, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Opacity E in the word column", "rect": [174, 136, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Opacity A in the word column", "rect": [189, 136, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Opacity D in the word column", "rect": [205, 136, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Opacity Y in the word column", "rect": [220, 136, 14, 20], "color": "#165e5b", "tolerance": 45, "coverage": [5, 65]},
+      {"label": "Opacity suffix stays clear", "rect": [238, 136, 29, 20], "color": "#f4f7fb", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}
