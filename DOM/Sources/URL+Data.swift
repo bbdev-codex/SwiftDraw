@@ -99,6 +99,7 @@ package extension URL {
         // An omitted media type is common in exports. XML candidates still require a valid SVG
         // root in the checked parser. Never hand them to an ambient system image loader.
         if let type = data.embeddedRasterMIMEType { return (type, data) }
+        if data.isGzip { return ("image/svg+xml", data) }
         let bytes = data.starts(with: [0xef, 0xbb, 0xbf]) ? data.dropFirst(3) : data[...]
         let initial = bytes.first { ![9, 10, 13, 32].contains($0) }
         return initial == 60 ? ("image/svg+xml", data) : nil

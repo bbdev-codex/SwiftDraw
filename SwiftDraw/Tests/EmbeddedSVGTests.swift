@@ -84,6 +84,32 @@ struct EmbeddedSVGTests {
         #expect(try pixel(svg, 55, 24) == clear)
     }
 
+    #if canImport(zlib)
+    @Test
+    func svgzSharesTheOuterDocumentAllowance() throws {
+        let encoded = """
+            H4sIAAAAAAAC/7MpLktXKM9MKcmwVTc0MFBXyEjNTM8osVU3M1C3sylKTS7BJauQlpmTY6uelFOaqq5vZ6MPNMgOAL
+            A2wgROAAAA
+            """
+        let compressed = try #require(Data(base64Encoded: encoded, options: .ignoreUnknownCharacters))
+        let svg = try SVG(parsing: compressed, limits: .untrusted)
+        #expect(try pixel(svg, 20, 20) == blue)
+        for mime in ["image/svg+xml", ""] {
+            let xml = """
+                <svg width="100" height="60">
+                  <image width="100" height="60" href="data:\(mime);base64,\(encoded)"/>
+                </svg>
+                """
+            let nested = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+            #expect(try pixel(nested, 15, 25) == blue)
+            var limits = SVG.Limits.untrusted
+            limits.maxInputBytes = xml.utf8.count + compressed.count
+            let error = SVG.LimitError(resource: .inputBytes, limit: limits.maxInputBytes)
+            #expect(throws: error) { _ = try SVG(parsing: Data(xml.utf8), limits: limits) }
+        }
+    }
+    #endif
+
     @Test
     func referenceAndByteLimitsAreSharedAcrossDocuments() throws {
         let nested = embed(embed(child))

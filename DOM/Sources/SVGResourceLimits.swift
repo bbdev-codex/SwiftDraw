@@ -25,7 +25,7 @@ package struct SVGResourceLimits: Hashable, Sendable {
     package var maxReferenceDepth = 16
     package var maxLayers = 200_000
     package var maxCommands = 1_000_000
-    /// Base64-decoded bytes accumulated across embedded images and fonts.
+    /// Decoded data URL bytes accumulated across embedded images and fonts.
     package var maxEmbeddedBytes = 48 * 1024 * 1024
     /// Aggregate first-frame pixel count of the embedded raster images submitted for decoding.
     package var maxImagePixels = 32 * 1024 * 1024

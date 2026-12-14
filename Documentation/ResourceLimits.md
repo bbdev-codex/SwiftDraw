@@ -41,7 +41,7 @@ acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi 
 
 | Property | Default | Untrusted | What counts |
 | --- | ---: | ---: | --- |
-| `maxInputBytes` | 64 MiB | 32 MiB | XML source data before parsing |
+| `maxInputBytes` | 64 MiB | 32 MiB | XML source data, including both compressed and expanded sizes for SVGZ |
 | `maxXMLBytes` | 64 MiB | 32 MiB | UTF-8 bytes of element and attribute names, values, character data and CDATA |
 | `maxElements` | 100,000 | 24,000 | XML elements, including foreign namespaces |
 | `maxDepth` | 512 | 96 | XML nesting, counting the root as one |
@@ -79,6 +79,10 @@ allowing the pattern to restart on each subpath.
 
 ## Resource handling
 
+- On platforms with a system zlib module, the XML parser reads one gzip member for SVGZ
+  files and embedded images. It verifies the checksum and length and rejects truncated,
+  concatenated and trailing data. Each 16 KiB chunk shares the enclosing document's byte
+  allowance. The expanded bytes go through the same prolog and XML checks as ordinary SVG.
 - XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG
   `PUBLIC` and `SYSTEM` declarations are accepted with external entity resolution disabled.
 - Embedded resources are read from data URLs. SVG image and font references do not authorize

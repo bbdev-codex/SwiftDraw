@@ -21,6 +21,7 @@ public extension SVG {
         /// Smaller ceilings for viewers displaying third-party images.
         public static let untrusted = Self(.untrusted)
 
+        /// SVGZ counts both the compressed source and each expanded chunk against this total.
         public var maxInputBytes: Int {
             get { policy.maxInputBytes }
             set { policy.maxInputBytes = newValue }
@@ -87,7 +88,7 @@ public extension SVG {
             set { policy.maxCommands = newValue }
         }
 
-        /// Base64-decoded bytes accumulated across embedded images and fonts.
+        /// Decoded data URL bytes accumulated across embedded images and fonts.
         public var maxEmbeddedBytes: Int {
             get { policy.maxEmbeddedBytes }
             set { policy.maxEmbeddedBytes = newValue }
