@@ -17,9 +17,9 @@ struct SVGFilterLimitsTests {
         }
     }
 
-    @Test
-    func implicitDivisorsChargeTheKernelScan() throws {
-        let matrix = DOM.Filter.ConvolveMatrix(kernelMatrix: Array(repeating: 1, count: 9))
+    @Test(arguments: [nil, 0] as [Float?])
+    func implicitDivisorsChargeTheKernelScan(_ divisor: Float?) throws {
+        let matrix = DOM.Filter.ConvolveMatrix(kernelMatrix: Array(repeating: 1, count: 9), divisor: divisor)
         let resolver = LayerTree.FilterResolver(size: .zero)
         var limits = SVG.Limits.untrusted
         limits.maxWork = 17

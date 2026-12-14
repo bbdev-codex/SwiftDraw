@@ -159,6 +159,9 @@ extension LayerTree.FilterLayer {
         var result: FilterBitmap
         let isLinear = primitive.colorInterpolation == .linearRGB
         switch primitive.effect {
+        case .passThrough:
+            // SwiftDraw fork change. Preserve the selected input byte-for-byte before clipping.
+            result = input(0)
         case let .gaussianBlur(stdDeviation: x, stdDeviationY: y):
             result = input(0)
             environment.gaussianBlur(&result, stdDeviation: x, stdDeviationY: y, linear: isLinear && needsColor)
@@ -294,7 +297,7 @@ extension LayerTree.FilterLayer {
                         uses.needsColor[other] = position == 0 && uses.needsColor[index]
                     case .displacementMap(_, let x, let y):
                         uses.needsColor[other] = position == 0 ? uses.needsColor[index] : x != .alpha || y != .alpha
-                    case .gaussianBlur, .offset, .tile, .componentTransfer:
+                    case .passThrough, .gaussianBlur, .offset, .tile, .componentTransfer:
                         uses.needsColor[other] = uses.needsColor[index]
                     default:
                         // Be conservative for effects such as a colour matrix, which may
@@ -1312,7 +1315,10 @@ extension FilterBitmap {
     static let encodingTableCount = 8192
 
     nonisolated(unsafe) static let encodingTable: UnsafePointer<Float> = makeTable(count: encodingTableCount) { index in
-        let l = Float(index) / 8191
+        // SwiftDraw fork change. Float subtraction puts 1.055 - 0.055 just below
+        // unity. A saturated channel must round to the same byte as its alpha.
+        if index == encodingTableCount - 1 { return 1 }
+        let l = Float(index) / Float(encodingTableCount - 1)
         return l <= 0.0031308 ? l * 12.92 : 1.055 * Float(pow(Double(l), 1 / 2.4)) - 0.055
     }
 

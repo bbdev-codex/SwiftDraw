@@ -519,8 +519,14 @@ extension XMLParser {
             matrix.orderX = isValid ? Int(values[0]) : 0
             matrix.orderY = isValid ? Int(values.count > 1 ? values[1] : values[0]) : 0
         }
-        if let values = try? att.parseFloats("kernelMatrix") {
-            matrix.kernelMatrix = values.allSatisfy(\.isFinite) ? values : []
+        // SwiftDraw fork change. Preserve invalid numeric syntax separately from an
+        // absent or empty list, both of which supply zero coefficients.
+        if let raw = try? att.parseString("kernelMatrix") {
+            if let values = try? att.parser.parseFloats(raw), values.allSatisfy(\.isFinite) {
+                matrix.kernelMatrix = values
+            } else {
+                matrix.hasMalformedKernel = true
+            }
         }
         matrix.divisor = parseFiniteFloat(att, "divisor")
         matrix.bias = parseFiniteFloat(att, "bias") ?? 0

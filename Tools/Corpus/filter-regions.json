@@ -1,4 +1,19 @@
 {
+  "filter-feConvolveMatrix": {
+    "size": [300, 200],
+    "checks": [
+      {"label": "An undersized kernel preserves the red input", "rect": [212, 112, 76, 76], "color": "#e63946", "tolerance": 5, "coverage": [99, 100]}
+    ]
+  },
+  "filter-convolution-fallback": {
+    "size": [96, 60],
+    "checks": [
+      {"label": "The named input moved right", "rect": [14, 6, 68, 8], "color": "#14705a", "tolerance": 5, "coverage": [99, 100]},
+      {"label": "The original left edge is clear", "rect": [5, 6, 6, 8], "color": "#ffffff", "tolerance": 5, "coverage": [99, 100]},
+      {"label": "A zero divisor uses the weight sum", "rect": [14, 26, 68, 8], "color": "#14705a", "tolerance": 5, "coverage": [99, 100]},
+      {"label": "The unfiltered baseline is present", "rect": [14, 46, 68, 8], "color": "#14705a", "tolerance": 5, "coverage": [99, 100]}
+    ]
+  },
   "filter-displacement": {
     "size": [160, 56],
     "checks": [

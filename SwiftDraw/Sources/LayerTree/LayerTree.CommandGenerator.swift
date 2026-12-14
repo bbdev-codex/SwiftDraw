@@ -1327,10 +1327,9 @@ extension LayerTree.FilterResolver {
         )
     }
 
-    // Filter Effects 1 §9.9: an order that is not a positive integer, a kernelMatrix of another size than
-    // orderX × orderY and a target outside the kernel are errors: transparent black, as in resvg and Safari.
-    // A divisor of zero is an error too, as in resvg and Safari. A missing divisor is the sum of the kernel,
-    // or 1 when that is zero (within rounding: 0.1 × 8 - 0.8 is not quite 0 in Float).
+    // SwiftDraw fork change. Filter Effects 1 §9.9 specifies pass-through when the coefficient
+    // count differs from orderX × orderY, and the implicit divisor for zero.
+    // https://www.w3.org/TR/filter-effects-1/#elementdef-feconvolvematrix
     func makeConvolveMatrix(
         _ matrix: DOM.Filter.ConvolveMatrix,
         scale: LayerTree.Size = .init(1, 1)
@@ -1338,16 +1337,15 @@ extension LayerTree.FilterResolver {
         let targetX = matrix.targetX ?? matrix.orderX / 2
         let targetY = matrix.targetY ?? matrix.orderY / 2
         let size = matrix.orderX.multipliedReportingOverflow(by: matrix.orderY)
-        guard matrix.orderX > 0, matrix.orderY > 0, !size.overflow,
-            matrix.kernelMatrix.count == size.partialValue,
+        guard matrix.orderX > 0, matrix.orderY > 0, !size.overflow, !matrix.hasMalformedKernel,
             (0..<matrix.orderX).contains(targetX),
-            (0..<matrix.orderY).contains(targetY),
-            matrix.divisor != 0
+            (0..<matrix.orderY).contains(targetY)
         else {
             return .flood(.none)
         }
+        guard matrix.kernelMatrix.count == size.partialValue else { return .passThrough }
         var divisor: Float
-        if let value = matrix.divisor {
+        if let value = matrix.divisor, value != 0 {
             divisor = value
         } else {
             // Each reference with an implicit divisor has to visit every kernel coefficient.

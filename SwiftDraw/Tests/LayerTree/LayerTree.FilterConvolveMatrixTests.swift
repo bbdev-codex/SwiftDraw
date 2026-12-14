@@ -90,12 +90,16 @@ struct LayerTreeFilterConvolveMatrixTests {
                 #"kernelMatrix="0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 -0.8""#,
                 kernel(3, 3, [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, -0.8], divisor: 1)
             ),
-            // errors, transparent black: no-kernelMatrix, empty-kernelMatrix, too few or many values,
-            // order=0, negative or fractional order, a target outside the kernel, divisor=0
-            (#"order="3 3""#, .flood(.none)),
-            (#"order="3 3" kernelMatrix="""#, .flood(.none)),
-            (#"kernelMatrix="1 2 3 4 5""#, .flood(.none)),
-            (#"kernelMatrix="0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1""#, .flood(.none)),
+            // SwiftDraw fork change. Filter Effects 1 §9.9 passes through the primary input
+            // when the coefficient count differs from the declared dimensions.
+            (#"order="3 3""#, .passThrough),
+            (#"order="3 3" kernelMatrix="""#, .passThrough),
+            (#"kernelMatrix="1 2 3 4 5""#, .passThrough),
+            (#"kernelMatrix="0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1""#, .passThrough),
+            // Invalid orders, targets and nonnumeric coefficients still fail independently.
+            (#"order="2" kernelMatrix="1 bad 3 4""#, .flood(.none)),
+            (#"order="1" kernelMatrix="1e100""#, .flood(.none)),
+            (#"targetX="3" kernelMatrix="1 2""#, .flood(.none)),
             (#"order="0" kernelMatrix="0.1""#, .flood(.none)),
             (#"order="4 -2" kernelMatrix="0.1 0.1 0.1 0.1 0.1 0.1 0.1 0.1""#, .flood(.none)),
             (#"order="-2" kernelMatrix="0.1 0.1 0.1 0.1""#, .flood(.none)),
@@ -105,16 +109,69 @@ struct LayerTreeFilterConvolveMatrixTests {
             (#"targetX="-1" "# + ninths, .flood(.none)),
             (#"targetX="3" "# + ninths, .flood(.none)),
             (#"targetY="1.5" "# + ninths, .flood(.none)),
-            (#"divisor="0" "# + ninths, .flood(.none)),
+            (#"divisor="0" "# + ninths, kernel(3, 3, tenths, divisor: sum)),
+            (#"order="2 1" kernelMatrix="-1 1" divisor="0""#, kernel(2, 1, [-1, 1], divisor: 1)),
         ] as [(String, LayerTree.FilterLayer.Effect)]
     )
     func parsesAttributes(attributes: String, effect: LayerTree.FilterLayer.Effect) throws {
         let layer = try makeFilterLayer(#"<feConvolveMatrix \#(attributes)/>"#)
         #expect(layer.effects == [effect])
     }
+
+    @Test
+    func wrongCountPreservesSourceAlphaInsteadOfSourceGraphicOrPreviousResult() throws {
+        let layer = try makeFilterLayer(
+            """
+            <feFlood flood-color="red"/>
+            <feConvolveMatrix in="SourceAlpha" order="1" kernelMatrix="1 2"/>
+            """
+        )
+        let input: [UInt8] = [40, 21, 17, 64, 0, 90, 33, 160, 1, 2, 3, 255]
+        #expect(layer.primitives.last?.inputs == [.sourceAlpha])
+        #expect(pixels(layer, input: input) == [0, 0, 0, 64, 0, 0, 0, 160, 0, 0, 0, 255])
+    }
+
+    @Test
+    func wrongCountRetainsTheNamedInputResultAndSubregion() throws {
+        // The filter region starts at (4, 4). Only the middle pixel is in the primitive.
+        let layer = try makeFilterLayer(
+            """
+            <feOffset dx="1" result="shifted"/>
+            <feFlood flood-color="red"/>
+            <feConvolveMatrix in="shifted" order="2" kernelMatrix="1" bias="1"
+                              x="5" y="4" width="1" height="1" result="passed"/>
+            <feOffset in="passed"/>
+            """
+        )
+        let input: [UInt8] = [40, 21, 17, 64, 0, 90, 33, 160, 1, 2, 3, 255]
+        #expect(layer.effects == [.offset(dx: 1, dy: 0), .passThrough, .offset(dx: 0, dy: 0)])
+        #expect(pixels(layer, input: input) == [0, 0, 0, 0, 40, 21, 17, 64, 0, 0, 0, 0])
+    }
+
+    @Test(
+        arguments: [
+            ("1 2 1", [64, 128, 64]),
+            ("-1 0 1", [0, 0, 255]),
+        ] as [(String, [UInt8])]
+    )
+    func zeroDivisorUsesTheKernelSumOrOne(kernel: String, alpha: [UInt8]) throws {
+        let layer = try makeFilterLayer(
+            #"<feConvolveMatrix order="3 1" kernelMatrix="\#(kernel)" divisor="0" edgeMode="none"/>"#
+        )
+        let input: [UInt8] = [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 0]
+        let expected: [UInt8] = alpha.flatMap { [$0, 0, 0, $0] }
+        #expect(pixels(layer, input: input) == expected)
+    }
 }
 
 private extension LayerTreeFilterConvolveMatrixTests {
+
+    func pixels(_ layer: LayerTree.FilterLayer, input: [UInt8]) -> [UInt8] {
+        let source = FilterBitmap(width: 3, height: 1, pixels: input)
+        let transform = LayerTree.Transform.translate(tx: -layer.region.x, ty: -layer.region.y).toMatrix()
+        let result = layer.evaluate(source: source, environment: .init(transform: transform, blur: { _, _, _ in }))
+        return result.pixels
+    }
 
     func makeFilterLayer(_ primitive: String) throws -> LayerTree.FilterLayer {
         let svg = try DOM.SVG.parse(

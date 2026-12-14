@@ -77,6 +77,8 @@ extension LayerTree {
         }
 
         enum Effect: Hashable {
+            // SwiftDraw fork change. Retain the primary input and the primitive's own subregion.
+            case passThrough
             // user units, both values explicit; zero does not blur that direction
             case gaussianBlur(stdDeviation: Float, stdDeviationY: Float)
             // user units

@@ -36,6 +36,14 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
   Set `kernelUnitLength` for a distance in user or bounding-box units that follows the
   artwork during scaling, rotation and skew. The renderer combines the bilinear sampling
   weights with the kernel once. Even tiny spacing requires no resampled image.
+  [Filter Effects §9.9](https://www.w3.org/TR/filter-effects-1/#elementdef-feconvolvematrix)
+  and the [editor’s draft](https://drafts.csswg.org/filter-effects-1/#elementdef-feconvolvematrix)
+  specify that a coefficient count different from the product of the orders passes the
+  primary input through. This includes a missing or empty list. SwiftDraw preserves a
+  named input or `SourceAlpha`, clips the result to the primitive subregion and keeps its
+  result name for downstream effects. Invalid orders, out-of-range targets and malformed
+  numbers remain transparent. A zero divisor selects the same default as an omitted
+  divisor, the coefficient sum or one when that sum is zero.
 - [`feDisplacementMap`](https://www.w3.org/TR/filter-effects-1/#elementdef-fedisplacementmap)
   reads the selected straight channels of `in2` in the requested colour space. A
   half-transparent red map moves artwork by the same distance as opaque red when the
@@ -51,7 +59,7 @@ See [Resource limits](ResourceLimits.md) for scratch storage, weighted work and 
 ## Reproducing the checks
 
 The offline samples include `filter-linear-blur.svg`, `filter-chart-shadow.svg`,
-`filter-feTile.svg`, `filter-lighting.svg`, `filter-kernel-spacing.svg` and
+`filter-feTile.svg`, `filter-lighting.svg`, `filter-kernel-spacing.svg`, `filter-convolution-fallback.svg` and
 `filter-displacement.svg`. In the last example the two teal bars fit the outlined
 slots. The tests also check partial clips, mirrored transforms, subpixel tile periods,
 colour values and resource boundaries.
@@ -101,11 +109,21 @@ Inspect phase, coverage and clipping on these cases alongside the pixel score.
 
 In `filter-kernel-spacing.svg`, the filtered upper row and translated lower row must
 align. At 2× SwiftDraw matched WebKit. The resvg image moved the upper row by three
-bitmap pixels, which is half the authored distance at this resolution. The existing
-`filter-feConvolveMatrix.svg` and five external convolution fixtures retained
-byte-identical direct PNGs. The latter covered wrap, wrapping a kernel wider than its
-target, preserving alpha and two asymmetric targets. Large differences between
-references on the oversized wrap case predate this change.
+bitmap pixels, which is half the authored distance at this resolution. The coefficient
+count and divisor corrections left the PNGs of this sample and five external
+convolution fixtures byte-identical. These covered wrap, wrapping a kernel wider
+than its target, preserving alpha and two asymmetric targets. Large differences
+between references on the oversized wrap case predate this change.
+
+The bottom-right cell in `filter-feConvolveMatrix.svg` deliberately supplies four
+coefficients for a 3 × 3 kernel. Its red source should remain visible. WebKit hides
+that cell. In `filter-convolution-fallback.svg`, the first bar uses a named, shifted
+input and the second divides a single weight by its default sum. Both should align
+with the third bar. Both samples scored 0.00% against resvg at 2×. Correcting the
+red cell changed the discrepancy on the original sample from 20.79% to 0.00%
+against resvg and from 17.00% to 32.87% against WebKit. The checks in
+`Tools/Corpus/filter-regions.json` cover the cell, bar interiors and the space
+vacated by the shift.
 
 At a 600×400 page and output size, the PDF replay discrepancy for the existing
 convolution sample fell from 8.61% to 0.00% on white and from 5.16% to 0.00% on black.
@@ -136,8 +154,10 @@ moved it 12 units on both axes. SwiftDraw applies the width and height separatel
 ```sh
 diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
 for scale in 1 2 3; do
-    output=".build/displacement-${scale}x"
-    "$diff_tool" --resvg --jobs 1 --scale "$scale" --out "$output" Samples.bundle/filter-displacement.svg
+    output=".build/filter-regions-${scale}x"
+    "$diff_tool" --resvg --jobs 1 --scale "$scale" --out "$output" \
+        Samples.bundle/filter-displacement.svg Samples.bundle/filter-feConvolveMatrix.svg \
+        Samples.bundle/filter-convolution-fallback.svg
     "$diff_tool" check Tools/Corpus/filter-regions.json "$output"
 done
 ```
