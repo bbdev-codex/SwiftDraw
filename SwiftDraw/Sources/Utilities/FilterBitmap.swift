@@ -38,7 +38,7 @@ import SwiftDrawDOM
 //
 // Values are stored in the encoding of the drawing (sRGB). Primitives in linearRGB (Filter Effects 1 §10)
 // decode to linear light, compute, and encode again per pixel, so storage never quantizes linear values.
-// Blur and offset only move pixels and work on the stored values.
+// Offset copies stored values. Blur interpolates in the primitive's requested colour space.
 struct FilterBitmap: Equatable {
     var width: Int
     var height: Int
@@ -74,6 +74,8 @@ extension LayerTree.FilterLayer {
         var transform: LayerTree.Transform.Matrix
         // blurs a bitmap in place by standard deviations in pixels along x and y
         var blur: (inout FilterBitmap, Float, Float) -> Void
+        // SwiftDraw fork change. A renderer can provide high-precision linear-light interpolation.
+        var linearBlur: ((inout FilterBitmap, Float, Float) -> Void)?
         // straight (non-premultiplied) RGBA of a colour in the encoding of the bitmaps
         var color: (LayerTree.Color) -> SIMD4<Float> = FilterBitmap.components(of:)
         // the pixels an feImage primitive (by index) draws, rasterized through `transform` at the size of the
@@ -155,7 +157,7 @@ extension LayerTree.FilterLayer {
         switch primitive.effect {
         case let .gaussianBlur(stdDeviation: x, stdDeviationY: y):
             result = input(0)
-            environment.gaussianBlur(&result, stdDeviation: x, stdDeviationY: y)
+            environment.gaussianBlur(&result, stdDeviation: x, stdDeviationY: y, linear: isLinear)
         case let .offset(dx: dx, dy: dy):
             let vector = environment.transform.vector(dx, dy)
             result = FilterBitmap.offset(input(0), dx: vector.x, dy: vector.y)
@@ -277,7 +279,8 @@ extension LayerTree.FilterLayer.Environment {
     // pixel space is M·diag(x², y²)·Mᵀ. When that is diagonal (scale, 90° rotations or an isotropic blur under
     // rotation) the blur is along the pixel axes. Otherwise it is split into a blur along one pixel axis and
     // one along a sheared direction, which is the same covariance (resvg and WebKit blur in user space).
-    func gaussianBlur(_ bitmap: inout FilterBitmap, stdDeviation x: Float, stdDeviationY y: Float) {
+    func gaussianBlur(_ bitmap: inout FilterBitmap, stdDeviation x: Float, stdDeviationY y: Float, linear: Bool) {
+        let blur = linear ? linearBlur ?? self.blur : self.blur
         guard let shear = transform.blurShear(x, y) else {
             let deviation = transform.deviation(x, y)
             blur(&bitmap, deviation.x, deviation.y)

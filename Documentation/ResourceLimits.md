@@ -77,6 +77,12 @@ line. SwiftDraw accounts for each component of the repeated pattern before
 drawing, using the control polygon length as an upper bound for curves and
 allowing the pattern to restart on each subpath.
 
+The renderer reserves six passes per pixel for a Gaussian blur. For linear-light interpolation
+of mixed colours it charges another eighteen passes, one floating-point plane and two scanlines
+before allocating the extra storage. It reuses that plane across colour channels. Single-colour
+fills and alpha-only shadows stay on the accelerated byte path. The blur radius does not multiply
+the scratch allocation or the number of passes.
+
 ## Resource handling
 
 - On platforms with a system zlib module, the XML parser reads one gzip member for SVGZ
