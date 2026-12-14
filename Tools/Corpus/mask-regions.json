@@ -1,0 +1,45 @@
+{
+  "mask-device-bounds": {
+    "size": [320, 116],
+    "checks": [
+      {"label": "Blue at 80 percent opacity", "rect": [12, 21, 10, 72], "color": "#465e7c", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Clear center of blue ring", "rect": [37, 47, 20, 22], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Last column of blue ring", "rect": [84, 24, 1, 68], "color": "#465e7c", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Clear gap between rings", "rect": [86, 16, 4, 84], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Green at 80 percent opacity", "rect": [156, 21, 8, 72], "color": "#439189", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Clear center of green ring", "rect": [119, 47, 20, 22], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Last row of green ring", "rect": [98, 99, 62, 1], "color": "#439189", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Rotated window center", "rect": [211, 45, 20, 26], "color": "#9b385e", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Rotated window left extension", "rect": [193, 61, 3, 6], "color": "#9b385e", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Rotated window right extension", "rect": [246, 49, 3, 6], "color": "#9b385e", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Rotated window cut corner", "rect": [198, 31, 3, 4], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Disjoint mask hides all red", "rect": [270, 18, 40, 80], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Blue at 80 percent opacity over black", "rect": [12, 21, 10, 72], "color": "#132b49", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "Clear center of blue ring over black", "rect": [37, 47, 20, 22], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Last column of blue ring over black", "rect": [84, 24, 1, 68], "color": "#132b49", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "Clear gap between rings over black", "rect": [86, 16, 4, 84], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Green at 80 percent opacity over black", "rect": [156, 21, 8, 72], "color": "#105e56", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "Clear center of green ring over black", "rect": [119, 47, 20, 22], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Last row of green ring over black", "rect": [98, 99, 62, 1], "color": "#105e56", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "Rotated window cut corner over black", "rect": [198, 31, 3, 4], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Disjoint mask hides all red over black", "rect": [270, 18, 40, 80], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  },
+  "mask-fill-extent": {
+    "size": [320, 116],
+    "checks": [
+      {"label": "Last column of blue cutout", "rect": [91, 24, 1, 68], "color": "#18365b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Last row of blue cutout", "rect": [18, 99, 68, 1], "color": "#18365b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Clear center of blue cutout", "rect": [34, 39, 36, 38], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Wide green stripe", "rect": [123, 20, 34, 76], "color": "#14756b", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Clear gap after first fill", "rect": [163, 20, 14, 76], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Narrow stripe beyond first fill", "rect": [183, 20, 14, 76], "color": "#14756b", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Left mask stroke beyond fill", "rect": [241, 32, 5, 52], "color": "#9b385e", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Right mask stroke beyond fill", "rect": [290, 32, 5, 52], "color": "#9b385e", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Clear outside stroke", "rect": [301, 32, 5, 52], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Clear center of blue cutout over black", "rect": [34, 39, 36, 38], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Clear gap after first fill over black", "rect": [163, 20, 14, 76], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Clear outside stroke over black", "rect": [301, 32, 5, 52], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  }
+}

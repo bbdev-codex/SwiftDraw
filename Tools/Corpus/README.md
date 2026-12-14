@@ -58,14 +58,14 @@ apply as in `swiftdraw-diff`. Nonzero scores produce red highlights in
 differences due to sampling of filters, masks and antialiasing.
 
 With `--regions`, the tool also produces `checks.json` for both drawing
-paths, with PDF as the candidate. To repeat checks without drawing again,
+paths. Both must pass. To repeat checks without drawing again,
 run `swiftdraw-diff check` with the manifest and report directory.
 Both renderings can omit the same content. Consult the reference renderings
 when a label, arrow or other region fails in both.
 
 Exit 1 requests review if either score is at least `--match` percent
 (default 1), a render fails, one image is fully transparent and the other
-is visible, the parser reports missing content, or a PDF region fails.
+is visible, the parser reports missing content, or either native image fails a region check.
 The tool keeps processing other drawings after a per-file error. For
 example, `Samples.bundle/invalid.svg` intentionally fails to parse.
 Exit 2 indicates a command or report error.
@@ -82,13 +82,94 @@ sits on the right with another translucent highlight above it.
 "$pdf_tool" --out .build/pdf-paint-2x --regions Tools/Corpus/paint-regions.json Samples.bundle/gradient-alpha-overlay.svg
 ```
 
-The twelve [paint checks](paint-regions.json) cover both sides of the
-badge, three positions along the ramp, its effect over the blue backing,
-the clip boundary and the highlight. These expectations use source-over
-composition of the authored sRGB colours and opacities, then composition
-on white. Repeat at 1× and 3× to exercise both sides of the PDF page
-scale. At `0c36539`, all 12 checks passed with direct drawing at every
-resolution. PDF replay passed only the two checks outside the overlays.
+The [paint checks](paint-regions.json) cover both sides of the badge,
+three positions along the ramp, its effect over the blue backing, the
+clip boundary and the highlight. Use the authored sRGB colours and
+opacities with source-over composition, then composite onto white (12
+checks) or black (8 checks). For example, `#1b527c` at 55% opacity over
+black gives `#0f2d44` in the gap between the shapes. Repeat at 1× and
+3× to test replay below and above the PDF page scale. At `0c36539`, all
+20 checks passed with direct drawing at every resolution. PDF replay
+passed only the four checks outside the overlays.
+
+### Gradient templates and invalid radii
+
+The [11 checks](gradient-recovery-regions.json) distinguish three linear
+ramps and three radial fills. In the first drawing only the left ramp
+inherits both endpoint coordinates. The middle ramp resets both and the
+right ramp resets just one. In the second drawing, the left rectangle
+takes its green fallback, the middle corrects the template radius and
+the right uses the last stop. See the [reference differences](RESULTS.md#gradient-templates-and-invalid-radii).
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out ".build/pdf-recovery-${scale}x" \
+    --regions Tools/Corpus/gradient-recovery-regions.json \
+    Samples.bundle/gradient-coordinate-recovery.svg Samples.bundle/gradient-radius-recovery.svg
+done
+```
+
+### Small shapes on a large page
+
+The [first mask sample](../../Samples.bundle/mask-device-bounds.svg)
+puts two rings beside a rotated window and a red shape whose mask falls
+outside the page. The [second](../../Samples.bundle/mask-fill-extent.svg)
+adds a rectangular cutout, a separate stripe and an outline that extends
+beyond its fill. The [33 checks](mask-regions.json) measure the right
+and bottom edges down to a single column or row, the clear openings and
+the separate marks. White and black backgrounds distinguish a transparent
+gap from a white fill.
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --out ".build/pdf-mask-${scale}x" --scale "$scale" \
+    --regions Tools/Corpus/mask-regions.json \
+    Samples.bundle/mask-device-bounds.svg Samples.bundle/mask-fill-extent.svg
+done
+```
+
+To measure repeated masks, generate the [stress inputs](#large-and-malformed-inputs)
+and keep the first row of twelve tiles for a small comparison. The first
+four lines are the opening tag and mask definition. The final line closes
+the SVG. On macOS, `time -l` reports maximum resident set size in bytes.
+
+```sh
+sed -n '1,16p;$p' .build/corpus-stress/render/masks.svg > .build/row.svg
+/usr/bin/time -l "$pdf_tool" --out .build/pdf-row --scale 1 .build/row.svg
+/usr/bin/time -l "$pdf_tool" --out .build/pdf-grid --scale 1 .build/corpus-stress/render/masks.svg
+```
+
+### Text paint, blending and the viewport
+
+[The 51 replay checks](replay-regions.json) cover five samples in both native
+drawing paths. Run them separately from the [gradient overlay](#gradient-opacity-and-pdf-replay)
+so each manifest retains its own report.
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out ".build/pdf-replay-${scale}x" \
+    --regions Tools/Corpus/replay-regions.json \
+    Samples.bundle/blend-coverage.svg Samples.bundle/compositing-groups.svg \
+    Samples.bundle/text-paint-runs.svg Samples.bundle/text-paint-servers.svg \
+    Samples.bundle/viewport-background.svg
+done
+```
+
+* The color dodge, color burn and plus lighter bands have probes at 25%,
+  50% and 75% coverage. At each position the first band interpolates from
+  the navy backing to white and the second from navy to black. In the last
+  band, add the coverage to each normalized navy component and cap it at 1.
+  The ticks above and below the bands must remain visible.
+* The first teal circle multiplies with the amber backdrop. The isolated
+  one keeps its own color. Where the last two circles overlap, only the
+  top circle should contribute to the group before its opacity is applied.
+* The first gradient spans several text runs, including italic and rotated
+  letters. The text checks also cover pattern fills and strokes, paint
+  order, dashed outlines, a clipped word and a missing paint server with
+  a green fallback. Inspect letter shapes separately when fonts vary.
+* The teal background extends through both margins beside the square viewBox.
+  Its half opacity is measured over white and black. The two white strokes
+  must meet over the orange center and remain visible over black.
 
 ## Fixture provenance
 
@@ -136,7 +217,8 @@ to catch rounding and sampling differences.
 `check` reads the report PNGs without starting any renderer or changing the
 existing scores. `checks.json` records the expected regions, observed coverage
 and pass/fail state for every image, including the base revision and reference
-engines when present. Exit 0 means all candidate checks passed. Exit 1 indicates
+engines when present. Exit 0 means all candidate checks passed, including
+both drawing paths in a native PDF report. Exit 1 indicates
 a candidate failure, including missing images and incorrect dimensions. Exit 2
 indicates an invalid manifest, incompatible report or other tool error.
 
@@ -145,11 +227,18 @@ the expected size in points and an array of checks. Each rectangle is
 `[x, y, width, height]` in points, measured from the top left. At the report's
 pixel scale, the percentage of pixels within `tolerance` of the specified
 `#RRGGBB` color in **each** sRGB channel must fall inside the inclusive
-`coverage` range. Images are composited onto white, exactly as for the pixel
-diff. Candidate dimensions must match exactly. The resvg CLI can round a
-fractional size one pixel short, or two pixels short at 3×. The tool records
-the original pixel size in that case and pads with white. To bound decoding,
-the tool accepts images up to 4096 pixels per side.
+`coverage` range. By default each check composites the image onto white.
+Set `"matte": "black"` to measure the resulting color over black, including
+white details and clear gaps that look the same over white. A pair of checks
+over both backgrounds can detect unintended changes in opacity.
+The WebKit tool and the resvg CLI render on white. Their PNGs cannot
+tell a white mark from a transparent gap. Interpret black-background
+checks on the native PNGs, which preserve alpha.
+
+Candidate dimensions must match exactly. The resvg CLI can round a fractional
+size one pixel short, or two pixels short at 3×. The tool records the original
+pixel size in that case and pads with the selected background. To bound
+decoding, the tool accepts images up to 4096 pixels per side.
 
 Use narrow regions isolated from other marks. The edge-label checks avoid
 the line through the middle, and the arrowhead checks sample the wing beyond

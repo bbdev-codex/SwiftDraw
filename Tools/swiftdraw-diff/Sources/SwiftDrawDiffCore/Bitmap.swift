@@ -3,7 +3,7 @@ public import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// An opaque 8-bit RGBA image (alpha is always 255): a rendering composited onto white.
+/// An opaque 8-bit RGBA image. Renderings are composited onto white unless a check requests black.
 ///
 /// Every renderer's PNG is read as sRGB whatever its colour tag says (resvg writes none,
 /// swiftdrawcli and WebKit tag sRGB), so comparing two images compares the bytes each
@@ -21,8 +21,21 @@ public struct Bitmap: Equatable, Sendable {
         self.pixels = pixels
     }
 
+    // SwiftDraw fork change. A black background makes invisible white marks and clear gaps distinguishable.
+    public enum Matte: String, Codable, Sendable {
+        case white, black
+
+        func pixels(width: Int, height: Int) -> [UInt8] {
+            var pixels = [UInt8](repeating: self == .white ? 255 : 0, count: width * height * 4)
+            if self == .black {
+                for i in stride(from: 3, to: pixels.count, by: 4) { pixels[i] = 255 }
+            }
+            return pixels
+        }
+    }
+
     public static func white(width: Int, height: Int) -> Bitmap {
-        Bitmap(width: width, height: height, pixels: [UInt8](repeating: 255, count: width * height * 4))
+        Bitmap(width: width, height: height, pixels: Matte.white.pixels(width: width, height: height))
     }
 
     public static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -40,8 +53,8 @@ public struct Bitmap: Equatable, Sendable {
         return (w, h)
     }
 
-    /// Decodes a PNG (or any image ImageIO reads) and composites it onto white.
-    public init(imageData data: Data) throws {
+    /// Decodes a PNG (or any image ImageIO reads) and composites it onto the selected background.
+    public init(imageData data: Data, matte: Matte = .white) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary)
         else {
@@ -50,7 +63,7 @@ public struct Bitmap: Equatable, Sendable {
         // Read RGB images as sRGB without converting; anything else (grey, indexed) is converted.
         let input = image.colorSpace?.model == .rgb ? (image.copy(colorSpace: Self.sRGB) ?? image) : image
         let w = image.width, h = image.height
-        var pixels = [UInt8](repeating: 255, count: w * h * 4)
+        var pixels = matte.pixels(width: w, height: h)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard
                 let ctx = CGContext(
@@ -83,10 +96,10 @@ public struct Bitmap: Equatable, Sendable {
         return true
     }
 
-    /// This image at `width`×`height`: cropped, or padded with white, at the top-left. Never resampled.
-    public func fitted(width: Int, height: Int) -> Bitmap {
+    /// Fit to the top left, cropping or padding with the selected background. Never resample.
+    public func fitted(width: Int, height: Int, matte: Matte = .white) -> Bitmap {
         guard width != self.width || height != self.height else { return self }
-        var out = Bitmap.white(width: width, height: height)
+        var out = Bitmap(width: width, height: height, pixels: matte.pixels(width: width, height: height))
         let rowBytes = min(width, self.width) * 4
         for y in 0..<min(height, self.height) {
             let src = y * self.width * 4, dst = y * width * 4

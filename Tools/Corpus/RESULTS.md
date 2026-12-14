@@ -232,9 +232,12 @@ An isolated [gradient fixture](../../Samples.bundle/gradient-alpha-overlay.svg)
 includes both a constant highlight and varying stop alpha. Each row compares
 direct drawing to the same page size at a different output resolution.
 Build the probe at `46f90b2` for the earlier result. It contains the
-`0c36539` renderer unchanged. Use the current fixture and manifest for
-both runs. All 12 [colour checks](paint-regions.json) passed with direct
-drawing. Only the two outside the overlays passed in the earlier PDF.
+`0c36539` renderer unchanged. Use the current fixture for both runs. Check
+the saved PNGs with `swiftdraw-diff check` from `468ad86` or later and the
+current [paint manifest](paint-regions.json) to include the black background.
+All 12 checks over white and all 8 over black passed with direct drawing.
+Only the two regions outside the overlays passed on each background in the
+earlier PDF.
 
 | Scale | Earlier on white | Earlier on black | 43e8b62 on white | 43e8b62 on black |
 |---|---:|---:|---:|---:|
@@ -242,9 +245,9 @@ drawing. Only the two outside the overlays passed in the earlier PDF.
 | 2× | 64.27% | 66.34% | 0.00% | 0.00% |
 | 3× | 64.28% | 66.52% | 0.00% | 0.00% |
 
-After the fix both drawing paths passed all 12 checks at every scale.
-WebKit, resvg and SwiftDraw 0.31.0 also passed all 12 in direct drawing
-at 2×. The percentages use the normal blur and channel threshold. A
+After the fix both drawing paths passed all 20 checks at every scale.
+WebKit, resvg and SwiftDraw 0.31.0 also passed all 12 checks over white
+in direct drawing at 2×. The percentages use the normal blur and channel threshold. A
 score of zero still allows small pixel differences.
 
 At 43e8b62 the 25 core inputs passed all 153 checks in both paths at
@@ -268,3 +271,96 @@ a 1792 × 1792 mask on a 512 × 512 page of `smile.svg` in an early build.
 Reading the clip in device space reduced the largest mask to 898 × 898 at
 the same sampling rate. The page shrank from 3,289,844 to 1,023,089 bytes.
 Both corrected pages scored below 1% on both backgrounds at 2×.
+
+### Gradient templates and invalid radii
+
+The [two new samples](README.md#gradient-templates-and-invalid-radii)
+and two [resvg test cases](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests/tests/paint-servers)
+account for all four changed images in a 30-file comparison at 2×. The
+other 26 images had no changed pixels. Each column gives the percentage
+of differing ink pixels before and after the two fixes, measured against
+WebKit 22625.2.8.11.9 and the resvg 0.51.0 CLI.
+
+| SVG | WebKit at 0.31.0 | WebKit at 4bfa22c | resvg at 0.31.0 | resvg at 4bfa22c |
+|---|---:|---:|---:|---:|
+| [Gradient coordinates](../../Samples.bundle/gradient-coordinate-recovery.svg) | 66.64% | 0.00% | 66.64% | 8.12% |
+| [Invalid coordinates via href](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/paint-servers/linearGradient/invalid-coordinates-via-href.svg) | 90.96% | 0.00% | 90.96% | 68.34% |
+| [Radial fallback](../../Samples.bundle/gradient-radius-recovery.svg) | 32.89% | 33.32% | 11.27% | 31.91% |
+| [Negative radius](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/paint-servers/radialGradient/negative-r.svg) | 70.49% | 90.96% | 87.38% | 90.96% |
+
+A missing coordinate can come from the referenced gradient under
+[SVG 2 §14.1.1](https://www.w3.org/TR/SVG2/pservers.html). An explicitly
+malformed coordinate takes its initial value under
+[§4.2](https://www.w3.org/TR/SVG2/types.html). WebKit follows that
+distinction in both cases. resvg inherits the malformed coordinates
+from the template, which accounts for the remaining disagreement.
+
+A negative numeric radius parses as a length. [SVG 2 §14.2.3](https://www.w3.org/TR/SVG2/pservers.html)
+defines this radius as an error. SwiftDraw resolves the template chain
+first, then treats a remaining negative radius as an unusable paint
+server. It uses the authored fallback or leaves the area unpainted.
+WebKit paints the first stop and resvg paints the last. Both negative
+cases therefore scored worse against both engines. A corrected radius
+on the referencing gradient still works, and zero keeps the last stop.
+
+SwiftDraw 0.31.0 passed 5 of the [11 checks](gradient-recovery-regions.json),
+WebKit passed 10, resvg passed 7 and `4bfa22c` passed all 11. At `f92222e`
+both direct drawing and PDF replay passed all 11 at 1×, 2× and 3×. Both
+samples scored zero on white and black at all three scales.
+
+### Repeated masks
+
+The [repeated mask probe](README.md#small-shapes-on-a-large-page)
+draws twelve 76 × 84 shapes per row on a 960 × 540 canvas. At `43e8b62`
+each mask used a full page of 1920 × 1080 points at two samples per
+point on each axis. That cost 8,294,400 pixels per mask. At `38ad1ad`
+the renderer cropped each mask to a padded clip. At `f92222e` it used
+the exact rectangular fill bounds for this case, where all later fills
+stay inside one rectangle aligned to device pixels. Strokes, rotated
+masks and fills extending past the rectangle retain the conservative clip.
+
+| Twelve masks at 1× | 43e8b62 | 38ad1ad | f92222e |
+|---|---:|---:|---:|
+| PDF bytes | 947,652 | 47,601 | 28,989 |
+| Distinct mask pixels stored in the PDF | 99,532,800 | 1,025,024 | 102,144 |
+| Peak resident bytes for the comparison tool | 228,540,416 | 44,122,112 | 47,693,824 |
+
+With 72 masks the PDF fell from 182,056 bytes at `38ad1ad` to 116,577
+at `f92222e`. Peak resident memory fell from 66,830,336 to 49,659,904
+bytes. Both final pages reuse one 304 × 336 grayscale image. This count
+measures distinct images stored by Quartz. SwiftDraw still charges
+[sampling work](../../Documentation/ResourceLimits.md) for each allocation.
+These are single runs of the serial process including parsing, direct
+drawing, PDF export, replay and scoring, using debug library objects and
+an optimized comparison tool. Peak memory and compression vary by system.
+Direct PNGs remained byte-identical for each page across revisions.
+
+The [33 checks](mask-regions.json) caught a defect that the 1% page
+threshold missed at all three scales. With padding, the bottom row of
+the green ring faded to alpha 147, 165 and 183 at 1×, 2× and 3×. The
+exact bounds restored alpha 204 throughout this edge. Direct drawing
+passed 33/33 each time. PDF replay went from 27/33 to 33/33 each time.
+The [renderer tests](../../SwiftDraw/Tests/Renderer/CGMaskRegionTests.swift)
+also cover the clear hole, disjoint mask and protruding marks.
+
+The direct comparison of eight mask samples against 0.31.0 at 2× showed
+no changed pixels. WebKit and resvg passed all 21 checks over white. The
+remaining 12 use a black background and require native PNGs with alpha.
+
+### Text paint, blending and the viewport
+
+At `f92222e` the [51 checks](replay-regions.json) passed in both native
+drawing paths at 1×, 2× and 3×. They include gradients across text runs,
+the clipped word, patterned outlines, blend strength at three positions,
+group isolation and opacity, the translucent margins and white cross
+on the viewport sample. The two text samples use Helvetica and Times
+on macOS. Review glyph shapes separately when the installed fonts vary.
+
+Across all five samples the largest 1× differences occurred on
+[the blend bands](../../Samples.bundle/blend-coverage.svg), at 0.031%
+on white and 0.031% on black. Both scores were zero on all five at
+2× and 3×. Expanding to the eight mask and two gradient recovery
+samples brings the total to 15 images with 95 checks on nine of them.
+The largest difference at 1× was 0.8405% over black on
+[mask.svg](../../Samples.bundle/mask.svg). Every score at 2× and 3×
+remained zero under the normal channel threshold.

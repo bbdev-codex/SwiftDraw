@@ -1,0 +1,23 @@
+{
+  "gradient-coordinate-recovery": {
+    "size": [324, 96],
+    "checks": [
+      {"label": "Inherited vertical ramp near its top", "rect": [16, 25, 80, 4], "color": "#275e67", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Inherited vertical ramp near its bottom", "rect": [16, 67, 80, 4], "color": "#313d7c", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Initial horizontal ramp near its left", "rect": [135, 16, 4, 64], "color": "#275e67", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Initial horizontal ramp near its right", "rect": [185, 16, 4, 64], "color": "#313d7c", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Partial override near its start", "rect": [241, 25, 4, 4], "color": "#275e67", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Partial override along the other diagonal", "rect": [291, 25, 4, 4], "color": "#2c4e71", "tolerance": 4, "coverage": [100, 100]},
+      {"label": "Partial override near its end", "rect": [291, 67, 4, 4], "color": "#313d7c", "tolerance": 4, "coverage": [100, 100]}
+    ]
+  },
+  "gradient-radius-recovery": {
+    "size": [324, 96],
+    "checks": [
+      {"label": "Green fallback for invalid radius", "rect": [12, 12, 88, 72], "color": "#226f5c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Corrected radius keeps amber center", "rect": [161, 47, 2, 2], "color": "#ffd471", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Corrected radius keeps purple edge", "rect": [116, 10, 8, 8], "color": "#362c86", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Zero radius keeps last stop", "rect": [224, 12, 88, 72], "color": "#362c86", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

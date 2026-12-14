@@ -1,0 +1,78 @@
+{
+  "blend-coverage": {
+    "size": [330, 120],
+    "checks": [
+      {"label": "Navy background", "rect": [4, 12, 6, 96], "color": "#075d86", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Color dodge at 25 percent coverage", "rect": [88, 23, 4, 5], "color": "#4586a4", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Color dodge at 50 percent coverage", "rect": [163, 23, 4, 5], "color": "#83aec2", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Color dodge at 75 percent coverage", "rect": [238, 23, 4, 5], "color": "#c1d6e1", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Color burn at 25 percent coverage", "rect": [88, 57, 4, 5], "color": "#054664", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Color burn at 50 percent coverage", "rect": [163, 57, 4, 5], "color": "#042e43", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Color burn at 75 percent coverage", "rect": [238, 57, 4, 5], "color": "#021722", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Plus lighter at 25 percent coverage", "rect": [88, 91, 4, 5], "color": "#479dc6", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Plus lighter at 50 percent coverage", "rect": [163, 91, 4, 5], "color": "#86dcff", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Plus lighter at 75 percent coverage", "rect": [238, 91, 4, 5], "color": "#c6ffff", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "Upper tick after blend", "rect": [89, 5, 2, 6], "color": "#97b2c9", "tolerance": 51, "coverage": [40, 100]},
+      {"label": "Lower tick after blend", "rect": [239, 109, 2, 6], "color": "#97b2c9", "tolerance": 51, "coverage": [40, 100]}
+    ]
+  },
+  "compositing-groups": {
+    "size": [240, 100],
+    "checks": [
+      {"label": "Amber behind groups", "rect": [80, 20, 6, 60], "color": "#f8bc45", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Multiplied teal", "rect": [32, 38, 24, 24], "color": "#277837", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Isolated teal", "rect": [108, 38, 24, 24], "color": "#28a3cb", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Faded teal before overlap", "rect": [164, 41, 10, 18], "color": "#7b933d", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Whole group fades once in overlap", "rect": [183, 41, 24, 18], "color": "#d16b30", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Faded pink past overlap", "rect": [215, 41, 10, 18], "color": "#d16b30", "tolerance": 3, "coverage": [100, 100]}
+    ]
+  },
+  "text-paint-runs": {
+    "size": [240, 200],
+    "checks": [
+      {"label": "Amber at start of first run", "rect": [9, 14, 32, 28], "color": "#e4c115", "tolerance": 41, "coverage": [20, 66]},
+      {"label": "Muted middle across italic run", "rect": [73, 14, 26, 28], "color": "#779665", "tolerance": 43, "coverage": [12, 62]},
+      {"label": "Blue end of rotated run", "rect": [127, 14, 27, 34], "color": "#1b70b7", "tolerance": 41, "coverage": [8, 58]},
+      {"label": "Green fill inside span", "rect": [74, 64, 38, 29], "color": "#009900", "tolerance": 47, "coverage": [8, 55]},
+      {"label": "Blue pattern on span stroke", "rect": [74, 64, 38, 29], "color": "#0066cc", "tolerance": 45, "coverage": [10, 60]},
+      {"label": "Stroke over first fill", "rect": [9, 111, 39, 33], "color": "#0066cc", "tolerance": 42, "coverage": [30, 87]},
+      {"label": "Fill over second stroke", "rect": [51, 112, 53, 31], "color": "#ffcc00", "tolerance": 49, "coverage": [16, 62]},
+      {"label": "Visible portion of Clip", "rect": [150, 124, 64, 34], "color": "#cc0033", "tolerance": 48, "coverage": [5, 34]},
+      {"label": "Clear below clipped label", "rect": [148, 159, 71, 11], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Clear below clipped label over black", "rect": [148, 159, 71, 11], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  },
+  "text-paint-servers": {
+    "size": [240, 240],
+    "checks": [
+      {"label": "Amber left side of Linear", "rect": [10, 18, 20, 24], "color": "#efc70d", "tolerance": 36, "coverage": [9, 56]},
+      {"label": "Blue right side of Linear", "rect": [82, 24, 15, 18], "color": "#146ebc", "tolerance": 38, "coverage": [9, 57]},
+      {"label": "Outer stop on translucent Radial", "rect": [143, 18, 17, 24], "color": "#dd5f7e", "tolerance": 30, "coverage": [8, 56]},
+      {"label": "Inner stop on translucent Radial", "rect": [181, 25, 13, 12], "color": "#f5c26b", "tolerance": 34, "coverage": [10, 60]},
+      {"label": "Blue checks in Pattern", "rect": [11, 68, 92, 24], "color": "#0066cc", "tolerance": 68, "coverage": [1, 19]},
+      {"label": "Red checks in Pattern", "rect": [11, 68, 92, 24], "color": "#cc0033", "tolerance": 68, "coverage": [1, 19]},
+      {"label": "Green Fallback", "rect": [123, 68, 108, 24], "color": "#009900", "tolerance": 48, "coverage": [12, 55]},
+      {"label": "Half-opacity outline", "rect": [9, 126, 88, 27], "color": "#77aadb", "tolerance": 27, "coverage": [10, 50]},
+      {"label": "Red dashes", "rect": [163, 127, 69, 26], "color": "#cc0033", "tolerance": 57, "coverage": [4, 36]},
+      {"label": "Gold inside dashes", "rect": [163, 127, 69, 26], "color": "#ffcc00", "tolerance": 52, "coverage": [8, 44]},
+      {"label": "Amber start of stroke gradient", "rect": [8, 187, 18, 27], "color": "#edc512", "tolerance": 45, "coverage": [13, 56]},
+      {"label": "Blue end of stroke gradient", "rect": [65, 187, 15, 27], "color": "#176eb8", "tolerance": 43, "coverage": [16, 65]},
+      {"label": "Red dots on final outline", "rect": [184, 187, 47, 27], "color": "#cc0033", "tolerance": 58, "coverage": [3, 35]},
+      {"label": "Blue dots on final outline", "rect": [184, 187, 47, 27], "color": "#0066cc", "tolerance": 58, "coverage": [3, 35]}
+    ]
+  },
+  "viewport-background": {
+    "size": [240, 120],
+    "checks": [
+      {"label": "Half-alpha left letterbox", "rect": [5, 5, 50, 110], "color": "#88bfc3", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Half-alpha right letterbox", "rect": [185, 5, 50, 110], "color": "#88bfc3", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Orange circle at viewBox origin", "rect": [95, 35, 15, 15], "color": "#e95e12", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "White crossbar", "rect": [92, 59, 56, 2], "color": "#ffffff", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "White vertical", "rect": [119, 32, 2, 56], "color": "#ffffff", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Half-alpha left letterbox over black", "rect": [5, 5, 50, 110], "color": "#094044", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "Half-alpha right letterbox over black", "rect": [185, 5, 50, 110], "color": "#094044", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "White crossbar over black", "rect": [92, 59, 56, 2], "color": "#ffffff", "tolerance": 3, "coverage": [100, 100], "matte": "black"},
+      {"label": "White vertical over black", "rect": [119, 32, 2, 56], "color": "#ffffff", "tolerance": 3, "coverage": [100, 100], "matte": "black"}
+    ]
+  }
+}
