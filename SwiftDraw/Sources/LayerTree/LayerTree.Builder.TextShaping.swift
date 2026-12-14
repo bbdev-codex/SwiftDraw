@@ -202,6 +202,7 @@ extension LayerTree.Builder {
             kerning: kerning,
             ligatures: ligatures,
             rightToLeft: !verticalForms && attributes.direction == .rtl,
+            bidi: verticalForms ? .normal : attributes.unicodeBidi,
             verticalForms: verticalForms,
             language: attributes.language
         )

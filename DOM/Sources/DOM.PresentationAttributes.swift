@@ -70,6 +70,7 @@ package extension DOM {
         /// XML can set it. An empty tag forgets the enclosing language.
         package var language: String?
         package var direction: TextDirection?
+        package var unicodeBidi: UnicodeBidi?
         package var dominantBaseline: TextBaseline?
         /// not inherited: the baseline of a `<tspan>` itself, when not its `dominant-baseline`
         package var alignmentBaseline: TextBaseline?
@@ -234,6 +235,7 @@ extension DOM.PresentationAttributes {
         merged.textOrientation = att.textOrientation ?? textOrientation
         merged.language = att.language ?? language
         merged.direction = att.direction ?? direction
+        merged.unicodeBidi = att.unicodeBidi ?? unicodeBidi
         merged.dominantBaseline = att.dominantBaseline ?? dominantBaseline
         merged.alignmentBaseline = att.alignmentBaseline ?? alignmentBaseline
         merged.baselineShift = att.baselineShift ?? baselineShift

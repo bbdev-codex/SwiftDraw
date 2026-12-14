@@ -220,6 +220,7 @@ extension LayerTree {
         var anchor: DOM.TextAnchor
         var baseline: DOM.TextBaseline
         var direction: DOM.TextDirection = .ltr
+        var unicodeBidi: DOM.UnicodeBidi = .normal
         var language: String?
 
         enum Font: Hashable {

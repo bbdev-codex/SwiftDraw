@@ -945,6 +945,7 @@ extension LayerTree.Builder {
             text.toWidth(
                 font: font.font,
                 rightToLeft: attributes.direction == .rtl,
+                bidi: attributes.unicodeBidi,
                 language: attributes.language,
                 synthesis: font.synthesis(for:)
             )
@@ -1037,6 +1038,7 @@ extension LayerTree.Builder {
         let width = text.toWidth(
             font: font.font,
             rightToLeft: attributes.direction == .rtl,
+            bidi: attributes.unicodeBidi,
             language: attributes.language,
             synthesis: font.synthesis(for:)
         )

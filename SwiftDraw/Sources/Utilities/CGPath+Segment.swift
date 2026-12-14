@@ -32,6 +32,7 @@
 #if canImport(CoreGraphics)
 import CoreText
 import Foundation
+import SwiftDrawDOM
 #if os(macOS)
 import AppKit
 #elseif os(iOS)
@@ -145,14 +146,22 @@ extension String {
         kerning: Bool = true,
         ligatures: Bool = true,
         rightToLeft: Bool = false,
+        bidi: DOM.UnicodeBidi = .normal,
         verticalForms: Bool = false,
         language: String? = nil
     ) -> CTLine {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
         if let language { attributes[kCTLanguageAttributeName] = language }
         if verticalForms { attributes[kCTVerticalFormsAttributeName] = true }
-        if rightToLeft {
-            var direction = CTWritingDirection.rightToLeft
+        // The initial SVG direction is LTR even if the first strong character is
+        // Arabic or Hebrew. Only plaintext asks Core Text to infer a paragraph.
+        if bidi != .plaintext {
+            var direction = rightToLeft ? CTWritingDirection.rightToLeft : .leftToRight
+            if bidi == .override || bidi == .isolateOverride {
+                attributes[kCTWritingDirectionAttributeName] = [
+                    Int(direction.rawValue) | Int(kCTWritingDirectionOverride)
+                ]
+            }
             attributes[kCTParagraphStyleAttributeName] = withUnsafePointer(to: &direction) { value in
                 var setting = CTParagraphStyleSetting(
                     spec: .baseWritingDirection,
@@ -178,6 +187,7 @@ extension String {
         font: CTFont,
         origin: CGPoint = .zero,
         rightToLeft: Bool = false,
+        bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGPath? {
@@ -188,6 +198,7 @@ extension String {
             font: font,
             kerning: true,
             rightToLeft: rightToLeft,
+            bidi: bidi,
             language: language,
             synthesis: synthesis
         ) {
@@ -240,11 +251,12 @@ extension String {
         font: CTFont,
         kerning: Bool,
         rightToLeft: Bool,
+        bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis,
         emit: (inout GlyphOutlineWriter, CGGlyph, CGPoint, CGFloat) -> Bool
     ) -> Bool {
-        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft, language: language)
+        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft, bidi: bidi, language: language)
         let glyphRuns = CTLineGetGlyphRuns(line)
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
@@ -279,10 +291,11 @@ extension String {
     func toWidth(
         font: CTFont,
         rightToLeft: Bool = false,
+        bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGFloat {
-        let line = toLine(font: font, rightToLeft: rightToLeft, language: language)
+        let line = toLine(font: font, rightToLeft: rightToLeft, bidi: bidi, language: language)
         var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let glyphRuns = CTLineGetGlyphRuns(line)
         for idx in 0..<CFArrayGetCount(glyphRuns) {
