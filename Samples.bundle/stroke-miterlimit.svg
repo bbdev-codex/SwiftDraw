@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="128" viewBox="0 0 160 128">
+  <title>Default and explicit miter limits on acute joins</title>
+  <g fill="none" stroke="#007279" stroke-width="12" stroke-miterlimit="8">
+    <path stroke-miterlimit="4" d="M12 8L104 28L12 48"/>
+    <path d="M12 80L104 100L12 120"/>
+  </g>
+</svg>

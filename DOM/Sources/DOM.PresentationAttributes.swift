@@ -48,6 +48,7 @@ package extension DOM {
         package var strokeOpacity: DOM.Float?
         package var strokeLineCap: DOM.LineCap?
         package var strokeLineJoin: DOM.LineJoin?
+        package var strokeMiterLimit: DOM.Float?
         package var strokeDashArray: [DOM.DashLength]?
         package var strokeDashOffset: DOM.DashLength?
 
@@ -206,6 +207,7 @@ extension DOM.PresentationAttributes {
         merged.strokeOpacity = att.strokeOpacity ?? strokeOpacity
         merged.strokeLineCap = att.strokeLineCap ?? strokeLineCap
         merged.strokeLineJoin = att.strokeLineJoin ?? strokeLineJoin
+        merged.strokeMiterLimit = att.strokeMiterLimit ?? strokeMiterLimit
         merged.strokeDashArray = att.strokeDashArray ?? strokeDashArray
         merged.strokeDashOffset = att.strokeDashOffset ?? strokeDashOffset
 

@@ -51,6 +51,53 @@ struct LayerTreeStrokeLengthTests {
         }
     }
 
+    // SwiftDraw fork change. Exercise miter limits through inheritance, CSS and renderer commands.
+    private func miterLimits(_ body: String) throws -> [Float] {
+        try commands(body).compactMap {
+            if case .setLineMiter(limit: let value) = $0 { return value }
+            return nil
+        }
+    }
+
+    @Test
+    func miterLimitFollowsTheStrokeCascade() throws {
+        let limits = try miterLimits(
+            """
+            <style>.sharp { stroke-miterlimit: 7.5; } .forced { stroke-miterlimit: 9 !important; }</style>
+            <g stroke="black" fill="none">
+              <path d="M0 0L10 10L0 20"/>
+              <g stroke-miterlimit=" 6 ">
+                <path d="M0 0L10 10L0 20"/>
+                <path d="M0 0L10 10L0 20" stroke-miterlimit="8" class="sharp"/>
+                <path d="M0 0L10 10L0 20" style="stroke-miterlimit: 3" class="sharp"/>
+                <path d="M0 0L10 10L0 20" style="stroke-miterlimit: 3" class="forced"/>
+              </g>
+            </g>
+            """
+        )
+        #expect(limits == [4, 6, 7.5, 3, 9])
+    }
+
+    @Test(arguments: ["0", "0.5", "1"])
+    func smallMiterLimitsBevelAtTheNativeMinimum(_ value: String) throws {
+        let limits = try miterLimits(
+            #"<path d="M0 0L10 10L0 20" stroke="green" stroke-miterlimit="\#(value)"/>"#
+        )
+        #expect(limits == [1])
+    }
+
+    @Test(arguments: ["-1", "2px", "5mm", "7%", "nan", "inf", "1e100", "2 3"])
+    func invalidMiterLimitInherits(_ value: String) throws {
+        let limits = try miterLimits(
+            """
+            <g stroke="green" stroke-miterlimit="8">
+              <path d="M0 0L10 10L0 20" stroke-miterlimit="\(value)"/>
+            </g>
+            """
+        )
+        #expect(limits == [8])
+    }
+
     private func dashes(_ body: String) throws -> [(phase: Float, lengths: [Float])] {
         try commands(body).compactMap {
             if case let .setLineDash(phase: p, lengths: l) = $0, !l.isEmpty { return (p, l) }

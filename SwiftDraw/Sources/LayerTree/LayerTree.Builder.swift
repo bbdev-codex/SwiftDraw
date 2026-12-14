@@ -1437,6 +1437,9 @@ extension LayerTree.Builder {
         state.strokeOpacity = attributes.strokeOpacity ?? existing.strokeOpacity
         state.strokeLineCap = attributes.strokeLineCap ?? existing.strokeLineCap
         state.strokeLineJoin = attributes.strokeLineJoin ?? existing.strokeLineJoin
+        // SwiftDraw fork change. SVG 2 accepts any nonnegative miter limit. The shortest
+        // possible miter ratio is 1, so lower values bevel the same joins at the native minimum.
+        state.strokeLineMiterLimit = max(1, attributes.strokeMiterLimit ?? existing.strokeLineMiterLimit)
         state.strokeDashArray = attributes.strokeDashArray?.map(computed) ?? existing.strokeDashArray
         state.strokeDashOffset = attributes.strokeDashOffset.map(computed) ?? existing.strokeDashOffset
 
