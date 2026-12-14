@@ -161,6 +161,14 @@ extension XMLParser {
         let elementAtt = try parseElementAttributes(att)
         ge.id = elementAtt.id
         ge.class = elementAtt.class
+        if let value = e.attributes["pathLength"] {
+            switch e.name {
+            case "path", "line", "circle", "ellipse", "rect", "polygon", "polyline":
+                ge.pathLength = Self.parseNonnegativeNumber(value)
+            default:
+                break
+            }
+        }
         parseConditionalAttributes(att, into: ge)
 
         ge.attributes = attributes
@@ -478,6 +486,13 @@ extension XMLParser {
         return lenient { try att.parseUrlSelector(key) }
     }
 
+    // SwiftDraw fork change. Unitless SVG numbers must consume the entire token.
+    static func parseNonnegativeNumber(_ text: String) -> DOM.Float? {
+        var scanner = XMLParser.Scanner(text: text)
+        guard let number = try? scanner.scanFloat(), scanner.isEOF, number >= 0 else { return nil }
+        return number
+    }
+
     func parsePresentationAttributes(_ att: any AttributeParser) throws -> DOM.PresentationAttributes {
         var el = DOM.PresentationAttributes()
 
@@ -495,6 +510,8 @@ extension XMLParser {
         el.strokeOpacity = opacity(att, "stroke-opacity")
         el.strokeLineCap = lenient { try att.parseRaw("stroke-linecap") }
         el.strokeLineJoin = lenient { try att.parseRaw("stroke-linejoin") }
+        el.strokeMiterLimit = lenient { try att.parseString("stroke-miterlimit") as String? }
+            .flatMap(Self.parseNonnegativeNumber)
 
         // an invalid dash value is dropped (inherited), never fatal for the document
         if let dash = lenient({ try att.parseString("stroke-dasharray") as String? }) {

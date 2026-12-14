@@ -55,6 +55,9 @@ package extension DOM {
         // style="" declarations marked !important
         package var importantStyle = PresentationAttributes()
 
+        // SwiftDraw fork change. Authored length belongs to the geometry and is never inherited.
+        package var pathLength: Float?
+
         // SVG 2 §5.8 conditional processing attributes, nil when absent
         package var systemLanguage: String?
         package var requiredExtensions: String?

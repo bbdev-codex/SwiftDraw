@@ -391,8 +391,12 @@ extension XMLParser {
             let important = stripped != value
             value = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { return nil }
-            // CSS-wide keywords are not supported: drop them so a lower rule still applies
-            guard !["inherit", "initial", "unset", "revert", "revert-layer"].contains(value.lowercased()) else {
+            // SwiftDraw fork change. A marker can request its parent's computed overflow.
+            // Other unsupported CSS-wide keywords still allow a lower rule to apply.
+            let keyword = value.lowercased()
+            if keyword == "inherit", name.lowercased() == "overflow" {
+                value = keyword
+            } else if ["inherit", "initial", "unset", "revert", "revert-layer"].contains(keyword) {
                 return nil
             }
             return CSSDeclaration(
