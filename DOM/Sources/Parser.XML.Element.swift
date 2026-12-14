@@ -147,7 +147,14 @@ extension XMLParser {
         case "image": ge = try parseImage(att)
         case "svg": ge = try parseSVG(e)
         case "symbol": ge = try parseSymbol(e, att)
-        default: return nil
+        case "title", "desc", "metadata", "defs", "style", "clipPath", "mask", "marker", "filter", "pattern",
+            "linearGradient", "radialGradient", "view":
+            return nil
+        default:
+            LogSink.diagnostics?(
+                .unsupportedElement(name: e.name, line: e.parsedLocation?.line, column: e.parsedLocation?.column)
+            )
+            return nil
         }
 
         let elementAtt = try parseElementAttributes(att)
@@ -640,6 +647,16 @@ extension XMLParser {
         filename: String?,
         parsing element: XML.Element? = nil
     ) {
+        if let diagnostics = LogSink.diagnostics, let element {
+            diagnostics(
+                .invalidElement(
+                    name: element.name,
+                    line: element.parsedLocation?.line,
+                    column: element.parsedLocation?.column
+                )
+            )
+            return
+        }
         LogSink.error(makeParsingErrorMessage(for: error, filename: filename, parsing: element))
     }
 

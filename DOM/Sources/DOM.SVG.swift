@@ -36,6 +36,8 @@ package extension DOM {
         // fractional: a root `width="145.11934"` must not be truncated (SVG 1.1 §7.10)
         package var width: Coordinate
         package var height: Coordinate
+        package var title: String?
+        package var accessibilityDescription: String?
         package var viewBox: ViewBox?
         package var preserveAspectRatio: PreserveAspectRatio?
 

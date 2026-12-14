@@ -31,6 +31,17 @@
 
 import Foundation
 
+/// Nonfatal issues in a single SVG load. A handler can decline artwork with omitted content.
+/// Messages can contain source data. Use the case alone when logging untrusted input.
+public enum SVGDiagnostic: Equatable, Sendable {
+    case information(String)
+    case warning(String)
+    case error(String)
+    case missingContent(String)
+    case unsupportedElement(name: String, line: Int?, column: Int?)
+    case invalidElement(name: String, line: Int?, column: Int?)
+}
+
 /// Destination for the diagnostic messages emitted while parsing and rendering.
 ///
 /// Messages are written to the standard streams by default, matching the output
@@ -46,6 +57,9 @@ package enum LogSink {
             lhs.rawValue < rhs.rawValue
         }
     }
+
+    /// An operation can override the process-wide sink without mutating it or affecting concurrent callers.
+    @TaskLocal package static var diagnostics: (@Sendable (SVGDiagnostic) -> Void)?
 
     package typealias Handler = @Sendable (Level, String) -> Void
 
@@ -95,17 +109,26 @@ package extension LogSink {
     /// Emits a message that forms part of the expected output, such as the
     /// alignment insets reported by the SF Symbol renderer.
     static func info(_ message: String) {
+        if let diagnostics { return diagnostics(.information(message)) }
         handler(.info, message)
     }
 
     /// Emits a message about content that was rendered in a degraded way.
     /// The `Warning:` prefix is applied by the handler.
     static func warning(_ message: String) {
+        if let diagnostics { return diagnostics(.warning(message)) }
         handler(.warning, message)
+    }
+
+    /// A visible part of this document could not be represented.
+    static func missingContent(_ message: String) {
+        if let diagnostics { return diagnostics(.missingContent(message)) }
+        handler(.error, message)
     }
 
     /// Emits a message about content that could not be parsed or encoded.
     static func error(_ message: String) {
+        if let diagnostics { return diagnostics(.error(message)) }
         handler(.error, message)
     }
 }

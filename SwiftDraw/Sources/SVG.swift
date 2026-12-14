@@ -42,6 +42,10 @@ import CoreGraphics
 public struct SVG: Hashable, Sendable {
     public private(set) var size: CGSize
 
+    /// The plain text of the outer SVG's first title and desc elements, up to 4,096 Unicode scalars each.
+    public private(set) var title: String?
+    public private(set) var accessibilityDescription: String?
+
     // Array of commands that render the image
     // see: Renderer.swift
     var commands: [RendererCommand<CGTypes>]
@@ -171,7 +175,10 @@ extension SVG {
     init(dom: DOM.SVG, options: Options) {
         self.size = CGSize(width: CGFloat(dom.width), height: CGFloat(dom.height))
 
-        //To create the draw commands;
+        self.title = dom.title
+        self.accessibilityDescription = dom.accessibilityDescription
+
+        // To create the draw commands:
         // - XML is parsed into DOM.SVG
         // - DOM.SVG is converted into a LayerTree
         // - LayerTree is converted into RenderCommands

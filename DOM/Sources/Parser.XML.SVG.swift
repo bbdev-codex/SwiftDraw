@@ -134,11 +134,21 @@ package extension XMLParser {
         parseConditionalAttributes(att, into: svg)
 
         if isRoot {
+            svg.title = Self.metadata("title", in: e)
+            svg.accessibilityDescription = Self.metadata("desc", in: e)
             try parseUnreachedElements(within: e)
             svg.elementsByID = referenceContext.elements
         }
 
         return svg
+    }
+
+    /// Keep plain, direct descriptions separate from the title and desc of individual shapes.
+    private static func metadata(_ name: String, in root: XML.Element) -> String? {
+        guard let text = root.children.first(where: { $0.name == name })?.innerText else { return nil }
+        let value = String(text.unicodeScalars.prefix(4096)).split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        return value.isEmpty ? nil : value
     }
 
     /// The XML elements that are the first in the document with their id: as `getElementById`,
