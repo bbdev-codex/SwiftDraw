@@ -33,12 +33,19 @@ extension LayerTree.Image.Bitmap {
             data = bytes
         }
 
-        let metadataOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        // ImageIO can reuse the cache policy of the first property request when creating
+        // the frame. Allow reuse but defer the first decode until after both budget checks.
+        let options =
+            [
+                kCGImageSourceShouldCache: true,
+                kCGImageSourceShouldCacheImmediately: false,
+                kCGImageSourceShouldAllowFloat: false,
+            ] as CFDictionary
         // Even a rejected container may require an ImageIO metadata scan.
         guard SVGExecution.spend(1 + data.count / 16), data.embeddedRasterMIMEType == mime,
-            let source = CGImageSourceCreateWithData(data as CFData, metadataOptions),
+            let source = CGImageSourceCreateWithData(data as CFData, options),
             let uti = CGImageSourceGetType(source) as String?, supports(uti),
-            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, metadataOptions) as? [CFString: Any],
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
             var width = properties[kCGImagePropertyPixelWidth] as? Int, width > 0,
             var height = properties[kCGImagePropertyPixelHeight] as? Int, height > 0
         else { return nil }
@@ -71,19 +78,16 @@ extension LayerTree.Image.Bitmap {
             return nil
         }
 
-        let options =
-            [
-                kCGImageSourceShouldCache: true,
-                kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceShouldAllowFloat: false,
-            ] as CFDictionary
         guard let image = CGImageSourceCreateImageAtIndex(source, 0, options),
-            image.width <= width, image.height <= height
+            image.width > 0, image.width <= width, image.height > 0, image.height <= height
         else { return nil }
 
         let actual = image.bytesPerRow.multipliedReportingOverflow(by: image.height)
-        guard !actual.overflow,
-            SVGExecution.consume(.imageBytes, max(0, actual.partialValue - estimate.partialValue))
+        // A complete source status and a CGImage can both survive a damaged PNG data
+        // stream. Request its pixels now, while failure can still reach the caller.
+        guard !actual.overflow, actual.partialValue > 0,
+            SVGExecution.consume(.imageBytes, max(0, actual.partialValue - estimate.partialValue)),
+            let pixels = image.dataProvider?.data, CFDataGetLength(pixels) >= actual.partialValue
         else { return nil }
         return image
     }

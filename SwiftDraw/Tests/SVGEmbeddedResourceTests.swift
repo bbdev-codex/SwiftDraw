@@ -173,6 +173,29 @@ struct SVGRasterLimitsTests {
     }
 
     @Test
+    func reportsUnreadablePixelDataDespiteValidDimensions() throws {
+        var png = try raster(width: 20, height: 20)
+        let chunk = try #require(png.range(of: Data("IDAT".utf8)))
+        // Preserve the container and dimensions but remove the compression method.
+        png[chunk.upperBound] = 0
+        let url = "data:image/png;base64,\(png.base64EncodedString())"
+        let xml = """
+            <svg width="40" height="20">
+              <image width="20" height="20" href="\(url)"/>
+              <image x="20" width="20" height="20" href="\(url)"/>
+            </svg>
+            """
+        let issues = SVG.DiagnosticCounts()
+        let svg = try SVG(parsingXML: xml, limits: .untrusted, diagnostics: issues.record)
+        #expect(issues[.missingContent] == 1)
+        let draws = svg.commands.filter {
+            if case .draw = $0 { return true }
+            return false
+        }
+        #expect(draws.isEmpty)
+    }
+
+    @Test
     func acceptsAnEmbeddedJPEGWithNoDeclaredMediaType() throws {
         let bytes = try raster(width: 3, height: 5, type: "public.jpeg")
         let url = try #require(URL(maybeData: "data:;base64,\n\(bytes.base64EncodedString())"))

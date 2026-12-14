@@ -238,6 +238,12 @@ region and device limits. The work and surface budgets include that expanded are
   types must agree with the supported type. SwiftDraw recognizes PNG, JPEG, GIF, WebP and AVIF when
   available on the platform. An omitted MIME type can be inferred from a recognized raster signature.
   The first frame is used. Its dimensions, bit depth and row storage are checked before requesting pixels.
+  ImageIO can supply a valid header and a complete status for a PNG with no readable pixel stream.
+  SwiftDraw asks the frame's provider for the decoded rows before admitting it to the command list.
+  A failed read produces a missing-content diagnostic. An image that the decoder can partially
+  recover may still be displayed. This check does not verify every container checksum.
+  The image retains its color profile and original encoding for PDF export where available.
+  The temporary read can add up to one decoded frame to the working set, in addition to decoder scratch space.
 - Data URL scans and raster metadata checks each cost one setup unit and one work unit per 16 input
   bytes, including malformed data. Uses of one image definition share its decoded payload. Embedded
   SVG content still expands at each placement and shares the outer document's XML and reference
