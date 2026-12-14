@@ -146,11 +146,18 @@ the expected size in points and an array of checks. Each rectangle is
 `[x, y, width, height]` in points, measured from the top left. At the report's
 pixel scale, the percentage of pixels within `tolerance` of the specified
 `#RRGGBB` color in **each** sRGB channel must fall inside the inclusive
-`coverage` range. Images are composited onto white, exactly as for the pixel
-diff. Candidate dimensions must match exactly. The resvg CLI can round a
-fractional size one pixel short, or two pixels short at 3×. The tool records
-the original pixel size in that case and pads with white. To bound decoding,
-the tool accepts images up to 4096 pixels per side.
+`coverage` range. By default each check composites the image onto white.
+Set `"matte": "black"` to measure the resulting color over black, including
+white details and clear gaps that look the same over white. A pair of checks
+over both backgrounds can detect unintended changes in opacity.
+The WebKit tool and the resvg CLI render on white. Their PNGs cannot
+tell a white mark from a transparent gap. Interpret black-background
+checks on the native PNGs, which preserve alpha.
+
+Candidate dimensions must match exactly. The resvg CLI can round a fractional
+size one pixel short, or two pixels short at 3×. The tool records the original
+pixel size in that case and pads with the selected background. To bound
+decoding, the tool accepts images up to 4096 pixels per side.
 
 Use narrow regions isolated from other marks. The edge-label checks avoid
 the line through the middle, and the arrowhead checks sample the wing beyond

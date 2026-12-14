@@ -105,6 +105,39 @@ struct RegionReportTests {
     }
 
     @Test
+    func blackBackgroundDistinguishesWhiteMarksFromTransparentPixels() throws {
+        let dir = try directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let folder = dir.appendingPathComponent("swiftdraw/chart")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let png = try BitmapTests.png(
+            width: 3,
+            height: 1,
+            rgba: [255, 255, 255, 0, 255, 255, 255, 255, 120, 240, 60, 128],
+            colorSpace: Bitmap.sRGB
+        )
+        try png.write(to: folder.appendingPathComponent("edge.png"))
+        let manifest = """
+            {"chart/edge": {"size":[3,1],"checks":[
+              {"label":"Default","rect":[0,0,2,1],"color":"#ffffff","tolerance":0,"coverage":[100,100]},
+              {"label":"White","rect":[0,0,2,1],"matte":"black","color":"#ffffff","tolerance":0,"coverage":[50,50]},
+              {"label":"Half","rect":[2,0,1,1],"matte":"black","color":"#3c781e","tolerance":1,"coverage":[100,100]}
+            ]}}
+            """
+        let report = try RegionReport(manifest: Data(manifest.utf8), directory: dir)
+        #expect(report.results[0].passed)
+        #expect(report.results[0].measurements.map(\.coverage) == [100, 50, 100])
+        let black = try Bitmap(imageData: png, matte: .black).fitted(width: 4, height: 2, matte: .black)
+        for i in stride(from: 12, to: black.pixels.count, by: 4) {
+            #expect(Array(black.pixels[i..<(i + 4)]) == [0, 0, 0, 255])
+        }
+        let unknown = manifest.replacingOccurrences(of: "black", with: "grey")
+        #expect(throws: DecodingError.self) {
+            try RegionReport(manifest: Data(unknown.utf8), directory: dir)
+        }
+    }
+
+    @Test
     func onlyResvgCanRoundOnePixelShort() throws {
         let dir = try directory()
         defer { try? FileManager.default.removeItem(at: dir) }

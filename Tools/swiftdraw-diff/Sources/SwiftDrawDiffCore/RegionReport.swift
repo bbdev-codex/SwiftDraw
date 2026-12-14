@@ -54,7 +54,9 @@ public struct RegionReport: Encodable, Sendable {
         /// x, y, width, height from the top left in points, before the report's pixel scale.
         let rect: [Int]
         let color: String
-        /// Inclusive maximum distance in each 8-bit sRGB channel after compositing over white.
+        /// SwiftDraw fork change. Defaults to white for the same background as the pixel diff.
+        let matte: Bitmap.Matte?
+        /// Inclusive maximum distance in each 8-bit sRGB channel after composition.
         let tolerance: Int
         /// Inclusive minimum and maximum percentage of the region matching the colour.
         let coverage: [Double]
@@ -157,12 +159,20 @@ public struct RegionReport: Encodable, Sendable {
                     else {
                         throw Options.Error("Expected \(width)×\(height), got \(size.width)×\(size.height)")
                     }
-                    let decoded = try Bitmap(contentsOf: url)
-                    guard (decoded.width, decoded.height) == size else {
-                        throw Options.Error("Decoded size differs from header")
+                    let data = try Data(contentsOf: url)
+                    func bitmap(over matte: Bitmap.Matte) throws -> Bitmap {
+                        let decoded = try Bitmap(imageData: data, matte: matte)
+                        guard (decoded.width, decoded.height) == size else {
+                            throw Options.Error("Decoded size differs from header")
+                        }
+                        return decoded.fitted(width: width, height: height, matte: matte)
                     }
-                    let bitmap = decoded.fitted(width: width, height: height)
-                    let values = fixture.checks.map { $0.measure(in: bitmap, scale: scale) }
+                    let white = try bitmap(over: .white)
+                    let needsBlack = fixture.checks.contains { $0.matte == .black }
+                    let black = needsBlack ? try bitmap(over: .black) : white
+                    let values = fixture.checks.map { check in
+                        check.measure(in: check.matte == .black ? black : white, scale: scale)
+                    }
                     var result = Result(renderer: renderer, file: file, error: nil, measurements: values)
                     if size != (width, height) { result.originalPixels = [size.width, size.height] }
                     return result
