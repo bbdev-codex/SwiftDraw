@@ -80,6 +80,21 @@ On this host resvg chose the single-line SVG alternatives, rendered rows of
 missing-glyph boxes and reversed the two RTL anchors. Font availability is
 part of the environment for reproducing these observations.
 
+A fourth sample exercises [SVG text length adjustment](https://www.w3.org/TR/SVG2/text.html#TextElementLengthAdjustAttribute)
+on two curved paths. At 2×, SwiftDraw `8ebdade` differed from WebKit by
+56.46% and resvg by 56.30%. Both references rendered the labels at their
+natural widths. The two centered labels each request `textLength="250"`. The first label should stretch the glyphs and
+adjust their spacing. The second should change the spacing alone. Checks
+for both ends, internal gaps and the widths of the vertical “l” strokes
+verify these distinctions. SwiftDraw `8ebdade` passed all 12 additions.
+The baseline and each reference passed three.
+
+| All four samples | SwiftDraw 0.31.0 | SwiftDraw 8ebdade | WebKit | resvg |
+|---|---:|---:|---:|---:|
+| 1× | — | 48/48 | 39/48 | 16/48 |
+| 2× | 22/48 | 48/48 | 39/48 | 16/48 |
+| 3× | — | 48/48 | 39/48 | 16/48 |
+
 ### Geometry
 
 * In `painting/marker/on-ArcTo`, both references draw an extra arrow at

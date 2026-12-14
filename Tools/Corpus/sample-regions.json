@@ -49,5 +49,22 @@
       {"label": "Course span ends on left", "rect": [113, 182, 75, 23], "color": "#1c3355", "tolerance": 96, "coverage": [9, 41]},
       {"label": "No mirrored Course", "rect": [193, 182, 79, 23], "color": "#1c3355", "tolerance": 96, "coverage": [0, 0]}
     ]
+  },
+  "textpath-length": {
+    "size": [380, 200],
+    "checks": [
+      {"label": "Wide W left edge", "rect": [63, 33, 20, 20], "color": "#2d3d5c", "tolerance": 82, "coverage": [10, 45]},
+      {"label": "Wide W right edge", "rect": [84, 30, 18, 20], "color": "#2d3d5c", "tolerance": 82, "coverage": [10, 46]},
+      {"label": "Stretched word gap", "rect": [158, 24, 11, 16], "color": "#2d3d5c", "tolerance": 82, "coverage": [0, 0]},
+      {"label": "Stretched l", "rect": [171, 24, 6, 17], "color": "#2d3d5c", "tolerance": 82, "coverage": [30, 88]},
+      {"label": "Stretched g", "rect": [293, 38, 22, 20], "color": "#2d3d5c", "tolerance": 82, "coverage": [12, 46]},
+      {"label": "Clear past stretched g", "rect": [319, 38, 23, 24], "color": "#2d3d5c", "tolerance": 82, "coverage": [0, 0]},
+      {"label": "Spaced S", "rect": [66, 131, 16, 20], "color": "#2d3d5c", "tolerance": 82, "coverage": [10, 42]},
+      {"label": "Gap after S", "rect": [82, 134, 4, 18], "color": "#2d3d5c", "tolerance": 82, "coverage": [0, 0]},
+      {"label": "Spaced p", "rect": [86, 138, 14, 19], "color": "#2d3d5c", "tolerance": 82, "coverage": [10, 44]},
+      {"label": "Unstretched l", "rect": [188, 143, 5, 18], "color": "#2d3d5c", "tolerance": 82, "coverage": [18, 54]},
+      {"label": "Spaced g", "rect": [300, 135, 15, 20], "color": "#2d3d5c", "tolerance": 82, "coverage": [10, 46]},
+      {"label": "Clear past spaced g", "rect": [319, 131, 23, 24], "color": "#2d3d5c", "tolerance": 82, "coverage": [0, 0]}
+    ]
   }
 }
