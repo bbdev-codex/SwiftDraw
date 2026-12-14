@@ -100,7 +100,65 @@ struct LayerTreeTextBidiTests {
         #expect(characters.allSatisfy { $0.visualOffset == 0 })
     }
 
+    @Test(arguments: ["&#x200E;", "&#x200F;", "&#x061C;", "&#x00AD;", "<tspan>&#x2066;&#x2069;</tspan>"])
+    func discardedControlsTakeNoPositionsOrLengthSlots(_ mark: String) throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="10 90 140" y="4 7" dx="2 3" dy="1 6" rotate="11 22" textLength="80">A\(mark)B</text>
+            """
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        #expect(items.map(\.character) == ["A", "B"])
+        #expect(items.map(\.x) == [10, 90])
+        #expect(items.map(\.y) == [4, 7])
+        #expect(items.map(\.dx) == [2, 3])
+        #expect(items.map(\.dy) == [1, 6])
+        #expect(items.map(\.rotate) == [11, 22])
+        #expect(builder.makeTextLengths(for: text, with: state).map(\.range) == [0..<2])
+    }
+
+    @Test
+    func literalControlsPreserveUTF16OffsetsAcrossFontChanges() throws {
+        let (builder, text, state) = try layout(
+            "<text>🌏&#x2067;א<tspan font-size='15'>ב&#x2069;</tspan>C</text>"
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        try #require(items.count == 4)
+        var buffer = Builder.TextShapingBuffer()
+        buffer.append(items[..<2])
+        #expect(buffer.text == "🌏\u{2067}א")
+        buffer.finishRun()
+        buffer.append(items[2...])
+        #expect(buffer.text == "ב\u{2069}C")
+        #expect(buffer.sourceIndices == [0, 1, -1, 2, 3, -1, 4])
+    }
+
     #if canImport(CoreText)
+    @Test(arguments: ["BC", "B<tspan font-weight='bold'>C</tspan>"], [false, true])
+    func literalOverridesReorderGlyphsAndKeepAuthoredRotations(_ contents: String, path: Bool) throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="10" rotate="1 2 3 4">A&#x202E;\(contents)&#x202C;D</text>
+            """
+        )
+        let runs = builder.makeTextChunks(for: text, with: state, onPath: path).flatMap(\.runs)
+        #expect(runs.map(\.string) == ["A", "C", "B", "D"])
+        #expect(runs.map(\.rotate) == [1, 3, 2, 4])
+        #expect(runs.allSatisfy { $0.glyphs?.count == 1 })
+    }
+
+    @Test(arguments: ["&#x00AD;", "&#x200E;"])
+    func discardedCharactersAddNoLetterSpacing(_ mark: String) throws {
+        func advance(_ content: String) throws -> LayerTree.Float {
+            let (builder, text, state) = try layout("<text letter-spacing='9'>\(content)</text>")
+            let chunks = builder.makeTextChunks(for: text, with: state)
+            return try #require(chunks.first?.runs.first?.advance)
+        }
+        let plain = try advance("AB")
+        let marked = try advance("A\(mark)B")
+        #expect(marked.isApproximately(plain, tolerance: 0.001))
+    }
+
     @Test(
         arguments: [
             ("", true), ("direction='ltr'", true), ("direction='rtl'", false),
@@ -294,6 +352,16 @@ struct LayerTreeTextBidiTests {
         #expect(runs.map(\.rotate) == [1, 3, 2, 4])
         #expect(runs.map(\.state.fontSize) == [22, 32, 22, 22])
         #expect(runs.allSatisfy { $0.glyphs?.count == 1 })
+    }
+
+    @Test
+    func unpositionedLiteralOverrideRetainsTheNativeGlyphOrder() throws {
+        let (builder, text, state) = try layout("<text>A&#x202E;BC&#x202C;D</text>")
+        let run = try #require(builder.makeTextChunks(for: text, with: state).first?.runs.first)
+        #expect(run.string == "ACBD")
+        let glyphs = try #require(run.glyphs)
+        let expected = Builder.makeShapedText("ACBD", with: builder.makeTextAttributes(with: state))
+        #expect(glyphs.map(\.glyph) == expected.flatMap(\.glyphs).map(\.glyph))
     }
 
     @Test

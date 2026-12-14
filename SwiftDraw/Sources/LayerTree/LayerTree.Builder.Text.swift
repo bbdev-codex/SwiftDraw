@@ -63,6 +63,9 @@ extension LayerTree.Builder {
         /// the leftmost start and rightmost end of its characters' cells on the line: with `dx` within
         /// the run, a character can start before the run's origin
         var extent: ClosedRange<LayerTree.Float>?
+        /// Cross-axis positions of the glyph cells, excluding accents and
+        /// other offsets the font applies within each cell.
+        var baselines: ClosedRange<LayerTree.Float>?
         /// `rotate` of a single character in degrees, about its origin
         var rotate: LayerTree.Float = 0
         /// Its glyphs, each placed on the line (before `text-anchor` and the baseline shift), when its
@@ -129,6 +132,7 @@ extension LayerTree.Builder {
     struct TextCharacter {
         var character: Character
         let style: TextRunStyle
+        var controls: TextDirectionControls?
         var state: State { style.state }
         var x: LayerTree.Float?
         var y: LayerTree.Float?
@@ -137,6 +141,13 @@ extension LayerTree.Builder {
         var rotate: LayerTree.Float = 0
         var singleDX = false
         var singleDY = false
+    }
+
+    /// Literal bidi controls affect shaping, but occupy no SVG positioning
+    /// slots. Only a character beside such a control needs this storage.
+    final class TextDirectionControls {
+        var before = ""
+        var after = ""
     }
 
     /// The addressable characters of `text`, in order, each with the `x`, `y`, `dx`, `dy` and `rotate`
@@ -161,10 +172,20 @@ extension LayerTree.Builder {
         collectTextCharacters(for: text, with: state).lengths
     }
 
-    private func collectTextCharacters(
+    struct TextInput {
+        var characters: [TextCharacter]
+        var lengths: [TextLength]
+    }
+
+    func collectTextCharacters(
         for text: DOM.Text,
-        with state: State
-    ) -> (characters: [TextCharacter], lengths: [TextLength]) {
+        with state: State,
+        positionSection: ((Int) -> Void)? = nil
+    ) -> TextInput {
+        // Charge before any character or per-run arrays are allocated.
+        guard SVGResourceBudget.spend(64 * text.value.utf8.count) else {
+            return TextInput(characters: [], lengths: [])
+        }
         struct Lists {
             var range: Range<Int>
             var x: [DOM.Coordinate]
@@ -176,6 +197,7 @@ extension LayerTree.Builder {
         // when an element's characters are complete: descendants first
         var lengths = [TextLength]()
         var characters = [TextCharacter]()
+        var pendingControls = ""
         // in document order, so an ancestor's lists are applied before its descendants'
         var lists = [Lists]()
 
@@ -184,9 +206,27 @@ extension LayerTree.Builder {
                 switch run {
                 case .text(let string):
                     let style = TextRunStyle(state, scope: scope)
+                    let start = characters.count
                     for character in string {
-                        characters.append(TextCharacter(character: character, style: style))
+                        // SVG 2 §11.5.2. Single-line layout never breaks at
+                        // a soft hyphen. Preserve direction marks for Core Text.
+                        if !character.isASCII, let scalar = character.unicodeScalars.first {
+                            if scalar.value == 0x00AD { continue }
+                            if scalar.properties.isBidiControl {
+                                pendingControls.append(character)
+                                continue
+                            }
+                        }
+                        var item = TextCharacter(character: character, style: style)
+                        if !pendingControls.isEmpty {
+                            let controls = TextDirectionControls()
+                            controls.before = pendingControls
+                            item.controls = controls
+                            pendingControls = ""
+                        }
+                        characters.append(item)
                     }
+                    if characters.count > start { finishControls() }
                 case .span(let span):
                     var spanState = createState(for: span, inheriting: state)
                     // Inline spans share the line's writing mode, but can change glyph orientation.
@@ -231,18 +271,30 @@ extension LayerTree.Builder {
             }
         }
 
-        lists.append(
+        func finishControls() {
+            guard !pendingControls.isEmpty, let last = characters.indices.last else { return }
+            let controls = characters[last].controls ?? TextDirectionControls()
+            controls.after.append(pendingControls)
+            characters[last].controls = controls
+            pendingControls = ""
+        }
+        collect(text.runs, state: state)
+        finishControls()
+        // A path shares the parent lists with its siblings. A hidden span
+        // takes no slots, and separate nodes can join into one grapheme in
+        // the flattened DOM string. Only the collected indices are reliable.
+        positionSection?(characters.count)
+        lists.insert(
             Lists(
-                range: 0..<0,
+                range: 0..<characters.count,
                 x: text.xList,
                 y: text.yList,
                 dx: text.dxList,
                 dy: text.dyList,
                 rotate: text.rotateList
-            )
+            ),
+            at: 0
         )
-        collect(text.runs, state: state)
-        lists[0].range = 0..<characters.count
         if let length = text.textLength {
             lengths.append(
                 TextLength(
@@ -279,7 +331,7 @@ extension LayerTree.Builder {
                 }
             }
         }
-        return (characters, lengths)
+        return TextInput(characters: characters, lengths: lengths)
     }
 
     /// The characters of `text` laid out on one line, split into text chunks. Each character starts
@@ -296,11 +348,17 @@ extension LayerTree.Builder {
         onPath: Bool = false,
         initialY: LayerTree.Float = 0
     ) -> [TextChunk] {
-        // SwiftDraw fork change. Shaping allocates character, position and per-run state arrays.
-        guard SVGResourceBudget.spend(64 * text.value.utf8.count) else { return [] }
-        var characters: [TextCharacter]
-        let lengths: [TextLength]
-        (characters, lengths) = collectTextCharacters(for: text, with: state)
+        makeTextChunks(collectTextCharacters(for: text, with: state), with: state, onPath: onPath, initialY: initialY)
+    }
+
+    func makeTextChunks(
+        _ input: consuming TextInput,
+        with state: State,
+        onPath: Bool = false,
+        initialY: LayerTree.Float = 0
+    ) -> [TextChunk] {
+        var characters = input.characters
+        let lengths = input.lengths
         // SwiftDraw fork change. Finite inputs can overflow after resolving em lengths
         // or fitting a textLength. A NaN cannot be used to construct a ClosedRange.
         func invalidLayout() -> [TextChunk] {
@@ -375,6 +433,7 @@ extension LayerTree.Builder {
             var spacing: LayerTree.Float = 0
             /// the leftmost start and rightmost end of its characters
             var extent: ClosedRange<LayerTree.Float>
+            var baselines: ClosedRange<LayerTree.Float>
         }
         var segment: Segment?
 
@@ -387,6 +446,7 @@ extension LayerTree.Builder {
                     origin: s.origin,
                     advance: s.end - s.origin.x,
                     extent: s.extent,
+                    baselines: s.baselines,
                     rotate: s.rotate,
                     glyphs: s.isNatural && !onPath && !vertical ? nil : s.glyphs,
                     usesColorFont: s.usesColorFont
@@ -466,7 +526,10 @@ extension LayerTree.Builder {
                 s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
             {
                 // spacing or a move between two characters: they are no longer where the font puts them
-                if s.spacing != 0 || isMoved || logical != nil { s.isNatural = false }
+                if s.spacing != 0 || isMoved || logical != nil || character.controls != nil { s.isNatural = false }
+                if character.dy != 0 {
+                    s.baselines = min(s.baselines.lowerBound, pen.y)...max(s.baselines.upperBound, pen.y)
+                }
                 segment = s
             } else {
                 flush()
@@ -476,9 +539,10 @@ extension LayerTree.Builder {
                     rotate: character.rotate,
                     scale: scale,
                     origin: pen,
-                    isNatural: character.rotate == 0 && scale == 1 && logical == nil,
+                    isNatural: character.rotate == 0 && scale == 1 && logical == nil && character.controls == nil,
                     end: pen.x,
-                    extent: pen.x...pen.x
+                    extent: pen.x...pen.x,
+                    baselines: pen.y...pen.y
                 )
             }
 
@@ -596,7 +660,7 @@ extension LayerTree.Builder {
             // line per character. Only reuse single scalars under the exact same
             // style in this operation. Character equality folds canonical variants.
             var key: UInt32?
-            if characters.count > 1, group.count == 1, let item = group.first,
+            if characters.count > 1, group.count == 1, let item = group.first, item.controls == nil,
                 item.character.unicodeScalars.count == 1, let scalar = item.character.unicodeScalars.first
             {
                 if singleStyle !== item.style {
@@ -613,12 +677,15 @@ extension LayerTree.Builder {
             // variable charge for UTF-8 bytes and generated outline segments.
             guard SVGResourceBudget.spend(256) else { return false }
             let groupCharacters = group.map(\.character)
+            var input = TextShapingBuffer()
+            if group.contains(where: { $0.controls != nil }) { input.append(group[...]) }
             let runs = Self.makeShapedText(
-                String(groupCharacters),
+                input.text.isEmpty ? String(groupCharacters) : input.text,
                 with: font,
                 ligatures: ligatures && groupFlow != .uprightHorizontal,
                 kerning: !onPath && !vertical,
-                verticalForms: groupFlow == .vertical
+                verticalForms: groupFlow == .vertical,
+                sourceIndices: input.sourceIndices
             )
             // Upright horizontal scripts use logical LTR order even under an
             // inherited RTL direction. Their cursive characters are isolated.
@@ -713,16 +780,26 @@ extension LayerTree.Builder {
     /// Every run of the text, each drawn with its own state. A single run is returned as is, several
     /// within a layer; nil when nothing is drawn.
     /// - Parameter isClip: the text is part of a `<clipPath>`: its glyphs are filled white, whatever their paint
-    func makeTextContents(from text: DOM.Text, with state: State, isClip: Bool = false) -> LayerTree.Layer.Contents? {
+    func makeTextContents(
+        from text: DOM.Text,
+        with state: State,
+        isClip: Bool = false,
+        filteredLayer: LayerTree.Layer? = nil
+    ) -> LayerTree.Layer.Contents? {
         if !text.sections.isEmpty {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
         let chunks = makeTextChunks(for: text, with: state)
-        #if canImport(CoreText)
-        if state.writingMode != .horizontal {
-            return makeVerticalTextContents(chunks, for: text, isClip: isClip)
-        }
-        #endif
+        return makeTextContents(from: text, chunks: chunks, with: state, isClip: isClip, filteredLayer: filteredLayer)
+    }
+
+    func makeTextContents(
+        from text: DOM.Text,
+        chunks: [TextChunk],
+        with state: State,
+        isClip: Bool,
+        filteredLayer: LayerTree.Layer? = nil
+    ) -> LayerTree.Layer.Contents? {
         // SVG 2 §8.10: paint servers in objectBoundingBox units fill the whole text's box, so every run
         // of a gradient continues where the previous one ends. Measured only when a run needs it.
         var bounds: LayerTree.Rect??
@@ -732,6 +809,16 @@ extension LayerTree.Builder {
             bounds = .some(measured)
             return measured
         }
+
+        // Filter regions and paint servers share the layout used for drawing.
+        // A second pass through shaping would charge for each character twice.
+        #if canImport(CoreText)
+        if state.writingMode != .horizontal {
+            let contents = makeVerticalTextContents(chunks, for: text, isClip: isClip, textBounds: textBounds)
+            if contents != nil { filteredLayer?.textBounds = textBounds() }
+            return contents
+        }
+        #endif
 
         var contents = [LayerTree.Layer.Contents]()
         for chunk in chunks {
@@ -764,6 +851,7 @@ extension LayerTree.Builder {
             }
         }
 
+        if !contents.isEmpty { filteredLayer?.textBounds = textBounds() }
         switch contents.count {
         case 0:
             return nil
@@ -847,12 +935,13 @@ extension LayerTree.Builder {
                     ? verticalBaseline(font: font, attributes: attributes, shifts: run.state.baselineShifts).offset
                     : makeBaselineOffset(with: attributes, shifts: run.state.baselineShifts, face: font)
                 let baseline = origin.y + offset
+                let baselines = run.baselines ?? origin.y...origin.y
                 let extent = run.horizontalExtent
                 var cell = LayerTree.Rect(
                     x: extent.lowerBound + shift,
-                    y: baseline - ascent,
+                    y: baselines.lowerBound + offset - ascent,
                     width: extent.upperBound - extent.lowerBound,
-                    height: ascent + descent
+                    height: ascent + descent + (baselines.upperBound - baselines.lowerBound)
                 )
                 if run.rotate != 0 {
                     cell = cell.applying(
