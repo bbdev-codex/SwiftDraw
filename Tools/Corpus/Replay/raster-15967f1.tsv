@@ -1,0 +1,13 @@
+case	9dc19d8 missing	15967f1 missing	bitmap blank both	9dc19d8 replay blank	15967f1 replay blank	9dc19d8 PDF bytes	15967f1 PDF bytes	9dc19d8 white %	9dc19d8 black %	15967f1 white %	15967f1 black %	CLI checks both	bitmap checks both	9dc19d8 PDF checks	15967f1 PDF checks	replay PNG
+filter-unreadable	no	yes	yes	yes	yes	5876	5876	0.00000	0.00000	0.00000	0.00000	4/4	4/4	4/4	4/4	same
+filter-valid	no	no	no	no	no	9258	9258	0.00000	0.00000	0.00000	0.00000	12/12	12/12	12/12	12/12	same
+hidden-unreadable	no	no	yes	yes	yes	836	836	0.00000	0.00000	0.00000	0.00000	4/4	4/4	4/4	4/4	same
+hidden-valid	no	no	yes	yes	yes	836	836	0.00000	0.00000	0.00000	0.00000	4/4	4/4	4/4	4/4	same
+nested-unreadable	no	yes	yes	no	yes	4050	836	99.65368	99.65368	0.00000	0.00000	4/4	4/4	0/4	4/4	changed
+nested-valid	no	no	no	no	no	4074	4074	0.00000	0.00000	0.00000	0.00000	20/20	20/20	20/20	20/20	same
+twice-unreadable	no	yes	yes	no	yes	4030	836	99.65368	99.65368	0.00000	0.00000	4/4	4/4	0/4	4/4	changed
+twice-valid	no	no	no	no	no	4054	4054	0.00000	0.00000	0.00000	0.00000	20/20	20/20	20/20	20/20	same
+unused-unreadable	no	no	no	no	no	7064	7064	0.00000	0.00000	0.00000	0.00000	3/3	3/3	3/3	3/3	same
+unused-valid	no	no	no	no	no	7064	7064	0.00000	0.00000	0.00000	0.00000	3/3	3/3	3/3	3/3	same
+use-unreadable	no	yes	yes	no	yes	4030	836	99.65368	99.65368	0.00000	0.00000	4/4	4/4	0/4	4/4	changed
+use-valid	no	no	no	no	no	4054	4054	0.00000	0.00000	0.00000	0.00000	20/20	20/20	20/20	20/20	same

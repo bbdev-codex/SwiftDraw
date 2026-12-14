@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [the latest verification and visibility checks](#revision-9dc19d8),
+See [the latest raster verification](#revision-15967f1),
+[the visibility checks](#revision-9dc19d8),
 [the earlier diagnostic controls](#revision-6a6c294),
 [the native run and sample comparisons](#revision-e67ff0e) and
 [the earlier full CLI and native measurements](#revision-8ba0bbe).
@@ -909,3 +910,30 @@ an invalid rectangle or a gradient used as an image. Two require a
 missing text reference or path inside a hidden parent. Malformed image
 data still triggers a report. Valid local images, empty or unused
 primitives, cycles and fully suppressed text avoid false reports.
+
+## Revision 15967f1
+
+[15967f1](https://github.com/bbdev-codex/SwiftDraw/tree/15967f1795add9a45291ea22bbeae2df154abb9e)
+checks [decoded raster rows](../../Documentation/ResourceLimits.md)
+before accepting an image. Repeating the [9dc19d8 comparison](#revision-9dc19d8)
+reproduced all hashes across 23 groups. Each of the three
+paths matched all 2,822 previous PNGs byte for byte. All PDF byte counts
+(118,229,900 bytes in total), scores, diagnostics and rejections matched.
+The 47 diagnostic and 12 page budget controls also stayed unchanged.
+
+The 44 distinct SVGs with embedded raster images carry 24 unique
+PNG, JPEG, GIF, WebP and AVIF payloads. Across scales and repeated
+sets they produced 71 pages with no missing content. Poppler
+`pdfimages` 26.07.0 extracted 195 portable bitmaps from these pages.
+Each matched its earlier counterpart byte for byte.
+
+The [12 new controls](raster-controls.py) pair the same 16 × 16 test
+PNG with a copy whose first `IDAT` data byte is zero. Previously, the
+unreadable image left the bitmap clear but painted solid blue tiles
+in PDF replay for repeated images, `use` and a nested SVG. In all three
+cases the replay now stays transparent. The difference on white and
+black fell from 99.65% to zero. At 2× the [PDF checks](Replay/raster-15967f1.tsv)
+improved from **90/102 to 102/102**. The CLI and bitmap passed all
+102 on both revisions.
+The four active damaged cases, including `feImage`, now report missing
+content. Hidden and unused images stay silent.
