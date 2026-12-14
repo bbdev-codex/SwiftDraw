@@ -1,0 +1,87 @@
+// SwiftDraw • Color glyph support. See LICENSE.txt.
+
+#if canImport(CoreText) && canImport(ImageIO)
+import CoreText
+import Foundation
+import ImageIO
+import SwiftDrawDOM
+import Testing
+@testable import SwiftDraw
+
+struct ColorGlyphTests {
+    private func draw(_ string: String, face: String) throws -> LayerTree.Layer? {
+        let builder = LayerTree.Builder(svg: DOM.SVG(width: 100, height: 50))
+        let font = CTFontCreateWithName(face as CFString, 18, nil)
+        let text = NSAttributedString(string: string, attributes: [.init(kCTFontAttributeName as String): font])
+        let line = CTLineCreateWithAttributedString(text)
+        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+        let shaped = try #require(runs.first)
+        var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(shaped))
+        try #require(!glyphs.isEmpty)
+        CTRunGetGlyphs(shaped, .init(), &glyphs)
+        let attributes = LayerTree.TextAttributes(
+            color: .black,
+            font: [.name(face)],
+            size: 18,
+            anchor: .start,
+            baseline: .auto
+        )
+        let run = LayerTree.GlyphRun(
+            attributes: attributes,
+            fontName: face,
+            glyphs: [glyphs[0], glyphs[0]],
+            positions: [.init(4, 24), .init(30, 24)]
+        )
+        return try builder.makeColorGlyphLayer(for: run, face: font)
+    }
+
+    @Test
+    func ordinaryGlyphsKeepTheirVectorOutlines() throws {
+        #expect(try draw("A", face: "Helvetica") == nil)
+    }
+
+    @Test
+    func colorGlyphHasVisibleInkAndCorrectPlacement() throws {
+        let layer = try #require(try draw("😀", face: "AppleColorEmoji"))
+        try #require(layer.contents.count == 2)
+        guard case .image(let first) = layer.contents[0],
+            case .image(let second) = layer.contents[1], case .png(let data) = first.bitmap
+        else {
+            Issue.record("Expected two bitmap glyphs")
+            return
+        }
+        #expect(first.bitmap == second.bitmap)
+        #expect((second.origin.x - first.origin.x).isApproximately(26, tolerance: 0.001))
+        #expect(first.origin.y < 24)
+        #expect(first.origin.y + (first.height ?? 0) > 24)
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 32,
+                height: 32,
+                bitsPerComponent: 8,
+                bytesPerRow: 128,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 32, height: 32))
+        let pixels = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
+        let opaque = (0..<1024).filter { pixels[$0 * 4 + 3] > 200 }
+        let colorful = opaque.filter { pixels[$0 * 4] > pixels[$0 * 4 + 2] }
+        #expect(opaque.count > 200)
+        #expect(colorful.count > 150)
+    }
+
+    @Test
+    func chargesResourceBudgetBeforeRasterization() {
+        var limits = SVGResourceLimits()
+        limits.maxSurfacePixels = 16
+        #expect(throws: SVGResourceLimitError(resource: .surfacePixels, limit: 16)) {
+            try SVGResourceBudget.run(limits: limits) { try draw("😀", face: "AppleColorEmoji") }
+        }
+    }
+}
+#endif
