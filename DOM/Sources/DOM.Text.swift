@@ -33,6 +33,54 @@ import Foundation
 
 package extension DOM {
 
+    /// SwiftDraw fork change. CSS Writing Modes 3 §3.1. Keep the older SVG aliases
+    /// independent of inline direction, which is set by the direction property.
+    enum WritingMode: String, Sendable {
+        case horizontal = "horizontal-tb"
+        case verticalRL = "vertical-rl"
+        case verticalLR = "vertical-lr"
+
+        init?(css: String) {
+            switch XMLParser.Attributes.removingImportant(from: css)
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            {
+            case "horizontal-tb", "lr", "lr-tb", "rl", "rl-tb", "initial": self = .horizontal
+            case "vertical-rl", "tb", "tb-rl": self = .verticalRL
+            case "vertical-lr": self = .verticalLR
+            default: return nil
+            }
+        }
+    }
+
+    enum TextOrientation: String, Sendable {
+        case mixed
+        case upright
+        case sideways
+
+        init?(css: String) {
+            switch XMLParser.Attributes.removingImportant(from: css)
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            {
+            case "mixed", "initial": self = .mixed
+            case "upright": self = .upright
+            case "sideways", "sideways-right": self = .sideways
+            default: return nil
+            }
+        }
+
+        /// CSS Writing Modes 3 §5.1.3. Other angles are invalid for this legacy alias.
+        init?(legacy: String) {
+            switch XMLParser.Attributes.removingImportant(from: legacy)
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            {
+            case "auto": self = .mixed
+            case "0", "0deg": self = .upright
+            case "90", "90deg": self = .sideways
+            default: return nil
+            }
+        }
+    }
+
     /// SwiftDraw fork change. An explicit empty set resets the same element's cascade.
     struct TextDecoration: OptionSet, Sendable {
         package let rawValue: UInt8
