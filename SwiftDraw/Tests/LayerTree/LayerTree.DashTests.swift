@@ -160,6 +160,73 @@ struct LayerTreeDashTests {
     }
 
     @Test
+    func unrepresentableDashCountCannotFitEvenAnUnlimitedIntegerBudget() {
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = .max
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: .max)) {
+            _ = try SVGExecution.run(limits: limits) {
+                try commandStream(#"<line x2="1e28" stroke="red" stroke-dasharray="1 1"/>"#)
+            }
+        }
+    }
+
+    // SwiftDraw fork change. Measuring the squared distance in Float can turn the
+    // same line into either zero length or infinite length at different scales.
+    @Test(arguments: [-90, 90])
+    func scaledLinesChargeTheSameNumberOfDashComponents(_ exponent: Int) throws {
+        let width = Float(sign: .plus, exponent: exponent, significand: 1)
+        let dash = width / 1024
+        let line = """
+            <line x2="\(width)" transform="scale(\(16 / width))" stroke="red" stroke-dasharray="\(dash) \(dash)"/>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 1024
+        let pattern = try SVGExecution.run(limits: limits) { try dashes(line) }
+        #expect(pattern.first?.lengths == [dash, dash])
+        limits.maxPathSegments -= 1
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 1023)) {
+            _ = try SVGExecution.run(limits: limits) { try commandStream(line) }
+        }
+    }
+
+    @Test(
+        arguments: [
+            #"line x2="1e-25""#,
+            #"path d="M0 0C0 1e-25 1e-25 1e-25 1e-25 0""#,
+            #"polyline points="0,0 1e-25,0 0,0""#,
+        ]
+    )
+    func tinyUserSpaceGeometryStillHasFiniteDashWork(_ geometry: String) {
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 200
+        let svg = #"<\#(geometry) transform="scale(1e26)" stroke="red" stroke-dasharray="1e-31 1e-31"/>"#
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 200)) {
+            _ = try SVGExecution.run(limits: limits) { try commandStream(svg) }
+        }
+    }
+
+    @Test(
+        arguments: [
+            (#"rect x="1e10" y="1e10" width="10" height="4""#, 28),
+            (#"rect x="1e10" y="1e10" width="20" height="16" rx="6""#, 24 + 12 * Float.pi),
+            (#"circle cx="1e10" cy="1e10" r="4""#, 8 * Float.pi),
+            (#"ellipse cx="1e10" cy="1e10" rx="8" ry="4""#, 38.754),
+        ] as [(String, Float)]
+    )
+    func boxOriginDoesNotEraseStrokeExtent(geometry: String, perimeter: Float) throws {
+        let svg = #"<\#(geometry) stroke="green" stroke-dasharray="1 1" pathLength="1"/>"#
+        let dash = try #require(dashes(svg).first?.lengths.first)
+        #expect(dash.isApproximately(perimeter, tolerance: 0.001))
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 200
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 200)) {
+            _ = try SVGExecution.run(limits: limits) {
+                try commandStream(#"<\#(geometry) stroke="red" stroke-dasharray=".001 .001"/>"#)
+            }
+        }
+    }
+
+    @Test
     func oddListRepeats() throws {
         let d = try dashes(#"<path d="M0 0 L50 50" stroke="black" stroke-dasharray="5,3,2"/>"#)
         #expect(d[0].lengths == [5, 3, 2, 5, 3, 2])

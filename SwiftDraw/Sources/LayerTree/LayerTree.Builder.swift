@@ -697,18 +697,16 @@ extension LayerTree.Builder {
         guard !state.strokeDashArray.isEmpty, SVGResourceBudget.spend(state.strokeDashArray.count * 4) else {
             return ([], 0)
         }
-        let measure = shape.map {
-            LayerTree.Path.Measure($0.path, purpose: pathLength == nil ? .upperBound : .lengthOnly)
-        }
+        let measure = shape?.dashMeasurement(calibrated: pathLength != nil)
         let measured = measure?.length ?? 0
-        let scale = pathLength.map { measured > 0 ? Double(measured) / Double($0) : 1 } ?? 1
+        let scale = pathLength.map { measured > 0 ? measured / Double($0) : 1 } ?? 1
         func calibrated(_ length: DOM.DashLength) -> LayerTree.Float {
             let value = makeDashLength(length, fontSize: state.fontSize)
             if case .percentage = length { return value }
             guard scale != 1, value != 0 else { return value }
             // A native dash must be finite. An infinite component extends beyond the entire path.
             let absolute = abs(Double(value)) * scale
-            let finite = absolute.isFinite ? absolute : Double(measured) * 2 + 1
+            let finite = absolute.isFinite ? absolute : measured * 2 + 1
             let result = max(Float.leastNormalMagnitude, min(Float(finite), Float.greatestFiniteMagnitude))
             return value < 0 ? -result : result
         }
@@ -728,7 +726,12 @@ extension LayerTree.Builder {
         let restarts = max(0, (measure?.subpaths ?? 0) - 1)
         let periods = ((measure?.upperBound ?? 0) / period).rounded(.up) + Double(restarts)
         let components = periods * Double(lengths.count)
-        guard SVGResourceBudget.consume(.pathSegments, Int(exactly: components) ?? Int.max) else { return ([], 0) }
+        guard let count = Int(exactly: components) else {
+            // An unrepresentable count exceeds even a caller-supplied Int.max limit.
+            _ = SVGResourceBudget.consume(.pathSegments, -1)
+            return ([], 0)
+        }
+        guard SVGResourceBudget.consume(.pathSegments, count) else { return ([], 0) }
         let offset = calibrated(state.strokeDashOffset)
         return (lengths, offset.isFinite ? offset : 0)
     }

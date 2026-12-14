@@ -90,7 +90,13 @@ A short SVG can still exceed `maxPathSegments`. For example, a large `pathLength
 or a very short `stroke-dasharray` can create many thousands of dashes on one
 line. SwiftDraw accounts for each component of the repeated pattern before
 drawing, using the control polygon length as an upper bound for curves and
-allowing the pattern to restart on each subpath.
+allowing the pattern to restart on each subpath. Length bounds use double
+precision so small segments remain measurable before a large scale transform.
+Rectangles and ellipses use the perimeter of their bounding rectangle as the
+work bound, independent of its origin. For `pathLength` calibration, rounded
+corners contribute an ellipse measured with
+[Ramanujan's second approximation](https://mathworld.wolfram.com/EllipsePerimeter.html).
+An unrepresentable component count exceeds any integer limit.
 
 The renderer reserves six passes per pixel for a Gaussian blur. For linear-light interpolation
 of mixed colours it charges another eighteen passes, one floating-point plane and two scanlines
