@@ -87,10 +87,15 @@ Offscreen masks and filters use the largest scale that fits their pixel and side
 after rounding both dimensions up. A very thin region still needs at least one pixel
 on each axis. The checked draw charges these rounded dimensions before allocation.
 
-An `feTile` result reserves the same destination space and work for any tile period. Integral
-tiles repeat through row copies. Fractional and transformed tiles sample the input once per
-destination pixel in user space. A clipped draw can retain the offscreen source tile as well as
-the visible output, with the full intermediate rectangle charged to the surface limit.
+An `feTile` result reserves the same destination space regardless of repetition count.
+An integral tile uses row copies at four work units per output pixel. A fractional tile
+uses eight units for interpolation. A skewed or rotated tile uses up to sixteen to check
+the four neighbouring input positions against the transformed tile. Interpolation excludes
+clipped neighbours to avoid transparent seams. Exact pixel phases can share row or column
+copies. Spacing follows the [authored period](https://www.w3.org/TR/filter-effects-1/#feTileElement)
+even where a reference renderer rounds it to a whole pixel. A clipped draw can retain the
+offscreen source tile as well as the visible output, with the full intermediate rectangle
+charged to the surface limit.
 
 Diffuse and specular lighting read the input alpha in a fixed 3×3 neighbourhood, without a
 separate height or normal buffer. Native pixel spacing costs sixteen work units per output
