@@ -36,6 +36,12 @@ pdf_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-pdf-diff
 "$pdf_tool" --out .build/pdf-samples-2x --regions Tools/Corpus/sample-regions.json Samples.bundle
 ```
 
+Use `--filter-downsampling 4` to exercise a reader that permits up to fourfold
+linear downsampling of filtered content under resource pressure. The option applies
+to both direct and PDF drawing. The default is one. The report records the factor.
+Use separate output directories for each setting, and compare the textures to an
+independent reference even when the two native outputs agree.
+
 The tool parses an SVG once with `.untrusted` limits and uses a 300 × 150
 viewport only for unresolved dimensions. It draws directly into a transparent
 sRGB bitmap and exports a single PDF page at twice the intrinsic size,

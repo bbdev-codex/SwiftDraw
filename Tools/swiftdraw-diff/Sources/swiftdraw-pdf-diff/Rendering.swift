@@ -5,7 +5,6 @@ import Foundation
 import ImageIO
 import SwiftDraw
 import SwiftDrawDiffCore
-import Synchronization
 import UniformTypeIdentifiers
 
 /// One native drawing. Retain premultiplied components so colour and coverage can be
@@ -91,20 +90,23 @@ struct NativeDrawing {
     let pixels: PointSize
     let pageSize: CGSize
 
-    init(data: Data, scale: Int, viewport: PointSize? = nil) throws {
-        let missing = Mutex(false)
-        let diagnostics: @Sendable (SVG.Diagnostic) -> Void = { diagnostic in
-            if case .missingContent = diagnostic { missing.withLock { $0 = true } }
-        }
+    let limits: SVG.Limits
+
+    init(data: Data, scale: Int, viewport: PointSize? = nil, filterDownsampling: Int = 1) throws {
+        guard filterDownsampling >= 1 else { throw Options.Error("Invalid filter downsampling factor") }
+        var policy = SVG.Limits.untrusted
+        policy.maxFilterDownsamplingFactor = filterDownsampling
+        self.limits = policy
+        let diagnostics = SVG.DiagnosticCounts()
         let svg: SVG
         do {
-            svg = try SVG(parsing: data, limits: .untrusted, diagnostics: diagnostics)
+            svg = try SVG(parsing: data, limits: limits, diagnostics: diagnostics.record)
         } catch SVG.ParseError.unresolvedSize {
             svg = try SVG(
                 parsing: data,
                 defaultViewport: CGSize(width: 300, height: 150),
-                limits: .untrusted,
-                diagnostics: diagnostics
+                limits: limits,
+                diagnostics: diagnostics.record
             )
         }
         let w = svg.size.width, h = svg.size.height
@@ -112,7 +114,7 @@ struct NativeDrawing {
             throw Options.Error("Invalid SVG size or output scale")
         }
         self.svg = svg
-        self.incomplete = missing.withLock { $0 }
+        self.incomplete = diagnostics[.missingContent] > 0
         // Quartz may serialize a microscopic media box as zero. Change only the PDF page coordinates.
         let dimension = max(w, h)
         let factor = min(2048, max(32, 2 * dimension)) / dimension
@@ -149,13 +151,13 @@ struct NativeDrawing {
                 svg,
                 in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height),
                 baseCTM: baseCTM,
-                limits: .untrusted
+                limits: limits
             )
         }
     }
 
     func export() throws -> Data {
-        try svg.pdfData(size: pageSize, limits: .untrusted, maxBytes: 16 << 20)
+        try svg.pdfData(size: pageSize, limits: limits, maxBytes: 16 << 20)
     }
 
     func replay(_ data: Data) throws -> Raster {

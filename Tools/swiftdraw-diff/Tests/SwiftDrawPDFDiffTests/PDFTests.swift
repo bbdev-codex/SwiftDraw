@@ -17,6 +17,30 @@ struct PDFTests {
         """.utf8
     )
 
+    @Test
+    func reducingFilterResolutionRequiresAnExplicitFactor() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = directory.appendingPathComponent("sample.svg")
+        try svg.write(to: fixture)
+        let command = ["--out", directory.appendingPathComponent("reports").path, fixture.path]
+        let normal = try PDFCommand(arguments: command)
+        #expect(normal.filterDownsampling == 1)
+        let option = ["--filter-downsampling", "4"]
+        let reader = try PDFCommand(arguments: command + option)
+        #expect(reader.filterDownsampling == 4)
+        let drawing = try NativeDrawing(data: svg, scale: 2, filterDownsampling: reader.filterDownsampling)
+        #expect(drawing.limits.maxFilterDownsamplingFactor == 4)
+        #expect(drawing.limits.maxFilterWork == SVG.Limits.untrusted.maxFilterWork)
+        for extra in [
+            option + option, ["--filter-downsampling"], ["--filter-downsampling", "0"],
+            ["--filter-downsampling", "1.2"],
+        ] {
+            #expect(throws: Options.Error.self) { try PDFCommand(arguments: command + extra) }
+        }
+    }
+
     @Test(arguments: [1, 2, 3])
     func orientationAndOpacity(scale: Int) throws {
         let drawing = try NativeDrawing(data: svg, scale: scale, viewport: PointSize(width: 32, height: 18))

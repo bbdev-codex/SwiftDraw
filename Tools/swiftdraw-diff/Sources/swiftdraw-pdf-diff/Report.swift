@@ -7,6 +7,7 @@ import SwiftDrawDiffCore
 struct PDFReport: Encodable {
     let scale: Int
     let match: Double
+    var filterDownsampling = 1
     var results = [Entry]()
 
     struct Entry: Encodable {
@@ -41,7 +42,12 @@ struct PDFReport: Encodable {
             let file = try FileHandle(forReadingFrom: input.url)
             defer { try? file.close() }
             let data = try file.read(upToCount: SVG.Limits.untrusted.maxInputBytes + 1) ?? Data()
-            let drawing = try NativeDrawing(data: data, scale: scale, viewport: viewport)
+            let drawing = try NativeDrawing(
+                data: data,
+                scale: scale,
+                viewport: viewport,
+                filterDownsampling: filterDownsampling
+            )
             entry.missingContent = drawing.incomplete
             entry.pixels = drawing.pixels
             entry.pageSize = drawing.pageSize
@@ -79,20 +85,28 @@ struct PDFReport: Encodable {
 
 struct PDFCommand {
     static let usage = """
-        swiftdraw-pdf-diff --out NEW_DIRECTORY [--scale 1|2|3] [--match PERCENT] [--regions MANIFEST] SVG_OR_DIR...
+        swiftdraw-pdf-diff --out NEW_DIRECTORY [--scale 1|2|3] [--match PERCENT] [--regions MANIFEST]
+                          [--filter-downsampling FACTOR] SVG_OR_DIR...
         Compare direct drawing to a replayed single-page PDF. Defaults to 2× and a 1% review threshold.
         """
 
     let options: Options
     let output: URL
     let manifest: URL?
+    let filterDownsampling: Int
 
     init(arguments: [String]) throws {
         var iterator = arguments.makeIterator()
         var manifest: URL?
+        var filterDownsampling: Int?
         var args = [String]()
         while let flag = iterator.next() {
             switch flag {
+            case "--filter-downsampling":
+                guard filterDownsampling == nil, let text = iterator.next(), let value = Int(text), value >= 1 else {
+                    throw Options.Error("Expected a single positive integer for filter downsampling")
+                }
+                filterDownsampling = value
             case "--regions":
                 guard manifest == nil, let file = iterator.next() else {
                     throw Options.Error("Expected one region manifest")
@@ -111,6 +125,7 @@ struct PDFCommand {
         self.options = options
         self.output = output
         self.manifest = manifest
+        self.filterDownsampling = filterDownsampling ?? 1
     }
 
     func run() throws -> Int32 {
@@ -129,7 +144,7 @@ struct PDFCommand {
             withIntermediateDirectories: true
         )
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
-        var report = PDFReport(scale: options.scale, match: options.match)
+        var report = PDFReport(scale: options.scale, match: options.match, filterDownsampling: filterDownsampling)
         for input in inputs {
             autoreleasepool { report.append(input, viewport: sizes[input.name], output: output) }
         }
