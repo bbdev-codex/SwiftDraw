@@ -41,7 +41,7 @@ extension CGPattern {
         tiling: CGPatternTiling,
         isColored: Bool,
         draw: @escaping (CGContext) -> Void
-    ) -> CGPattern {
+    ) -> CGPattern? {
 
         let drawPattern: CGPatternDrawPatternCallback = { info, ctx in
             let box = Unmanaged<Box>.fromOpaque(info!).takeUnretainedValue()
@@ -58,8 +58,10 @@ extension CGPattern {
             releaseInfo: releaseInfo
         )
 
-        return CGPattern(
-            info: Unmanaged.passRetained(Box(draw)).toOpaque(),
+        // SwiftDraw fork change. A rejected pattern should not trap or leak its callback context.
+        let info = Unmanaged.passRetained(Box(draw))
+        let pattern = CGPattern(
+            info: info.toOpaque(),
             bounds: bounds,
             matrix: matrix,
             xStep: step.width,
@@ -67,7 +69,9 @@ extension CGPattern {
             tiling: tiling,
             isColored: isColored,
             callbacks: &callbacks
-        )!
+        )
+        if pattern == nil { info.release() }
+        return pattern
     }
 
     private final class Box {
