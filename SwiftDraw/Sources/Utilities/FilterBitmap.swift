@@ -178,6 +178,16 @@ extension LayerTree.FilterLayer {
             )
         case .blend(let mode):
             result = FilterBitmap.blend(input(0), input(1), mode: mode, linear: isLinear)
+        case .displacementMap(let scale, let x, let y):
+            // SwiftDraw fork change. Only the displacement map is colour converted.
+            result = input(0).displaced(
+                by: input(1),
+                scale: scale,
+                x: x,
+                y: y,
+                transform: environment.transform,
+                linear: isLinear
+            )
         case .colorMatrix(let matrix):
             result = FilterBitmap.colorMatrix(input(0), matrix: matrix, linear: isLinear)
         case .componentTransfer(let transfer):
@@ -282,6 +292,8 @@ extension LayerTree.FilterLayer {
                         break
                     case .composite(.in), .composite(.out):
                         uses.needsColor[other] = position == 0 && uses.needsColor[index]
+                    case .displacementMap(_, let x, let y):
+                        uses.needsColor[other] = position == 0 ? uses.needsColor[index] : x != .alpha || y != .alpha
                     case .gaussianBlur, .offset, .tile, .componentTransfer:
                         uses.needsColor[other] = uses.needsColor[index]
                     default:

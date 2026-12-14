@@ -89,6 +89,8 @@ extension LayerTree {
             case merge
             // inputs[0] blended onto inputs[1]
             case blend(DOM.Filter.BlendMode)
+            // SwiftDraw fork change. Resolve scale independently along each primitive axis.
+            case displacementMap(scale: LayerTree.Size, x: DOM.Filter.Channel, y: DOM.Filter.Channel)
             // 4x5 row-major, applied to non-premultiplied values
             case colorMatrix([Float])
             // a function per channel, applied to non-premultiplied values
@@ -290,7 +292,7 @@ extension LayerTree.Filter {
         case .unsupported:
             return false
         case .offset, .flood, .composite, .merge, .blend, .colorMatrix, .dropShadow, .componentTransfer, .morphology,
-            .turbulence, .convolveMatrix, .image, .tile, .lighting:
+            .turbulence, .convolveMatrix, .image, .tile, .lighting, .displacementMap:
             return true
         }
     }
@@ -302,7 +304,7 @@ extension LayerTree.Filter {
             return 5
         case .gaussianBlur, .unsupported, .offset, .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer,
             .morphology,
-            .turbulence, .convolveMatrix, .image, .tile, .lighting:
+            .turbulence, .convolveMatrix, .image, .tile, .lighting, .displacementMap:
             return 1
         }
     }

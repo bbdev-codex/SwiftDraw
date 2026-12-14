@@ -1234,6 +1234,11 @@ extension LayerTree.FilterResolver {
             return .merge
         case .blend(let mode):
             return .blend(mode)
+        case .displacementMap(let amount, let x, let y):
+            // SwiftDraw fork change. Resolve primitiveUnits before the bitmap transform.
+            let width = max(-maximum, min(amount * scale.width, maximum))
+            let height = max(-maximum, min(amount * scale.height, maximum))
+            return .displacementMap(scale: .init(width, height), x: x, y: y)
         case .colorMatrix(let matrix):
             return .colorMatrix(matrix.values)
         case .componentTransfer(let transfer):
@@ -1580,6 +1585,8 @@ private extension LayerTree.Filter {
             return "<feMerge>"
         case .blend:
             return "<feBlend>"
+        case .displacementMap:
+            return "<feDisplacementMap>"
         case .colorMatrix:
             return "<feColorMatrix>"
         case .componentTransfer:

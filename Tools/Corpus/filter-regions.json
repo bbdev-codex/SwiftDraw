@@ -1,0 +1,11 @@
+{
+  "filter-displacement": {
+    "size": [160, 56],
+    "checks": [
+      {"label": "West bar fills lower slot", "rect": [29, 25, 30, 18], "color": "#14705a", "tolerance": 8, "coverage": [99, 100]},
+      {"label": "West bar vacates top row", "rect": [37, 16, 30, 3], "color": "#ffffff", "tolerance": 8, "coverage": [99, 100]},
+      {"label": "East bar fills upper slot", "rect": [105, 9, 30, 18], "color": "#14705a", "tolerance": 8, "coverage": [99, 100]},
+      {"label": "East bar vacates bottom row", "rect": [97, 33, 30, 2], "color": "#ffffff", "tolerance": 8, "coverage": [99, 100]}
+    ]
+  }
+}

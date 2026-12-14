@@ -78,6 +78,9 @@ package extension DOM {
             // Filter Effects 1 §9.5 feBlend: `in` blended onto `in2`
             case blend(BlendMode)
 
+            // SwiftDraw fork change. Filter Effects 1 §9.11 reads straight channels from in2.
+            case displacementMap(scale: DOM.Float, x: Channel, y: Channel)
+
             // Filter Effects 1 §9.6 feColorMatrix
             case colorMatrix(ColorMatrix)
 
@@ -178,6 +181,13 @@ package extension DOM {
             case saturation
             case color
             case luminosity
+        }
+
+        package enum Channel: String, Hashable, Sendable {
+            case red = "R"
+            case green = "G"
+            case blue = "B"
+            case alpha = "A"
         }
 
         package struct DropShadow: Hashable {

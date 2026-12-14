@@ -230,6 +230,44 @@ struct LayerTreeFilterGraphTests {
         #expect(filter.primitives.map(\.inputs) == [[], [.sourceAlpha, .primitive(0)]])
     }
 
+    // SwiftDraw fork change. Retain displacement fixtures as positive cases and use
+    // the SVG Filters 1.2 draft feCustom primitive for unsupported-filter checks.
+    @Test
+    func displacementMapOnlyReadsInputsInsideThePrimaryTree() throws {
+        let unused = try makeCommands(
+            #"""
+            <svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+                <filter id="f">
+                    <feDisplacementMap scale="10" result="noise" />
+                    <feOffset in="SourceGraphic" dx="2" />
+                </filter>
+                <rect x="10" y="10" width="50" height="50" filter="url(#f)" />
+            </svg>
+            """#,
+            options: .hideUnsupportedFilters
+        )
+        #expect(unused.filterLayers.first?.effects == [.offset(dx: 2, dy: 0)])
+        #expect(unused.names == ["pushFilterLayer", "setFillColor", "fillPath", "popFilterLayer"])
+        let used = try makeFilterLayer(
+            #"""
+            <svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+                <filter id="f">
+                    <feOffset dx="2" result="o" />
+                    <feDisplacementMap in="o" scale="10" />
+                </filter>
+                <rect x="10" y="10" width="50" height="50" filter="url(#f)" />
+            </svg>
+            """#
+        )
+        #expect(
+            used.effects == [
+                .offset(dx: 2, dy: 0),
+                .displacementMap(scale: .init(10, 10), x: .alpha, y: .alpha),
+            ]
+        )
+        #expect(used.primitives.last?.inputs == [.primitive(0), .primitive(0)])
+    }
+
     // an unsupported primitive outside the primary tree is never drawn, so the filter still applies
     @Test
     func unsupportedPrimitiveOutsidePrimaryTree() throws {
@@ -237,7 +275,7 @@ struct LayerTreeFilterGraphTests {
             #"""
             <svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
                 <filter id="f">
-                    <feDisplacementMap scale="10" result="noise" />
+                    <feCustom scale="10" result="noise" />
                     <feOffset in="SourceGraphic" dx="2" />
                 </filter>
                 <rect x="10" y="10" width="50" height="50" filter="url(#f)" />
@@ -257,7 +295,7 @@ struct LayerTreeFilterGraphTests {
             <svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
                 <filter id="f">
                     <feOffset dx="2" result="o" />
-                    <feDisplacementMap in="o" scale="10" />
+                    <feCustom in="o" scale="10" />
                 </filter>
                 <rect x="10" y="10" width="50" height="50" filter="url(#f)" />
             </svg>

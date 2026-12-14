@@ -1574,6 +1574,14 @@ private extension LayerTree.FilterLayer {
                 let vector = CGSize(width: CGFloat(dx), height: CGFloat(dy)).applying(toDevice)
                 width += abs(vector.width)
                 height += abs(vector.height)
+            case .displacementMap(let scale, _, _):
+                // SwiftDraw fork change. Independently signed channel offsets may bring
+                // offscreen source pixels into view, with a bilinear footprint at each edge.
+                guard scale.width != 0 || scale.height != 0 else { continue }
+                let x = CGSize(width: CGFloat(scale.width) * 0.5, height: 0).applying(toDevice)
+                let y = CGSize(width: 0, height: CGFloat(scale.height) * 0.5).applying(toDevice)
+                width += abs(x.width) + abs(y.width) + 1
+                height += abs(x.height) + abs(y.height) + 1
             case let .morphology(_, radiusX: rx, radiusY: ry):
                 // erode and dilate both read pixels up to the radius away
                 let x = CGSize(width: CGFloat(rx), height: 0).applying(toDevice)
