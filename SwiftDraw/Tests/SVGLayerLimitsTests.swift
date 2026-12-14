@@ -134,6 +134,28 @@ struct SVGLayerLimitsTests {
         }
     }
 
+    @Test
+    func symbolExportChargesSharedMarkerGeometryForEachPlacement() throws {
+        let single = try MarkerContent.path.layer(placements: 1, complex: true)
+        let simple = try MarkerContent.path.layer(placements: 16, complex: false)
+        let repeated = try MarkerContent.path.layer(placements: 16, complex: true)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1_500
+        let one = try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: single) }
+        let many = try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: simple) }
+        #expect(many.count == one.count + 15)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1_500)) {
+            try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: repeated) }
+        }
+        limits.maxWork = SVG.Limits.untrusted.maxWork
+        limits.maxPathSegments = 1_500
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 1_500)) {
+            try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: repeated) }
+        }
+        let full = try SVGExecution.run(limits: .untrusted) { SFSymbolRenderer.getSymbolPaths(for: repeated) }
+        #expect(full.count == many.count)
+    }
+
     @Test(arguments: MarkerContent.allCases)
     func cachedMarkerGeometryIsChargedAtEachPlacement(_ content: MarkerContent) throws {
         func render(_ layer: LayerTree.Layer, work: Int) throws -> Int {

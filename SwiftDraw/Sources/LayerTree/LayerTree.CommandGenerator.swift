@@ -1578,7 +1578,7 @@ private extension LayerTree.StrokeAttributes {
 
 // SwiftDraw fork change. Estimate traversal by the equivalent path's segment count
 // without converting a basic shape into a path just to measure it.
-private extension LayerTree.Shape {
+extension LayerTree.Shape {
     var geometryWork: Int {
         switch self {
         case .line(let points): points.count

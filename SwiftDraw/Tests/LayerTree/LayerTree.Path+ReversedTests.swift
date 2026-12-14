@@ -105,4 +105,20 @@ struct LayerTreePathReversedTests {
             layerPath.makeNonZero().subpaths.map(\.segments.direction) == [.anticlockwise, .clockwise, .clockwise]
         )
     }
+
+    // SwiftDraw fork change. Many disjoint subpaths spend work on sibling searches
+    // without increasing the nesting depth of the converted SF Symbol.
+    @Test
+    func siblingSearchesHaveACumulativeBudget() throws {
+        let contours = (0..<40).map { "M\($0 * 12) 0h10v10h-10Z" }.joined()
+        let path = try LayerTree.Builder.createPath(from: XMLParser().parsePath(from: contours))
+        var limits = SVG.Limits.untrusted
+        limits.maxRecursiveDepth = 1
+        let result = try SVGExecution.run(limits: limits) { path.makeNonZero() }
+        #expect(result.subpaths.count == 40)
+        limits.maxWork = 500
+        #expect(throws: SVG.LimitError(resource: .work, limit: 500)) {
+            try SVGExecution.run(limits: limits) { path.makeNonZero() }
+        }
+    }
 }

@@ -76,6 +76,22 @@ struct SVGGeneratorLimitsTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func nestedEvenOddSymbolContoursRespectDepthWithEitherOrder(outerFirst: Bool) throws {
+        let limit = SVG.Limits.default.maxRecursiveDepth
+        let contours = (0...limit).map { index in
+            let width = 64 - 2 * index
+            return "M\(index) \(index)h\(width)v\(width)h-\(width)Z"
+        }
+        let data = (outerFirst ? contours : Array(contours.reversed())).joined()
+        let xml = #"<svg width="64" height="64"><path fill-rule="evenodd" d="\#(data)"/></svg>"#
+        try Self.withFile(Data(xml.utf8)) { url in
+            #expect(throws: SVG.LimitError(resource: .recursiveDepth, limit: limit)) {
+                try Self.symbols.render(regular: url, ultralight: nil, black: nil)
+            }
+        }
+    }
+
     private static var symbols: SFSymbolRenderer {
         SFSymbolRenderer(
             size: .small,

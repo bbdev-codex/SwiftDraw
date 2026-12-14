@@ -36,6 +36,43 @@ import SwiftDrawDOM
 
 extension SFSymbolRenderer {
 
+    // SwiftDraw fork change. Measure a native outline once. Overlapping Boolean
+    // operations can compare every edge in one operand with every edge in the other.
+    struct SymbolOutline {
+        let path: CGPath
+        let bounds: CGRect
+        let elements: Int
+
+        init?(_ path: CGPath) {
+            var count = 0
+            path.applyWithBlock { _ in count += 1 }
+            guard SVGExecution.spend(count) else { return nil }
+            self.path = path
+            self.bounds = path.boundingBox
+            self.elements = count
+        }
+
+        func chargePairs(with other: Self) -> Bool {
+            let pairs = elements.multipliedReportingOverflow(by: other.elements)
+            return SVGExecution.spend(pairs.overflow ? -1 : pairs.partialValue)
+        }
+
+        @available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *)
+        func union(_ other: Self, using rule: CGPathFillRule) -> Self? {
+            if bounds.intersects(other.bounds) {
+                guard chargePairs(with: other) else { return nil }
+            } else {
+                guard SVGExecution.spend(elements + other.elements) else { return nil }
+            }
+            return Self(path.union(other.path, using: rule))
+        }
+
+        func makePath() -> LayerTree.Path? {
+            guard SVGExecution.consume(.pathSegments, elements) else { return nil }
+            return path.makePath()
+        }
+    }
+
     static func expandOutlines(
         for path: LayerTree.Path,
         stroke: LayerTree.StrokeAttributes
@@ -61,7 +98,7 @@ extension SFSymbolRenderer {
             return nil
         }
 
-        return cgPath.makePath()
+        return SymbolOutline(cgPath)?.makePath()
     }
 
     /// The expanded stroke without holes that shouldn't be seen: those CoreGraphics leaves where a curve is
@@ -87,13 +124,15 @@ extension SFSymbolRenderer {
                 segments += outline.segments
                 continue
             }
-            let inside = makeStrokeInterior(of: subpath, width: stroke.width)
+            guard let inside = SymbolOutline(makeStrokeInterior(of: subpath, width: stroke.width))
+            else { return nil }
             for contour in contours {
                 if contour.isNegligible(strokeWidth: stroke.width) || contour.isInside(inside) {
                     segments += collapsesHoles ? contour.collapsed.segments : []
                 } else {
                     segments += contour.segments
                 }
+                guard SVGExecution.spend(0) else { return nil }
             }
         }
         return LayerTree.Path(segments)
@@ -111,15 +150,17 @@ extension SFSymbolRenderer {
         let provider = CGProvider()
         let fillPath = provider.createPath(from: .path(path))
         // strokes are added one subpath at a time, so those wound in opposite directions can't cancel out
-        var merged = fillPath.normalized(using: rule == .evenodd ? .evenOdd : .winding)
+        guard var merged = SymbolOutline(fillPath.normalized(using: rule == .evenodd ? .evenOdd : .winding))
+        else { return nil }
         for subpath in path.subpaths {
-            guard let outline = expandSolidOutlines(for: subpath, stroke: stroke, collapsesHoles: false) else {
-                return nil
-            }
-            merged = merged.union(provider.createPath(from: .path(outline)))
+            guard let outline = expandSolidOutlines(for: subpath, stroke: stroke, collapsesHoles: false),
+                let stroke = SymbolOutline(provider.createPath(from: .path(outline))),
+                let combined = merged.union(stroke, using: .winding)
+            else { return nil }
+            merged = combined
         }
-        guard !merged.isEmpty else { return nil }
-        let contours = merged.makePath().subpaths.filter { !$0.isNegligible(strokeWidth: stroke.width) }
+        guard !merged.path.isEmpty, let result = merged.makePath() else { return nil }
+        let contours = result.subpaths.filter { !$0.isNegligible(strokeWidth: stroke.width) }
         return LayerTree.Path(contours.flatMap(\.segments))
     }
 
@@ -142,9 +183,12 @@ private extension LayerTree.Path {
         max(bounds.width, bounds.height) < strokeWidth / 10
     }
 
-    func isInside(_ path: CGPath) -> Bool {
+    func isInside(_ outline: SFSymbolRenderer.SymbolOutline) -> Bool {
         let points = edgeMidpoints
-        return !points.isEmpty && points.allSatisfy { path.contains(CGProvider().createPoint(from: $0)) }
+        return !points.isEmpty
+            && points.allSatisfy {
+                SVGExecution.spend(outline.elements) && outline.path.contains(CGProvider().createPoint(from: $0))
+            }
     }
 
     /// The same segments, all at the centre of the path.

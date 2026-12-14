@@ -36,57 +36,78 @@ import SwiftDrawDOM
 
 extension SFSymbolRenderer {
 
-    /// Bake the intersection of `path` with the union of `clipShapes` into a single LayerTree.Path.
-    /// Returns `nil` when the result is empty (path lies entirely outside the clip region).
-    /// Returns the original `path` unchanged when the running platform predates CGPath boolean ops.
-    /// `clipCTM` is applied to each clip shape so it sits in the same coordinate space as `path`.
-    static func intersect(
-        path: LayerTree.Path,
-        with clipShapes: [LayerTree.ClipShape],
-        clipRule: LayerTree.FillRule?,
-        clipUnits: LayerTree.ClipUnits,
-        clipCTM: LayerTree.Transform.Matrix
-    ) -> LayerTree.Path? {
-        guard !clipShapes.isEmpty else { return path }
+    // SwiftDraw fork change. Prepare one group clip in user space. Bounding box units
+    // depend on the individual path even when it shares a clip with its siblings.
+    struct SymbolClip {
+        private let shapes: [LayerTree.ClipShape]
+        private let rule: CGPathFillRule
+        private let ctm: LayerTree.Transform.Matrix
+        private let shared: SymbolOutline?
 
-        let pathCG = CGProvider().createPath(from: .path(path))
-        guard !pathCG.isEmpty else { return nil }
-
-        let unitsTransform: LayerTree.Transform.Matrix
-        switch clipUnits {
-        case .userSpaceOnUse:
-            unitsTransform = .identity
-        case .objectBoundingBox:
-            let bounds = path.bounds
-            guard bounds.width > 0, bounds.height > 0 else { return nil }
-            unitsTransform = LayerTree.Transform.Matrix(
-                a: bounds.width,
-                b: 0,
-                c: 0,
-                d: bounds.height,
-                tx: bounds.minX,
-                ty: bounds.minY
-            )
+        init?(
+            shapes: [LayerTree.ClipShape],
+            rule: LayerTree.FillRule?,
+            units: LayerTree.ClipUnits,
+            ctm: LayerTree.Transform.Matrix
+        ) {
+            self.shapes = shapes
+            self.rule = rule == .evenodd ? .evenOdd : .winding
+            self.ctm = ctm
+            switch units {
+            case .userSpaceOnUse:
+                guard
+                    let clip = SFSymbolRenderer.makeUnionedCGPath(
+                        from: shapes,
+                        preCTM: .identity,
+                        postCTM: ctm,
+                        rule: self.rule
+                    ),
+                    !clip.path.isEmpty
+                else { return nil }
+                shared = clip
+            case .objectBoundingBox:
+                shared = nil
+            }
         }
 
-        let rule: CGPathFillRule = (clipRule == .evenodd) ? .evenOdd : .winding
-        let clipCG = makeUnionedCGPath(
-            from: clipShapes,
-            preCTM: unitsTransform,
-            postCTM: clipCTM,
-            rule: rule
-        )
-        guard !clipCG.isEmpty else { return nil }
-
-        if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
-            let intersected = pathCG.intersection(clipCG, using: rule)
-            if intersected.isEmpty { return nil }
-            return intersected.makePath()
-        } else {
-            // Fall back for older deployment targets: keep the path when its bbox lies
-            // entirely inside the clip bbox; drop it when entirely outside; otherwise
-            // pass it through unchanged so existing behavior is preserved.
-            return fallbackIntersect(pathCG: pathCG, clipCG: clipCG, original: path)
+        func intersect(_ path: LayerTree.Path) -> LayerTree.Path? {
+            guard let subject = SymbolOutline(CGProvider().createPath(from: .path(path))),
+                !subject.path.isEmpty
+            else { return nil }
+            let clip: SymbolOutline
+            if let shared {
+                clip = shared
+            } else {
+                let bounds = path.bounds
+                guard bounds.width > 0, bounds.height > 0 else { return nil }
+                let units = LayerTree.Transform.Matrix(
+                    a: bounds.width,
+                    b: 0,
+                    c: 0,
+                    d: bounds.height,
+                    tx: bounds.minX,
+                    ty: bounds.minY
+                )
+                guard
+                    let member = SFSymbolRenderer.makeUnionedCGPath(
+                        from: shapes,
+                        preCTM: units,
+                        postCTM: ctm,
+                        rule: rule
+                    ),
+                    !member.path.isEmpty
+                else { return nil }
+                clip = member
+            }
+            guard subject.bounds.intersects(clip.bounds) else { return nil }
+            if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
+                guard subject.chargePairs(with: clip) else { return nil }
+                let result = subject.path.intersection(clip.path, using: rule)
+                guard !result.isEmpty else { return nil }
+                return SymbolOutline(result)?.makePath()
+            }
+            // Older systems only support rejecting disjoint bounding boxes.
+            return subject.path.boundingBoxOfPath.intersects(clip.path.boundingBoxOfPath) ? path : nil
         }
     }
 
@@ -95,37 +116,39 @@ extension SFSymbolRenderer {
         preCTM: LayerTree.Transform.Matrix,
         postCTM: LayerTree.Transform.Matrix,
         rule: CGPathFillRule
-    ) -> CGPath {
+    ) -> SymbolOutline? {
         let provider = CGProvider()
-        // SwiftDraw fork change. Joining subpaths can erase the overlap when windings
-        // oppose or the clip rule is even-odd. Apply the rule to each silhouette separately.
-        // Merge pairs of similar sizes, avoiding a long chain of growing intermediate paths.
-        func silhouette(_ member: LayerTree.ClipShape) -> CGPath {
+        // Joining subpaths can erase the overlap when windings oppose or the clip
+        // rule is even-odd. Apply the rule to each silhouette separately.
+        func silhouette(_ member: LayerTree.ClipShape) -> CGPath? {
+            guard SVGExecution.spend(1 + member.shape.geometryWork) else { return nil }
             let combined = preCTM.concatenated(member.transform).concatenated(postCTM)
             var transform = provider.createTransform(from: combined)
             let path = provider.createPath(from: member.shape)
             return path.copy(using: &transform) ?? CGMutablePath()
         }
         if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
-            func union(_ members: ArraySlice<LayerTree.ClipShape>) -> CGPath {
-                guard let first = members.first else { return CGMutablePath() }
-                guard members.count > 1 else { return silhouette(first) }
+            // Merge pairs of similar sizes to avoid a chain of growing intermediate paths.
+            func union(_ members: ArraySlice<LayerTree.ClipShape>) -> SymbolOutline? {
+                guard let first = members.first else { return nil }
+                guard members.count > 1 else {
+                    guard let path = silhouette(first) else { return nil }
+                    return SymbolOutline(path)
+                }
                 let split = members.count / 2
-                return union(members.prefix(split)).union(union(members.dropFirst(split)), using: rule)
+                guard let left = union(members.prefix(split)),
+                    let right = union(members.dropFirst(split))
+                else { return nil }
+                return left.union(right, using: rule)
             }
             return union(clipShapes[...])
         }
-        // Older systems only use the bounds of this combined path.
         let combined = CGMutablePath()
-        for member in clipShapes { combined.addPath(silhouette(member)) }
-        return combined
-    }
-
-    private static func fallbackIntersect(pathCG: CGPath, clipCG: CGPath, original: LayerTree.Path) -> LayerTree.Path? {
-        let pathBounds = pathCG.boundingBoxOfPath
-        let clipBounds = clipCG.boundingBoxOfPath
-        if !pathBounds.intersects(clipBounds) { return nil }
-        return original
+        for member in clipShapes {
+            guard let path = silhouette(member) else { return nil }
+            combined.addPath(path)
+        }
+        return SymbolOutline(combined)
     }
 }
 #endif
