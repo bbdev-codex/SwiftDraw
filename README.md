@@ -1,3 +1,12 @@
+# SwiftDraw · maintained fork
+
+This is an altered distribution of [Simon Whitty’s SwiftDraw](https://github.com/swhitty/SwiftDraw)
+based on [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0). It retains the original
+[license](LICENSE.txt), attribution and history. Changes include checked resource limits, content-aware file
+loading, viewport and diagnostic APIs, and improvements to native text rendering.
+
+The badges and installation examples in the original guide below refer to upstream.
+
 [![Build](https://github.com/swhitty/SwiftDraw/actions/workflows/build.yml/badge.svg)](https://github.com/swhitty/SwiftDraw/actions/workflows/build.yml)
 [![CodeCov](https://codecov.io/gh/swhitty/SwiftDraw/graphs/badge.svg)](https://codecov.io/gh/swhitty/SwiftDraw)
 [![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fswhitty%2FSwiftDraw%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/swhitty/SwiftDraw)
