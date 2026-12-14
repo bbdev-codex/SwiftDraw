@@ -232,6 +232,39 @@ struct LayerTreeDashTests {
         #expect(d[0].lengths == [5, 3, 2, 5, 3, 2])
     }
 
+    // SwiftDraw fork change. A preceding solid rectangle may already be cached.
+    @Test(arguments: ["green", "url(#gradient)", "url(#tile)"])
+    func roundedDashesStartAtTheTopTangentForEveryPaint(_ paint: String) throws {
+        let geometry = #"x="12" y="8" width="112" height="36" rx="16" ry="8""#
+        let commands = try commandStream(
+            """
+            <defs>
+              <linearGradient id="gradient">
+                <stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/>
+              </linearGradient>
+              <pattern id="tile" patternUnits="userSpaceOnUse" width="4" height="4">
+                <rect width="4" height="4"/>
+              </pattern>
+            </defs>
+            <rect \(geometry) fill="yellow"/>
+            <rect \(geometry) fill="none" stroke="\(paint)" stroke-dasharray="8 3"/>
+            """
+        )
+        let contours = commands.compactMap { command -> LayerTree.Path? in
+            switch command {
+            case .stroke(let shapes), .clipStrokeOutline(let shapes):
+                guard case .path(let path) = shapes.first else { return nil }
+                return path
+            default:
+                return nil
+            }
+        }
+        #expect(contours.count == 1)
+        let path = try #require(contours.first)
+        #expect(path.segments.prefix(2) == [.move(to: .init(28, 8)), .line(to: .init(108, 8))])
+        #expect(path.segments.last == .close)
+    }
+
     /// A negative value, garbage or a non-finite value invalidates the attribute without dropping the document.
     @Test(arguments: ["4 -2", "abc", "nan% 5", "inf 5"])
     func invalidDasharrayIsIgnored(_ dasharray: String) throws {

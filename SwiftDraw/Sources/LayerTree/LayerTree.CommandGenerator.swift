@@ -50,6 +50,7 @@ extension LayerTree {
         private var hasLoggedMaskWarning = false
 
         private var paths: [LayerTree.Shape: P.Types.Path] = [:]
+        private var dashedRectangles: [LayerTree.Shape: P.Types.Path] = [:]
         private var images: [LayerTree.Image: P.Types.Image] = [:]
 
         init(provider: P, size: LayerTree.Size, scale: LayerTree.Float = 3.0, options: SVG.Options) {
@@ -272,7 +273,7 @@ extension LayerTree {
             // every vertex. Even a path-cache hit hashes all of the shape's segments.
             guard SVGResourceBudget.spend(shape.geometryWork) else { return [] }
             var commands = [RendererCommand<P.Types>]()
-            let path = makeCachedPath(from: shape)
+            let path = makeCachedPath(from: shape, forDashes: !stroke.dashArray.isEmpty)
 
             switch fill.fill {
             case .color(let color):
@@ -555,7 +556,18 @@ extension LayerTree {
             return (dest, overflows ? frame : nil)
         }
 
-        private func makeCachedPath(from shape: LayerTree.Shape) -> P.Types.Path {
+        private func makeCachedPath(from shape: LayerTree.Shape, forDashes: Bool = false) -> P.Types.Path {
+            // SwiftDraw fork change. SVG 2 §10.2 starts a rounded rectangle on its top
+            // edge. Native rounded paths can start elsewhere, visibly shifting dashes.
+            if forDashes, case .rect(var frame, let radii) = shape, radii.width > 0, radii.height > 0 {
+                if let cached = dashedRectangles[shape] { return cached }
+                let origin = frame.origin
+                frame.origin = .zero
+                let local = LayerTree.Shape.rect(within: frame, radii: radii).equivalentPath
+                let path = provider.createPath(from: local, translatedBy: origin)
+                dashedRectangles[shape] = path
+                return path
+            }
             if let existing = paths[shape] {
                 return existing
             }
