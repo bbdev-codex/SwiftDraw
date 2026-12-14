@@ -57,14 +57,21 @@ extension XMLParser {
 
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.RadialGradient(id: try nodeAtt.parseString("id"))
-        node.r = try? nodeAtt.parseCoordinateOrPercentage("r")
-        node.cx = try? nodeAtt.parseCoordinateOrPercentage("cx")
-        node.cy = try? nodeAtt.parseCoordinateOrPercentage("cy")
-        // a negative fr is an error (SVG 2 §14.3.4): as in WebKit and resvg, the initial 0% is used
-        node.fr = (try? nodeAtt.parseCoordinateOrPercentage("fr")).flatMap { $0 < 0 ? nil : $0 }
-        node.fx = try? nodeAtt.parseCoordinateOrPercentage("fx")
-        node.fy = try? nodeAtt.parseCoordinateOrPercentage("fy")
-        node.percentageAttributes = percentageAttributes(nodeAtt, ["r", "cx", "cy", "fr", "fx", "fy"])
+        // SwiftDraw fork change. Recover malformed coordinates without inheriting the template's values.
+        node.r = try nodeAtt.gradientCoordinate("r", initial: 0.5, percentages: &node.percentageAttributes)
+        // A numeric negative r is a paint error (SVG 2 §14.2.3). Keep the template available for overrides.
+        if let radius = node.r, radius < 0 {
+            guard options.contains(.skipInvalidElements) || options.contains(.skipInvalidAttributes) else {
+                throw Error.invalidAttribute(name: "r", value: radius)
+            }
+            LogSink.diagnostics?(.warning("A radial gradient with a negative radius cannot supply paint."))
+        }
+        node.cx = try nodeAtt.gradientCoordinate("cx", initial: 0.5, percentages: &node.percentageAttributes)
+        node.cy = try nodeAtt.gradientCoordinate("cy", initial: 0.5, percentages: &node.percentageAttributes)
+        let fr = try nodeAtt.gradientCoordinate("fr", initial: 0, percentages: &node.percentageAttributes)
+        node.fr = fr.flatMap { $0 < 0 ? nil : $0 }
+        node.fx = try nodeAtt.gradientCoordinate("fx", initial: 0.5, percentages: &node.percentageAttributes)
+        node.fy = try nodeAtt.gradientCoordinate("fy", initial: 0.5, percentages: &node.percentageAttributes)
 
         for n in e.children where n.name == "stop" {
             let att: any AttributeParser = try parseAttributes(n)

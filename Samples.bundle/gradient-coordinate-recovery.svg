@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="324" height="96" viewBox="0 0 324 96">
+  <title>Missing gradient coordinates inherit, invalid coordinates take initial values</title>
+  <defs>
+    <linearGradient id="source" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#226f5c"/>
+      <stop offset="1" stop-color="#362c86"/>
+    </linearGradient>
+    <linearGradient id="inherited" href="#source"/>
+    <linearGradient id="invalid" href="#source" x2="invalid" y2="invalid"/>
+    <linearGradient id="partial" href="#source" x2="invalid"/>
+  </defs>
+  <rect x="6" y="6" width="100" height="84" fill="url(#inherited)"/>
+  <rect x="112" y="6" width="100" height="84" fill="url(#invalid)"/>
+  <rect x="218" y="6" width="100" height="84" fill="url(#partial)"/>
+</svg>
