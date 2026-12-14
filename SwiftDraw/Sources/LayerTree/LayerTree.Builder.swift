@@ -43,6 +43,9 @@ extension LayerTree {
         let definitions: DefinitionIndex
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
+        /// The SF Symbols backend combines individual clip silhouettes with boolean path operations.
+        /// Other backends concatenate paths, so overlapping children may require an opacity mask.
+        var unionsClipShapes = false
 
         // The use, mask, pattern and marker elements being built. Reaching one again is a cycle.
         private final class Active {

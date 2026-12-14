@@ -35,6 +35,8 @@ import Testing
 @testable import SwiftDraw
 
 #if canImport(CoreGraphics)
+import CoreGraphics
+
 struct RendererSFSymbolClipPathTests {
 
     // MARK: - Issue #37 reproduction
@@ -97,6 +99,31 @@ struct RendererSFSymbolClipPathTests {
         let paths = try makeSymbolPaths(forResource: resource)
         try #require(paths.count == 1)
         expectBounds(paths[0].path.bounds, equal: expected, tolerance: tolerance)
+    }
+
+    @Test(arguments: ["evenodd", "nonzero"])
+    func overlappingSilhouettesUnionIndependently(of rule: String) throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        let svg = try DOM.SVG.parse(
+            """
+            <svg width="100" height="60" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="c" clip-rule="\(rule)">
+                  <path d="M10 10h50v40H10z"/>
+                  <path d="M90 10H40v40h50z"/>
+                </clipPath>
+              </defs>
+              <rect width="100" height="60" clip-path="url(#c)"/>
+            </svg>
+            """
+        )
+        let result = try #require(SFSymbolRenderer.getPaths(for: svg))
+        try #require(result.count == 1)
+        let path = CGProvider().createPath(from: .path(result[0].path))
+        #expect(path.contains(CGPoint(x: 20, y: 25)))
+        #expect(path.contains(CGPoint(x: 50, y: 25)))
+        #expect(path.contains(CGPoint(x: 70, y: 25)))
+        #expect(!path.contains(CGPoint(x: 5, y: 25)))
     }
 
     @Test func clipOnGroupAppliesToAllChildren() throws {

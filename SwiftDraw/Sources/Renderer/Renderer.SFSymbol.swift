@@ -392,7 +392,10 @@ extension SFSymbolRenderer {
     }
 
     static func getPaths(for svg: DOM.SVG, strokeMode: StrokeMode = .merged) -> [SymbolPath]? {
-        let layer = LayerTree.Builder(svg: svg).makeLayer()
+        // SwiftDraw fork change. The symbol exporter has no mask, but can union authored clip shapes.
+        var builder = LayerTree.Builder(svg: svg)
+        builder.unionsClipShapes = true
+        let layer = builder.makeLayer()
         let paths = getSymbolPaths(for: layer, strokeMode: strokeMode)
         return paths.isEmpty ? nil : paths
     }

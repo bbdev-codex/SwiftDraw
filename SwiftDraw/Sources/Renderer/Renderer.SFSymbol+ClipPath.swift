@@ -69,14 +69,14 @@ extension SFSymbolRenderer {
             )
         }
 
+        let rule: CGPathFillRule = (clipRule == .evenodd) ? .evenOdd : .winding
         let clipCG = makeUnionedCGPath(
             from: clipShapes,
             preCTM: unitsTransform,
-            postCTM: clipCTM
+            postCTM: clipCTM,
+            rule: rule
         )
         guard !clipCG.isEmpty else { return nil }
-
-        let rule: CGPathFillRule = (clipRule == .evenodd) ? .evenOdd : .winding
 
         if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
             let intersected = pathCG.intersection(clipCG, using: rule)
@@ -93,20 +93,32 @@ extension SFSymbolRenderer {
     private static func makeUnionedCGPath(
         from clipShapes: [LayerTree.ClipShape],
         preCTM: LayerTree.Transform.Matrix,
-        postCTM: LayerTree.Transform.Matrix
+        postCTM: LayerTree.Transform.Matrix,
+        rule: CGPathFillRule
     ) -> CGPath {
         let provider = CGProvider()
-        let union = CGMutablePath()
-        for clipShape in clipShapes {
-            let combined =
-                preCTM
-                .concatenated(clipShape.transform)
-                .concatenated(postCTM)
-            let transform = provider.createTransform(from: combined)
-            let shapePath = provider.createPath(from: clipShape.shape)
-            union.addPath(shapePath, transform: transform)
+        // SwiftDraw fork change. Joining subpaths can erase the overlap when windings
+        // oppose or the clip rule is even-odd. Apply the rule to each silhouette separately.
+        // Merge pairs of similar sizes, avoiding a long chain of growing intermediate paths.
+        func silhouette(_ member: LayerTree.ClipShape) -> CGPath {
+            let combined = preCTM.concatenated(member.transform).concatenated(postCTM)
+            var transform = provider.createTransform(from: combined)
+            let path = provider.createPath(from: member.shape)
+            return path.copy(using: &transform) ?? CGMutablePath()
         }
-        return union
+        if #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) {
+            func union(_ members: ArraySlice<LayerTree.ClipShape>) -> CGPath {
+                guard let first = members.first else { return CGMutablePath() }
+                guard members.count > 1 else { return silhouette(first) }
+                let split = members.count / 2
+                return union(members.prefix(split)).union(union(members.dropFirst(split)), using: rule)
+            }
+            return union(clipShapes[...])
+        }
+        // Older systems only use the bounds of this combined path.
+        let combined = CGMutablePath()
+        for member in clipShapes { combined.addPath(silhouette(member)) }
+        return combined
     }
 
     private static func fallbackIntersect(pathCG: CGPath, clipCG: CGPath, original: LayerTree.Path) -> LayerTree.Path? {

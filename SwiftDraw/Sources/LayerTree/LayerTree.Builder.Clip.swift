@@ -111,7 +111,7 @@ extension LayerTree.Builder {
         let rules = Set(members.map(\.rule))
 
         if shapes.count == members.count, rules.count <= 1, nested == nil,
-            members.allSatisfy({ $0.clipID == nil }), canCombineClipShapes(shapes)
+            members.allSatisfy({ $0.clipID == nil }), unionsClipShapes || canCombineClipShapes(shapes)
         {
             // a clip path without any shape clips everything away
             return .shapes(shapes.isEmpty ? [.empty] : shapes, rules.first ?? .nonzero)
