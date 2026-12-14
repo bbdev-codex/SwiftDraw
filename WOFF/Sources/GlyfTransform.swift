@@ -150,34 +150,53 @@ struct GlyfTransform {
     }
 
     /// Reconstructs standard glyf and loca tables from transformed data
-    static func reconstruct(from transformedGlyf: Data) throws -> ReconstructedTables {
+    static func reconstruct(
+        from transformedGlyf: Data,
+        budget: FontExpansionBudget = FontExpansionBudget(),
+        baseSize: Int = 0
+    ) throws -> ReconstructedTables {
+        // SwiftDraw fork change. Check all stream sizes before narrowing to Int or taking any slices.
         let header = try parseHeader(from: transformedGlyf)
+        let sizes = [
+            header.nContourStreamSize, header.nPointsStreamSize, header.flagStreamSize, header.glyphStreamSize,
+            header.compositeStreamSize, header.bboxStreamSize, header.instructionStreamSize,
+        ]
+        let total = sizes.reduce(UInt64(36)) { $0 + UInt64($1) }
+        let glyphCount = Int(header.numGlyphs)
+        let bboxBitmapSize = ((glyphCount + 31) >> 5) << 2
+        guard header.indexFormat <= 1, glyphCount > 0,
+            header.nContourStreamSize == UInt32(glyphCount * 2),
+            header.bboxStreamSize >= UInt32(bboxBitmapSize),
+            total <= UInt64(transformedGlyf.count)
+        else { throw GlyfTransformError.invalidHeader }
+
+        let locaSize = (glyphCount + 1) * (header.indexFormat == 0 ? 2 : 4)
+        let fixedSize = baseSize + ((locaSize + 3) & ~3)
+        try budget.require(fixedSize)
         let offsets = streamOffsets(from: header)
-
-        // Create stream readers
-        var nContourReader = StreamReader(data: transformedGlyf, offset: offsets.nContour)
-        var nPointsReader = StreamReader(data: transformedGlyf, offset: offsets.nPoints)
-        var flagReader = StreamReader(data: transformedGlyf, offset: offsets.flags)
-        var glyphReader = StreamReader(data: transformedGlyf, offset: offsets.glyph)
-        var compositeReader = StreamReader(data: transformedGlyf, offset: offsets.composite)
-        var bboxReader = StreamReader(data: transformedGlyf, offset: offsets.bbox)
-        var instructionReader = StreamReader(data: transformedGlyf, offset: offsets.instruction)
-
-        // Parse bbox bitmap - must be 4-byte aligned per WOFF2 spec
-        let bboxBitmapSize = ((Int(header.numGlyphs) + 31) >> 5) << 2
+        func stream(_ start: Int, _ end: Int) -> StreamReader {
+            StreamReader(data: transformedGlyf, offset: start, end: end)
+        }
+        var nContourReader = stream(offsets.nContour, offsets.nPoints)
+        var nPointsReader = stream(offsets.nPoints, offsets.flags)
+        var flagReader = stream(offsets.flags, offsets.glyph)
+        var glyphReader = stream(offsets.glyph, offsets.composite)
+        var compositeReader = stream(offsets.composite, offsets.bbox)
+        var bboxReader = stream(offsets.bbox + bboxBitmapSize, offsets.instruction)
+        var instructionReader = stream(offsets.instruction, Int(total))
         let bboxBitmap = transformedGlyf.subdata(in: offsets.bbox..<(offsets.bbox + bboxBitmapSize))
-        bboxReader.offset += bboxBitmapSize
 
-        // Build glyf table
         var glyfData = Data()
         var locaOffsets: [UInt32] = []
 
-        for glyphIndex in 0..<Int(header.numGlyphs) {
+        for glyphIndex in 0..<glyphCount {
+            if glyphIndex.isMultiple(of: 64) { try Task.checkCancellation() }
             locaOffsets.append(UInt32(glyfData.count))
 
             // Read nContour (Int16) - positive = simple, 0 = empty, -1 = composite
-            let nContour = nContourReader.readInt16BE()
+            let nContour = try nContourReader.readInt16BE()
 
+            guard nContour >= -1 else { throw GlyfTransformError.invalidData }
             if nContour == 0 {
                 // Empty glyph - no data
                 continue
@@ -193,6 +212,7 @@ struct GlyfTransform {
                     bboxReader: &bboxReader,
                     instructionReader: &instructionReader
                 )
+                try budget.require(fixedSize + glyfData.count + ((glyphData.count + 3) & ~3))
                 glyfData.append(glyphData)
             } else {
                 // Composite glyph (nContour == -1)
@@ -204,6 +224,7 @@ struct GlyfTransform {
                     bboxReader: &bboxReader,
                     instructionReader: &instructionReader
                 )
+                try budget.require(fixedSize + glyfData.count + ((glyphData.count + 3) & ~3))
                 glyfData.append(glyphData)
             }
 
@@ -217,6 +238,9 @@ struct GlyfTransform {
         locaOffsets.append(UInt32(glyfData.count))
 
         // Build loca table
+        guard header.indexFormat != 0 || glyfData.count / 2 <= Int(UInt16.max) else {
+            throw GlyfTransformError.invalidData
+        }
         let locaData = buildLocaTable(offsets: locaOffsets, indexFormat: header.indexFormat)
 
         return ReconstructedTables(glyf: glyfData, loca: locaData)
@@ -240,6 +264,9 @@ struct GlyfTransform {
 
         for _ in 0..<nContours {
             let nPoints = try read255UInt16(from: &nPointsReader)
+            guard nPoints > 0, totalPoints + Int(nPoints) <= Int(UInt16.max) + 1 else {
+                throw GlyfTransformError.invalidData
+            }
             totalPoints += Int(nPoints)
             endPtsOfContours.append(UInt16(totalPoints - 1))
         }
@@ -249,26 +276,30 @@ struct GlyfTransform {
         var x: Int = 0
         var y: Int = 0
 
-        for _ in 0..<totalPoints {
+        for point in 0..<totalPoints {
+            if point.isMultiple(of: 1024) { try Task.checkCancellation() }
             let (dx, dy, onCurve) = try decodeTriplet(flagReader: &flagReader, glyphReader: &glyphReader)
             x += dx
             y += dy
-            points.append((Int16(clamping: x), Int16(clamping: y), onCurve))
+            guard let px = Int16(exactly: x), let py = Int16(exactly: y) else {
+                throw GlyfTransformError.invalidData
+            }
+            points.append((px, py, onCurve))
         }
 
         // Read instruction length and instructions
         let instructionLength = try read255UInt16(from: &glyphReader)
-        let instructions = instructionReader.readBytes(Int(instructionLength))
+        let instructions = try instructionReader.readBytes(Int(instructionLength))
 
         // Get bounding box
         let bbox: (xMin: Int16, yMin: Int16, xMax: Int16, yMax: Int16)
         if hasBboxBit(bitmap: bboxBitmap, glyphIndex: glyphIndex) {
             // Read explicit bbox
             bbox = (
-                bboxReader.readInt16BE(),
-                bboxReader.readInt16BE(),
-                bboxReader.readInt16BE(),
-                bboxReader.readInt16BE()
+                try bboxReader.readInt16BE(),
+                try bboxReader.readInt16BE(),
+                try bboxReader.readInt16BE(),
+                try bboxReader.readInt16BE()
             )
         } else {
             // Compute bbox from points
@@ -301,10 +332,10 @@ struct GlyfTransform {
         glyphData.appendInt16BE(-1)
 
         // Read bbox (always explicit for composites)
-        let xMin = bboxReader.readInt16BE()
-        let yMin = bboxReader.readInt16BE()
-        let xMax = bboxReader.readInt16BE()
-        let yMax = bboxReader.readInt16BE()
+        let xMin = try bboxReader.readInt16BE()
+        let yMin = try bboxReader.readInt16BE()
+        let xMax = try bboxReader.readInt16BE()
+        let yMax = try bboxReader.readInt16BE()
 
         glyphData.appendInt16BE(xMin)
         glyphData.appendInt16BE(yMin)
@@ -315,33 +346,37 @@ struct GlyfTransform {
         var hasInstructions = false
         var moreComponents = true
 
+        var componentCount = 0
         while moreComponents {
-            let flags = compositeReader.readUInt16BE()
-            let glyphIdx = compositeReader.readUInt16BE()
+            componentCount += 1
+            guard componentCount <= Int(UInt16.max) else { throw GlyfTransformError.invalidData }
+            if componentCount.isMultiple(of: 256) { try Task.checkCancellation() }
+            let flags = try compositeReader.readUInt16BE()
+            let glyphIdx = try compositeReader.readUInt16BE()
 
             glyphData.appendUInt16BE(flags)
             glyphData.appendUInt16BE(glyphIdx)
 
             // Read arguments
             if (flags & CompositeFlags.arg1And2AreWords) != 0 {
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
             } else {
-                glyphData.append(compositeReader.readUInt8())
-                glyphData.append(compositeReader.readUInt8())
+                glyphData.append(try compositeReader.readUInt8())
+                glyphData.append(try compositeReader.readUInt8())
             }
 
             // Read transform
             if (flags & CompositeFlags.weHaveAScale) != 0 {
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
             } else if (flags & CompositeFlags.weHaveAnXAndYScale) != 0 {
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
             } else if (flags & CompositeFlags.weHaveATwoByTwo) != 0 {
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
-                glyphData.appendInt16BE(compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
+                glyphData.appendInt16BE(try compositeReader.readInt16BE())
             }
 
             if (flags & CompositeFlags.weHaveInstructions) != 0 {
@@ -355,7 +390,7 @@ struct GlyfTransform {
         // Note: instruction length is read from glyphReader, not compositeReader!
         if hasInstructions {
             let instructionLength = try read255UInt16(from: &glyphReader)
-            let instructions = instructionReader.readBytes(Int(instructionLength))
+            let instructions = try instructionReader.readBytes(Int(instructionLength))
             glyphData.appendUInt16BE(instructionLength)
             glyphData.append(contentsOf: instructions)
         }
@@ -371,7 +406,7 @@ struct GlyfTransform {
         flagReader: inout StreamReader,
         glyphReader: inout StreamReader
     ) throws -> (dx: Int, dy: Int, onCurve: Bool) {
-        let flag = flagReader.readUInt8()
+        let flag = try flagReader.readUInt8()
         let onCurve = (flag & 0x80) == 0  // Bit 7 clear = on curve
         let flagValue = Int(flag & 0x7F)
 
@@ -397,40 +432,40 @@ struct GlyfTransform {
 
         if flag < 10 {
             // dx = 0, dy computed with sign
-            let byte = Int(glyphReader.readUInt8())
+            let byte = Int(try glyphReader.readUInt8())
             dx = 0
             dy = withSign(flag, ((flag & 14) << 7) + byte)
         } else if flag < 20 {
             // dx computed with sign, dy = 0
-            let byte = Int(glyphReader.readUInt8())
+            let byte = Int(try glyphReader.readUInt8())
             dx = withSign(flag, (((flag - 10) & 14) << 7) + byte)
             dy = 0
         } else if flag < 84 {
             // Both dx, dy from packed nibbles (1 byte)
             let b0 = flag - 20
-            let b1 = Int(glyphReader.readUInt8())
+            let b1 = Int(try glyphReader.readUInt8())
             dx = withSign(flag, 1 + (b0 & 0x30) + (b1 >> 4))
             dy = withSign(flag >> 1, 1 + ((b0 & 0x0c) << 2) + (b1 & 0x0f))
         } else if flag < 120 {
             // dx, dy each from separate bytes (2 bytes)
             let b0 = flag - 84
-            let byte0 = Int(glyphReader.readUInt8())
-            let byte1 = Int(glyphReader.readUInt8())
+            let byte0 = Int(try glyphReader.readUInt8())
+            let byte1 = Int(try glyphReader.readUInt8())
             dx = withSign(flag, 1 + ((b0 / 12) << 8) + byte0)
             dy = withSign(flag >> 1, 1 + (((b0 % 12) >> 2) << 8) + byte1)
         } else if flag < 124 {
             // 12-bit coordinates (3 bytes)
-            let byte0 = Int(glyphReader.readUInt8())
-            let b2 = Int(glyphReader.readUInt8())
-            let byte2 = Int(glyphReader.readUInt8())
+            let byte0 = Int(try glyphReader.readUInt8())
+            let b2 = Int(try glyphReader.readUInt8())
+            let byte2 = Int(try glyphReader.readUInt8())
             dx = withSign(flag, (byte0 << 4) + (b2 >> 4))
             dy = withSign(flag >> 1, ((b2 & 0x0f) << 8) + byte2)
         } else {
             // 16-bit coordinates (4 bytes)
-            let byte0 = Int(glyphReader.readUInt8())
-            let byte1 = Int(glyphReader.readUInt8())
-            let byte2 = Int(glyphReader.readUInt8())
-            let byte3 = Int(glyphReader.readUInt8())
+            let byte0 = Int(try glyphReader.readUInt8())
+            let byte1 = Int(try glyphReader.readUInt8())
+            let byte2 = Int(try glyphReader.readUInt8())
+            let byte3 = Int(try glyphReader.readUInt8())
             dx = withSign(flag, (byte0 << 8) + byte1)
             dy = withSign(flag >> 1, (byte2 << 8) + byte3)
         }
@@ -442,19 +477,19 @@ struct GlyfTransform {
 
     /// Reads a 255UInt16 variable-length integer
     static func read255UInt16(from reader: inout StreamReader) throws -> UInt16 {
-        let byte0 = reader.readUInt8()
+        let byte0 = try reader.readUInt8()
 
         if byte0 < 253 {
             return UInt16(byte0)
         } else if byte0 == 253 {
-            let b1 = UInt16(reader.readUInt8())
-            let b2 = UInt16(reader.readUInt8())
+            let b1 = UInt16(try reader.readUInt8())
+            let b2 = UInt16(try reader.readUInt8())
             return (b1 << 8) | b2
         } else if byte0 == 254 {
-            let b1 = UInt16(reader.readUInt8())
+            let b1 = UInt16(try reader.readUInt8())
             return 506 + b1
         } else {  // byte0 == 255
-            let b1 = UInt16(reader.readUInt8())
+            let b1 = UInt16(try reader.readUInt8())
             return 253 + b1
         }
     }
@@ -617,43 +652,30 @@ private struct CompositeFlags {
 struct StreamReader {
     let data: Data
     var offset: Int
+    let end: Int
 
-    mutating func readUInt8() -> UInt8 {
-        let value = data[offset]
-        offset += 1
-        return value
+    mutating func readUInt8() throws -> UInt8 {
+        guard offset < end else { throw GlyfTransformError.invalidData }
+        defer { offset += 1 }
+        return data[offset]
     }
 
-    mutating func readInt16BE() -> Int16 {
-        let value = Int16(bitPattern: UInt16(data[offset]) << 8 | UInt16(data[offset + 1]))
-        offset += 2
-        return value
+    mutating func readInt16BE() throws -> Int16 {
+        Int16(bitPattern: try readUInt16BE())
     }
 
-    mutating func readUInt16BE() -> UInt16 {
-        let value = UInt16(data[offset]) << 8 | UInt16(data[offset + 1])
-        offset += 2
-        return value
+    mutating func readUInt16BE() throws -> UInt16 {
+        guard end - offset >= 2 else { throw GlyfTransformError.invalidData }
+        defer { offset += 2 }
+        return UInt16(data[offset]) << 8 | UInt16(data[offset + 1])
     }
 
-    mutating func readUInt32BE() -> UInt32 {
-        let value =
-            UInt32(data[offset]) << 24 | UInt32(data[offset + 1]) << 16 | UInt32(data[offset + 2]) << 8
-            | UInt32(data[offset + 3])
-        offset += 4
-        return value
-    }
-
-    mutating func readBytes(_ count: Int) -> [UInt8] {
-        guard count > 0 else { return [] }
-        let endOffset = min(offset + count, data.count)
-        let bytes = Array(data[offset..<endOffset])
-        offset = endOffset
-        return bytes
+    mutating func readBytes(_ count: Int) throws -> [UInt8] {
+        guard count >= 0, count <= end - offset else { throw GlyfTransformError.invalidData }
+        defer { offset += count }
+        return Array(data[offset..<(offset + count)])
     }
 }
-
-// MARK: - Errors
 
 enum GlyfTransformError: Error {
     case invalidHeader

@@ -49,6 +49,7 @@ extension LayerTree {
             var elements = Set<AnyHashable>()
             var depth = 0
             var switchDepth = 0
+            var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
             var total = 0
         }
         private let active = Active()
@@ -887,28 +888,46 @@ extension LayerTree.Builder {
             return .postScript(name)
             #endif
         case let .url(url: url, format: format):
-            if let (mime, data) = url.decodedData {
-                if mime == "font/truetype" || format == "truetype" {
-                    return .truetype(data)
-                } else if mime == "font/woff" || format == "woff" {
-                    #if canImport(Compression)
-                    return try .truetype(WOFFDecoder.decodeWOFF(data))
-                    #else
-                    throw LayerTree.Error.invalid("unsupported font: \(mime)")
-                    #endif
-                } else if mime == "font/woff2" || format == "woff2" {
-                    #if canImport(Compression)
-                    return try .truetype(WOFFDecoder.decodeWOFF2(data))
-                    #else
-                    throw LayerTree.Error.invalid("unsupported font: \(mime)")
-                    #endif
-                } else {
-                    throw LayerTree.Error.invalid("unsupported font: \(mime)")
-                }
-            } else {
-                throw LayerTree.Error.invalid("unsupported format: \(format ?? "unknown")")
-            }
+            // SwiftDraw fork change. Data fonts are private to this document. Keep successes and failures
+            // so a long text with many runs never repeatedly decodes the same source.
+            if let cached = active.embeddedFonts[source] { return try cached.get() }
+            let result = Result { try Self.decodeEmbeddedFont(url: url, format: format) }
+            active.embeddedFonts[source] = result
+            return try result.get()
         }
+    }
+
+    private static func decodeEmbeddedFont(url: URL, format: String?) throws -> LayerTree.TextAttributes.Font {
+        guard let (mime, data) = url.decodedData else {
+            throw LayerTree.Error.invalid("unavailable embedded font")
+        }
+        func reserve(_ bytes: Int) throws {
+            try SVGResourceBudget.charge(.fontBytes, bytes)
+        }
+
+        // Always process compressed headers here. A mislabeled font must not reach the platform's
+        // font reader as a nominally small uncompressed sfnt file.
+        let format = format?.lowercased()
+        if data.starts(with: "wOFF".utf8) || mime == "font/woff" || format == "woff" {
+            #if canImport(Compression)
+            return try .truetype(WOFFDecoder.decodeWOFF(data, reservingBytes: reserve))
+            #else
+            throw LayerTree.Error.invalid("unsupported WOFF font")
+            #endif
+        }
+        if data.starts(with: "wOF2".utf8) || mime == "font/woff2" || format == "woff2" {
+            #if canImport(Compression)
+            return try .truetype(WOFFDecoder.decodeWOFF2(data, reservingBytes: reserve))
+            #else
+            throw LayerTree.Error.invalid("unsupported WOFF2 font")
+            #endif
+        }
+        guard
+            ["font/truetype", "font/ttf", "font/opentype", "font/otf"].contains(mime)
+                || format == "truetype" || format == "opentype"
+        else { throw LayerTree.Error.invalid("unsupported embedded font") }
+        try reserve(data.count)
+        return .truetype(data)
     }
 
     func makePattern(for element: DOM.Pattern) -> LayerTree.Pattern {

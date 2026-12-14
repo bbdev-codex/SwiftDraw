@@ -36,13 +36,20 @@ package import Foundation
 package enum WOFFDecoder {
 
     /// Decodes a WOFF file to TrueType or OpenType data.
-    package static func decodeWOFF(_ data: Data) throws -> Data {
-        try WOFF(data: data).fontData
+    // SwiftDraw fork change. Allow a host to reject each increase before allocating the larger buffer.
+    package static func decodeWOFF(
+        _ data: Data,
+        reservingBytes: @escaping (Int) throws -> Void = { _ in }
+    ) throws -> Data {
+        try WOFF(data: data, budget: FontExpansionBudget(reservingBytes)).fontData
     }
 
     /// Decodes a WOFF2 file to TrueType or OpenType data.
-    package static func decodeWOFF2(_ data: Data) throws -> Data {
-        try WOFF2(data: data).fontData
+    package static func decodeWOFF2(
+        _ data: Data,
+        reservingBytes: @escaping (Int) throws -> Void = { _ in }
+    ) throws -> Data {
+        try WOFF2(data: data, budget: FontExpansionBudget(reservingBytes)).fontData
     }
 }
 #endif
