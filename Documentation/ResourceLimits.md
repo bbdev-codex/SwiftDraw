@@ -82,6 +82,9 @@ the entire draw, so repeatedly evaluating a small filter can exhaust the work li
   and reconstructed font before growing buffers. A separate 64 MiB per-font ceiling applies to compressed
   fonts even when `maxFontBytes` is higher. The [WOFF2 header](https://www.w3.org/TR/WOFF2/#woff20Header)
   gives a size estimate, so the decoder also accounts for actual reconstruction.
+- Work charges include extra gradient stops for linear-light interpolation and the path elements
+  in glyph outlines. A cached glyph count is reused within a font run, and each copy of the outline
+  is charged before being added to the final drawing.
 - Filter charges include source graphics, active intermediate results and temporary storage. Turbulence
   uses the octave count and convolution uses the kernel size. Mask and opacity surfaces stay charged
   through compositing. Pattern checks cover tile size and repetition count. When parsing text,
