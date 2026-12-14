@@ -116,9 +116,9 @@ extension LayerTree.Builder {
         }
 
         struct Insets {
-            let top: Float
+            var top: Float
             let right: Float
-            let bottom: Float
+            var bottom: Float
             let left: Float
             var width: Float { left + right }
             var height: Float { top + bottom }
@@ -137,6 +137,8 @@ extension LayerTree.Builder {
             let width: Float
             let height: Float
             var inline = false
+            var blockMargins: Insets?
+            var marginAdjustment: Float = 0
 
             func placed(x: Float, y: Float) -> LayerTree.Layer {
                 if x != 0 || y != 0 {
@@ -201,7 +203,7 @@ extension LayerTree.Builder.LabelLayout {
     ) throws -> Box {
         try SVGResourceBudget.check()
         let style = try parent.inheriting(label)
-        let margin = try Insets(label.margin, style: style, width: available.width)
+        var margin = try Insets(label.margin, style: style, width: available.width)
         let padding = try Insets(label.padding, style: style, width: available.width)
         let x = try Axis(
             length: label.width,
@@ -245,10 +247,19 @@ extension LayerTree.Builder.LabelLayout {
             }
             children.append(child)
         }
-        let intrinsic = children.reduce(LayerTree.Size.zero) { size, child in
+        var intrinsic = children.reduce(LayerTree.Size.zero) { size, child in
             LayerTree.Size(
                 row ? size.width + child.width : max(size.width, child.width),
                 row ? max(size.height, child.height) : size.height + child.height
+            )
+        }
+        if !flex {
+            let passThrough = !root && !fit && label.display == .block && !label.clip
+            intrinsic.height += Self.collapseMargins(
+                of: &children,
+                into: &margin,
+                top: passThrough && padding.top == 0,
+                bottom: passThrough && padding.bottom == 0 && y.fixed == nil && y.minimum == 0
             )
         }
         let width = x.resolve(shrink ? intrinsic.width : proposed.width)
@@ -275,6 +286,7 @@ extension LayerTree.Builder.LabelLayout {
             offset = height - intrinsic.height
         }
         for child in children {
+            offset += child.marginAdjustment
             var across: Float = 0
             if flex {
                 across = Self.flexOffset(label.alignItems, free: row ? height - child.height : width - child.width)
@@ -290,8 +302,40 @@ extension LayerTree.Builder.LabelLayout {
             layer: layer,
             width: frame.width + margin.width,
             height: frame.height + margin.height,
-            inline: inline
+            inline: inline,
+            blockMargins: label.display == .block ? margin : nil
         )
+    }
+
+    /// Adjacent margins in normal block flow share one gap. With no intervening padding or
+    /// formatting context, the first and last child margins move outside their parent's background.
+    private static func collapseMargins(
+        of boxes: inout [Box],
+        into margin: inout Insets,
+        top: Bool,
+        bottom: Bool
+    ) -> Float {
+        func collapsed(_ a: Float, _ b: Float) -> Float {
+            max(0, a, b) + min(0, a, b)
+        }
+        var adjustment: Float = 0
+        if top, let first = boxes.first?.blockMargins {
+            margin.top = collapsed(margin.top, first.top)
+            boxes[0].marginAdjustment -= first.top
+            adjustment -= first.top
+        }
+        if bottom, let last = boxes.last?.blockMargins {
+            margin.bottom = collapsed(margin.bottom, last.bottom)
+            adjustment -= last.bottom
+        }
+        for index in boxes.indices.dropFirst() {
+            guard let before = boxes[index - 1].blockMargins?.bottom, let after = boxes[index].blockMargins?.top
+            else { continue }
+            let change = collapsed(before, after) - before - after
+            boxes[index].marginAdjustment += change
+            adjustment += change
+        }
+        return adjustment
     }
 
     /// Negative free space is intentional. diagrams.net centers a multiline label in a one-pixel

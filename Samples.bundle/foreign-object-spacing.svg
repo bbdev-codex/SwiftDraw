@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="136" font-family="Helvetica" font-size="14">
+  <title>Paragraph margins, clipping and visible overflow</title>
+  <foreignObject x="8" y="8" width="132" height="120">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="background:#edf4fa;padding:4px 10px;color:#1d3554">
+      <p>First</p>
+      <p>Second</p>
+      <p>Third</p>
+    </div>
+  </foreignObject>
+  <rect x="156" y="8" width="114" height="28" fill="#edf4fa"/>
+  <rect x="156" y="54" width="114" height="28" fill="#edf4fa"/>
+  <rect x="156" y="100" width="114" height="28" fill="#edf4fa"/>
+  <g color="#1d3554">
+    <foreignObject x="156" y="8" width="114" height="28">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="white-space:nowrap;padding:6px">Default overflow extends</div>
+    </foreignObject>
+    <foreignObject x="156" y="54" width="114" height="28" overflow="hidden">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="white-space:nowrap;padding:6px">Hidden overflow extends</div>
+    </foreignObject>
+    <foreignObject x="156" y="100" width="114" height="28" overflow="visible">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="white-space:nowrap;padding:6px">Visible overflow extends</div>
+    </foreignObject>
+  </g>
+</svg>
