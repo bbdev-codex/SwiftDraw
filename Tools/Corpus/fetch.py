@@ -107,20 +107,25 @@ def extract(archive, select, destination):
                 target.write(source.read())
 
 
-def acquire(destination, offline):
-    extract(download(*RESVG, offline), resvg_path, destination / "resvg")
-    extract(download(*W3C, offline), lambda name: name if name in W3C_FILES else None, destination / "w3c")
+def copy_probes(destination, manifest, folder):
     # Copy the named, self-contained resvg probes into a small tree with the same relative paths.
     # This permits fast reruns without executing every single test on each edit.
-    probes = json.loads(Path(__file__).with_name("resvg-regions.json").read_text(encoding="utf-8"))
+    probes = json.loads(Path(__file__).with_name(manifest).read_text(encoding="utf-8"))
     for name in probes:
         if Path(name).is_absolute() or ".." in Path(name).parts:
             raise ValueError(name)
         for suffix in (".svg", ".png"):
             source = destination / "resvg" / "tests" / (name + suffix)
-            target = destination / "resvg" / "selected" / (name + suffix)
+            target = destination / "resvg" / folder / (name + suffix)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read_bytes())
+
+
+def acquire(destination, offline):
+    extract(download(*RESVG, offline), resvg_path, destination / "resvg")
+    extract(download(*W3C, offline), lambda name: name if name in W3C_FILES else None, destination / "w3c")
+    copy_probes(destination, "resvg-regions.json", "selected")
+    copy_probes(destination, "review-regions.json", "review")
     for name in W3C_FILES:
         if not (destination / "w3c" / name).is_file():
             raise FileNotFoundError(name)

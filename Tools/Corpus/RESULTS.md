@@ -57,6 +57,110 @@ denominator. Only selected images in the external suites have region checks.
   and resvg's `structure/svg/negative-size` and `structure/svg/not-UTF-8-encoding`.
   These are excluded only from the applicable pixel denominators above.
 
+## Revision d4ec609
+
+The serial rerun used a release build of `d4ec609`, the same host, font
+settings and reference versions as the baseline. [The paired comparison](README.md#comparing-separate-runs)
+verified byte-for-byte agreement of the 1,820 resvg inputs and all available
+reference PNGs between the reports. The checks below measure SwiftDraw.
+
+| Set | Size | SwiftDraw images | WebKit below 1% | resvg below 1% | Region checks |
+|---|---:|---:|---:|---:|---:|
+| Core | 1× | 25/25 | 21/25 | 18/25 | 153/153 |
+| Core | 2× | 25/25 | 20/25 | 18/25 | 153/153 |
+| Core | 3× | 25/25 | 22/25 | 18/25 | 153/153 |
+| W3C static selection | 1× | 40/41 | 31/40 | 33/40 | 23/23 |
+| W3C static selection | 2× | 40/41 | 36/40 | 34/40 | 23/23 |
+| W3C static selection | 3× | 40/41 | 36/40 | 34/40 | 23/23 |
+| Markdown and Inkscape | 1× | 3/3 | 2/3 | 1/3 | 33/33 |
+| Markdown and Inkscape | 2× | 3/3 | 2/3 | 0/3 | 33/33 |
+| Markdown and Inkscape | 3× | 3/3 | 2/3 | 0/3 | 33/33 |
+| resvg | 2× | 1,814/1,820 | 1,369/1,813 | 1,592/1,813 | 28/28 |
+
+The 12 individual resvg inputs with region checks also passed all 28 at
+1× and 3×. The [six text samples](README.md#text-and-label-samples)
+passed 75/75 at each resolution. The [stress tests](README.md#large-and-malformed-inputs)
+produced six 960 × 540 images and rejected each of the five malformed or
+over-limit documents with exit 70 and no output. At 1×, 2× and 3× all six
+valid images were within 1% of both references.
+
+All 32 omitted or misplaced features in the core set recovered at all
+three scales. The smaller number of images matching resvg reflects the
+restored XHTML labels, which resvg omits. The three Mermaid diagrams
+retain all seven labels and all three arrowheads each. On Mermaid 12 at
+2×, the difference from WebKit was 7.34%. Highlighted pixels trace the
+filtered box outlines. The 6% shadow and labels are present. On the
+international sample, remaining differences include CJK outlines and
+single-pixel positioning in several scripts. Check glyph shapes and
+shaping by eye in addition to the coverage checks.
+
+### External comparison
+
+The [review table](resvg-d4ec609.tsv) records the individual before and
+after scores for 169 images. Counting either available reference, matches
+increased from 1,563 to 1,731 of 1,820. Of the 81 baseline cases where
+both references agreed within 1% and SwiftDraw missed both, 79 now match
+at least one reference. These include 27 filters, 18 structure cases,
+18 text cases, 13 painting cases and three masking cases. No new
+disagreement of this kind appeared.
+
+| Classification across 1,820 inputs | 0.31.0 | d4ec609 |
+|---|---:|---:|
+| Both references available, at least one match | 1,562 | 1,730 |
+| Both references agree, neither matches SwiftDraw | 81 | 2 |
+| All three renderings differ | 173 | 80 |
+| Only one comparison available | 3 | 2 |
+| No SwiftDraw image | 1 | 6 |
+
+The two remaining cases where the references agree are unchanged.
+WebKit and resvg insert a marker in the middle of a single arc and ignore
+`side="right"` on a text path. The [review probes](README.md#inspecting-disagreements)
+check the SVG semantics directly. Both SwiftDraw versions passed all
+five arc checks at every scale. Both references failed the two that
+require clear space beside the intermediate point. The path-side checks
+test the position of the first and last words and two regions on the
+opposite side. See the [path layout notes](../../Documentation/SVGText.md)
+and [marker analysis](#geometry).
+
+Three improvements moved farther from a reference under the paired
+comparison rule. In `with-gradient-on-text-decoration-in-use`, the
+underline now shows the declaring element's green-to-blue gradient while
+the child span remains black. In `rotate-with-multiple-values-underline-and-pattern`,
+a patterned underline follows the rotated letters. In `very-long-text`
+the green label following a full text path is visible again. Its exact
+offset from the endpoint differs across engines. The five review images
+together passed 17/23 checks on 0.31.0 and 23/23 on d4ec609 at every scale.
+
+The six rejected resvg inputs contain four internal DTD subsets, a
+negative root dimension and a zero-sized root. In the W3C selection
+`text-fonts-01-t` now completes, while `coords-viewattr-01-b` uses internal
+entities and is rejected. These cases are retained in the denominators
+for image production. The [input policy](../../Documentation/ResourceLimits.md)
+allows public and system doctype declarations and excludes internal
+subsets. The resvg suite still has one image without a usable WebKit
+reference and one without a resvg reference among the rendered files.
+
+### Remaining investigations at d4ec609
+
+* The 80 three-way differences span 56 text, 15 filter, five painting,
+  two paint server, one masking and one structure case. Their names and
+  scores are in the review table. The references disagree, so the
+  count alone cannot establish the number of rendering defects.
+* Check malformed paint server coordinates and negative radii.
+  `invalid-coordinates-via-href` loses its whole gradient. In
+  `negative-r` the two references paint different solid colors and
+  SwiftDraw renders a ramp.
+* Compare displacement maps with uniform and semitransparent inputs.
+  Recheck the invalid convolution kernel target, transformed tiles and
+  spot lighting against the relevant primitive definitions.
+* Text work still includes mixed scripts, RTL layout in vertical text,
+  whitespace around paths, closed paths and font selection. A high pixel
+  score can reflect antialiasing or entirely different fonts. The probes
+  have limited coverage of punctuation, letter spacing and spelling.
+* Four W3C drawings include relative raster resources. Images that rely on
+  those resources remain incomplete under the embedded-data-only policy,
+  even when the targeted geometry and text checks pass.
+
 ## Reviewed reference disagreements
 
 ### Text samples

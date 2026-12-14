@@ -285,6 +285,62 @@ uses the system’s existing fonts. Count a blocked render as a failure.
   includes a model with outlined labels, subscripts and small arrowheads.
   The script preserves relative paths and both projects' licenses.
 
+### Comparing separate runs
+
+[compare-runs.py](compare-runs.py) compares two saved `scores.json`
+directories made with both references. It requires identical SVG inputs,
+reference PNGs, dimensions, engine versions, smoothing, thresholds and
+resolution. Keep the original report folders intact. Set a new path for
+the optional TSV output. The following commands reproduce the comparison
+at [d4ec609](RESULTS.md#revision-d4ec609).
+
+```sh
+inputs=.build/corpus-inputs/resvg/tests
+for revision in 0.31.0 d4ec609; do
+  "$diff_tool" report --head "$revision" --resvg --resvg-png sibling \
+    --jobs 1 --scale 2 --out ".build/resvg-$revision" "$inputs"
+done
+python3 Tools/Corpus/compare-runs.py .build/resvg-0.31.0 .build/resvg-d4ec609 \
+  --out .build/review.tsv
+```
+
+The [saved TSV](resvg-d4ec609.tsv) includes all cases in which the two
+references agreed and the baseline missed both, any candidate outside
+both tolerances, absent output, incomplete references and increases
+flagged for review. A match means less than 1% difference against either
+renderer. When SwiftDraw differs from both, the table distinguishes
+agreement of the two references from three distinct results. A row with
+one reference can still count as a match against that reference. A dash
+in a numeric column means no score was available. Percentages are rounded
+after classification.
+
+The `farther` flag identifies moves away from either reference by more
+than 0.5 percentage points without a corresponding improvement of more
+than 0.5 points against the other. This treats the two renderers equally
+for all images including text. Use the ordinary `compare` command when
+applying the tool's default text policy.
+
+### Inspecting disagreements
+
+Five of the external images have their own [23 targeted checks](review-regions.json).
+The fetcher copies them to `resvg/review`. These probes are separate from
+the 28 checks in `resvg-regions.json`. Run them on a separate report since
+each check invocation replaces `checks.json`.
+
+```sh
+for scale in 1 2 3; do
+  output=".build/review-${scale}x"
+  "$diff_tool" report --head d4ec609 --resvg --jobs 1 --scale "$scale" \
+    --out "$output" .build/corpus-inputs/resvg/review
+  "$diff_tool" check Tools/Corpus/review-regions.json "$output"
+done
+```
+
+The probes check both authored endpoints of a single arc, the clear
+area beside the subdivision, the side of a text path, the label following
+overflowing text and two decorated labels. The checks do not assume
+the two references implement every SVG 2 feature.
+
 ## Large and malformed inputs
 
 [stress.py](stress.py) generates about 72 MiB of deterministic inputs in a
