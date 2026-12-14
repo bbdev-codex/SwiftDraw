@@ -22,7 +22,9 @@ extension XMLParser {
         for ancestor in ancestors.reversed() {
             try parser.style(container, from: ancestor, scope: .ancestor, variables: &variables)
         }
-        container.clip = element.attributes["overflow"].map(Self.labelClips) ?? false
+        // Safari clips the embedding viewport by default. The XHTML boxes inside it use
+        // visible overflow by default, and diagrams.net sets visible on the viewport too.
+        container.clip = element.attributes["overflow"].map(Self.labelClips) ?? true
         try parser.style(container, from: element, scope: .container, variables: &variables) {
             properties[$0] = $1
         }

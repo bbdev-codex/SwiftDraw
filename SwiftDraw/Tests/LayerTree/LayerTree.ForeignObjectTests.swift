@@ -254,8 +254,8 @@ struct ForeignObjectTests {
         #expect(plainText(in: tree).isEmpty)
     }
 
-    @Test
-    func clipsOnlyWhenRequested() throws {
+    @Test(arguments: ["", "overflow='hidden'", "style='overflow:clip'"])
+    func clipsEmbeddingViewportAndNestedContentUnlessVisible(_ overflow: String) throws {
         func clips(in layer: LayerTree.Layer) -> [LayerTree.Rect] {
             var results = layer.clip.compactMap { $0.shape.bounds }
             for item in layer.contents {
@@ -265,7 +265,7 @@ struct ForeignObjectTests {
         }
         let tree = try layer(
             """
-            <foreignObject width="80" height="50" overflow="hidden">
+            <foreignObject width="80" height="50" \(overflow)>
               <div xmlns="http://www.w3.org/1999/xhtml" style="width:55px;height:20px;overflow:clip">
                 <span style="white-space:nowrap">Clip the long label</span>
               </div>
@@ -275,8 +275,28 @@ struct ForeignObjectTests {
         let regions = clips(in: tree)
         #expect(regions.contains(LayerTree.Rect(x: 0, y: 0, width: 80, height: 50)))
         #expect(regions.contains(LayerTree.Rect(x: 0, y: 0, width: 55, height: 20)))
-        let visible = try label("No clip", style: "overflow:visible")
+        let visible = try layer(
+            """
+            <foreignObject width="80" height="50" overflow="visible">
+              <div xmlns="http://www.w3.org/1999/xhtml" style="overflow:visible">No clip</div>
+            </foreignObject>
+            """
+        )
         #expect(clips(in: visible).isEmpty)
+    }
+
+    @Test(
+        arguments: [
+            ("", 34),
+            ("padding:6px", 34),
+            ("display:flex;flex-direction:column", 48),
+        ] as [(String, Float)]
+    )
+    func collapsesAdjacentParagraphMarginsOnlyInBlockFlow(_ css: String, step: Float) throws {
+        let tree = try label("<p>A</p><p>B</p>", style: "font-size:14px;line-height:20px;\(css)")
+        let positions = glyphPositions(in: tree)
+        try #require(positions.count == 2)
+        #expect((positions[1].y - positions[0].y).isApproximately(step, tolerance: 0.001))
     }
 
     @Test
