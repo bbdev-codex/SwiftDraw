@@ -205,6 +205,22 @@ struct LayerTreeDashTests {
         }
     }
 
+    @Test
+    func calibrationAllowsAPathWiderThanFloatWhenEachDashFits() throws {
+        let end = Float(sign: .plus, exponent: 127, significand: 1)
+        let line = """
+            <line x1="-\(end)" x2="\(end)" pathLength="4" stroke="red" stroke-dasharray="1 1"/>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 4
+        let pattern = try SVGExecution.run(limits: limits) { try dashes(line) }
+        #expect(pattern.first?.lengths == [end / 2, end / 2])
+        limits.maxPathSegments = 3
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 3)) {
+            _ = try SVGExecution.run(limits: limits) { try commandStream(line) }
+        }
+    }
+
     @Test(
         arguments: [
             (#"rect x="1e10" y="1e10" width="10" height="4""#, 28),
