@@ -16,6 +16,14 @@ Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs
 
 The [regional forms sample](../Samples.bundle/text-language.svg) repeats the same six characters with Simplified Chinese, Japanese and Traditional Chinese tags. Compare the diagonal stroke in 刃 and the upper part of 骨. The renderer supplies [the Core Text language attribute](https://developer.apple.com/documentation/coretext/kctlanguageattributename) during measurement, glyph selection and outline creation. Exact glyphs depend on the selected font and available fallback faces. A language tag does not select a conditional `switch` branch or change the system language.
 
+## Bidirectional labels
+
+SVG uses a left-to-right base direction by default. For a right-to-left paragraph, set `direction="rtl"` on `text` or an ancestor. This also places `text-anchor="start"` at the right edge of a horizontal line. In the [mixed diagram example](../Samples.bundle/text-bidi.svg), read the numbers and units in the first two lines, then check that the override reads “321 CBA” from left to right.
+
+- Core Text resolves the visual order of runs, including digits, punctuation and fallback fonts. [`unicode-bidi`](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi) accepts `normal`, `embed`, `isolate`, `plaintext`, `bidi-override` and `isolate-override`. Only `plaintext` lets the first strong letter select the base direction. The two override modes force the direction even for strong letters.
+- [SVG positioning lists](https://www.w3.org/TR/SVG2/text.html#TextElement) refer to the logical text. During visual layout, each cluster keeps its paint, rotation and relative offsets. Absolute coordinates start a new chunk. A single leading `dx` or `dy` on that chunk moves the whole line, preserving the common `<tspan x="…" dy="…">` convention. A list of several offsets follows the individual letters. Width fitting uses the gaps between visual neighbors.
+- The renderer can reorder across paint changes within the same shaping run. A change of font, language, direction or glyph orientation can start a new run. Embedded and isolated spans are shaped as separate runs. Full paragraph-level resolution across nested embedding levels or mixed fonts remains outside this subset.
+
 ## Vertical writing
 
 Set `writing-mode="vertical-rl"` or `writing-mode="vertical-lr"` on `text` or an ancestor. [Legacy SVG aliases](https://www.w3.org/TR/css-writing-modes-3/#svg-writing-mode) such as `tb` and `tb-rl` are accepted. Each explicitly placed column uses the same layout in both vertical modes. Authors position additional columns using `x` and `y`. Automatic wrapping and column progression via CSS `inline-size` are outside the current subset.
@@ -91,3 +99,29 @@ done
 Images outside both tolerances fell from 70 to 58. Two resvg differences increased by more than half a percentage point. In `color-font/writing-mode=tb.svg`, resvg shows missing-glyph boxes and SwiftDraw restores the second pair of emoji in a column. In `direction/rtl-with-vertical-writing-mode.svg`, both references clip the word at opposite edges. SwiftDraw places its end at the requested y coordinate. Japanese punctuation, rotated mixed-script labels and complex text paths still show visible differences.
 
 Run the [sample region checks](../Tools/Corpus/README.md#text-and-label-samples) at 1×, 2× and 3×. On each run SwiftDraw and WebKit passed all 27 checks for the two vertical samples. resvg passed 18, with a missing final column, overlapping labels and missing-glyph boxes. For the vertical path sample, WebKit and SwiftDraw matched at every scale. For the mixed columns, the 2× WebKit difference was 22.75%. The right column differs in the placement of punctuation and the vertical offsets of the surrounding glyphs. Review both the PNGs and the position checks.
+
+### Mixed-direction comparison
+
+The following subset selects all 24 files under the pinned resvg text directory containing Hebrew or Arabic characters, `direction` declarations or `unicode-bidi`. Compare reports at 2× as above.
+
+```sh
+python3 - "$suite/text" <<'PY'
+import pathlib, re, shutil, sys
+
+root = pathlib.Path(sys.argv[1])
+pattern = re.compile(r'[\u0590-\u08ff]|direction\s*[=:]|unicode-bidi')
+for source in root.rglob("*.svg"):
+    if pattern.search(source.read_text(encoding="utf-8")):
+        target = pathlib.Path(".build/bidi-text") / source.relative_to(root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+PY
+"$diff_tool" report --swiftdraw-path "$cli" --scale 2 --jobs 1 --resvg --out .build/bidi-report .build/bidi-text
+```
+
+Compared with `6e8f797`, the mean difference against WebKit moved from 20.93% to 20.49%, and against resvg from 32.60% to 31.83%. Eight images are now within 1% of WebKit, up from seven. Glyph and font differences put all 24 outside 1% against resvg. The most informative cases are these.
+
+- `text/bidi-reordering.svg`, `unicode-bidi/bidi-override.svg` and `textLength/arabic-with-lengthAdjust.svg` now match WebKit at 0.00%. The previous differences were 27.32%, 8.84% and 42.71%.
+- `tspan/bidi-reordering.svg` improves from 17.98% to 8.25% against WebKit. The colored Arabic span shares cursive forms with its uncolored neighbor. The [native layout tests](../SwiftDraw/Tests/LayerTree/LayerTree.TextBidiTests.swift) compare the glyphs to shaping the full word at once.
+- In `text-anchor/arabic-with-dx.svg` and `text-decoration/underline-with-dy-on-arabic.svg`, the old paint order matched WebKit exactly. Those differences increase to 32.89% and 32.23%. In the first case WebKit overlaps letters. In the second it breaks a word into two parts and lays them out in source order. SwiftDraw keeps each list entry with the corresponding logical character through [bidirectional reordering](https://www.w3.org/TR/SVG2/text.html#TextElement).
+- The [mixed diagram](../Samples.bundle/text-bidi.svg) should have a red bet second from the right. In our WebKit image the three letters on its left are reversed. The two mixed units, the directional override and the fitted word agree.

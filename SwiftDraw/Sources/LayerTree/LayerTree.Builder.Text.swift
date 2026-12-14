@@ -92,11 +92,14 @@ extension LayerTree.Builder {
     /// `text-anchor` shifts the chunk as a whole.
     struct TextChunk {
         var runs = [TextRunPlacement]()
+        // Reordering can put a different span first on the screen. Keep the
+        // anchor of the first logical character of the chunk.
+        var logicalAnchor: DOM.TextAnchor?
         /// Relative vertical shifts continue across consecutive text paths.
         var finalY: LayerTree.Float = 0
 
         var anchor: DOM.TextAnchor {
-            runs.first?.state.physicalAnchor ?? .start
+            logicalAnchor ?? runs.first?.state.physicalAnchor ?? .start
         }
 
         /// SVG 2 §11.5.2 "Apply anchoring": the chunk spans from the leftmost to the rightmost edge
@@ -130,6 +133,8 @@ extension LayerTree.Builder {
         var dx: LayerTree.Float = 0
         var dy: LayerTree.Float = 0
         var rotate: LayerTree.Float = 0
+        var singleDX = false
+        var singleDY = false
     }
 
     /// The addressable characters of `text`, in order, each with the `x`, `y`, `dx`, `dy` and `rotate`
@@ -240,15 +245,20 @@ extension LayerTree.Builder {
                     characters[offset][keyPath: keyPath] = LayerTree.Float(value)
                 }
             }
-            func apply(_ values: [DOM.Coordinate], _ keyPath: WritableKeyPath<TextCharacter, LayerTree.Float>) {
+            func apply(
+                _ values: [DOM.Coordinate],
+                _ keyPath: WritableKeyPath<TextCharacter, LayerTree.Float>,
+                _ single: WritableKeyPath<TextCharacter, Bool>
+            ) {
                 for (offset, value) in zip(list.range, values) {
                     characters[offset][keyPath: keyPath] = LayerTree.Float(value)
+                    characters[offset][keyPath: single] = values.count == 1
                 }
             }
             apply(list.x, \.x)
             apply(list.y, \.y)
-            apply(list.dx, \.dx)
-            apply(list.dy, \.dy)
+            apply(list.dx, \.dx, \.singleDX)
+            apply(list.dy, \.dy, \.singleDY)
             if let last = list.rotate.last {
                 for (offset, index) in list.range.enumerated() {
                     characters[index].rotate = LayerTree.Float(offset < list.rotate.count ? list.rotate[offset] : last)
@@ -298,6 +308,8 @@ extension LayerTree.Builder {
                 characters[index].y = onPath ? nil : original.x.map { -$0 }
                 characters[index].dx = original.dy
                 characters[index].dy = -original.dx
+                characters[index].singleDX = original.singleDY
+                characters[index].singleDY = original.singleDX
             }
         } else if onPath {
             // SVG 2 §11.8.3. Absolute x positions become path offsets. For horizontal text,
@@ -308,16 +320,22 @@ extension LayerTree.Builder {
         // characters keep their index, for the lists and text lengths, but are not laid out
         let isDrawn = characters.map { $0.state.fontSize > 0 }
         var shaped: [ShapedCharacter]
-        if isDrawn.contains(false) {
-            let drawnIndices = characters.indices.filter { isDrawn[$0] }
-            let shapes = makeShapedCharacters(for: drawnIndices.map { characters[$0] }, onPath: onPath)
+        var reordered = [(start: Int, order: [Int])]()
+        let drawnIndices = isDrawn.contains(false) ? characters.indices.filter { isDrawn[$0] } : nil
+        let shapes = makeShapedCharacters(
+            for: drawnIndices?.map { characters[$0] } ?? characters,
+            onPath: onPath
+        ) { start, order in
+            reordered.append((start, order))
+        }
+        if let drawnIndices {
             guard shapes.count == drawnIndices.count else { return [] }
             shaped = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
             for (index, shape) in zip(drawnIndices, shapes) {
                 shaped[index] = shape
             }
         } else {
-            shaped = makeShapedCharacters(for: characters, onPath: onPath)
+            shaped = shapes
             guard shaped.count == characters.count else { return [] }
         }
 
@@ -381,21 +399,34 @@ extension LayerTree.Builder {
             }
             return spacing
         }
+        let visualOrder = TextVisualOrder(
+            groups: reordered,
+            characters: &characters,
+            drawnIndices: drawnIndices,
+            spacings: spacings,
+            projectedOrFitted: onPath || vertical || !lengths.isEmpty
+        )
         let advances = shaped.map(\.advance)
         let fitted = Self.makeFittedSpacing(
             lengths,
             characters: characters,
             isDrawn: isDrawn,
             advances: advances,
-            spacings: spacings
+            spacings: spacings,
+            visualOrder: visualOrder
         )
         spacings = fitted.spacings
         let scales = fitted.scales
 
-        for (index, (character, shape)) in zip(characters, shaped).enumerated() {
-            guard isDrawn[index] else { continue }
+        for position in characters.indices {
+            guard isDrawn[position] else { continue }
+            let logical = visualOrder[position]
+            let index = logical ?? position
+            let character = characters[index]
+            let shape = shaped[index]
+            let slot = characters[position]
             let scale = scales[index]
-            let isAbsolute = character.x != nil || character.y != nil
+            let isAbsolute = slot.x != nil || slot.y != nil
             let isMoved = character.dx != 0 || character.dy != 0
             if isAbsolute {
                 flush()
@@ -403,8 +434,9 @@ extension LayerTree.Builder {
                     chunks.append(current)
                     current = TextChunk()
                 }
-                pen = LayerTree.Point(character.x ?? pen.x, character.y ?? pen.y)
+                pen = LayerTree.Point(slot.x ?? pen.x, slot.y ?? pen.y)
             }
+            if current.logicalAnchor == nil { current.logicalAnchor = slot.state.physicalAnchor }
             pen.x += character.dx
             pen.y += character.dy
             let advance = shape.advance * scale
@@ -419,7 +451,7 @@ extension LayerTree.Builder {
                 s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
             {
                 // spacing or a move between two characters: they are no longer where the font puts them
-                if s.spacing != 0 || isMoved { s.isNatural = false }
+                if s.spacing != 0 || isMoved || logical != nil { s.isNatural = false }
                 segment = s
             } else {
                 flush()
@@ -429,7 +461,7 @@ extension LayerTree.Builder {
                     rotate: character.rotate,
                     scale: scale,
                     origin: pen,
-                    isNatural: character.rotate == 0 && scale == 1,
+                    isNatural: character.rotate == 0 && scale == 1 && logical == nil,
                     end: pen.x,
                     extent: pen.x...pen.x
                 )
@@ -478,7 +510,8 @@ extension LayerTree.Builder {
         characters: [TextCharacter],
         isDrawn: [Bool],
         advances: [LayerTree.Float],
-        spacings: [LayerTree.Float]
+        spacings: [LayerTree.Float],
+        visualOrder: TextVisualOrder = TextVisualOrder()
     )
         -> (spacings: [LayerTree.Float], scales: [LayerTree.Float])
     {
@@ -486,12 +519,14 @@ extension LayerTree.Builder {
         var scales = Array(repeating: LayerTree.Float(1), count: characters.count)
         var isFitted = Array(repeating: false, count: characters.count)
 
+        let positions = lengths.isEmpty ? nil : visualOrder.positions
         for length in lengths {
             let range = length.range.clamped(to: characters.indices)
             guard !range.contains(where: { isFitted[$0] }),
                 !range.dropFirst().contains(where: { characters[$0].x != nil || characters[$0].y != nil })
             else { continue }
-            let members = range.filter { isDrawn[$0] }
+            var members = range.filter { isDrawn[$0] }
+            if let positions { members.sort { positions[$0] < positions[$1] } }
             guard !members.isEmpty else { continue }
             // the space between consecutive characters: the spacing after one and the dx of the next
             let gaps = zip(members, members.dropFirst()).map { spacings[$0] + characters[$1].dx }
@@ -525,7 +560,11 @@ extension LayerTree.Builder {
 
     /// The glyphs of each character, shaped together while consecutive characters share a font
     /// (across text nodes, with their kerning), each text chunk on its own.
-    func makeShapedCharacters(for characters: [TextCharacter], onPath: Bool = false) -> [ShapedCharacter] {
+    func makeShapedCharacters(
+        for characters: [TextCharacter],
+        onPath: Bool = false,
+        reportOrder: ((Int, [Int]) -> Void)? = nil
+    ) -> [ShapedCharacter] {
         var result = [ShapedCharacter]()
         var group = [TextCharacter]()
         var groupFont: (LayerTree.TextAttributes, Bool)?
@@ -567,8 +606,14 @@ extension LayerTree.Builder {
             )
             // Upright horizontal scripts use logical LTR order even under an
             // inherited RTL direction. Their cursive characters are isolated.
+            let start = result.count
             let visual = groupFlow == .horizontal && (onPath || vertical)
-            var clusters = Self.makeShapedCharacters(runs, for: groupCharacters, visualOrder: visual)
+            var clusters = Self.makeShapedCharacters(
+                runs,
+                for: groupCharacters,
+                visualOrder: visual,
+                reportOrder: groupFlow == .horizontal ? reportOrder.map { report in { report(start, $0) } } : nil
+            )
             #if canImport(CoreText)
             if groupFlow == .uprightHorizontal {
                 Self.orientHorizontalClustersUpright(&clusters, with: font)
