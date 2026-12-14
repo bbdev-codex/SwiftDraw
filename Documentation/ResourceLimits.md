@@ -94,6 +94,12 @@ pixel. An explicit kernel distance costs forty-eight because each of the eight n
 positions may require four alpha samples for bilinear interpolation. Large distances never
 enlarge the kernel.
 
+Convolution charges the kernel size times the number of potential samples at each position,
+from one for integral offsets to four for offsets fractional on both axes. The work and
+surface checks include the expanded kernel before allocating it. A wrapping edge can
+require the whole filter region even when the destination is clipped to a small rectangle.
+The implementation also bounds the product of nonzero taps and pixels at 268,435,456.
+
 ## Resource handling
 
 - On platforms with a system zlib module, the XML parser reads one gzip member for SVGZ

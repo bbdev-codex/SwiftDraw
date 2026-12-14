@@ -52,11 +52,7 @@ extension LayerTree.FilterLayer {
             self.surfaceScale = model.surfaceScale
             self.constant = model.constant
             self.specularExponent = model.specularExponent
-            self.kernelUnitLength = model.kernelUnitLength.flatMap { unit in
-                let x = finite(Double(unit.x) * Double(scale.width))
-                let y = finite(Double(unit.y) * Double(scale.height))
-                return x > 0 && y > 0 ? SIMD2(x, y) : nil
-            }
+            self.kernelUnitLength = scale.kernelUnitLength(model.kernelUnitLength)
         }
     }
 }

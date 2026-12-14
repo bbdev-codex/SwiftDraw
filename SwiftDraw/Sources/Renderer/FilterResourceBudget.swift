@@ -52,8 +52,14 @@ extension LayerTree.FilterLayer {
             case .turbulence(let noise):
                 passes = 12 * max(1, min(noise.numOctaves, FilterBitmap.maxTurbulenceOctaves))
             case .convolveMatrix(let kernel):
-                passes = max(1, kernel.kernelMatrix.count)
-                // Sparse taps and the separate offsets and weights used by the convolution loop.
+                let grid = kernel.grid(transform: matrix, pixelScale: Float(scale))
+                let expanded = kernel.kernelMatrix.count.multipliedReportingOverflow(by: grid.samplesPerTap)
+                guard !expanded.overflow, expanded.partialValue <= Int.max / 12 else {
+                    _ = SVGExecution.consume(.filterWork, -1)
+                    return nil
+                }
+                passes = max(1, expanded.partialValue)
+                // Each bilinear tap can introduce up to four integer offsets and weights.
                 scratch = max(scratch, 12 * UInt64(passes))
             case .morphology:
                 passes = 8

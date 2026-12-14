@@ -1122,7 +1122,7 @@ struct CGRenderer: Renderer {
                 // this layer's bitmaps stay alive while the image is drawn: filters within it get half the
                 // budget, so a chain of feImage references stays within twice the budget in all
                 let maxPixels = maxFilterLayerPixels / 2
-                offscreen.applyFilter(filter, toPixels: layer.pixelTransform) { index in
+                offscreen.applyFilter(filter, toPixels: layer.pixelTransform, pixelScale: Float(layer.scale)) { index in
                     guard let contents = layer.images[index],
                         case .image(let image) = filter.primitives[index].effect
                     else { return nil }
@@ -1257,7 +1257,14 @@ struct FilterLayerGeometry {
             // SwiftDraw fork change. feTile can repeat a wholly offscreen input into the
             // visible clip. Include that input before adding the spread of upstream effects.
             if rect.intersects(needed) {
-                for primitive in filter.primitives where primitive.effect == .tile {
+                for primitive in filter.primitives {
+                    // Wrapping convolution can read the opposite edge even if the output is
+                    // clipped to one side. Keep the true edge as the wrap boundary.
+                    if case .convolveMatrix(let matrix) = primitive.effect, matrix.edgeMode == .wrap {
+                        needed = rect
+                        break
+                    }
+                    guard primitive.effect == .tile else { continue }
                     guard case .primitive(let index) = primitive.inputs.first else { continue }
                     let source = filter.primitives[index].subregion
                     guard source.width > 0, source.height > 0 else { continue }
@@ -1476,10 +1483,17 @@ private extension LayerTree.FilterLayer {
                 width += abs(x.width) + abs(y.width)
                 height += abs(x.height) + abs(y.height)
             case .convolveMatrix(let matrix):
-                // the kernel reads pixels up to its size away; it is in pixels of the bitmap, at most the
-                // oversample per device pixel
-                width += CGFloat(matrix.orderX) * 2
-                height += CGFloat(matrix.orderY) * 2
+                if let unit = matrix.kernelUnitLength {
+                    let dx = CGFloat(matrix.orderX) * CGFloat(unit.x)
+                    let dy = CGFloat(matrix.orderY) * CGFloat(unit.y)
+                    let x = CGSize(width: dx, height: 0).applying(toDevice)
+                    let y = CGSize(width: 0, height: dy).applying(toDevice)
+                    width += abs(x.width) + abs(y.width) + 1
+                    height += abs(x.height) + abs(y.height) + 1
+                } else {
+                    width += CGFloat(matrix.orderX) * 2
+                    height += CGFloat(matrix.orderY) * 2
+                }
             case .lighting(let lighting):
                 // A one-pixel border for the native Sobel kernel, including the bilinear
                 // sample footprint when units explicitly set the probe distances.
@@ -1632,6 +1646,7 @@ extension CGContext {
     func applyFilter(
         _ filter: LayerTree.FilterLayer,
         toPixels transform: CGAffineTransform,
+        pixelScale: Float,
         image: @escaping (Int) -> FilterBitmap? = { _ in nil }
     ) {
         let width = width
@@ -1675,6 +1690,7 @@ extension CGContext {
             ),
             blur: { blur(&$0, $1, $2, linear: false) },
             linearBlur: { blur(&$0, $1, $2, linear: true) },
+            pixelScale: pixelScale,
             color: { CGContext.filterComponents(of: $0, colorSpace: colorSpace) },
             image: image
         )

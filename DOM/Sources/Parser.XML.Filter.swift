@@ -492,9 +492,17 @@ extension XMLParser {
         )
     }
 
-    // Filter Effects 1 §9.9: order is one or two positive integers, initially 3; anything else is an error
-    // (order 0). kernelUnitLength is not read: the kernel is in pixels of the bitmap, as in resvg (Safari spaces
-    // its values a user unit apart).
+    // SwiftDraw fork change. For convolution and lighting a single value sets both axes.
+    // Invalid or nonpositive distances revert to the default pixel spacing.
+    func parseKernelUnitLength(_ attributes: any AttributeParser) -> SIMD2<DOM.Float>? {
+        guard let values: [DOM.Float] = try? attributes.parseFloats("kernelUnitLength"),
+            (1...2).contains(values.count), values.allSatisfy({ $0.isFinite && $0 > 0 })
+        else { return nil }
+        return SIMD2(values[0], values.count == 1 ? values[0] : values[1])
+    }
+
+    // Filter Effects 1 §9.9: order is one or two positive integers, initially 3.
+    // Anything else is an error (order 0).
     func parseConvolveMatrix(_ e: XML.Element) throws -> DOM.Filter.ConvolveMatrix {
         let att: any AttributeParser = try parseAttributes(e)
         var matrix = DOM.Filter.ConvolveMatrix()
@@ -521,6 +529,7 @@ extension XMLParser {
         let edgeMode: DOM.Filter.EdgeMode? = try? att.parseRaw("edgeMode")
         matrix.edgeMode = edgeMode ?? .duplicate
         matrix.preserveAlpha = (try? att.parseString("preserveAlpha"))?.trimmingCharacters(in: .whitespaces) == "true"
+        matrix.kernelUnitLength = parseKernelUnitLength(att)
         return matrix
     }
 

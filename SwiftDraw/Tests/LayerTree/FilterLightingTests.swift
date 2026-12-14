@@ -117,7 +117,7 @@ struct FilterHeightMapTests {
             let x = index % 3
             let y = index / 3
             let native = map.gradient(x: x, y: y)
-            let kernel = FilterHeightMap.Kernel(units: SIMD2(0.5, 0.25), transform: .identity)
+            let kernel = FilterKernelGrid(units: SIMD2(0.5, 0.25), transform: .identity)
             let fractional = map.gradient(x: x, y: y, kernel: kernel)
             #expect(native.x.isApproximately(32.0 / 255, tolerance: 0.00001))
             #expect(native.y.isApproximately(64.0 / 255, tolerance: 0.00001))

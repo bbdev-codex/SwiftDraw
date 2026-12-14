@@ -11,12 +11,6 @@ extension XMLParser {
         let specular = element.name == "feSpecularLighting"
         let constant = parseFiniteFloat(attributes, specular ? "specularConstant" : "diffuseConstant") ?? 1
         let exponent = parseFiniteFloat(attributes, "specularExponent") ?? 1
-        var kernel: SIMD2<DOM.Float>?
-        if let values: [DOM.Float] = try? attributes.parseFloats("kernelUnitLength"),
-            (1...2).contains(values.count), values.allSatisfy({ $0.isFinite && $0 > 0 })
-        {
-            kernel = SIMD2(values[0], values.count == 1 ? values[0] : values[1])
-        }
         // Titles, descriptions and unknown children do not obscure the first actual light.
         let light = element.children.first {
             $0.name == "feDistantLight" || $0.name == "fePointLight" || $0.name == "feSpotLight"
@@ -29,7 +23,7 @@ extension XMLParser {
             // Filter Effects 1 §9.19 accepts a number. Modern renderers preserve
             // highlights authored outside the historical SVG 1.1 range of 1...128.
             specularExponent: specular ? max(0, exponent) : nil,
-            kernelUnitLength: kernel
+            kernelUnitLength: parseKernelUnitLength(attributes)
         )
     }
 

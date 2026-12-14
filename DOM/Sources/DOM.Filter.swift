@@ -287,6 +287,8 @@ package extension DOM {
             package var targetY: Int?
             package var edgeMode: EdgeMode
             package var preserveAlpha: Bool
+            // SwiftDraw fork change. Explicit kernel distances are in primitiveUnits.
+            package var kernelUnitLength: SIMD2<DOM.Float>?
 
             package init(
                 orderX: Int = 3,
@@ -297,7 +299,8 @@ package extension DOM {
                 targetX: Int? = nil,
                 targetY: Int? = nil,
                 edgeMode: EdgeMode = .duplicate,
-                preserveAlpha: Bool = false
+                preserveAlpha: Bool = false,
+                kernelUnitLength: SIMD2<DOM.Float>? = nil
             ) {
                 self.orderX = orderX
                 self.orderY = orderY
@@ -308,6 +311,7 @@ package extension DOM {
                 self.targetY = targetY
                 self.edgeMode = edgeMode
                 self.preserveAlpha = preserveAlpha
+                self.kernelUnitLength = kernelUnitLength
             }
         }
 
