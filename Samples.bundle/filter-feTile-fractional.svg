@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48">
+  <title>Fractional tiles form the same solid colour as the bottom swatch</title>
+  <filter id="paint" x="0" y="0" width="96" height="32" filterUnits="userSpaceOnUse">
+    <feFlood flood-color="#14705a" x="3" y="5" width="7.25" height="6.25"/>
+    <feTile/>
+  </filter>
+  <rect width="96" height="32" filter="url(#paint)"/>
+  <rect y="32" width="96" height="16" fill="#14705a"/>
+</svg>
