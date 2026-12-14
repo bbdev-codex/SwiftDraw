@@ -10,6 +10,14 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
 
+## Text on a closed path
+
+To center a label across the starting point of a circular path, close the path with `Z` and set `text-anchor="middle"`. The [compass example](../Samples.bundle/text-closed-path.svg) centers “NORTHERN SKY” there. “SOUTHERN SKY” uses `side="right"` and `startOffset="150%"` to read upright inside the lower arc. Both labels should be complete.
+
+For a [single closed subpath](https://www.w3.org/TR/SVG2/text.html#TextPathAttributes), SwiftDraw wraps the offset and allows one turn. A centered label can occupy half the circumference on either side of its anchor. Start and end anchors allow a full turn in the appropriate reading direction. The [SVG 2 layout algorithm](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm) clips by glyph midpoint. An open path whose endpoints coincide remains open. A path with more than one subpath also retains its original limits.
+
+Straight text after a `textPath` resumes at [the path endpoint](https://www.w3.org/TR/SVG2/text.html#TextPathLayoutRules) unless it supplies its own position. On a closed loop the endpoint moves with `startOffset`. In the [continuation example](../Samples.bundle/textpath-continuation.svg), the dotted line marks the endpoint of three open curves. The second half of “bookcase” starts there in the first row, one space later in the second row and three spaces later in the last row. Whitespace between two paths alone creates no extra run in the default collapsing mode.
+
 ## Language and font fallback
 
 Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs) on an SVG element, text span or XHTML label to select localized forms. The value inherits through descendants, including XHTML inside a `foreignObject`. An empty tag clears the inherited language. The XML spelling takes precedence when both are present. The parser accepts ASCII language tags up to 255 bytes with subtags of one to eight characters and leaves language matching to the platform.
@@ -44,6 +52,7 @@ The [vertical path sample](../Samples.bundle/text-vertical-path.svg) combines a 
 4. Decoration metrics vary by renderer. In `text-decoration/with-paint-order-on-tspan.svg`, a nested span resets glyph painting. The underline keeps the declaring element's stroke-before-fill order. The resulting green center is visible in SwiftDraw and resvg. WebKit paints the whole underline blue. Other resvg fixtures have different line heights or baseline offsets even where all labels are present.
 5. In `writing-mode/tb-with-alignment.svg` and `lengthAdjust/vertical.svg`, check the endpoints against the requested anchor and fitted length. WebKit can offset a centered or end-anchored column. In `writing-mode/on-tspan.svg` it changes the writing mode within a line.
 6. SwiftDraw uses [vertical font metrics](https://www.w3.org/TR/css-writing-modes-3/#vertical-font-features) when the requested face supplies them. A font without a vertical metrics header uses the primary ascent and descent to space its cells. At a 64-point font size, the local PingFang and Songti faces have 64-point natural vertical advances. In our WebKit comparison the same glyphs advanced by about 90 points. The references also differ on Japanese punctuation placement and on font fallback for Arabic, CJK and emoji.
+7. In the compass example, WebKit and resvg show only “RN SKY” at the top and no label at the bottom. In the continuation example both begin the second word beyond the dotted line even in the joined row. Check the path endpoints and visible words independently of the pixel scores.
 
 ## Reproducing the visual review
 

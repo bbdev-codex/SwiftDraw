@@ -227,6 +227,86 @@ struct LayerTreeTextPathTests {
         #expect(characters[1].visualOffset.isApproximately(-5, tolerance: 0.001))
     }
 
+    private func loop(path: LayerTree.Path? = nil, offset: Float) -> Builder.TextPathLayout {
+        let rectangle =
+            path
+            ?? LayerTree.Path([
+                .move(to: Point(0, 0)), .line(to: Point(30, 0)),
+                .line(to: Point(30, 20)), .line(to: Point(0, 20)), .close,
+            ])
+        return Builder.TextPathLayout(path: rectangle, measure: .init(rectangle), offset: offset)
+    }
+
+    @Test(
+        arguments: [
+            (.start, 0, 10, 0), (.start, 0, 100, 90), (.start, 0, 101, nil),
+            (.start, 0, -1, nil), (.middle, -75, 25, 40), (.middle, -75, 125, 40),
+            (.middle, -75, 24, nil), (.middle, -75, 126, nil),
+            (.end, -120, 20, 90), (.end, -120, 19, nil), (.end, -120, 121, nil),
+        ] as [(DOM.TextAnchor, Float, Float, Float?)]
+    )
+    func closedSubpathsPermitOneTurnAboutThePhysicalAnchor(
+        _ anchor: DOM.TextAnchor,
+        _ shift: Float,
+        _ midpoint: Float,
+        _ expected: Float?
+    ) throws {
+        let layout = loop(offset: 90)
+        let distance = layout.distance(midpoint: midpoint, shift: shift, anchor: anchor)
+        if let expected {
+            let value = try #require(distance)
+            #expect(value.isApproximately(expected, tolerance: 0.001))
+        } else {
+            #expect(distance == nil)
+        }
+    }
+
+    @Test(arguments: [-225, -25, 75, 375] as [Float])
+    func closedPathOffsetsMoveTheEndpointInBothDirections(_ offset: Float) throws {
+        let layout = loop(offset: offset)
+        #expect(layout.endpoint(side: .left).isApproximately(75, tolerance: 0.001))
+        #expect(layout.endpoint(side: .right).isApproximately(25, tolerance: 0.001))
+        let mid = try #require(layout.distance(midpoint: 30, shift: 0, anchor: .start))
+        #expect(mid.isApproximately(5, tolerance: 0.001))
+    }
+
+    @Test
+    func closedPathReducesLargeOffsetsBeforeAddingGlyphAdvances() throws {
+        let layout = loop(offset: 1_000_000_000)
+        let mid = try #require(layout.distance(midpoint: 3, shift: 0, anchor: .start))
+        #expect(mid.isApproximately(3, tolerance: 0.001))
+    }
+
+    @Test
+    func openAndMultipleSubpathsDoNotWrap() throws {
+        let open = loop(
+            path: LayerTree.Path([.move(to: Point(0, 0)), .line(to: Point(50, 0)), .line(to: Point(0, 0))]),
+            offset: 90
+        )
+        #expect(!open.wraps)
+        #expect(open.endpoint(side: .left).isApproximately(100, tolerance: 0.001))
+        let multiple = loop(
+            path: LayerTree.Path([
+                .move(to: Point(0, 0)), .line(to: Point(25, 0)), .close,
+                .move(to: Point(0, 0)), .line(to: Point(25, 0)), .close,
+            ]),
+            offset: 90
+        )
+        #expect(!multiple.wraps)
+        #expect(multiple.endpoint(side: .right).isApproximately(0, tolerance: 0.001))
+        // After a close, a new line without a move starts its own subpath.
+        let implicit = loop(
+            path: LayerTree.Path([
+                .move(to: Point(0, 0)), .line(to: Point(25, 0)), .close,
+                .line(to: Point(0, 25)), .close,
+            ]),
+            offset: 90
+        )
+        #expect(!implicit.wraps)
+        #expect(!loop(path: LayerTree.Path([.move(to: .zero), .close]), offset: 0).wraps)
+        #expect(!loop(offset: .infinity).wraps)
+    }
+
     @Test
     func glyphIsCentredOnItsMidpointAndTurnedToThePath() throws {
         // the path heads down (+y): the glyph's x-axis turns to +y and its baseline origin moves back half its advance
@@ -334,6 +414,7 @@ struct LayerTreeTextPathTests {
         let measured = LayerTree.Path.Measure(path)
         #expect(measured.position(at: 0)?.point == Point(75, 50))
         #expect(measured.position(at: 5)?.point.y ?? 0 > 50)
+        #expect(Builder.TextPathLayout(path: path, measure: measured, offset: 0).wraps)
     }
 
     @Test
@@ -396,6 +477,36 @@ struct LayerTreeTextPathTests {
 
     #if canImport(CoreText)
     @Test
+    func closedLabelWrapsFromTheLastEdgeToTheFirst() throws {
+        let tree = try layer(
+            """
+            <text font-family="Helvetica" font-size="12">
+                <textPath path="M50 60h80v40h-80z" startOffset="235">IIIIII</textPath>
+            </text>
+            """
+        )
+        let box = try #require(shapes(in: tree).first?.0.bounds)
+        #expect(box.minX < 46)
+        #expect(box.maxX > 60)
+    }
+
+    @Test
+    func rightToLeftStartAnchorsUseTheClosingEdge() throws {
+        let tree = try layer(
+            """
+            <text direction="rtl" font-size="12">
+                <textPath path="M50 60h80v40h-80z">HH</textPath>
+            </text>
+            """
+        )
+        let box = try #require(shapes(in: tree).first?.0.bounds)
+        #expect(box.minX < 46)
+        #expect(box.maxX <= 50)
+        #expect(box.minY >= 60)
+        #expect(box.maxY > 70)
+    }
+
+    @Test
     func multiplePathsHaveIndependentStartingPoints() throws {
         let tree = try layer(
             """
@@ -428,6 +539,18 @@ struct LayerTreeTextPathTests {
         #expect(boxes[1].minX.isApproximately(boxes[0].minX, tolerance: 0.001))
     }
 
+    private func textPosition(in node: LayerTree.Layer) -> Point? {
+        for item in node.contents {
+            switch item {
+            case .text("After", let position, _): return position
+            case .layer(let child):
+                if let position = textPosition(in: child) { return position }
+            default: break
+            }
+        }
+        return nil
+    }
+
     @Test
     func unpositionedTextAfterAPathStartsAtItsEndpoint() throws {
         let tree = try layer(
@@ -435,19 +558,41 @@ struct LayerTreeTextPathTests {
             <text font-size="16"><textPath href="#p">First</textPath>After</text>
             """
         )
-        func textPosition(in node: LayerTree.Layer) -> Point? {
-            for item in node.contents {
-                switch item {
-                case .text("After", let position, _): return position
-                case .layer(let child):
-                    if let position = textPosition(in: child) { return position }
-                default: break
-                }
-            }
-            return nil
-        }
         #expect(textPosition(in: tree) == Point(100, 100))
         #expect(shapes(in: tree).count == 1)
+    }
+
+    @Test(
+        arguments: [
+            ("left", "125%", Point(60, 20)),
+            ("right", "125%", Point(20, 60)),
+            ("left", "-25%", Point(20, 60)),
+            ("right", "-25%", Point(60, 20)),
+        ] as [(String, String, Point)]
+    )
+    func straightTextFollowsTheAdjustedClosedPathEndpoint(_ side: String, _ offset: String, _ expected: Point) throws {
+        let tree = try layer(
+            """
+            <text font-size="12"><textPath path="M10 20h60v40h-60z"
+              side="\(side)" startOffset="\(offset)">H</textPath>After</text>
+            """
+        )
+        let position = try #require(textPosition(in: tree))
+        #expect(position.x.isApproximately(expected.x, tolerance: 0.001))
+        #expect(position.y.isApproximately(expected.y, tolerance: 0.001))
+        #expect(shapes(in: tree).count == 1)
+    }
+
+    @Test
+    func anInlineSeparatorAdvancesFromThePathEndpoint() throws {
+        let tree = try layer(
+            """
+            <text font-family="Courier" font-size="20"><textPath href="#p">A</textPath>   <tspan>After</tspan></text>
+            """
+        )
+        let position = try #require(textPosition(in: tree))
+        #expect(position.x > 110 && position.x < 114)
+        #expect(position.y.isApproximately(100, tolerance: 0.001))
     }
 
     @Test

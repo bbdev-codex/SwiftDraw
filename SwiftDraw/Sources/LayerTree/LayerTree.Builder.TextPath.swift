@@ -35,8 +35,8 @@ import CoreText
 #endif
 
 // SVG 1.1 §10.13 text on a path: each glyph is placed at the point on the path at the midpoint of
-// its advance, rotated to the path's direction there. Glyphs whose midpoint is off either end of the
-// path are not drawn. The placed glyphs become outlines, so every renderer draws them as shapes.
+// its advance, rotated to the path's direction there. A single closed subpath permits one turn around
+// the starting point. Open paths hide glyphs past either endpoint.
 
 extension LayerTree.Builder {
 
@@ -104,6 +104,53 @@ extension LayerTree.Builder {
             .concatenated(LayerTree.Transform.translate(tx: point.x, ty: point.y).toMatrix())
     }
 
+    /// SVG 2 §11.5.2, “Position on path”. Only a path with a single closed
+    /// subpath wraps. An open line ending back at its start remains open.
+    struct TextPathLayout {
+        private let length: LayerTree.Float
+        private let offset: LayerTree.Float
+        let wraps: Bool
+
+        init(path: LayerTree.Path, measure: LayerTree.Path.Measure, offset: LayerTree.Float) {
+            self.length = measure.length
+            self.wraps =
+                measure.length > 0 && measure.length.isFinite && offset.isFinite
+                && measure.subpaths == 1 && path.segments.last == .close
+                && !path.segments.dropLast().contains(.close)
+            // Reduce large offsets once so adding small glyph advances preserves precision.
+            self.offset = self.wraps ? offset.truncatingRemainder(dividingBy: measure.length) : offset
+        }
+
+        /// A following straight span starts at the path's endpoint. For a
+        /// closed loop, startOffset moves the seam and hence this endpoint.
+        func endpoint(side: DOM.TextPath.Side) -> LayerTree.Float {
+            let end = wraps ? wrapped(0) : length
+            return side == .right ? length - end : end
+        }
+
+        func distance(
+            midpoint: LayerTree.Float,
+            shift: LayerTree.Float,
+            anchor: DOM.TextAnchor
+        ) -> LayerTree.Float? {
+            guard wraps else { return offset + shift + midpoint }
+            let local = shift + midpoint
+            switch anchor {
+            case .start: guard local >= 0, local <= length else { return nil }
+            case .middle: guard abs(local) <= length / 2 else { return nil }
+            case .end: guard local >= -length, local <= 0 else { return nil }
+            }
+            return wrapped(local)
+        }
+
+        private func wrapped(_ local: LayerTree.Float) -> LayerTree.Float {
+            // Add in Double to avoid overflowing Float on very long paths.
+            let period = Double(length)
+            let value = (Double(offset) + Double(local)).truncatingRemainder(dividingBy: period)
+            return LayerTree.Float(value < 0 ? value + period : value)
+        }
+    }
+
     /// SVG 2 §11.8.3. Paths and straight sections share the enclosing lists of positions, but
     /// each path establishes a fresh baseline. Ordinary text after a path starts at its endpoint.
     func makeTextSections(from text: DOM.Text, with state: State, isClip: Bool) -> LayerTree.Layer.Contents? {
@@ -168,10 +215,11 @@ extension LayerTree.Builder {
                     calibration: geometry.calibration
                 )
                 let side = path.side ?? .left
-                continuation = measure.position(at: side == .right ? 0 : measure.length)?.point
+                let layout = TextPathLayout(path: geometry.path, measure: measure, offset: start)
+                continuation = measure.position(at: layout.endpoint(side: side))?.point
                 guard start.isFinite else { continue }
                 #if canImport(CoreText)
-                let baseline = TextBaseline.path(measure, side: side, offset: start)
+                let baseline = TextBaseline.path(measure, side: side, layout: layout)
                 let chunks = makeTextChunks(for: part, with: sectionState, onPath: true, initialY: pathY)
                 pathY = chunks.last?.finalY ?? pathY
                 for chunk in chunks {
@@ -211,11 +259,12 @@ extension LayerTree.Builder {
 
     private enum TextBaseline {
         case vertical
-        case path(LayerTree.Path.Measure, side: DOM.TextPath.Side, offset: LayerTree.Float)
+        case path(LayerTree.Path.Measure, side: DOM.TextPath.Side, layout: TextPathLayout)
 
         func placement(
             of glyph: PlacedGlyph,
             shift: LayerTree.Float,
+            anchor: DOM.TextAnchor,
             baseline: LayerTree.Float,
             rotation: LayerTree.Float
         ) -> LayerTree.Transform.Matrix? {
@@ -231,10 +280,11 @@ extension LayerTree.Builder {
                     tx: -glyph.position.y - baseline,
                     ty: glyph.position.x + shift
                 )
-            case .path(let measure, let side, let offset):
+            case .path(let measure, let side, let layout):
                 guard
+                    let distance = layout.distance(midpoint: midpoint, shift: shift, anchor: anchor),
                     let transform = LayerTree.Builder.makeGlyphTransform(
-                        midpoint: offset + shift + midpoint,
+                        midpoint: distance,
                         advance: (midpoint - glyph.position.x) * 2,
                         dy: glyph.position.y + baseline,
                         along: measure,
@@ -312,7 +362,13 @@ extension LayerTree.Builder {
 
             for glyph in glyphs {
                 guard
-                    var m = baseline.placement(of: glyph, shift: shift, baseline: metrics.offset, rotation: run.rotate)
+                    var m = baseline.placement(
+                        of: glyph,
+                        shift: shift,
+                        anchor: chunk.anchor,
+                        baseline: metrics.offset,
+                        rotation: run.rotate
+                    )
                 else { continue }
                 if !decorations.isEmpty, let midpoint = glyph.pathMidpoint, midpoint != decoratedMidpoint {
                     decorations.forEach {

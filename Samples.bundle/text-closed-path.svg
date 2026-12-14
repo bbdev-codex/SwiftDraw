@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240"
+     font-family="Helvetica" font-size="18" font-weight="bold" text-anchor="middle">
+  <title>Curved labels across a closed path's starting point</title>
+  <rect width="480" height="240" rx="14" fill="#f5f8fb"/>
+  <g stroke="#c4d3df" stroke-width="1.25" fill="#fff">
+    <path id="north" d="M120 38a82 82 0 1 1 0 164a82 82 0 1 1 0 -164z"/>
+    <path id="south" d="M360 38a82 82 0 1 1 0 164a82 82 0 1 1 0 -164z"/>
+    <path d="M120 54v132m-66-66h132m174-66v132m-66-66h132" stroke-dasharray="2 4"/>
+  </g>
+  <g fill="#223a5d">
+    <path d="M120 66l-12 54h24zM360 174l-12-54h24z"/>
+    <text letter-spacing="2"><textPath href="#north">NORTHERN SKY</textPath></text>
+  </g>
+  <g fill="#00866f">
+    <path d="M120 174l-12-54h24zM360 66l-12 54h24z"/>
+    <text letter-spacing="2"><textPath href="#south" side="right" startOffset="150%">SOUTHERN SKY</textPath></text>
+  </g>
+  <g fill="#fff">
+    <circle cx="120" cy="120" r="6"/>
+    <circle cx="360" cy="120" r="6"/>
+  </g>
+</svg>

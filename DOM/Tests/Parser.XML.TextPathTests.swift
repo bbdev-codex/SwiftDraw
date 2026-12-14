@@ -133,6 +133,64 @@ struct ParserXMLTextPathTests {
     }
 
     @Test
+    func followingWordKeepsOneSeparatorAcrossThePathBoundary() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text><textPath href="#one">Start</textPath>
+                    <tspan>   First</tspan>    <textPath href="#two">Middle</textPath><tspan>End</tspan></text>
+                """
+            )
+        )
+        let sections = text.sections.map { DOM.TextRun.plainText(of: $0.runs) }
+        #expect(sections == ["Start", " First", "Middle", "End"])
+    }
+
+    @Test
+    func whitespaceBetweenPathsDoesNotCreateASeparateVisibleRun() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text>
+                    <textPath href="#one">North</textPath>
+                    <textPath href="#two">South</textPath>
+                </text>
+                """
+            )
+        )
+        #expect(text.sections.map { DOM.TextRun.plainText(of: $0.runs) } == ["North", "South"])
+    }
+
+    @Test
+    func preservedSpacesAndSubsequentCollapsedTextShareAWhitespaceBoundary() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text><textPath href="#one" xml:space="preserve">A  </textPath>   B
+                    <textPath href="#two">C</textPath><tspan xml:space="preserve">  D  </tspan>   </text>
+                """
+            )
+        )
+        let sections = text.sections.map { DOM.TextRun.plainText(of: $0.runs) }
+        #expect(sections == ["A  ", "B", "C", "  D  "])
+    }
+
+    @Test(
+        arguments: [
+            ("After", "After"),
+            (" After", " After"),
+            ("\t\tAfter", " After"),
+            ("<tspan> After</tspan>", " After"),
+            ("  <tspan>  After  </tspan>  ", " After"),
+            ("\u{00A0}After", "\u{00A0}After"),
+        ] as [(String, String)]
+    )
+    func inlineWhitespaceAfterAPathCollapsesOnce(_ content: String, _ expected: String) throws {
+        let text = try #require(try parseText("<text><textPath href='#p'>Start</textPath>\(content)</text>"))
+        #expect(text.sections.map { DOM.TextRun.plainText(of: $0.runs) } == ["Start", expected])
+    }
+
+    @Test
     func invalidPathDoesNotSplitTheSurroundingInlineText() throws {
         let text = try #require(try parseText("<text>Some <textPath>bad</textPath> text</text>"))
         #expect(text.value == "Some text")
