@@ -28,6 +28,9 @@ and the caller's path even on failure. Discard a partially painted bitmap if the
 
 For vector output use `try svg.pdfData(size: pageSize, limits: limits, maxBytes: byteLimit)`.
 This checks page dimensions, rendering resources and the bytes accumulated in the PDF data consumer.
+The budget stays active while the page closes, including pattern callbacks that Core Graphics defers
+until after a normal draw returns. A draw into a caller-owned PDF context can only report failures
+that occur before the call returns.
 An oversized stream throws `SVG.PDFError.byteLimitExceeded`. No partial data is returned.
 
 ## Presets
