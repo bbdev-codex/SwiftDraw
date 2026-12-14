@@ -417,29 +417,79 @@ extension SFSymbolRenderer {
         source: [Int] = []
     ) -> [SymbolPath] {
 
-        let isSFSymbolLayer = containsAcceptedName(layer.class)
-        guard isSFSymbolLayer || layer.opacity > 0 else { return [] }
-        // SwiftDraw fork change. Symbol export traverses shared marker layers directly,
-        // without the normal drawing command generator's per-placement accounting.
-        guard SVGExecution.allows(.depth, source.count + 1),
-            SVGExecution.spend(1 + layer.contents.count + layer.transform.count)
-        else { return [] }
-        if layer.mask != nil && layer.maskIsClip {
-            // a clip drawn as a mask (text, mixed clip-rules, nested clip-path): keep the content unclipped
-            LogSink.warning("clip-path unsupported in SF Symbols, drawn unclipped.")
-        } else if layer.mask != nil {
-            LogSink.warning("mask unsupported in SF Symbols.")
-            return []
+        // SwiftDraw fork change. Deep ordinary groups are valid up to the XML depth limit.
+        // Visit them without adding a native call frame or copying child paths at each level.
+        struct Group {
+            let layer: LayerTree.Layer
+            let ctm: LayerTree.Transform.Matrix
+            let symbolClass: String?
+            let contents: [LayerTree.Layer.Contents]
+            let firstPath: Int
+            var next = 0
         }
 
-        let ctm = ctm.concatenated(layer.transform.toMatrix())
+        func enter(
+            _ layer: LayerTree.Layer,
+            ctm: LayerTree.Transform.Matrix,
+            depth: Int,
+            firstPath: Int
+        ) -> Group? {
+            let isSymbol = containsAcceptedName(layer.class)
+            guard isSymbol || layer.opacity > 0,
+                SVGExecution.allows(.depth, depth),
+                SVGExecution.spend(1 + layer.contents.count + layer.transform.count)
+            else { return nil }
+            if layer.mask != nil && layer.maskIsClip {
+                LogSink.warning("clip-path unsupported in SF Symbols, drawn unclipped.")
+            } else if layer.mask != nil {
+                LogSink.warning("mask unsupported in SF Symbols.")
+                return nil
+            }
+            return Group(
+                layer: layer,
+                ctm: ctm.concatenated(layer.transform.toMatrix()),
+                symbolClass: isSymbol ? layer.class : nil,
+                contents: makeUnorderedContents(of: layer),
+                firstPath: firstPath
+            )
+        }
+
+        guard let root = enter(layer, ctm: ctm, depth: source.count + 1, firstPath: 0) else { return [] }
+        var groups = [root]
         var paths = [SymbolPath]()
+        while var group = groups.popLast() {
+            guard group.next < group.contents.count else {
+                // A group clip applies on exit, to the suffix emitted by just this group.
+                let layer = group.layer
+                if !layer.clip.isEmpty {
+                    let clipped = applyClip(
+                        to: Array(paths[group.firstPath...]),
+                        clipShapes: layer.clip,
+                        clipRule: layer.clipRule,
+                        clipUnits: layer.clipUnits,
+                        ctm: group.ctm
+                    )
+                    paths.replaceSubrange(group.firstPath..., with: clipped)
+                }
+                continue
+            }
 
-        let symbolClass = isSFSymbolLayer ? layer.class : nil
-
-        for (index, c) in makeUnorderedContents(of: layer).enumerated() {
-            guard SVGExecution.spend(source.count + 1) else { return [] }
-            let source = source + [index]
+            let c = group.contents[group.next]
+            group.next += 1
+            groups.append(group)
+            guard SVGExecution.spend(source.count + groups.count) else { return [] }
+            let ctm = group.ctm
+            if case .layer(let child) = c {
+                let depth = source.count + groups.count + 1
+                if let nested = enter(child, ctm: ctm, depth: depth, firstPath: paths.count) {
+                    groups.append(nested)
+                }
+                continue
+            }
+            // Every active group points just past its current child.
+            let source = source + groups.map { $0.next - 1 }
+            let symbolClass = group.symbolClass
+            let isSFSymbolLayer = symbolClass != nil
             switch c {
             case let .shape(shape, stroke, fill):
                 guard SVGExecution.spend(shape.geometryWork) else { return [] }
@@ -483,21 +533,9 @@ extension SFSymbolRenderer {
                 if let path = makePath(for: run) {
                     paths.append(SymbolPath(class: symbolClass, path: path.applying(matrix: ctm), source: source))
                 }
-            case .layer(let l):
-                paths.append(contentsOf: getSymbolPaths(for: l, ctm: ctm, strokeMode: strokeMode, source: source))
             default:
                 ()
             }
-        }
-
-        if !layer.clip.isEmpty {
-            paths = applyClip(
-                to: paths,
-                clipShapes: layer.clip,
-                clipRule: layer.clipRule,
-                clipUnits: layer.clipUnits,
-                ctm: ctm
-            )
         }
 
         return paths

@@ -174,7 +174,8 @@ region and device limits. The work and surface budgets include that expanded are
   files only. File size is checked against the remaining source allowance before allocating and again
   while reading. Source and symbol generators use the default parse and layer limits. Explicit
   symbol variants share the same operation. Generated text itself can exceed the size of the input.
-- SF Symbol export builds a user-space clip once per group. Bounding-box clips follow each path.
+- SF Symbol export visits ordinary groups with an explicit stack up to `maxDepth` and applies each
+  group's clip when leaving it. User-space paths share one clip. Bounding-box clips follow each path.
   The work allowance covers repeated geometry, comparisons between contours and possible edge
   pairs in overlapping clip or stroke operations. Transformed fills, clip intersections and expanded
   strokes count towards `maxPathSegments`. Nested even-odd contours also respect `maxRecursiveDepth`, including
