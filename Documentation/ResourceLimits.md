@@ -26,6 +26,13 @@ For example, a 128-point square at 3× occupies 147,456 device pixels. A checked
 intersection with the caller's clip after applying the context's transform. It restores graphics state
 and the caller's path even on failure. Discard a partially painted bitmap if the operation throws.
 
+If you transform the context yourself, save `let baseCTM = context.ctm` first. For example, a raw
+bitmap context often needs a translation and vertical flip to put the origin at the top left.
+After applying those transforms, call `try context.draw(svg, in: target, baseCTM: baseCTM, limits: limits)`.
+Core Graphics places pattern tiles relative to that original coordinate system. The pixel budget
+still uses the transformed destination and clip. The simpler overload above assumes the context
+is already in its default coordinate system.
+
 For vector output use `try svg.pdfData(size: pageSize, limits: limits, maxBytes: byteLimit)`.
 This checks page dimensions, rendering resources and the bytes accumulated in the PDF data consumer.
 The budget stays active while the page closes, including pattern callbacks that Core Graphics defers
