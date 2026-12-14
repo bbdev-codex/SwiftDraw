@@ -90,6 +90,8 @@ public struct SVG: Hashable, Sendable {
     }
 
     public init?(xml: String, options: Options = .default, defaultViewport: CGSize?) {
+        // SwiftDraw fork change. Reject oversized or cancelled input before making the UTF-8 copy.
+        guard !Task.isCancelled, xml.utf8.count <= SVG.Limits.default.maxInputBytes else { return nil }
         self.init(data: Data(xml.utf8), options: options, defaultViewport: defaultViewport)
     }
 

@@ -32,6 +32,25 @@ struct SVGLoadingTests {
     }
 
     @Test
+    func xmlUsesUTF8BytesAndRespectsCancellation() async throws {
+        let xml = #"<svg width="12" height="12"><title>木</title><circle r="3"/></svg>"#
+        let cancelled = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return SVG(xml: xml) == nil
+        }.value
+        #expect(cancelled)
+
+        var limits = SVG.Limits.untrusted
+        limits.maxInputBytes = xml.utf8.count
+        let accepted = try SVGExecution.run(limits: limits) { SVG(xml: xml) }
+        #expect(accepted?.title == "木")
+        limits.maxInputBytes -= 1
+        #expect(throws: SVG.LimitError(resource: .inputBytes, limit: xml.utf8.count - 1)) {
+            try SVGExecution.run(limits: limits) { SVG(xml: xml) }
+        }
+    }
+
+    @Test
     func cachedFileRespectsOptions() throws {
         try withFile(filtered) { url in
             let first = try #require(SVG(fileURL: url))

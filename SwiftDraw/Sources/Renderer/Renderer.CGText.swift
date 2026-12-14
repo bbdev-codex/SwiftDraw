@@ -551,9 +551,18 @@ public final class CGTextRenderer: Renderer {
         lines.append("ctx.setLineDash(phase: \(formatter.format(phase)), lengths: [\(values)])")
     }
 
+    // SwiftDraw fork change. A clip can have several disjoint silhouettes. Accumulate
+    // their subpaths before applying the clip rule once to the entire current path.
+    private func addPath(_ path: [LayerTree.Shape]) {
+        for shape in path {
+            guard SVGExecution.spend() else { return }
+            let identifier = createOrGetPath(shape)
+            lines.append("ctx.addPath(\(identifier))")
+        }
+    }
+
     func setClip(path: [LayerTree.Shape], rule: String) {
-        let identifier = createOrGetPath(path)
-        lines.append("ctx.addPath(\(identifier))")
+        addPath(path)
         if rule == ".winding" {
             lines.append("ctx.clip()")
         } else {
@@ -624,15 +633,13 @@ public final class CGTextRenderer: Renderer {
         } else if let frame = getSimpleEllipse(from: path) {
             lines.append("ctx.strokeEllipse(in: \(frame))")
         } else {
-            let identifier = createOrGetPath(path)
-            lines.append("ctx.addPath(\(identifier))")
+            addPath(path)
             lines.append("ctx.strokePath()")
         }
     }
 
     func clipStrokeOutline(path: [LayerTree.Shape]) {
-        let identifier = createOrGetPath(path)
-        lines.append("ctx.addPath(\(identifier))")
+        addPath(path)
         lines.append("ctx.replacePathWithStrokedPath()")
         lines.append("ctx.clip()")
     }
@@ -643,8 +650,7 @@ public final class CGTextRenderer: Renderer {
         } else if let frame = getSimpleEllipse(from: path) {
             lines.append("ctx.fillEllipse(in: \(frame))")
         } else {
-            let identifier = createOrGetPath(path)
-            lines.append("ctx.addPath(\(identifier))")
+            addPath(path)
             if rule == ".winding" {
                 lines.append("ctx.fillPath()")
             } else {
