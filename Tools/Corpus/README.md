@@ -54,3 +54,37 @@ to an alternate executable if needed. Downloads are checked before execution
 in a fresh headless profile with page network access blocked. The committed
 exports use Chrome 159 on macOS. Browser and font versions affect geometry,
 so inspect any regenerated files before committing them.
+
+## Checking labels and other small features
+
+After rendering, run the separate region checks even if the comparison found
+regressions. Repeat with `--scale 1` and `--scale 3` in separate output folders
+to catch rounding and sampling differences.
+
+```sh
+"$diff_tool" check Tools/Corpus/regions.json .build/corpus-2x
+```
+
+`check` reads the report PNGs without starting any renderer or changing the
+existing scores. `checks.json` records the expected regions, observed coverage
+and pass/fail state for every image, including the base revision and reference
+engines when present. Exit 0 means all candidate checks passed. Exit 1 indicates
+a candidate failure, including missing images and incorrect dimensions. Exit 2
+indicates an invalid manifest, incompatible report or other tool error.
+
+[regions.json](regions.json) maps relative image names without `.svg` to
+the expected size in points and an array of checks. Each rectangle is
+`[x, y, width, height]` in points, measured from the top left. At the report's
+pixel scale, the percentage of pixels within `tolerance` of the specified
+`#RRGGBB` color in **each** sRGB channel must fall inside the inclusive
+`coverage` range. Images are composited onto white, exactly as for the pixel
+diff. A one-pixel shortfall from resvg fitting fractional dimensions is padded
+with white. Candidate dimensions must match exactly. To bound decoding the
+tool accepts images up to 4096 pixels per side.
+
+Use narrow regions isolated from other marks. The edge-label checks avoid
+the line through the middle, and the arrowhead checks sample the wing beyond
+the shaft. Coverage upper bounds reject blank backgrounds incorrectly filled
+with the expected text color. These are visibility and position checks.
+They cannot tell if labels are spelled correctly or whether type shaping and
+kerning are exact. Review the images when a renderer disagrees.

@@ -1,0 +1,123 @@
+{
+  "badges/coverage": {
+    "size": [96, 20],
+    "checks": [
+      {"label": "coverage", "rect": [5, 4, 53, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "98%", "rect": [64, 4, 27, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "coverage green", "rect": [63, 1, 28, 3], "color": "#26823d", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "badges/docs": {
+    "size": [78, 20],
+    "checks": [
+      {"label": "docs", "rect": [5, 4, 26, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "stable", "rect": [38, 4, 35, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "stable blue", "rect": [38, 2, 35, 2], "color": "#1769aa", "tolerance": 23, "coverage": [90, 100]}
+    ]
+  },
+  "badges/platform": {
+    "size": [136, 28],
+    "checks": [
+      {"label": "PLATFORM", "rect": [11, 8, 65, 12], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "IOS", "rect": [97, 8, 29, 12], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "platform violet", "rect": [95, 3, 30, 4], "color": "#6343a8", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "badges/verified": {
+    "size": [82, 18],
+    "checks": [
+      {"label": "test", "rect": [5, 3, 23, 12], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "verified", "rect": [34, 3, 44, 12], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "verified blue", "rect": [34, 2, 41, 2], "color": "#007ec6", "tolerance": 30, "coverage": [90, 100]}
+    ]
+  },
+  "diagrams/drawio-32.8.3": {
+    "size": [351, 98],
+    "checks": [
+      {"label": "Gateway", "rect": [40, 31, 64, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "port 80", "rect": [47, 51, 50, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Worker", "rect": [250, 31, 56, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "port 90", "rect": [252, 51, 50, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Gateway box", "rect": [25, 16, 85, 10], "color": "#eaf3ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Worker box", "rect": [234, 16, 85, 10], "color": "#eaf3ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Worker arrowhead", "rect": [202, 43, 6, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]}
+    ]
+  },
+  "diagrams/excalidraw-0.17.6": {
+    "size": [326, 100],
+    "checks": [
+      {"label": "Producer", "rect": [30, 30, 37, 40], "color": "#f3d9fa", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Consumer", "rect": [200, 25, 90, 50], "color": "#d3f9d8", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Arrowhead", "rect": [149, 39, 13, 6], "color": "#000000", "tolerance": 125, "coverage": [14, 100]}
+    ]
+  },
+  "diagrams/graphviz": {
+    "size": [356, 131],
+    "checks": [
+      {"label": "Scheduler", "rect": [16, 54, 86, 23], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Tick", "rect": [175, 54, 37, 23], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Audio", "rect": [287, 16, 54, 24], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Video", "rect": [287, 88, 54, 24], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Tick arrowhead", "rect": [143, 60, 7, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Audio arrowhead", "rect": [262, 40, 7, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Video arrowhead", "rect": [262, 87, 7, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Scheduler box", "rect": [23, 45, 70, 6], "color": "#dcefeb", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "diagrams/mermaid-10.9.5": {
+    "size": [375, 132],
+    "checks": [
+      {"label": "Read", "rect": [15, 56, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Valid?", "rect": [169, 56, 46, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Store", "rect": [320, 15, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Retry", "rect": [320, 98, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input", "rect": [88, 58, 31, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Yes", "rect": [264, 16, 23, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "No", "rect": [266, 109, 19, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input arrowhead", "rect": [134, 61, 6, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Yes arrowhead", "rect": [301, 19, 6, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "No arrowhead", "rect": [301, 102, 6, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Read box", "rect": [13, 52, 40, 4], "color": "#ececff", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "diagrams/mermaid-11.17.2": {
+    "size": [471, 174],
+    "checks": [
+      {"label": "Read", "rect": [37, 77, 41, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Valid?", "rect": [217, 77, 46, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Store", "rect": [394, 25, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Retry", "rect": [394, 129, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input", "rect": [133, 79, 31, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Yes", "rect": [314, 27, 24, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "No", "rect": [317, 141, 19, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input arrowhead", "rect": [183, 83, 5, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Yes arrowhead", "rect": [356, 31, 5, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "No arrowhead", "rect": [356, 135, 5, 3], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Read box", "rect": [16, 64, 70, 8], "color": "#ececff", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "diagrams/mermaid-12.4.1": {
+    "size": [704, 187],
+    "checks": [
+      {"label": "Read", "rect": [65, 85, 38, 17], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Valid?", "rect": [335, 85, 42, 17], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Store", "rect": [601, 42, 38, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Retry", "rect": [601, 127, 38, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input", "rect": [202, 86, 26, 6], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Yes", "rect": [482, 44, 21, 5], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "No", "rect": [484, 138, 16, 5], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "input arrowhead", "rect": [256, 88, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Yes arrowhead", "rect": [530, 45, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "No arrowhead", "rect": [530, 130, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
+      {"label": "Read outline", "rect": [7, 77, 3, 30], "color": "#28253d", "tolerance": 82, "coverage": [25, 100]}
+    ]
+  },
+  "icons/figma-clock": {
+    "size": [24, 24],
+    "checks": [
+      {"label": "Face", "rect": [2, 6, 4, 12], "color": "#000000", "tolerance": 155, "coverage": [7, 55]},
+      {"label": "Minute hand", "rect": [10, 7, 4, 5], "color": "#000000", "tolerance": 155, "coverage": [6, 70]},
+      {"label": "Hour hand", "rect": [12, 12, 4, 4], "color": "#000000", "tolerance": 155, "coverage": [5, 65]}
+    ]
+  }
+}

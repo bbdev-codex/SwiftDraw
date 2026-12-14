@@ -41,6 +41,13 @@ struct OptionsTests {
     }
 
     @Test
+    func checksExistingRenders() throws {
+        let options = try Self.parse(["check", "regions.json", "renders"])
+        #expect(options.command == .check)
+        #expect(options.inputs.map(\.lastPathComponent) == ["regions.json", "renders"])
+    }
+
+    @Test
     func resvgSources() throws {
         let sibling = try Self.parse(["--resvg-png", "sibling", "a.svg"])
         #expect(sibling.resvgPNG == .sibling)
@@ -97,13 +104,16 @@ struct OptionsTests {
         ["--jobs", "2.5", "a.svg"],
         ["--tolerance", "-1", "a.svg"],
         ["--bogus", "a.svg"],
+        ["check", "regions.json"],
+        ["check", "regions.json", "missing-dir"],
+        ["check", "regions.json", "report", "--resvg"],
         ["--base", "main", "a.svg"],  // --base is for compare
         ["--head", "main", "--swiftdraw-path", "/bin/sd", "a.svg"],
         ["a.svg", "--head"],  // missing value
     ])
     func rejects(_ args: [String]) {
         #expect(throws: Options.Error.self) {
-            try Options.parse(args, fileExists: { !["missing.svg", "help", "score"].contains($0) })
+            try Options.parse(args, fileExists: { !["missing.svg", "missing-dir", "help", "score"].contains($0) })
         }
     }
 

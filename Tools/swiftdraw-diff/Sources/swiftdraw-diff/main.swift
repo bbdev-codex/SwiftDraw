@@ -12,10 +12,10 @@ do {
 }
 
 do {
-    let session = try await Session.start(options)
     switch options.command {
-    case .report: exit(try await Reporter(session: session).run())
-    case .compare: exit(try await Comparer(session: session).run())
+    case .report: exit(try await Reporter(session: Session.start(options)).run())
+    case .compare: exit(try await Comparer(session: Session.start(options)).run())
+    case .check: exit(try checkRegions(manifest: options.inputs[0], directory: options.inputs[1]))
     }
 } catch {
     FileHandle.standardError.write(Data("error: \(error)\n".utf8))
