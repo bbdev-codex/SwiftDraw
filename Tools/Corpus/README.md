@@ -168,3 +168,25 @@ uses the system’s existing fonts. Count a blocked render as a failure.
   [Sequences](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
   includes a model with outlined labels, subscripts and small arrowheads.
   The script preserves relative paths and both projects' licenses.
+
+## Large and malformed inputs
+
+[stress.py](stress.py) generates about 72 MiB of deterministic inputs in a
+new directory. With `--check` it exercises the current fork's local CLI, one
+file at a time, at 960×540 pixels. A crash, a 30-second timeout, an incorrect
+output size, an unexpected acceptance or a rejected valid file fails the run.
+
+```sh
+swift build -c release -j 2 --product swiftdrawcli
+python3 Tools/Corpus/stress.py .build/corpus-stress --check .build/release/swiftdrawcli
+"$diff_tool" --resvg --jobs 1 --scale 1 --out .build/stress-1x .build/corpus-stress/render
+```
+
+Only the `render` subdirectory is suitable for visual comparison. It includes
+2,160 icon instances, 2,496 interior markers, 120,000 waveform segments, a
+5,184-cell styled heat map, 72 masked tiles and ten linked gradients.
+The `over-limit` cases exceed the fork's default document budget with 108,000
+elements or more than 65 MiB of metadata. The `malformed` cases test truncated
+input, mismatched tags and an unescaped ampersand. These five inputs must
+produce the CLI's error exit code (70) without an image. Applications using
+stricter resource limits may reject additional workloads.
