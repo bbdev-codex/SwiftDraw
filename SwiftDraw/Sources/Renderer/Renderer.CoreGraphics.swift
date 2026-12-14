@@ -291,6 +291,18 @@ struct CGProvider: RendererTypeProvider {
         return path.copy(using: &transform)
     }
 
+    /// A document can name any face. Never ask the reader to activate or download one while rendering it.
+    static var localFontOptions: CTFontOptions {
+        if #available(macOS 13, *) {
+            return [.preventAutoActivation, .preventAutoDownload]
+        }
+        return [.preventAutoActivation]
+    }
+
+    private static func localFont(named name: String, size: CGFloat) -> CTFont {
+        CTFontCreateWithNameAndOptions(name as CFString, size, nil, localFontOptions)
+    }
+
     private static func createCTFont(
         for font: LayerTree.TextAttributes.Font,
         size: CGFloat,
@@ -305,7 +317,7 @@ struct CGProvider: RendererTypeProvider {
             else { return nil }
             return CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
         case .name(let name):
-            let ctFont = CTFontCreateWithName(name as CFString, size, nil)
+            let ctFont = localFont(named: name, size: size)
             // a family ("Helvetica", also the PostScript name of its regular face): pick the face by weight and slant
             if CTFontCopyFamilyName(ctFont) as String == name {
                 guard weight != 400 || isItalic else { return ctFont }
@@ -316,7 +328,7 @@ struct CGProvider: RendererTypeProvider {
             return postScriptName.caseInsensitiveCompare(name) == .orderedSame ? ctFont : nil
         case .postScript(let name):
             // a local() face, resolved when the layer tree was built
-            let ctFont = CTFontCreateWithName(name as CFString, size, nil)
+            let ctFont = localFont(named: name, size: size)
             return CTFontCopyPostScriptName(ctFont) as String == name ? ctFont : nil
         case .synthesized(let font, _):
             return createCTFont(for: font, size: size, weight: weight, isItalic: isItalic)
@@ -341,7 +353,7 @@ struct CGProvider: RendererTypeProvider {
             if let face = faceFonts.first(where: { CTFontCopyPostScriptName($0) as String == name }) {
                 return face
             }
-            return CTFontCreateWithName(name as CFString, CTFontGetSize(font), nil)
+            return CGProvider.localFont(named: name, size: CTFontGetSize(font))
         }
 
         /// The synthesis for a run's font: that of its face, or for a font CoreText substituted for
@@ -403,7 +415,7 @@ struct CGProvider: RendererTypeProvider {
     }
 
     private static func makeInstalledFontPostScriptName(_ name: String) -> String? {
-        let font = CTFontCreateWithName(name as CFString, 12, nil)
+        let font = localFont(named: name, size: 12)
         let postScriptName = CTFontCopyPostScriptName(font) as String
         let fullName = CTFontCopyFullName(font) as String
         guard
@@ -421,7 +433,7 @@ struct CGProvider: RendererTypeProvider {
     /// semibold one). Within `fontLookup`.
     private static func createCTFont(family: String, size: CGFloat, weight: Int, isItalic: Bool) -> CTFont? {
         if let descriptor = matchFace(family: family, weight: weight, isItalic: isItalic) {
-            return CTFontCreateWithFontDescriptor(descriptor, size, nil)
+            return CTFontCreateWithFontDescriptorAndOptions(descriptor, size, nil, localFontOptions)
         }
         return createCTFontByTraits(family: family, size: size, weight: weight, isItalic: isItalic)
     }
@@ -478,7 +490,7 @@ struct CGProvider: RendererTypeProvider {
                 kCTFontTraitsAttribute: traits,
             ] as CFDictionary
         )
-        let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+        let font = CTFontCreateWithFontDescriptorAndOptions(descriptor, size, nil, localFontOptions)
         // CoreText falls back to another family when this one is not installed
         guard CTFontCopyFamilyName(font) as String == family else { return nil }
         return font
@@ -551,7 +563,7 @@ struct CGProvider: RendererTypeProvider {
         if faces.isEmpty {
             let fallback =
                 createCTFont(for: .name("Times"), size: cgSize, weight: weight, isItalic: isItalic)
-                ?? CTFontCreateWithName("Times" as CFString, cgSize, nil)
+                ?? localFont(named: "Times", size: cgSize)
             faces = [(fallback, fontSynthesis(for: fallback, weight: weight, isItalic: isItalic))]
         }
         var font = faces[0].0
