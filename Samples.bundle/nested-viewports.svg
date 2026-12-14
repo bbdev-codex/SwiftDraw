@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="110" viewBox="0 0 240 110">
+  <title>Three nested viewports with different clipping</title>
+  <defs>
+    <clipPath id="cut"><path d="M4 4h25v25H4Z"/></clipPath>
+    <svg id="dot" width="40" height="40" viewBox="0 0 20 20" overflow="visible">
+      <circle cx="10" cy="10" r="16" fill="#345b9b"/>
+    </svg>
+  </defs>
+  <rect width="240" height="110" rx="6" fill="#ecf2f9"/>
+  <svg x="25" y="35" width="40" height="40" clip-path="url(#cut)">
+    <circle cx="20" cy="20" r="32" fill="#13856a"/>
+  </svg>
+  <svg x="95" y="30" transform="translate(5 5)" width="40" height="40" style="overflow:visible">
+    <circle cx="20" cy="20" r="32" fill="#c7532b"/>
+  </svg>
+  <use href="#dot" x="175" y="35" width="40" height="40"/>
+  <path d="M25 35h40v40H25Z M100 35h40v40H100Z M175 35h40v40H175Z" fill="none" stroke="#162941"/>
+</svg>

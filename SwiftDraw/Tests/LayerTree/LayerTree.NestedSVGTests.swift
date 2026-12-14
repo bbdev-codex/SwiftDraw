@@ -71,4 +71,63 @@ struct LayerTreeNestedSVGTests {
         #expect(stroke.color == .color(.rgba(r: 0, g: 0, b: 1, a: 0.25, space: .srgb)))
         #expect(stroke.width == 3)
     }
+
+    @Test(arguments: ["visible", "auto", "scroll", "hidden", "invalid"])
+    func nestedViewportOverflow(_ value: String) throws {
+        let tree = try layer(
+            """
+            <style>.inner { overflow: \(value) }</style>
+            <svg class="inner" x="10" width="20" height="20" transform="translate(2 3)">
+              <circle cx="20" cy="10" r="9"/>
+            </svg>
+            """
+        )
+        guard case .layer(let viewport)? = tree.contents.first else {
+            Issue.record("Missing nested viewport")
+            return
+        }
+        #expect(viewport.transform == [.translate(tx: 2, ty: 3), .translate(tx: 10, ty: 0)])
+        #expect(viewport.clip.isEmpty == (value == "visible" || value == "auto"))
+    }
+
+    @Test
+    func viewportIntersectsOwnClipPath() throws {
+        let tree = try layer(
+            """
+            <defs><clipPath id="port"><rect x="4" y="5" width="7" height="8"/></clipPath></defs>
+            <svg x="10" width="20" height="20" clip-path="url(#port)">
+              <rect width="40" height="40"/>
+            </svg>
+            """
+        )
+        guard case .layer(let outer)? = tree.contents.first, case .layer(let inside)? = outer.contents.first else {
+            Issue.record("Expected two separate clips")
+            return
+        }
+        #expect(outer.transform == [.translate(tx: 10, ty: 0)])
+        #expect(inside.transform.isEmpty)
+        #expect(outer.clip.first?.shape == .rect(within: .init(x: 0, y: 0, width: 20, height: 20), radii: .zero))
+        #expect(inside.clip.first?.shape == .rect(within: .init(x: 4, y: 5, width: 7, height: 8), radii: .zero))
+    }
+
+    @Test
+    func referencedViewportKeepsOverflow() throws {
+        let tree = try layer(
+            """
+            <defs>
+              <svg id="dot" width="20" height="20" viewBox="0 0 10 10" overflow="visible">
+                <circle cx="10" cy="5" r="4"/>
+              </svg>
+            </defs>
+            <use href="#dot" x="13" y="17" width="30" height="30"/>
+            """
+        )
+        guard case .layer(let target)? = tree.contents.last else {
+            Issue.record("Missing use contents")
+            return
+        }
+        #expect(target.transform == [.translate(tx: 13, ty: 17), .scale(sx: 3, sy: 3)])
+        #expect(target.clip.isEmpty)
+        #expect(shapes(in: target).count == 1)
+    }
 }

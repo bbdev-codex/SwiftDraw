@@ -306,24 +306,10 @@ extension LayerTree {
                 }
 
                 if let parent = parentLayer {
-                    parent.appendContents(.layer(layer))
-
-                    if let svg = currentElement as? DOM.SVG {
-                        let bounds = Builder.makeViewportClip(
-                            viewBox: svg.viewBox,
-                            width: svg.width,
-                            height: svg.height,
-                            preserveAspectRatio: svg.preserveAspectRatio
-                        )
-                        layer.clip = [ClipShape(shape: .rect(within: bounds, radii: .zero), transform: .identity)]
-                        layer.transform = Builder.makeTransform(
-                            x: svg.x,
-                            y: svg.y,
-                            viewBox: svg.viewBox,
-                            width: svg.width,
-                            height: svg.height,
-                            preserveAspectRatio: svg.preserveAspectRatio
-                        )
+                    if let nested = currentElement as? DOM.SVG {
+                        parent.appendContents(.layer(makeNestedSVGLayer(layer, svg: nested)))
+                    } else {
+                        parent.appendContents(.layer(layer))
                     }
                 } else {
                     // This must be the top-level root layer

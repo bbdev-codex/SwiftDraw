@@ -374,8 +374,14 @@ extension LayerTree.Builder {
                 ).toMatrix()
                 return Bounds(bounds.applying(transform))
             }
-            let transform = createTransforms(from: DOM.presentationAttributes(for: referenced, styles: svg.styles))
-                .toMatrix()
+            var mapping = createTransforms(from: DOM.presentationAttributes(for: referenced, styles: svg.styles))
+            if let nested = referenced as? DOM.SVG {
+                let width = use.width ?? nested.width
+                let height = use.height ?? nested.height
+                guard width > 0, height > 0 else { return .empty }
+                mapping += Self.viewportTransform(of: nested, width: width, height: height)
+            }
+            let transform = mapping.toMatrix()
                 .concatenated(LayerTree.Transform.translate(tx: use.x ?? 0, ty: use.y ?? 0).toMatrix())
             return Bounds(bounds.applying(transform))
         } else if let container = element as? any ContainerElement {
@@ -390,18 +396,12 @@ extension LayerTree.Builder {
                 case .empty:
                     continue
                 case .known(let bounds):
-                    let transform: LayerTree.Transform.Matrix
-                    if let svg = child as? DOM.SVG {
-                        transform = Self.makeTransform(
-                            x: svg.x,
-                            y: svg.y,
-                            viewBox: svg.viewBox,
-                            width: svg.width,
-                            height: svg.height
-                        ).toMatrix()
-                    } else {
-                        transform = createTransforms(from: childAttributes).toMatrix()
+                    var mapping = createTransforms(from: childAttributes)
+                    if let nested = child as? DOM.SVG {
+                        guard nested.width > 0, nested.height > 0 else { continue }
+                        mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
                     }
+                    let transform = mapping.toMatrix()
                     guard case .known(let childBounds) = Bounds(bounds.applying(transform)) else { continue }
                     let union = result.map { $0.union(childBounds) } ?? childBounds
                     // a union reaching infinity (1e308 + 1e308) carries no usable geometry
