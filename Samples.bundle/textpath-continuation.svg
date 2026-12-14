@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="196"
+     font-family="Helvetica" font-size="21" fill="#233750">
+  <title>Spaces between a curved label and the following word</title>
+  <rect width="360" height="196" rx="8" fill="#f5f7fb"/>
+  <g fill="none" stroke="#b8cbd8">
+    <path d="M211 12V184" stroke-dasharray="3 4"/>
+    <path id="joined" d="M132 49C150 24 175 49 211 49"/>
+    <path id="spaced" d="M132 109C150 84 175 109 211 109"/>
+    <path id="preserved" d="M132 169C150 144 175 169 211 169"/>
+  </g>
+  <g font-size="14" fill="#276858">
+    <text x="17" y="47">Joined</text>
+    <text x="17" y="107">Collapsed</text>
+    <text x="17" y="167">Preserved</text>
+  </g>
+  <text><textPath href="#joined" startOffset="100%"
+    text-anchor="end">book</textPath><tspan fill="#b44535">case</tspan></text>
+  <text><textPath href="#spaced" startOffset="100%"
+    text-anchor="end">book</textPath>   <tspan fill="#b44535">case</tspan></text>
+  <text><textPath href="#preserved" startOffset="100%"
+    text-anchor="end">book</textPath><tspan fill="#b44535" xml:space="preserve">   case</tspan></text>
+</svg>

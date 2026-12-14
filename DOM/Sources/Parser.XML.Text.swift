@@ -63,7 +63,15 @@ extension XMLParser {
         var sections = [DOM.Text.Section]()
         var inline = [DOM.TextRun]()
         func flush() {
-            let runs = DOM.TextRun.collapsingWhitespace(inline, whiteSpace: whiteSpace)
+            // The new baseline starts at the path endpoint. Whitespace before a
+            // following word still separates it from the preceding path text.
+            guard !inline.isEmpty else { return }
+            var trimLeading = true
+            if case .path(let previous)? = sections.last {
+                // A preserved trailing space on the path already consumed a separator.
+                trimLeading = DOM.TextRun.plainText(of: previous.runs).hasSuffix(" ")
+            }
+            let runs = DOM.TextRun.collapsingWhitespace(inline, whiteSpace: whiteSpace, trimLeading: trimLeading)
             if !DOM.TextRun.plainText(of: runs).isEmpty { sections.append(.inline(runs)) }
             inline.removeAll(keepingCapacity: true)
         }
@@ -316,8 +324,12 @@ package extension DOM.TextRun {
     /// spaces, runs of spaces collapse to one across element boundaries, and leading and trailing spaces
     /// of the whole text are removed. Where it is preserved, each newline and tab is a space and every
     /// space is kept. A `<tspan>` may change the mode for its own characters.
-    static func collapsingWhitespace(_ runs: [DOM.TextRun], whiteSpace: DOM.WhiteSpace = .collapse) -> [DOM.TextRun] {
-        var previousIsSpace = true
+    static func collapsingWhitespace(
+        _ runs: [DOM.TextRun],
+        whiteSpace: DOM.WhiteSpace = .collapse,
+        trimLeading: Bool = true
+    ) -> [DOM.TextRun] {
+        var previousIsSpace = trimLeading
         var collapsed = collapse(runs, whiteSpace: whiteSpace, previousIsSpace: &previousIsSpace)
         trimTrailingSpace(&collapsed, whiteSpace: whiteSpace)
         return collapsed
