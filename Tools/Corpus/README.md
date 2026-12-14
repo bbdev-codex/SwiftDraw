@@ -58,14 +58,14 @@ apply as in `swiftdraw-diff`. Nonzero scores produce red highlights in
 differences due to sampling of filters, masks and antialiasing.
 
 With `--regions`, the tool also produces `checks.json` for both drawing
-paths, with PDF as the candidate. To repeat checks without drawing again,
+paths. Both must pass. To repeat checks without drawing again,
 run `swiftdraw-diff check` with the manifest and report directory.
 Both renderings can omit the same content. Consult the reference renderings
 when a label, arrow or other region fails in both.
 
 Exit 1 requests review if either score is at least `--match` percent
 (default 1), a render fails, one image is fully transparent and the other
-is visible, the parser reports missing content, or a PDF region fails.
+is visible, the parser reports missing content, or either native image fails a region check.
 The tool keeps processing other drawings after a per-file error. For
 example, `Samples.bundle/invalid.svg` intentionally fails to parse.
 Exit 2 indicates a command or report error.
@@ -136,7 +136,8 @@ to catch rounding and sampling differences.
 `check` reads the report PNGs without starting any renderer or changing the
 existing scores. `checks.json` records the expected regions, observed coverage
 and pass/fail state for every image, including the base revision and reference
-engines when present. Exit 0 means all candidate checks passed. Exit 1 indicates
+engines when present. Exit 0 means all candidate checks passed, including
+both drawing paths in a native PDF report. Exit 1 indicates
 a candidate failure, including missing images and incorrect dimensions. Exit 2
 indicates an invalid manifest, incompatible report or other tool error.
 

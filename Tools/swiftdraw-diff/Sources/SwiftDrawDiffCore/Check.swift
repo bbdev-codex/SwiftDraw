@@ -1,7 +1,7 @@
 package import Foundation
 
-/// Print every check failure for the candidate and a summary for each renderer.
-/// Reference failures inform visual review without changing the candidate's exit status.
+// SwiftDraw fork change. Both native paths must pass a PDF replay. A historical revision
+// or a reference engine is only a comparison, so its checks do not change the exit status.
 package func checkRegions(manifest: URL, directory: URL) throws -> Int32 {
     let report = try RegionReport(manifest: Data(contentsOf: manifest), directory: directory)
     let output = directory.appendingPathComponent("checks.json")
@@ -12,11 +12,15 @@ package func checkRegions(manifest: URL, directory: URL) throws -> Int32 {
         let missing = results.count { $0.error != nil }
         print("\(renderer): \(checks.count { $0.passed })/\(checks.count) checks passed, \(missing) unavailable images")
     }
-    let failures = report.results.filter { $0.renderer == report.candidate && !$0.passed }
+    let failures = report.results.filter {
+        ($0.renderer == report.candidate || $0.renderer == "direct") && !$0.passed
+    }
     for result in failures {
-        if let error = result.error { print("\(result.file)  \(error)") }
+        if let error = result.error { print("\(result.renderer)  \(result.file)  \(error)") }
         for check in result.measurements where !check.passed {
-            print("\(result.file)  \(check.label)  \(String(format: "%.2f", check.coverage))% coverage")
+            print(
+                "\(result.renderer)  \(result.file)  \(check.label)  \(String(format: "%.2f", check.coverage))% coverage"
+            )
         }
     }
     print("Checks: \(output.path)")

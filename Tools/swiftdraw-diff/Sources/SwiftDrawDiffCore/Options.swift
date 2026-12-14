@@ -183,8 +183,9 @@ public struct Options: Equatable, Sendable {
               than --tolerance percentage points without moving closer to the other.
 
           swiftdraw-diff check <regions.json> <report-dir>
-              Check local colour coverage on existing report or compare images. Writes checks.json.
-              Exits 1 if a check fails on the SwiftDraw candidate or its image is missing.
+              Check local colour coverage on existing report, compare or PDF images. Writes checks.json.
+              Exits 1 if a SwiftDraw candidate check fails or an image is missing.
+              PDF reports require both direct and replayed images to pass.
 
         references:
           WebKit always (Tools/webkit-render, built on first use). It also decides each SVG's size.

@@ -80,6 +80,28 @@ struct RegionReportTests {
         #expect(report.results.map(\.passed) == [true, false, false, false])
         #expect(report.results[2].error?.contains("50×100") == true)
         #expect(report.results[3].error != nil)
+        let manifest = dir.appendingPathComponent("regions.json")
+        try Data(Self.manifest.utf8).write(to: manifest)
+        #expect(try checkRegions(manifest: manifest, directory: dir) == 0)
+    }
+
+    @Test(arguments: ["direct", "pdf"])
+    func bothNativePathsAreRequiredForPDFReplay(_ renderer: String) throws {
+        let dir = try directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.moveItem(
+            at: dir.appendingPathComponent("scores.json"),
+            to: dir.appendingPathComponent("pdf-scores.json")
+        )
+        let manifest = dir.appendingPathComponent("regions.json")
+        try Data(Self.manifest.utf8).write(to: manifest)
+        let complete = chart(scale: 1, arrow: true)
+        try write(complete, renderer: renderer == "direct" ? "pdf" : "direct", to: dir)
+        #expect(try checkRegions(manifest: manifest, directory: dir) == 1)
+        try write(chart(scale: 1, arrow: false), renderer: renderer, to: dir)
+        #expect(try checkRegions(manifest: manifest, directory: dir) == 1)
+        try write(complete, renderer: renderer, to: dir)
+        #expect(try checkRegions(manifest: manifest, directory: dir) == 0)
     }
 
     @Test
