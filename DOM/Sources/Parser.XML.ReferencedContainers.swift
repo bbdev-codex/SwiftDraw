@@ -160,6 +160,14 @@ extension XMLParser {
             let holder = DOM.Group()
             holder.class = current.element.attributes["class"]
             holder.attributes = (try? parsePresentationAttributes(current.element)) ?? DOM.PresentationAttributes()
+            // SwiftDraw fork change. An explicit inheritance chain can reach a viewport with
+            // a user-agent overflow rule (SVG 2 §3.11). Author styles still take precedence.
+            let name = current.element.name
+            if holder.attributes.overflow == nil,
+                name == "marker" || name == "pattern" || (name == "svg" && current.parent != nil)
+            {
+                holder.attributes.overflow = .hidden
+            }
             applyStyle(of: current.element, to: holder)
             ancestors.append(holder)
             next = current.parent

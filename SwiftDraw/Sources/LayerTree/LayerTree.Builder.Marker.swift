@@ -143,6 +143,17 @@ extension LayerTree.Builder {
         return definitions.markers[id]
     }
 
+    // SwiftDraw fork change. Overflow does not inherit by default. Explicit inheritance
+    // follows the definition tree and takes the initial value at an ordinary parent.
+    private func markerOverflow(_ declared: DOM.Overflow?, ancestors: [DOM.GraphicsElement]) -> DOM.Overflow {
+        guard declared == .inherit else { return declared ?? .hidden }
+        for parent in ancestors.reversed() {
+            let overflow = DOM.presentationAttributes(for: parent, styles: svg.styles).overflow ?? .auto
+            if overflow != .inherit { return overflow }
+        }
+        return .auto
+    }
+
     /// The contents of a marker in its own coordinate system, clipped to its viewport unless
     /// `overflow` is visible; nil when it references itself.
     func makeMarkerContents(for marker: DOM.Marker) -> LayerTree.Layer? {
@@ -165,7 +176,7 @@ extension LayerTree.Builder {
                 }
 
                 // the user agent style sheet sets `overflow: hidden` on <marker>, which clips to the viewport
-                let overflow = attributes.overflow ?? .hidden
+                let overflow = markerOverflow(attributes.overflow, ancestors: marker.ancestors)
                 if overflow == .hidden || overflow == .scroll {
                     let viewport = Self.makeViewportClip(
                         viewBox: marker.viewBox,

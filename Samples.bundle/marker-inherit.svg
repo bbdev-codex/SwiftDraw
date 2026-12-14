@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="48" viewBox="0 0 128 48" overflow="visible">
+  <title>Two fully visible endpoints inherited from the root, with a clipped central marker</title>
+  <marker id="outer" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" refX="3" refY="3" overflow="inherit">
+    <circle cx="3" cy="3" r="12" fill="#008371"/>
+  </marker>
+  <marker id="middle" markerUnits="userSpaceOnUse" markerWidth="6" markerHeight="6" refX="3" refY="3">
+    <circle cx="3" cy="3" r="12" fill="#902f55"/>
+  </marker>
+  <path d="M24 24H64H104" stroke="#173e52" stroke-width="3" fill="none"
+    marker-start="url(#outer)" marker-mid="url(#middle)" marker-end="url(#outer)"/>
+</svg>

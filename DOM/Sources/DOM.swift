@@ -102,6 +102,7 @@ extension DOM {
 
     /// CSS Overflow §3: `visible` and `auto` do not clip; `hidden` and `scroll` clip to the viewport
     package enum Overflow: String {
+        case inherit
         case visible
         case hidden
         case scroll

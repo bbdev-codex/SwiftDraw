@@ -335,6 +335,46 @@ struct LayerTreeMarkerTests {
         #expect(layers.map { clip(of: $0).isEmpty } == [false, true, true])
     }
 
+    // SwiftDraw fork change. Explicit inheritance uses the marker's definition context.
+    @Test(
+        arguments: [
+            ("", true),
+            (#"overflow="visible""#, true),
+            (#"style="overflow:auto""#, true),
+            (#"overflow="hidden""#, false),
+            (#"class="scroll""#, false),
+        ] as [(String, Bool)]
+    )
+    func markerOverflowInheritsOnlyWhenRequested(_ parent: String, _ visible: Bool) throws {
+        let layers = try markerLayers(
+            """
+            <style>.scroll { overflow: scroll } #b { overflow: Inherit }</style>
+            <g \(parent)>
+              <marker id="a" overflow="inherit"/>
+              <marker id="b" overflow="hidden"/>
+              <marker id="c"/>
+            </g>
+            <polyline points="5,5 10,5 20,5" stroke="black" marker-start="url(#a)" marker-mid="url(#b)" marker-end="url(#c)"/>
+            """
+        )
+        #expect(layers.map { clip(of: $0).isEmpty } == [visible, visible, false])
+    }
+
+    @Test
+    func explicitMarkerInheritanceStopsAtFirstNonInheritingParent() throws {
+        let layers = try markerLayers(
+            """
+            <g overflow="hidden">
+              <defs overflow="inherit"><marker id="a" style="overflow: inherit"/></defs>
+              <defs><marker id="b" style="overflow: inherit"/></defs>
+              <g overflow="visible"><marker id="c" style="overflow: inherit"/></g>
+            </g>
+            <polyline points="5,5 10,5 20,5" stroke="black" marker-start="url(#a)" marker-mid="url(#b)" marker-end="url(#c)"/>
+            """
+        )
+        #expect(layers.map { clip(of: $0).isEmpty } == [false, true, true])
+    }
+
     @Test
     func emptyViewportOrStrokeDrawsNoMarker() throws {
         let emptyViewport = try markerLayers(
