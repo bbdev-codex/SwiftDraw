@@ -70,10 +70,16 @@ protocol RendererTypeProvider {
     func createFillRule(from rule: LayerTree.FillRule) -> Types.FillRule
     func createLineCap(from cap: LayerTree.LineCap) -> Types.LineCap
     func createLineJoin(from join: LayerTree.LineJoin) -> Types.LineJoin
+    // SwiftDraw fork change. Native providers can share a decoded bitmap across placements.
+    func imageCacheKey(for image: LayerTree.Image) -> LayerTree.Image
     func createImage(from image: LayerTree.Image) -> Types.Image?
     func createSize(from image: Types.Image) -> LayerTree.Size
 
     func getBounds(from shape: LayerTree.Shape) -> LayerTree.Rect
+}
+
+extension RendererTypeProvider {
+    func imageCacheKey(for image: LayerTree.Image) -> LayerTree.Image { image }
 }
 
 protocol Renderer {

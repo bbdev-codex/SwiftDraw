@@ -33,12 +33,6 @@
 import Foundation
 import CoreText
 import Accelerate
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
-
 import SwiftDrawDOM
 
 struct CGTypes: RendererTypes, Sendable {
@@ -599,17 +593,13 @@ struct CGProvider: RendererTypeProvider {
         }
     }
 
+    // SwiftDraw fork change. Pixel content is independent of the image's placement in the SVG.
+    func imageCacheKey(for image: LayerTree.Image) -> LayerTree.Image {
+        LayerTree.Image(bitmap: image.bitmap)
+    }
+
     func createImage(from image: LayerTree.Image) -> CGImage? {
-        switch image.bitmap {
-        case .avif(let d):
-            return CGImage.from(data: d)
-        case .jpeg(let d):
-            return CGImage.from(data: d)
-        case .png(let d):
-            return CGImage.from(data: d)
-        case .webp(let d):
-            return CGImage.from(data: d)
-        }
+        image.bitmap.makeCGImage()
     }
 
     func createSize(from image: CGImage) -> LayerTree.Size {
@@ -627,19 +617,6 @@ struct CGProvider: RendererTypeProvider {
             width: LayerTree.Float(bounds.width),
             height: LayerTree.Float(bounds.height)
         )
-    }
-}
-
-//TODO: replace with CG implementation
-private extension CGImage {
-    static func from(data: Data) -> CGImage? {
-        #if canImport(UIKit)
-        return UIImage(data: data)?.cgImage
-        #elseif canImport(AppKit)
-        guard let image = NSImage(data: data) else { return nil }
-        var rect = NSRect(x: 0, y: 0, width: image.size.width, height: image.size.height)
-        return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-        #endif
     }
 }
 

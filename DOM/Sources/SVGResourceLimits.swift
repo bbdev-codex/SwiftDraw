@@ -28,6 +28,8 @@ public struct SVGResourceLimits: Hashable, Sendable {
     public var maxEmbeddedBytes = 48 * 1024 * 1024
     /// Aggregate first-frame pixel count of the embedded raster images submitted for decoding.
     public var maxImagePixels = 32 * 1024 * 1024
+    /// Estimated aggregate image bytes, accounting for channel depth and row alignment before decoding.
+    public var maxDecodedImageBytes = 128 * 1024 * 1024
     /// Aggregate uncompressed font bytes, checked before expanding WOFF or WOFF2 data.
     public var maxFontBytes = 32 * 1024 * 1024
     /// Maximum pixel count of the SVG output area intersected with the caller's clip.
@@ -57,6 +59,7 @@ public struct SVGResourceLimits: Hashable, Sendable {
         limits.maxCommands = 250_000
         limits.maxEmbeddedBytes = 16 * 1024 * 1024
         limits.maxImagePixels = 12 * 1024 * 1024
+        limits.maxDecodedImageBytes = 48 * 1024 * 1024
         limits.maxFontBytes = 8 * 1024 * 1024
         limits.maxOutputPixels = 24 * 1024 * 1024
         limits.maxSurfacePixels = 16 * 1024 * 1024
@@ -71,7 +74,8 @@ public struct SVGResourceLimitError: Error, Equatable, Sendable {
     public enum Resource: String, Hashable, Sendable {
         case inputBytes, xmlBytes, elements, depth, recursiveDepth, selectorDepth, dimension, pathSegments
         case references, referenceDepth
-        case layers, commands, embeddedBytes, imagePixels, fontBytes, outputPixels, surfacePixels, filterWork, work
+        case layers, commands, embeddedBytes, imagePixels, imageBytes, fontBytes, outputPixels, surfacePixels
+        case filterWork, work
     }
 
     public let resource: Resource
@@ -100,6 +104,7 @@ extension SVGResourceLimits {
         case .commands: maxCommands
         case .embeddedBytes: maxEmbeddedBytes
         case .imagePixels: maxImagePixels
+        case .imageBytes: maxDecodedImageBytes
         case .fontBytes: maxFontBytes
         case .outputPixels: maxOutputPixels
         case .surfacePixels: maxSurfacePixels

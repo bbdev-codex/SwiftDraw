@@ -33,41 +33,43 @@ import Foundation
 
 package extension URL {
 
+    // SwiftDraw fork change. Only a data URL can supply embedded bytes. No resource resolvers or
+    // relative URL lookups are involved, even when a remote URL contains the string "data:".
     init?(maybeData string: String) {
-        guard string.hasPrefix("data:") else {
+        guard string.prefix(5).lowercased() == "data:" else {
             self.init(string: string)
             return
         }
-
-        var removed = string.replacingOccurrences(of: "\t", with: "")
-        removed = removed.replacingOccurrences(of: "\n", with: "")
-        removed = removed.replacingOccurrences(of: " ", with: "")
-
-        self.init(string: removed)
+        let bytes = string.utf8
+        func isWhitespace(_ byte: UInt8) -> Bool { byte == 9 || byte == 10 || byte == 13 || byte == 32 }
+        if bytes.contains(where: isWhitespace) {
+            self.init(string: String(decoding: bytes.filter { !isWhitespace($0) }, as: UTF8.self))
+        } else {
+            self.init(string: string)
+        }
     }
 
     var isDataURL: Bool {
-        return scheme == "data"
+        scheme?.lowercased() == "data"
     }
 
     var decodedData: (mimeType: String, data: Data)? {
-        let txt = absoluteString
-        guard let schemeRange = txt.range(of: "data:"),
-            let mimeRange = txt.range(of: ";", options: [], range: schemeRange.upperBound..<txt.endIndex),
-            let encodingRange = txt.range(of: "base64,", options: [], range: mimeRange.upperBound..<txt.endIndex)
-        else {
-            return nil
-        }
+        guard isDataURL else { return nil }
+        let content = absoluteString.dropFirst(5)
+        guard let comma = content.firstIndex(of: ","),
+            let separator = content[..<comma].firstIndex(of: ";"),
+            separator != content.startIndex,
+            content[..<comma].suffix(7).lowercased() == ";base64"
+        else { return nil }
 
-        let mime = String(txt[schemeRange.upperBound..<mimeRange.lowerBound])
-        let base64 = String(txt[encodingRange.upperBound..<txt.endIndex])
-
-        guard !mime.isEmpty, !base64.isEmpty,
-            let data = Data(base64Encoded: base64)
-        else {
-            return nil
-        }
-
-        return (mime, data)
+        let payload = content[content.index(after: comma)...]
+        let count = payload.utf8.count
+        guard count > 0, count.isMultiple(of: 4) else { return nil }
+        let padding = payload.hasSuffix("==") ? 2 : (payload.hasSuffix("=") ? 1 : 0)
+        let decodedCount = (count / 4) * 3 - padding
+        guard SVGResourceBudget.consume(.embeddedBytes, decodedCount),
+            let data = Data(base64Encoded: String(payload)), data.count == decodedCount
+        else { return nil }
+        return (content[..<separator].lowercased(), data)
     }
 }

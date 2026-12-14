@@ -532,13 +532,14 @@ extension LayerTree {
         }
 
         private func makeCachedImage(from image: Image) -> P.Types.Image? {
-            if let existing = images[image] {
+            let key = provider.imageCacheKey(for: image)
+            if let existing = images[key] {
                 return existing
             }
             guard let new = provider.createImage(from: image) else {
                 return nil
             }
-            images[image] = new
+            images[key] = new
             return new
         }
 
