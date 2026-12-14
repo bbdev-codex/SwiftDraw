@@ -310,6 +310,31 @@ PY
 The comparison exits with status 1 for the [eight flagged cases](RESULTS.md#revision-e67ff0e).
 Run the saved-image checks even when it requests review.
 
+### Checking reference and label diagnostics
+
+[Generate 26 small drawings](diagnostic-controls.py) in a new directory.
+These cases have a 100 × 60 viewport. The [results](RESULTS.md#revision-6a6c294)
+track missing content alongside the bitmap and PDF checks. A clear area
+must match both white and black backgrounds.
+
+```sh
+controls=.build/diagnostic-controls
+python3 Tools/Corpus/diagnostic-controls.py "$controls"
+"$pdf_tool" --scale 2 --filter-downsampling 4 --regions "$controls/regions.json" \
+  --out "$controls/native" "$controls/svg"
+```
+
+Expect status 1 because several inputs deliberately omit content.
+Check `native/pdf-scores.json` for the names and `native/checks.json`
+for the 133 checks per path. The [control table](Replay/controls-6a6c294.tsv)
+records which cases should be blank or incomplete. For an independent
+CLI rendering of a single control, use the same dimensions.
+
+```sh
+.build/release/swiftdrawcli "$controls/svg/filter-meet.svg" \
+  --format png --size 100x60 --scale 2x --output "$controls/meet.png"
+```
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source

@@ -1,7 +1,8 @@
 # Visual comparison results
 
-See [the latest native run and sample comparisons](#revision-e67ff0e)
-and [the earlier full CLI and native measurements](#revision-8ba0bbe).
+See [the latest verification and diagnostics](#revision-6a6c294),
+[the native run and sample comparisons](#revision-e67ff0e) and
+[the earlier full CLI and native measurements](#revision-8ba0bbe).
 
 ## Baseline
 
@@ -708,3 +709,84 @@ against resvg alone. The remaining three exercise [negative radii](#gradient-tem
 [fitted path text](../../Documentation/SVGText.md#reference-differences-worth-checking).
 The sample table preserves every category and the references used
 to judge each row.
+
+## Revision 6a6c294
+
+At [6a6c294](https://github.com/bbdev-codex/SwiftDraw/tree/6a6c29476ed9c8ee6eefadbaf4f2577c21aab3d3),
+every previously rendered image in the [comparison sets](#revision-e67ff0e)
+matched its earlier PNG byte for byte. **Seven drawings now report
+missing content** even though their pixels match. Two new controls
+demonstrate that SVGs embedded in `feImage` now paint correctly.
+
+The [verification table](Replay/verification-6a6c294.tsv) covers all
+seven smaller sets at 1×, 2× and 3×, the [1,820 resvg inputs](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests)
+at 2× and the separate capped Ibex replay. Counts include repeated scales
+and the smaller selections drawn from the full suite. Release builds ran
+serially on macOS 27.2.1 (26B131).
+
+* The CLI reproduced all 2,817 previously available PNGs. The comparison
+  used the saved [8ba0bbe images](#revision-8ba0bbe) plus the new harbor
+  lights sample at 2× from `e67ff0e`. After checking the SVG inputs and
+  the new CLI PNGs, we reused the earlier WebKit and resvg comparisons.
+  Neither reference engine ran again. Two additional harbor lights
+  renders at 1× and 3× used its 150 × 150 browser viewport. The CLI
+  passed 1,602/1,602 checks, including these extra scales.
+* With `--filter-downsampling 4`, both images of each of 2,819 native
+  pairs matched their `e67ff0e` counterparts. All PDF byte counts, scores
+  and region measurements were unchanged. At 2× all 335 exported pages
+  in the smaller sets and all 1,814 in the full suite scored below 1%
+  on both backgrounds. Each native path passed 1,561/1,578 checks.
+  The other 17 remain unavailable at the requested 3× Ibex size.
+  All 12 [page filter
+  controls](#checking-the-skewed-merge) also retained their images and
+  measurements at both settings. The [stress check](README.md#large-and-malformed-inputs)
+  rendered six valid inputs and rejected all five invalid or excessive ones.
+
+For each SHA-256 column, sort the files by relative path. For each file
+write the lowercase SHA-256 of its bytes, two spaces, the path including
+its extension and a newline. Hash the resulting UTF-8 text. Reference
+paths start with `webkit/` or `resvg/`. Other paths are relative to the
+input or renderer folder. A dash denotes an absent set.
+
+### New missing-content reports
+
+[reference-local-only.svg](../../Samples.bundle/reference-local-only.svg)
+uses both a local shape and `other-document.svg#shape`. The second
+reference now triggers `.missingContent` at all three scales.
+Four [W3C](https://www.w3.org/Graphics/SVG/Test/Overview.html) reports
+persist. The full resvg set increased from 25 to 31. All six additions
+come from [structure/use](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests/tests/structure/use).
+
+* `xlink-to-an-external-file` names another document. The three
+  `xlink-to-an-invalid-element` cases target a gradient stop, an
+  unknown element and a linear gradient.
+* `nested-recursive-1` tries to use a second `use` declared inside
+  the first. `nested-recursive-2` references its own outermost `svg`.
+  Neither target is in the drawable element index. A reader that
+  rejects incomplete drawings will decline both. The controls below
+  distinguish a root reference from a valid nested viewport.
+
+### Diagnostic controls
+
+The [26 controls](README.md#checking-reference-and-label-diagnostics)
+compare `e67ff0e` and `6a6c294` at 2×. The CLI, bitmap and PDF each
+improved from **129/133 to 133/133** region checks. The
+[per-file results](Replay/controls-6a6c294.tsv) list the missing-content
+flag, full transparency, check counts and PNG changes.
+
+* The two [embedded filter SVGs](../../SwiftDraw/Tests/EmbeddedSVGTests.swift)
+  previously produced fully transparent images on both native paths.
+  The child sets its own blue fill despite the parent's red style.
+  The `meet` case fills the central 40 × 40 square. With
+  `preserveAspectRatio="none"` it fills the entire 80 × 40 subregion.
+  A malformed child still paints nothing and now reports missing content.
+* Hidden, unused and unselected text references no longer trigger
+  `.missingContent`. A visible missing label still does. Missing and external
+  `use` targets now report the omission. Local aliases, forward
+  references, symbols, escaped fragments, XLink, nested SVG viewports
+  and targets inside hidden containers all retain the blue mark
+  without a missing-content report.
+* A reference to the outermost `svg` reproduces the new diagnostic.
+  Self-references, a pair of mutually recursive uses and references to
+  an enclosing group or nested SVG terminate without a diagnostic. Each
+  leaves the adjacent blue mark intact.

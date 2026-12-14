@@ -1,0 +1,27 @@
+control	e67ff0e missing	6a6c294 missing	e67ff0e blank	6a6c294 blank	e67ff0e CLI checks	6a6c294 CLI checks	e67ff0e bitmap checks	6a6c294 bitmap checks	e67ff0e PDF checks	6a6c294 PDF checks	CLI PNG	bitmap PNG	replay PNG
+external-use	no	yes	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+filter-malformed	no	yes	yes	yes	2/2	2/2	2/2	2/2	2/2	2/2	same	same	same
+filter-meet	no	no	yes	no	8/9	9/9	8/9	9/9	8/9	9/9	changed	changed	changed
+filter-stretch	no	no	yes	no	4/7	7/7	4/7	7/7	4/7	7/7	changed	changed	changed
+hidden-text	yes	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+hidden-use	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+inactive-switch-text	yes	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-forward	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-fragment-escape	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-nested-group	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-nested-svg	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-nested-svg-child	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-recursive-group	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-recursive-pair	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-recursive-root	no	yes	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-recursive-self	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-recursive-svg	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-siblings	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-subgroup	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-switch	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-symbol	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-symbol-alias	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+local-xlink	no	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+missing-text	yes	yes	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+missing-use	no	yes	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
+unused-text	yes	no	no	no	5/5	5/5	5/5	5/5	5/5	5/5	same	same	same
