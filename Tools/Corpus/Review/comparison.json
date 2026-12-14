@@ -1,0 +1,6052 @@
+{
+  "base": "0.31.0 (9bbffd2)",
+  "engine": "WebKit 22625.2.8.11.9",
+  "fontSmoothing": false,
+  "generated": "2026-12-14T20:41:58Z",
+  "head": "024aff191f410f1f5f31ed6d1d12ee29ef0990c1",
+  "match": 1,
+  "os": "macOS Version 27.2.1 (Build 26B131)",
+  "results": [
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "abc",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 128,
+        "width": 128
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "alert",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 40,
+        "width": 31
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "amex",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "angry",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "arc",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 300,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "arc2",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 660,
+        "width": 360
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "avocado",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "base64",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 46,
+        "width": 100
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "base64-image",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "bike",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 1024,
+        "width": 1024
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "blend",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 9.802931096219755,
+      "baseResvg": 9.836547807847753,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -9.802931096219755,
+      "deltaResvg": -9.836547807847753,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "blend-coverage",
+      "pixelsChanged": 26988,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 330
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "chart",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 160
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "checkmark",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "circle",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 683,
+        "width": 1024
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 2.133498583569405,
+      "baseResvg": 54.674808347124724,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 2.133498583569405,
+      "headResvg": 54.674808347124724,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "cjk-fallback",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 54.71084131001541
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "clip-disjoint",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 40,
+        "width": 96
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 3.0574749019814687,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 3.0574749019814687,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "clip-mask-units",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 3.0033565892835177
+    },
+    {
+      "base": 56.35986328125,
+      "baseResvg": 56.35986328125,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -56.35986328125,
+      "deltaResvg": -56.35986328125,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "clip-union",
+      "pixelsChanged": 15872,
+      "resvgSource": "cli",
+      "size": {
+        "height": 64,
+        "width": 128
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.08740613073987444,
+      "baseResvg": 0.00805587056075056,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.08740613073987444,
+      "headResvg": 0.00805587056075056,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "clock",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0.2813000123107226
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "color-length-parsing",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 28.811833171677982,
+      "baseResvg": 28.811833171677982,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -28.811833171677982,
+      "deltaResvg": -28.811833171677982,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "compositing-groups",
+      "pixelsChanged": 23604,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "curves",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 350,
+        "width": 550
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.4081385857242192,
+      "baseResvg": 15.87135741684319,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.4081385857242192,
+      "headResvg": 15.87135741684319,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "d10",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "text": true,
+      "webkitResvg": 16.058070514195812
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "dash",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 69.73885061264905,
+      "baseResvg": 69.92914812984017,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -69.73885061264905,
+      "deltaResvg": -69.48647438039352,
+      "head": 0,
+      "headResvg": 0.44267374944665777,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "dash-path-length",
+      "pixelsChanged": 7984,
+      "resvgSource": "cli",
+      "size": {
+        "height": 124,
+        "width": 200
+      },
+      "webkitResvg": 0.44267374944665777
+    },
+    {
+      "base": 66.18378567065189,
+      "baseResvg": 66.26232655554585,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -66.18378567065189,
+      "deltaResvg": -66.26232655554585,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "dash-rounded",
+      "pixelsChanged": 4783,
+      "resvgSource": "cli",
+      "size": {
+        "height": 104,
+        "width": 136
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "dasharray",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "dish",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0.0006799945600435197
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "display",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 700,
+        "width": 600
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "display-visibility",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 60,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "doc",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 32,
+        "width": 32
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.0022222222222222222,
+      "baseResvg": 0.0033333333333333335,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.0022222222222222222,
+      "headResvg": 0.0033333333333333335,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "effigy",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 1.7733333333333334
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "ellipse",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 41.34962611708918,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 41.34962611708918,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "every-grain",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 300
+      },
+      "text": true,
+      "webkitResvg": 41.495477681350465
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "feather-activity",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "feather-airplay",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "fill-rule",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 600,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "fill-rule2",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 400,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "fill-stroke-dots",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.3567208337405489,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.3567208337405489,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-chart-shadow",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 176,
+        "width": 320
+      },
+      "webkitResvg": 0.28027752360816227
+    },
+    {
+      "base": 59.43103448275862,
+      "baseResvg": 61.29967593382227,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -46.876405956735574,
+      "deltaResvg": -61.29967593382227,
+      "head": 12.554628526023043,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-displacement",
+      "pixelsChanged": 5632,
+      "resvgSource": "cli",
+      "size": {
+        "height": 56,
+        "width": 160
+      },
+      "webkitResvg": 12.554628526023043
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-drop-shadow",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 18.582874093030696,
+      "baseResvg": 0.3292049772311976,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 18.582874093030696,
+      "headResvg": 0.3292049772311976,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-edge-cases",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 400
+      },
+      "webkitResvg": 18.933901918976545
+    },
+    {
+      "base": 0.49365262044831837,
+      "baseResvg": 0.7402084501776033,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.49365262044831837,
+      "headResvg": 0.7402084501776033,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feComponentTransfer",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 0.5742728117168011
+    },
+    {
+      "base": 17.001457891382728,
+      "baseResvg": 20.79297653854944,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 17.001457891382728,
+      "headResvg": 20.79297653854944,
+      "headStatus": "rendered",
+      "headVerdict": "unclear",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feConvolveMatrix",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 32.0854925065044
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feDropShadow",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feDropShadow-bbox",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "changed",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feDropShadow-chain",
+      "pixelsChanged": 15,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feDropShadow-color",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feDropShadow-stddeviation",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 7.7407036205218995,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 7.7407036205218995,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feImage",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 7.312059228045532
+    },
+    {
+      "base": 0.14375958973224776,
+      "baseResvg": 2.126323720229375,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.14375958973224776,
+      "headResvg": 2.126323720229375,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feMorphology",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 1.6850049762247041
+    },
+    {
+      "base": 55.95993322203673,
+      "baseResvg": 55.559265442404005,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -55.95993322203673,
+      "deltaResvg": -55.559265442404005,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feTile",
+      "pixelsChanged": 19200,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 180
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 67.70833333333334,
+      "baseResvg": 67.70833333333334,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -67.70833333333334,
+      "deltaResvg": -67.70833333333334,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feTile-fractional",
+      "pixelsChanged": 12288,
+      "resvgSource": "cli",
+      "size": {
+        "height": 48,
+        "width": 96
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.030023652780117017,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.030023652780117017,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-feTurbulence",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 0.0021921812203142127
+    },
+    {
+      "base": 69.97729090036783,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 69.97729090036783,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-functions",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 320
+      },
+      "webkitResvg": 70.24436929751803
+    },
+    {
+      "base": 11.374269005847953,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -11.374269005847953,
+      "deltaResvg": 11.403508771929824,
+      "head": 0,
+      "headResvg": 11.403508771929824,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-kernel-spacing",
+      "pixelsChanged": 1440,
+      "resvgSource": "cli",
+      "size": {
+        "height": 92,
+        "width": 192
+      },
+      "webkitResvg": 12.163742690058479
+    },
+    {
+      "base": 64.150390625,
+      "baseResvg": 64.375,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -64.150390625,
+      "deltaResvg": -64.375,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-lighting",
+      "pixelsChanged": 62099,
+      "resvgSource": "cli",
+      "size": {
+        "height": 96,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 7.232280431432973,
+      "baseResvg": 8.881786042907647,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -7.232280431432973,
+      "deltaResvg": -8.881786042907647,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-linear-blur",
+      "pixelsChanged": 6580,
+      "resvgSource": "cli",
+      "size": {
+        "height": 96,
+        "width": 160
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-odd-mask",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 65,
+        "width": 169
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-primitives",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 55.37109375,
+      "baseResvg": 60.076904296875,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -26.165771484375,
+      "deltaResvg": -59.5703125,
+      "head": 29.205322265625,
+      "headResvg": 0.506591796875,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "filter-spot-focus",
+      "pixelsChanged": 19288,
+      "resvgSource": "cli",
+      "size": {
+        "height": 64,
+        "width": 128
+      },
+      "webkitResvg": 29.2510986328125
+    },
+    {
+      "base": 0.7006680788658953,
+      "baseResvg": 12.003065099043871,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.7006680788658953,
+      "headResvg": 12.003065099043871,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "font-face-invalid",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 170,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 11.968033340584604
+    },
+    {
+      "base": 9.833358931039779,
+      "baseResvg": 61.40745717164931,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 9.833358931039779,
+      "headResvg": 61.40745717164931,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "font-face-local",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 170,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 63.06904336691714
+    },
+    {
+      "base": 6.654197247240125,
+      "baseResvg": 16.351058697950343,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 6.654197247240125,
+      "headResvg": 16.351058697950343,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "font-size-relative",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 260,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 22.53873766980724
+    },
+    {
+      "base": 9.000372860562178,
+      "baseResvg": 65.87093124280202,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 9.000372860562178,
+      "headResvg": 65.87093124280202,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "font-synthesis",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 320,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 66.09281285971042
+    },
+    {
+      "base": 7.083448554593606,
+      "baseResvg": 27.90570508536363,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 7.083448554593606,
+      "headResvg": 27.90570508536363,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "font-weight",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 230,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 32.005772584233625
+    },
+    {
+      "base": 18.679948169744087,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -18.67616888025051,
+      "deltaResvg": 18.83867832847425,
+      "head": 0.003779289493575208,
+      "headResvg": 18.83867832847425,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-badges",
+      "pixelsChanged": 187104,
+      "resvgSource": "cli",
+      "size": {
+        "height": 184,
+        "width": 360
+      },
+      "webkitResvg": 18.679948169744087
+    },
+    {
+      "base": 11.574529609028293,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -11.574529609028293,
+      "deltaResvg": 11.56421944656412,
+      "head": 0,
+      "headResvg": 11.56421944656412,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-direction",
+      "pixelsChanged": 198600,
+      "resvgSource": "cli",
+      "size": {
+        "height": 176,
+        "width": 310
+      },
+      "webkitResvg": 11.574529609028293
+    },
+    {
+      "base": 10.970552682828554,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "regressed",
+      "delta": -10.970552682828554,
+      "deltaResvg": 11.003290578201598,
+      "head": 0,
+      "headResvg": 11.003290578201598,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "foreign-object-flex",
+      "pixelsChanged": 8698,
+      "resvgSource": "cli",
+      "size": {
+        "height": 130,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 10.947048552817137
+    },
+    {
+      "base": 7.2962599303757925,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -7.2962599303757925,
+      "deltaResvg": 7.357274237039947,
+      "head": 0,
+      "headResvg": 7.357274237039947,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-flow",
+      "pixelsChanged": 9346,
+      "resvgSource": "cli",
+      "size": {
+        "height": 164,
+        "width": 420
+      },
+      "webkitResvg": 7.2962599303757925
+    },
+    {
+      "base": 20.914995442114858,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -20.914995442114858,
+      "deltaResvg": 20.94253266484351,
+      "head": 0,
+      "headResvg": 20.94253266484351,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-inline",
+      "pixelsChanged": 105336,
+      "resvgSource": "cli",
+      "size": {
+        "height": 124,
+        "width": 332
+      },
+      "webkitResvg": 20.914995442114858
+    },
+    {
+      "base": 14.280519585462919,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -14.280519585462919,
+      "deltaResvg": 14.401147405207764,
+      "head": 0,
+      "headResvg": 14.401147405207764,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-spacing",
+      "pixelsChanged": 65534,
+      "resvgSource": "cli",
+      "size": {
+        "height": 136,
+        "width": 360
+      },
+      "webkitResvg": 14.280519585462919
+    },
+    {
+      "base": 14.893528961364153,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -14.893528961364153,
+      "deltaResvg": 14.998178928547778,
+      "head": 0,
+      "headResvg": 14.998178928547778,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "foreign-object-text",
+      "pixelsChanged": 244346,
+      "resvgSource": "cli",
+      "size": {
+        "height": 182,
+        "width": 396
+      },
+      "webkitResvg": 14.893528961364153
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "fuji",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 32,
+        "width": 32
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "funciri-quoted",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gaussian-blur",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-alpha-overlay",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 154,
+        "width": 288
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.00042652047440450635,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.00042652047440450635,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-apple",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 512,
+        "width": 512
+      },
+      "webkitResvg": 0.0004264980388198515
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-bbox",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 320,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-color-interpolation",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 250,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 66.63626344392506,
+      "baseResvg": 66.63626344392506,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -66.63626344392506,
+      "deltaResvg": -58.51860297191503,
+      "head": 0,
+      "headResvg": 8.117660472010032,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-coordinate-recovery",
+      "pixelsChanged": 67200,
+      "resvgSource": "cli",
+      "size": {
+        "height": 96,
+        "width": 324
+      },
+      "webkitResvg": 8.105309162771254
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-edge-cases",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-fine-spread",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 40,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-gratification",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.5229048295454546,
+      "baseResvg": 39.33578953598485,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.5229048295454546,
+      "headResvg": 39.33578953598485,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-gratification-p3",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 39.334901751893945
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-radial",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 32.888686200737276,
+      "baseResvg": 11.265344126477407,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "regressed",
+      "delta": 0.42944552122525437,
+      "deltaResvg": 20.646638543685626,
+      "head": 33.31813172196253,
+      "headResvg": 31.911982670163034,
+      "headStatus": "rendered",
+      "headVerdict": "unclear",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-radius-recovery",
+      "pixelsChanged": 33600,
+      "resvgSource": "cli",
+      "size": {
+        "height": 96,
+        "width": 324
+      },
+      "webkitResvg": 33.306730513434424
+    },
+    {
+      "base": 0,
+      "baseResvg": 34.054400912623436,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 34.054400912623436,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-spread",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "webkitResvg": 34.05511389968272
+    },
+    {
+      "base": 0,
+      "baseResvg": 70.09341125930366,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 70.09341125930366,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-spread-radial",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 70.09912012159877
+    },
+    {
+      "base": 0.13756059216559674,
+      "baseResvg": 0.13756059216559674,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.13756059216559674,
+      "headResvg": 0.13756059216559674,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-spread-transform",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-stop-currentcolor",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-stops",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-stroke",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 250,
+        "width": 250
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-units-invalid",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-userspace-defaults",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 55.716864271810294,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 55.716864271810294,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient-userspace-nested",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 55.603609980534415
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "gradient2",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 1.3389220016294328,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 1.3389220016294328,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "grapes",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 1.3528579391964324
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "heliocentric",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "identity",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.000625,
+      "baseResvg": 41.68125,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.000625,
+      "headResvg": 41.68125,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "image-avif",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 41.833124999999995
+    },
+    {
+      "base": 27.786815068493148,
+      "baseResvg": 32.53339041095891,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -20.04121117541475,
+      "deltaResvg": -32.53339041095891,
+      "head": 7.745603893078397,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "image-embedded-svg",
+      "pixelsChanged": 38956,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 292
+      },
+      "webkitResvg": 7.744078691919409
+    },
+    {
+      "base": 53.28886130933913,
+      "baseResvg": 70.78525820544415,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "mixed",
+      "delta": 17.17153972124226,
+      "deltaResvg": -70.78525820544415,
+      "head": 70.4604010305814,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "image-embedded-svgz",
+      "pixelsChanged": 24000,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 120
+      },
+      "webkitResvg": 70.4604010305814
+    },
+    {
+      "base": 99.7999199679872,
+      "baseResvg": 99.7999199679872,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -99.7999199679872,
+      "deltaResvg": -99.7999199679872,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "image-gif",
+      "pixelsChanged": 27648,
+      "resvgSource": "cli",
+      "size": {
+        "height": 60,
+        "width": 172
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "image-webp",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "baseStatus": "failed",
+      "category": "unchanged",
+      "errors": {
+        "base": "no size: neither WebKit nor head rendered it",
+        "head": "[parsing error] invalid.svg  error: invalidDocument(line: Optional(2), column: Optional(9))",
+        "resvg": "no size",
+        "webkit": "WebKit could not load the SVG"
+      },
+      "headStatus": "failed",
+      "name": "invalid"
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "invalid-definitions",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "invalid-elements",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 100
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "key/key",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "key/key-black",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.03251391694172127,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.03251391694172127,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "key/key-single",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 600,
+        "width": 800
+      },
+      "text": true,
+      "webkitResvg": 0.03054277466329054
+    },
+    {
+      "base": 0.03258647759926533,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.03258647759926533,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "key/key-symbol",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 600,
+        "width": 800
+      },
+      "text": true,
+      "webkitResvg": 0.030610632751402165
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "key/key-ultralight",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "linearGradient",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "lines",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 100
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-arrow",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.3963161470521627,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.3963161470521627,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-closed",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 140,
+        "width": 200
+      },
+      "webkitResvg": 0.4113518001358593
+    },
+    {
+      "base": 72.46585190510424,
+      "baseResvg": 72.30657989877078,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -72.46585190510424,
+      "deltaResvg": -72.30657989877078,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-inherit",
+      "pixelsChanged": 3464,
+      "resvgSource": "cli",
+      "size": {
+        "height": 48,
+        "width": 128
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-mid-chart",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 140,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-start-reverse",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 140,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "marker-units",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-composite",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-composite-2",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-composite-3",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-device-bounds",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 116,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-fill-extent",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 116,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-opacity",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mask-type",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 320
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 1.0449795547478418,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 1.0449795547478418,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mathjax-latex",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 17,
+        "width": 50
+      },
+      "webkitResvg": 0.9977324263038548
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "monkey",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 32,
+        "width": 32
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mouth-open",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "changed",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "mystery",
+      "pixelsChanged": 2,
+      "resvgSource": "cli",
+      "size": {
+        "height": 512,
+        "width": 1024
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "nested-svg",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 450,
+        "width": 360
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "nested-svg-fractional",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "nested-svg-inherit",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 18.70259405339806,
+      "baseResvg": 18.733526745927907,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -14.102320995145632,
+      "deltaResvg": -18.733526745927907,
+      "head": 4.600273058252427,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "nested-viewports",
+      "pixelsChanged": 16337,
+      "resvgSource": "cli",
+      "size": {
+        "height": 110,
+        "width": 240
+      },
+      "webkitResvg": 4.602082029694522
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "ogre",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 32,
+        "width": 32
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "p5.js",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 816,
+        "width": 1010
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "paint-fallback",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "paint-order",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "paint-server-opacity",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "path",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "path-close",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 100
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "path-edge-cases",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.008447055731796594,
+      "baseResvg": 0.0028058886249275146,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.008447055731796594,
+      "headResvg": 0.0028058886249275146,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-attributes",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 1.85546875,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 1.85546875,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-bounding",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 1.86004638671875
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-fill-reset",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-nested",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-orientation",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 100,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-rotate",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 44.099790461521934,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 44.099790461521934,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "pattern-units",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 44.01151048276108
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "preserveaspectratio",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "quad",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 500,
+        "width": 1000
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "radialGradient",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "rect",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "recursive-references",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 68.75,
+      "baseResvg": 68.75,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -68.75,
+      "deltaResvg": -18.75,
+      "head": 0,
+      "headResvg": 50,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "reference-local-only",
+      "pixelsChanged": 2048,
+      "resvgSource": "cli",
+      "size": {
+        "height": 16,
+        "width": 48
+      },
+      "webkitResvg": 50
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "rgba",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 40,
+        "width": 40
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "rings",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 400,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "robin",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 64,
+        "width": 64
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "shape-edge-cases",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.6457719093255517,
+      "baseResvg": 3.101468252476922,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "changed",
+      "delta": -0.1284870495916589,
+      "deltaResvg": 0.13342136884477673,
+      "head": 0.5172848597338928,
+      "headResvg": 3.234889621321699,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "shapes",
+      "pixelsChanged": 1168,
+      "resvgSource": "cli",
+      "size": {
+        "height": 700,
+        "width": 500
+      },
+      "text": true,
+      "webkitResvg": 3.2559260620285526
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "simple",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 160
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "sleepy",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "smile",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "snake",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.005035246727089627,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.005035246727089627,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "spider",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "spy-glass",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 20,
+        "width": 21
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "star-struck",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stars",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 149,
+        "width": 148
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 4.129709108249881,
+      "baseResvg": 4.135230636997422,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -4.129709108249881,
+      "deltaResvg": -4.135230636997422,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stroke-miterlimit",
+      "pixelsChanged": 698,
+      "resvgSource": "cli",
+      "size": {
+        "height": 128,
+        "width": 160
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 4.953627147889855,
+      "baseResvg": 5.875607002705753,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -4.3011046137430196,
+      "deltaResvg": -4.135405969978214,
+      "head": 0.6525225341468359,
+      "headResvg": 1.7402010327275401,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stroke-short-tangents",
+      "pixelsChanged": 2330,
+      "resvgSource": "cli",
+      "size": {
+        "height": 216,
+        "width": 224
+      },
+      "webkitResvg": 1.2079648458327972
+    },
+    {
+      "base": 20.245700245700245,
+      "baseResvg": 14.496314496314497,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -13.665726253502587,
+      "deltaResvg": -14.496314496314497,
+      "head": 6.579973992197659,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stroke-square-points",
+      "pixelsChanged": 1444,
+      "resvgSource": "cli",
+      "size": {
+        "height": 84,
+        "width": 144
+      },
+      "webkitResvg": 6.579973992197659
+    },
+    {
+      "base": 66.59727643334202,
+      "baseResvg": 99.89591465001301,
+      "baseStatus": "rendered",
+      "baseVerdict": "unclear",
+      "category": "improved",
+      "delta": -66.59727643334202,
+      "deltaResvg": -34.34816549570648,
+      "head": 0,
+      "headResvg": 65.54774915430653,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "style-priority",
+      "pixelsChanged": 28800,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 220
+      },
+      "webkitResvg": 65.54774915430653
+    },
+    {
+      "base": 33.29863821667101,
+      "baseResvg": 33.29863821667101,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -33.29863821667101,
+      "deltaResvg": -33.29863821667101,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "style-type",
+      "pixelsChanged": 14400,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 220
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stylesheet",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 660,
+        "width": 360
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.49501887259451766,
+      "baseResvg": 24.24530608917751,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.49501887259451766,
+      "headResvg": 24.24530608917751,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stylesheet-cascade",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 240
+      },
+      "webkitResvg": 24.67535995653355
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stylesheet-multiple",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "stylesheet-ring",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "sun-horizon",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 200
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "switch",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "symbol-size",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "symbol-sprite",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 300,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "symbol-test",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 150
+      },
+      "text": true,
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "symbol-viewbox",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 400,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "symbol.refresh",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 225
+      },
+      "text": true,
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "tabler-alien",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "tabler-anchor",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 24,
+        "width": 24
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 30.45460301380271,
+      "baseResvg": 0.4665413272056263,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 30.45460301380271,
+      "headResvg": 0.4665413272056263,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-baselines",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 220,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 30.71010596235964
+    },
+    {
+      "base": 44.17935185589044,
+      "baseResvg": 40.56930034583666,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "regressed",
+      "delta": -36.98673560460155,
+      "deltaResvg": 3.658017252655668,
+      "head": 7.192616251288888,
+      "headResvg": 44.22731759849233,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-bidi",
+      "pixelsChanged": 15034,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 44.84691484847808
+    },
+    {
+      "base": 48.59990364928339,
+      "baseResvg": 40.19679085570635,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "regressed",
+      "delta": -42.882679998897785,
+      "deltaResvg": 4.424329046910813,
+      "head": 5.717223650385604,
+      "headResvg": 44.62111990261716,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-bidi-styles",
+      "pixelsChanged": 22951,
+      "resvgSource": "cli",
+      "size": {
+        "height": 290,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 45.985334695184235
+    },
+    {
+      "base": 14.336974302147642,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 14.336974302147642,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-character-positions",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 14.579044602797572
+    },
+    {
+      "base": 10.141214896410387,
+      "baseResvg": 10.204081632653061,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "regressed",
+      "delta": 12.605381591266115,
+      "deltaResvg": 12.619971368914733,
+      "head": 22.746596487676502,
+      "headResvg": 22.824053001567794,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-closed-path",
+      "pixelsChanged": 9138,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 480
+      },
+      "text": true,
+      "webkitResvg": 0.2000459121765651
+    },
+    {
+      "base": 3.15572051994844,
+      "baseResvg": 30.905504932658822,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "regressed",
+      "delta": -2.747768168783056,
+      "deltaResvg": 0.9892494826628955,
+      "head": 0.40795235116538386,
+      "headResvg": 31.894754415321717,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-color-glyphs",
+      "pixelsChanged": 7749,
+      "resvgSource": "cli",
+      "size": {
+        "height": 154,
+        "width": 420
+      },
+      "text": true,
+      "webkitResvg": 31.911415847773167
+    },
+    {
+      "base": 7.581633022868119,
+      "baseResvg": 39.13713405238829,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "changed",
+      "delta": -6.820327061198548,
+      "deltaResvg": -0.46313643173300534,
+      "head": 0.7613059616695705,
+      "headResvg": 38.673997620655285,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-combining",
+      "pixelsChanged": 1600,
+      "resvgSource": "cli",
+      "size": {
+        "height": 164,
+        "width": 340
+      },
+      "text": true,
+      "webkitResvg": 38.598067849921364
+    },
+    {
+      "base": 18.83716521786227,
+      "baseResvg": 16.21424565339316,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -15.36825273952605,
+      "deltaResvg": -6.045210339009008,
+      "head": 3.4689124783362217,
+      "headResvg": 10.169035314384152,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-decoration",
+      "pixelsChanged": 3465,
+      "resvgSource": "cli",
+      "size": {
+        "height": 220,
+        "width": 364
+      },
+      "text": true,
+      "webkitResvg": 14.17577751831016
+    },
+    {
+      "base": 18.184140609033314,
+      "baseResvg": 0.838285426873568,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0.003406226582193028,
+      "deltaResvg": 0,
+      "head": 18.187546835615507,
+      "headResvg": 0.838285426873568,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-filter",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 17.439068008788514
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-font-shorthand",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 260
+      },
+      "text": true,
+      "webkitResvg": 0
+    },
+    {
+      "base": 7.494032174364297,
+      "baseResvg": 7.486248053969902,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -6.97301504929943,
+      "deltaResvg": -7.486248053969902,
+      "head": 0.5210171250648676,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-inline-references",
+      "pixelsChanged": 9791,
+      "resvgSource": "cli",
+      "size": {
+        "height": 134,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 0.5381421899325376
+    },
+    {
+      "base": 30.933748116463327,
+      "baseResvg": 52.84090909090909,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -30.817838864926117,
+      "deltaResvg": -12.196395409333263,
+      "head": 0.11590925153721111,
+      "headResvg": 40.64451368157583,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-language",
+      "pixelsChanged": 20745,
+      "resvgSource": "cli",
+      "size": {
+        "height": 264,
+        "width": 420
+      },
+      "text": true,
+      "webkitResvg": 40.82369189076506
+    },
+    {
+      "base": 15.249259240006237,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 15.249259240006237,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-length",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 15.50774347780896
+    },
+    {
+      "base": 10.533540770568317,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 10.533540770568317,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-paint-runs",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 10.656662701680544
+    },
+    {
+      "base": 0.27619151015090654,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.27619151015090654,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-paint-servers",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 0.3044159859647294
+    },
+    {
+      "base": 1.4027431421446384,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 1.4027431421446384,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-position-lists",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 200
+      },
+      "text": true,
+      "webkitResvg": 1.088985687616677
+    },
+    {
+      "base": 27.958662765361392,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 27.958662765361392,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-runs",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 29.313566712345835
+    },
+    {
+      "base": 11.547125461134144,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 11.547125461134144,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-spacing",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 11.28347485303723
+    },
+    {
+      "base": 62.212614882469154,
+      "baseResvg": 65.91341127269271,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -39.46361554309948,
+      "deltaResvg": -1.9081404718536987,
+      "head": 22.74899933936968,
+      "headResvg": 64.00527080083901,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-vertical",
+      "pixelsChanged": 15490,
+      "resvgSource": "cli",
+      "size": {
+        "height": 290,
+        "width": 300
+      },
+      "text": true,
+      "webkitResvg": 63.932023020957764
+    },
+    {
+      "base": 69.68657371830058,
+      "baseResvg": 70.4086229086229,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -69.68657371830058,
+      "deltaResvg": -12.351724224264423,
+      "head": 0,
+      "headResvg": 58.05689868435848,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-vertical-path",
+      "pixelsChanged": 18004,
+      "resvgSource": "cli",
+      "size": {
+        "height": 250,
+        "width": 320
+      },
+      "text": true,
+      "webkitResvg": 58.08179162609542
+    },
+    {
+      "base": 4.0822977582846,
+      "baseResvg": 4.087475633528266,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "regressed",
+      "delta": -3.7250243664717346,
+      "deltaResvg": 1.4680799220272895,
+      "head": 0.3572733918128655,
+      "headResvg": 5.555555555555555,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "text-writing-direction",
+      "pixelsChanged": 8673,
+      "resvgSource": "cli",
+      "size": {
+        "height": 216,
+        "width": 380
+      },
+      "text": true,
+      "webkitResvg": 5.634746588693957
+    },
+    {
+      "base": 0,
+      "baseResvg": 0.6687877410557757,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "changed",
+      "delta": 0,
+      "deltaResvg": 0.012941904444808694,
+      "head": 0,
+      "headResvg": 0.6817296455005843,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-anchor",
+      "pixelsChanged": 693,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 300
+      },
+      "text": true,
+      "webkitResvg": 0.662638861820308
+    },
+    {
+      "base": 33.462167385164264,
+      "baseResvg": 34.39243991368405,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -32.12495808283868,
+      "deltaResvg": -21.582976829386965,
+      "head": 1.3372093023255813,
+      "headResvg": 12.809463084297084,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-calibration",
+      "pixelsChanged": 6231,
+      "resvgSource": "cli",
+      "size": {
+        "height": 156,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 11.687224669603523
+    },
+    {
+      "base": 0,
+      "baseResvg": 49.54222720478326,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "changed",
+      "delta": 0,
+      "deltaResvg": 0.10727274848340329,
+      "head": 0,
+      "headResvg": 49.64949995326666,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-circle",
+      "pixelsChanged": 2498,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 240
+      },
+      "text": true,
+      "webkitResvg": 49.68441722380663
+    },
+    {
+      "base": 20.48687552921253,
+      "baseResvg": 20.555179989859727,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "changed",
+      "delta": 0.3040984372189186,
+      "deltaResvg": 0.08736796296184579,
+      "head": 20.790973966431448,
+      "headResvg": 20.642547952821573,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-continuation",
+      "pixelsChanged": 4156,
+      "resvgSource": "cli",
+      "size": {
+        "height": 196,
+        "width": 360
+      },
+      "text": true,
+      "webkitResvg": 1.3783309665023808
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "regressed",
+      "delta": 56.45778364116095,
+      "deltaResvg": 56.30085988205449,
+      "head": 56.45778364116095,
+      "headResvg": 56.30085988205449,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-length",
+      "pixelsChanged": 13678,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 380
+      },
+      "text": true,
+      "webkitResvg": 0
+    },
+    {
+      "base": 29.772924501012437,
+      "baseResvg": 29.836585981746687,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -22.9610124970512,
+      "deltaResvg": -22.83768011226587,
+      "head": 6.811912003961236,
+      "headResvg": 6.998905869480818,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-mixed",
+      "pixelsChanged": 6018,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 380
+      },
+      "text": true,
+      "webkitResvg": 0.014338459332544719
+    },
+    {
+      "base": 0,
+      "baseResvg": 1.6137708445400751,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "changed",
+      "delta": 0,
+      "deltaResvg": -0.08782300910044083,
+      "head": 0,
+      "headResvg": 1.5259478354396343,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-offset",
+      "pixelsChanged": 733,
+      "resvgSource": "cli",
+      "size": {
+        "height": 240,
+        "width": 300
+      },
+      "text": true,
+      "webkitResvg": 1.6911467457216007
+    },
+    {
+      "base": 1.1365788975184694,
+      "baseResvg": 2.0539720659799023,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "changed",
+      "delta": -0.0005738486071409366,
+      "deltaResvg": -0.01985962125469687,
+      "head": 1.1360050489113285,
+      "headResvg": 2.0341124447252055,
+      "headStatus": "rendered",
+      "headVerdict": "swiftdraw-bug",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-overflow",
+      "pixelsChanged": 692,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 260
+      },
+      "text": true,
+      "webkitResvg": 2.7185568310836383
+    },
+    {
+      "base": 41.70415814587594,
+      "baseResvg": 41.62868222328049,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -41.0644372967919,
+      "deltaResvg": -33.39886855868422,
+      "head": 0.639720849084036,
+      "headResvg": 8.229813664596273,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-shapes",
+      "pixelsChanged": 9849,
+      "resvgSource": "cli",
+      "size": {
+        "height": 236,
+        "width": 440
+      },
+      "text": true,
+      "webkitResvg": 7.649154416281069
+    },
+    {
+      "base": 51.736927808937935,
+      "baseResvg": 50.49929511278195,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -51.736927808937935,
+      "deltaResvg": -22.199541823308266,
+      "head": 0,
+      "headResvg": 28.299753289473685,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "resvg"
+      ],
+      "name": "textpath-spans",
+      "pixelsChanged": 13059,
+      "resvgSource": "cli",
+      "size": {
+        "height": 184,
+        "width": 380
+      },
+      "text": true,
+      "webkitResvg": 28.257365298213124
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "thats-no-moon",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 352,
+        "width": 352
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "tolerant-geometry",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 22.92959266253035,
+      "baseStatus": "rendered",
+      "baseVerdict": "resvg-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 22.92959266253035,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "tolerant-parsing",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 40,
+        "width": 120
+      },
+      "webkitResvg": 22.92959266253035
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "transform",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 700,
+        "width": 600
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 19.212061275152887,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 19.212061275152887,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "transform-origin",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 160,
+        "width": 240
+      },
+      "webkitResvg": 19.38524259304109
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "transform-path",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 500,
+        "width": 1000
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 74.65673385918785,
+      "baseResvg": 74.65673385918785,
+      "baseStatus": "rendered",
+      "baseVerdict": "swiftdraw-bug",
+      "category": "improved",
+      "delta": -74.65673385918785,
+      "deltaResvg": -74.65673385918785,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "transform-spacing",
+      "pixelsChanged": 4565,
+      "resvgSource": "cli",
+      "size": {
+        "height": 80,
+        "width": 140
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.791850299833827,
+      "baseResvg": 0.06342356003003508,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.791850299833827,
+      "headResvg": 0.06342356003003508,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "troll",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0.8055718114889712
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "units",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 272,
+        "width": 480
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "units-cm",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 378,
+        "width": 378
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 1.3397718127159968,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 1.3397718127159968,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "webkit-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "units-percent",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 150,
+        "width": 200
+      },
+      "webkitResvg": 1.3397718127159968
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "usa",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 539,
+        "width": 1024
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "use",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 600,
+        "width": 600
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "use-references",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 200,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "viewbox",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 400,
+        "width": 400
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 83.66525497882468,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "webkit-differs",
+      "category": "mixed",
+      "delta": -83.66525497882468,
+      "deltaResvg": 83.66525497882468,
+      "head": 0,
+      "headResvg": 83.66525497882468,
+      "headStatus": "rendered",
+      "headVerdict": "resvg-differs",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "viewport-background",
+      "pixelsChanged": 95352,
+      "resvgSource": "cli",
+      "size": {
+        "height": 120,
+        "width": 240
+      },
+      "webkitResvg": 83.66525497882468
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "whileloop",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 91,
+        "width": 300
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "worried",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0
+    },
+    {
+      "base": 0.0029692269320759647,
+      "baseResvg": 0,
+      "baseStatus": "rendered",
+      "baseVerdict": "pass",
+      "category": "unchanged",
+      "delta": 0,
+      "deltaResvg": 0,
+      "head": 0.0029692269320759647,
+      "headResvg": 0,
+      "headStatus": "rendered",
+      "headVerdict": "pass",
+      "judgedBy": [
+        "webkit",
+        "resvg"
+      ],
+      "name": "yawning",
+      "pixelsChanged": 0,
+      "resvgSource": "cli",
+      "size": {
+        "height": 256,
+        "width": 256
+      },
+      "webkitResvg": 0.0005936585394812612
+    }
+  ],
+  "resvg": "resvg 0.51.0",
+  "scale": 2,
+  "textReference": "resvg",
+  "tolerance": 0.5
+}
