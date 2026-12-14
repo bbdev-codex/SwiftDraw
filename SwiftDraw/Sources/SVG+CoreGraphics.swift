@@ -304,9 +304,11 @@ public extension SVG {
         }
 
         ctx.beginPage(mediaBox: &mediaBox)
+        // SwiftDraw fork change. Pattern matrices must include the SVG-to-PDF flip.
+        let baseCTM = ctx.ctm
         let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: mediaBox.size.height)
         ctx.concatenate(flip)
-        ctx.draw(self, in: bounds)
+        ctx.draw(self, in: bounds, baseCTM: baseCTM)
         ctx.endPage()
         ctx.closePDF()
 

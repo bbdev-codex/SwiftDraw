@@ -29,9 +29,10 @@ public extension SVG {
         // Keep that work in the same scope so a callback failure discards the entire PDF.
         return try SVGExecution.run(limits: limits) {
             try output.data(size: size) { context, page in
+                let baseCTM = context.ctm
                 context.translateBy(x: 0, y: size.height)
                 context.scaleBy(x: 1, y: -1)
-                try context.drawWithinBudget(self, in: page)
+                try context.drawWithinBudget(self, in: page, baseCTM: baseCTM)
             }
         }
     }

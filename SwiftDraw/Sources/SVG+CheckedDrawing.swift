@@ -15,18 +15,33 @@ public extension CGContext {
     /// destination. Cancellation or a limit error restores the graphics state but may leave some pixels
     /// painted. Draw into an unpublished destination and discard it on failure.
     /// For PDF export, prefer SVG.pdfData(size:limits:maxBytes:) so checks include deferred page callbacks.
+    /// If you transformed the context yourself, pass its original transform to draw(_:in:baseCTM:limits:).
     func draw(_ svg: SVG, in rect: CGRect? = nil, limits: SVG.Limits) throws {
+        try draw(svg, in: rect, baseCTM: ctm, limits: limits)
+    }
+
+    /// Draws with the same clipping and limits as draw(_:in:limits:). Pass the context's CTM saved before
+    /// applying your own transforms, such as a vertical flip for top-left coordinates in a raw bitmap.
+    /// Core Graphics positions pattern tiles in the context's default coordinate system.
+    func draw(
+        _ svg: SVG,
+        in rect: CGRect? = nil,
+        baseCTM: CGAffineTransform,
+        limits: SVG.Limits
+    ) throws {
         try SVGExecution.run(limits: limits) {
-            try drawWithinBudget(svg, in: rect)
+            try drawWithinBudget(svg, in: rect, baseCTM: baseCTM)
         }
     }
 }
 
 extension CGContext {
     /// The calling operation owns the budget until this context has finished using its drawing callbacks.
-    func drawWithinBudget(_ svg: SVG, in rect: CGRect?) throws {
+    func drawWithinBudget(_ svg: SVG, in rect: CGRect?, baseCTM: CGAffineTransform) throws {
         let target = rect ?? CGRect(origin: .zero, size: svg.size)
-        guard target.size.width > 0, target.size.height > 0,
+        let determinant = baseCTM.a * baseCTM.d - baseCTM.b * baseCTM.c
+        guard determinant.isFinite, determinant != 0, baseCTM.tx.isFinite, baseCTM.ty.isFinite,
+            target.size.width > 0, target.size.height > 0,
             target.minX.isFinite, target.minY.isFinite, target.maxX.isFinite, target.maxY.isFinite,
             svg.size.width.isFinite, svg.size.height.isFinite,
             svg.size.width > 0, svg.size.height > 0,
@@ -47,7 +62,7 @@ extension CGContext {
             if let savedPath { addPath(savedPath) }
         }
         clip(to: target)
-        draw(svg, in: target, baseCTM: nil)
+        draw(svg, in: target, baseCTM: baseCTM)
     }
 }
 

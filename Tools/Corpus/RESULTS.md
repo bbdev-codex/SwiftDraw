@@ -364,3 +364,22 @@ samples brings the total to 15 images with 95 checks on nine of them.
 The largest difference at 1× was 0.8405% over black on
 [mask.svg](../../Samples.bundle/mask.svg). Every score at 2× and 3×
 remained zero under the normal channel threshold.
+
+### Pattern placement after a context flip
+
+At `024aff1`, the CLI passed all [16 pattern checks](pattern-regions.json)
+at 1×, 2× and 3×. Both native paths passed just 3/16 at each scale, yet
+every difference score between them was zero. In the
+[checkerboard](../../Samples.bundle/pattern.svg), the top left was
+`#292929` instead of `#404040`. In the [translated panel](../../Samples.bundle/pattern-offset-panel.svg)
+the amber bands appeared at the bottom of the tiles. WebKit and resvg
+passed all 13 checks over white. The other three require alpha.
+
+The direct bitmap and PDF page both applied a vertical flip before
+recording the coordinate system used by Core Graphics for pattern tiles.
+Saving the [initial transform](../../Documentation/ResourceLimits.md)
+first restored all 16 checks on each path at all three scales. The
+[review checks](review-regions.json) also caught this on the final
+rotated underline in `rotate-with-multiple-values-underline-and-pattern`.
+At 2× the green coverage there rose from 1.36% to 7.95% on both paths.
+All 23 review checks passed after the fix at all three scales.

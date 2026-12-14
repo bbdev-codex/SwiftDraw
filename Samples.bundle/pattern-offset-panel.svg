@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="80" viewBox="0 0 144 80">
+  <title>Amber across the top and a teal square near the lower left of each tile</title>
+  <defs>
+    <pattern id="panel" patternUnits="userSpaceOnUse" width="32" height="24">
+      <rect width="32" height="24" fill="#18365b"/>
+      <rect width="32" height="6" fill="#f8bc45"/>
+      <rect x="4" y="12" width="8" height="8" fill="#14756b"/>
+    </pattern>
+  </defs>
+  <g transform="translate(8 4)">
+    <rect width="128" height="72" fill="url(#panel)"/>
+  </g>
+</svg>

@@ -171,6 +171,24 @@ done
   Its half opacity is measured over white and black. The two white strokes
   must meet over the orange center and remain visible over black.
 
+### Pattern placement after a context flip
+
+The [translated panel](../../Samples.bundle/pattern-offset-panel.svg)
+should show an amber band along the top of each tile and a teal square
+near its lower left. The [other two samples](pattern-regions.json) check
+the direction of the triangles, the cyan squares and the order of the
+checkerboard colors. These 16 probes detect a shared pattern error even
+when the direct and replayed images match.
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out ".build/pdf-pattern-${scale}x" \
+    --regions Tools/Corpus/pattern-regions.json \
+    Samples.bundle/pattern-offset-panel.svg Samples.bundle/pattern-orientation.svg \
+    Samples.bundle/pattern.svg
+done
+```
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
