@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="104" viewBox="0 0 136 104">
+  <title>The upper calibrated dashes line up with the lower dashes in user units</title>
+  <g fill="none" stroke="#237767" stroke-width="4">
+    <rect x="12" y="8" width="112" height="36" rx="16" ry="8"
+          pathLength="16" stroke-dasharray="1 1"/>
+    <rect x="12" y="60" width="112" height="36" rx="16" ry="8"
+          stroke-dasharray="17.34423 17.34423"/>
+  </g>
+</svg>

@@ -64,6 +64,8 @@ protocol RendererTypeProvider {
     func createBlendMode(from mode: LayerTree.BlendMode) -> Types.BlendMode
     func createTransform(from transform: LayerTree.Transform.Matrix) -> Types.Transform
     func createPath(from shape: LayerTree.Shape) -> Types.Path
+    // SwiftDraw fork change. A local path can be translated at the destination's precision.
+    func createPath(from path: LayerTree.Path, translatedBy origin: LayerTree.Point) -> Types.Path
     func createPath(from subPaths: [Types.Path]) -> Types.Path
     func createPath(
         from text: String,
@@ -84,6 +86,11 @@ protocol RendererTypeProvider {
 }
 
 extension RendererTypeProvider {
+    func createPath(from path: LayerTree.Path, translatedBy origin: LayerTree.Point) -> Types.Path {
+        let matrix = LayerTree.Transform.translate(tx: origin.x, ty: origin.y).toMatrix()
+        return createPath(from: .path(path.applying(matrix: matrix)))
+    }
+
     func createGradientPaint(
         from gradient: LayerTree.Gradient,
         opacity: LayerTree.Float

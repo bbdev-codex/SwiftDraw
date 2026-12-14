@@ -252,6 +252,13 @@ struct CGProvider: RendererTypeProvider {
         }
     }
 
+    // SwiftDraw fork change. Add the origin after conversion so a narrow rectangle
+    // translated from a large author coordinate does not collapse in Float.
+    func createPath(from path: LayerTree.Path, translatedBy origin: LayerTree.Point) -> CGPath {
+        var transform = CGAffineTransform(translationX: CGFloat(origin.x), y: CGFloat(origin.y))
+        return createPath(from: path).copy(using: &transform) ?? CGMutablePath()
+    }
+
     private func createPath(from path: LayerTree.Path) -> CGPath {
         let cgPath = CGMutablePath()
         for (index, s) in path.segments.enumerated() {

@@ -44,6 +44,34 @@ struct RendererCoreGraphicsTypesTests {
         #expect(CGProvider().createFloat(from: Float(200.5)) == 200.5)
     }
 
+    // SwiftDraw fork change. Formation of the rounded contour must precede the
+    // translation into its large user-space coordinates.
+    @Test
+    func dashedRoundedRectangleKeepsItsWidthAtLargeOrigins() throws {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="128" height="48">
+                  <rect x="1e10" y="1e10" width="112" height="36" rx="16" ry="8"
+                        fill="none" stroke="red" stroke-dasharray="8 3"/>
+                </svg>
+                """
+        )
+        let layer = LayerTree.Builder(svg: svg).makeLayer()
+        let generator = LayerTree.CommandGenerator(provider: CGProvider(), size: .zero, options: .default)
+        let commands = generator.renderCommands(for: layer, colorConverter: .default)
+        let path = try #require(
+            commands.compactMap { command -> CGPath? in
+                if case .stroke(let path) = command { return path }
+                return nil
+            }.first
+        )
+        let bounds = path.boundingBoxOfPath
+        #expect(bounds.minX.isApproximately(1e10, tolerance: 0.001))
+        #expect(bounds.minY.isApproximately(1e10, tolerance: 0.001))
+        #expect(bounds.width.isApproximately(112, tolerance: 0.001))
+        #expect(bounds.height.isApproximately(36, tolerance: 0.001))
+    }
+
     @Test func point() {
         #expect(CGProvider().createPoint(from: LayerTree.Point(10, 20)) == CGPoint(x: 10, y: 20))
         #expect(CGProvider().createPoint(from: LayerTree.Point(200.5, 300.5)) == CGPoint(x: 200.5, y: 300.5))
