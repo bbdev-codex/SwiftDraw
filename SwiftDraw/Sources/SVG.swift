@@ -47,45 +47,54 @@ public struct SVG: Hashable, Sendable {
     var commands: [RendererCommand<CGTypes>]
 
     public init?(fileURL url: URL, options: SVG.Options = .default) {
-        if let svg = SVGGCache.shared.svg(fileURL: url) {
-            self = svg
-        } else {
-            do {
-                let svg = try DOM.SVG.parse(fileURL: url)
-                self.init(dom: svg, options: options)
-                SVGGCache.shared.setSVG(self, for: url)
-            } catch {
-                XMLParser.logParsingError(for: error, filename: url.lastPathComponent, parsing: nil)
-                return nil
-            }
-        }
+        self.init(fileURL: url, options: options, defaultViewport: nil)
     }
 
-    init?(fileURL url: URL, options: SVG.Options, defaultViewport: CGSize?) {
-        let viewport = defaultViewport.map {
-            XMLParser.Viewport(width: DOM.Coordinate($0.width), height: DOM.Coordinate($0.height))
-        }
+    /// Loads a local file. Each load checks its bytes, even when the file's date and size have not changed.
+    public init?(fileURL url: URL, options: Options = .default, defaultViewport: CGSize?) {
         do {
-            let svg = try DOM.SVG.parse(fileURL: url, defaultViewport: viewport)
-            self.init(dom: svg, options: options)
+            let source = try SVGGCache.Source(fileURL: url, options: options, viewport: defaultViewport)
+            if let svg = SVGGCache.shared.svg(fileURL: url, matching: source) {
+                self = svg
+                return
+            }
+
+            try self.init(parsing: source.data, options: options, defaultViewport: defaultViewport)
+            SVGGCache.shared.setSVG(self, for: url, source: source)
         } catch {
             XMLParser.logParsingError(for: error, filename: url.lastPathComponent, parsing: nil)
             return nil
         }
     }
 
-    public init?(named name: String, in bundle: Bundle = Bundle.main, options: SVG.Options = .default) {
+    public init?(named name: String, in bundle: Bundle = Bundle.main, options: Options = .default) {
+        self.init(named: name, in: bundle, options: options, defaultViewport: nil)
+    }
+
+    public init?(
+        named name: String,
+        in bundle: Bundle = Bundle.main,
+        options: Options = .default,
+        defaultViewport: CGSize?
+    ) {
         guard let url = bundle.url(forResource: name, withExtension: nil) else { return nil }
-        self.init(fileURL: url, options: options)
+        self.init(fileURL: url, options: options, defaultViewport: defaultViewport)
     }
 
-    public init?(xml: String, options: SVG.Options = .default) {
-        guard let data = xml.data(using: .utf8) else { return nil }
-        self.init(data: data)
+    public init?(xml: String, options: Options = .default) {
+        self.init(xml: xml, options: options, defaultViewport: nil)
     }
 
-    public init?(data: Data, options: SVG.Options = .default) {
-        guard let svg = try? SVG(parsing: data, options: options) else { return nil }
+    public init?(xml: String, options: Options = .default, defaultViewport: CGSize?) {
+        self.init(data: Data(xml.utf8), options: options, defaultViewport: defaultViewport)
+    }
+
+    public init?(data: Data, options: Options = .default) {
+        self.init(data: data, options: options, defaultViewport: nil)
+    }
+
+    public init?(data: Data, options: Options = .default, defaultViewport: CGSize?) {
+        guard let svg = try? SVG(parsing: data, options: options, defaultViewport: defaultViewport) else { return nil }
         self = svg
     }
 
@@ -158,11 +167,6 @@ public extension SVG {
 }
 
 extension SVG {
-
-    init(parsing data: Data, options: Options) throws {
-        let svg = try DOM.SVG.parse(data: data)
-        self.init(dom: svg, options: options)
-    }
 
     init(dom: DOM.SVG, options: Options) {
         self.size = CGSize(width: CGFloat(dom.width), height: CGFloat(dom.height))
