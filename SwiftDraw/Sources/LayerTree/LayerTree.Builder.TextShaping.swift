@@ -48,6 +48,7 @@ extension LayerTree.Builder {
         /// the UTF-16 offset in the text of the character it comes from
         var index: Int
         var usesColorFont = false
+        var uprightOrigin: LayerTree.Point?
     }
 
     /// Glyphs of one face, in line order
@@ -55,6 +56,7 @@ extension LayerTree.Builder {
         /// PostScript name of the face: a requested font, or one the shaper fell back to
         var fontName: String
         var glyphs: [ShapedGlyph]
+        var synthesizedVerticalMetrics: VerticalMetrics?
     }
 
     /// A glyph of a character, about the character's origin on the baseline (y down)
@@ -62,6 +64,7 @@ extension LayerTree.Builder {
         var fontName: String
         var glyph: UInt16
         var offset: LayerTree.Point
+        var uprightOrigin: LayerTree.Point?
     }
 
     /// A typographic character (grapheme cluster) of shaped text: its glyphs and its advance. A
@@ -115,16 +118,28 @@ extension LayerTree.Builder {
         // a character's glyphs are placed about its leftmost one; a mark with no advance of its own (a
         // combining character in a tspan of its own) is placed from where the characters before it
         // end, so it keeps its place over its base
+        let metrics = runs.first?.synthesizedVerticalMetrics
         var end = LayerTree.Float(0)
         return glyphs.map { glyphs in
             let advance = glyphs.reduce(0) { $0 + $1.1.advance }
             let start = advance == 0 ? end : glyphs.map(\.1.x).min() ?? end
             let displacement = visualOrder && reordered ? start - end : 0
             end += advance
+            // Synthesize one cell per grapheme. Keep dependent marks and variation
+            // selectors with their base instead of giving them extra line advances.
+            let cell = advance > 0 ? metrics : nil
+            let correction = (cell?.ascent ?? 0) - (glyphs.first?.1.uprightOrigin?.x ?? 0)
             return ShapedCharacter(
-                advance: advance,
+                advance: cell?.advance ?? advance,
                 glyphs: glyphs.map {
-                    CharacterGlyph(fontName: $0.0, glyph: $0.1.glyph, offset: LayerTree.Point($0.1.x - start, -$0.1.y))
+                    var origin = $0.1.uprightOrigin
+                    if cell != nil { origin?.x += correction }
+                    return CharacterGlyph(
+                        fontName: $0.0,
+                        glyph: $0.1.glyph,
+                        offset: LayerTree.Point($0.1.x - start, -$0.1.y),
+                        uprightOrigin: origin
+                    )
                 },
                 usesColorFont: glyphs.contains { $0.1.usesColorFont },
                 visualOffset: displacement
@@ -178,19 +193,23 @@ extension LayerTree.Builder {
         _ text: String,
         with attributes: LayerTree.TextAttributes,
         ligatures: Bool = true,
-        kerning: Bool = true
+        kerning: Bool = true,
+        verticalForms: Bool = false
     ) -> [ShapedRun] {
         let font = CGProvider.createFont(for: attributes)
         let line = text.toLine(
             font: font.font,
             kerning: kerning,
             ligatures: ligatures,
-            rightToLeft: attributes.direction == .rtl
+            rightToLeft: !verticalForms && attributes.direction == .rtl,
+            verticalForms: verticalForms
         )
         let glyphRuns = CTLineGetGlyphRuns(line)
         var runs = [ShapedRun]()
+        let metrics = verticalForms ? synthesizedVerticalMetrics(font: font.font, attributes: attributes) : nil
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
+        var verticalPen = CGFloat(0)
         for runIndex in 0..<CFArrayGetCount(glyphRuns) {
             let run = unsafeBitCast(CFArrayGetValueAtIndex(glyphRuns, runIndex), to: CTRun.self)
             let face = text.resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font.font)
@@ -209,19 +228,32 @@ extension LayerTree.Builder {
             CTRunGetStringIndices(run, all, &indices)
             var glyphs = [ShapedGlyph]()
             for i in 0..<count {
+                let position = positions[i]
+                let origin: LayerTree.Point? =
+                    verticalForms
+                    ? .init(LayerTree.Float(-position.y - verticalPen), LayerTree.Float(-position.x))
+                    : nil
                 glyphs.append(
                     ShapedGlyph(
                         glyph: UInt16(ids[i]),
-                        x: LayerTree.Float(positions[i].x + boldAdvance),
-                        y: LayerTree.Float(positions[i].y),
+                        x: LayerTree.Float((verticalForms ? verticalPen : position.x) + boldAdvance),
+                        y: verticalForms ? 0 : LayerTree.Float(position.y),
                         advance: LayerTree.Float(advances[i].width + boldOffset),
                         index: indices[i],
-                        usesColorFont: usesColorFont
+                        usesColorFont: usesColorFont,
+                        uprightOrigin: origin
                     )
                 )
                 boldAdvance += boldOffset
+                if verticalForms { verticalPen += advances[i].width }
             }
-            runs.append(ShapedRun(fontName: CTFontCopyPostScriptName(face) as String, glyphs: glyphs))
+            runs.append(
+                ShapedRun(
+                    fontName: CTFontCopyPostScriptName(face) as String,
+                    glyphs: glyphs,
+                    synthesizedVerticalMetrics: metrics
+                )
+            )
         }
         return runs
     }
@@ -230,7 +262,8 @@ extension LayerTree.Builder {
         _ text: String,
         with attributes: LayerTree.TextAttributes,
         ligatures: Bool = true,
-        kerning: Bool = true
+        kerning: Bool = true,
+        verticalForms: Bool = false
     ) -> [ShapedRun] {
         []
     }

@@ -1387,11 +1387,15 @@ extension LayerTree.Builder {
         var textAnchor: DOM.TextAnchor
         var decorationLines: DOM.TextDecoration = []
         var decorationPaints = [State]()
+        var writingMode: DOM.WritingMode = .horizontal
+        var textOrientation: DOM.TextOrientation = .mixed
         var direction: DOM.TextDirection = .ltr
 
         /// SVG 2 §11.8.2. Resolve the inherited logical anchor after each element's direction has cascaded.
         var physicalAnchor: DOM.TextAnchor {
-            guard direction == .rtl else { return textAnchor }
+            guard direction == .rtl, writingMode == .horizontal || textOrientation != .upright else {
+                return textAnchor
+            }
             switch textAnchor {
             case .start: return .end
             case .end: return .start
@@ -1522,6 +1526,8 @@ extension LayerTree.Builder {
         state.textAnchor = attributes.textAnchor ?? existing.textAnchor
         state.decorationLines = existing.decorationLines.union(attributes.textDecoration ?? [])
         state.decorationPaints = existing.decorationPaints
+        state.writingMode = attributes.writingMode ?? existing.writingMode
+        state.textOrientation = attributes.textOrientation ?? existing.textOrientation
         state.direction = attributes.direction ?? existing.direction
         state.textBaseline = attributes.dominantBaseline.flatMap { $0 == .inherit ? nil : $0 } ?? existing.textBaseline
         switch attributes.alignmentBaseline {

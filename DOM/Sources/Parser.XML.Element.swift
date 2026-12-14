@@ -431,10 +431,14 @@ extension XMLParser {
         guard
             declarations.contains(where: {
                 $0.name == "marker" || $0.name == "font" || $0.name == "text-decoration"
+                    || $0.name == "glyph-orientation-vertical"
             })
         else { return declarations }
         return declarations.flatMap { d -> [CSSDeclaration] in
             switch d.name {
+            case "glyph-orientation-vertical":
+                guard let orientation = DOM.TextOrientation(legacy: d.value) else { return [] }
+                return [CSSDeclaration(name: "text-orientation", value: orientation.rawValue, important: d.important)]
             case "text-decoration":
                 return [CSSDeclaration(name: "text-decoration-line", value: d.value, important: d.important)]
             case "marker":
@@ -560,6 +564,13 @@ extension XMLParser {
             lenient { try att.parseString("text-decoration-line") as String? }
             ?? lenient { try att.parseString("text-decoration") as String? }
         el.textDecoration = textDecoration.flatMap(DOM.TextDecoration.init(css:))
+        el.writingMode = lenient { try att.parseString("writing-mode") as String? }
+            .flatMap(DOM.WritingMode.init(css:))
+        el.textOrientation =
+            lenient { try att.parseString("text-orientation") as String? }
+            .flatMap(DOM.TextOrientation.init(css:))
+            ?? lenient { try att.parseString("glyph-orientation-vertical") as String? }
+            .flatMap(DOM.TextOrientation.init(legacy:))
         el.direction = lenient { try att.parseRaw("direction") }
         el.dominantBaseline = lenient { try att.parseString("dominant-baseline") as String? }
             .flatMap { DOM.TextBaseline(css: XMLParser.Attributes.removingImportant(from: $0)) }

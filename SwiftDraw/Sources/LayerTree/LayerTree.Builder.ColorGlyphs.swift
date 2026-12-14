@@ -11,6 +11,17 @@ extension LayerTree.Builder {
     /// those glyphs as small native images in the display list. Ordinary runs stay vector paths.
     /// The caller supplies the exact face chosen by the shaper, including its size.
     func makeColorGlyphLayer(for run: LayerTree.GlyphRun, face: CTFont) throws -> LayerTree.Layer? {
+        var images = [CGGlyph: LayerTree.Image]()
+        return try makeColorGlyphLayer(for: run, face: face, images: &images)
+    }
+
+    /// Share the source bitmap when adjacent glyphs need separate transforms.
+    /// The dictionary belongs to one face, size and horizontal scale.
+    func makeColorGlyphLayer(
+        for run: LayerTree.GlyphRun,
+        face: CTFont,
+        images: inout [CGGlyph: LayerTree.Image]
+    ) throws -> LayerTree.Layer? {
         guard CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs) else { return nil }
         guard run.positions.count == run.glyphs.count, run.scaleX.isFinite, run.scaleX > 0 else {
             throw LayerTree.Error.invalid("invalid color glyph placement")
@@ -25,7 +36,6 @@ extension LayerTree.Builder {
         case .rgba(_, _, _, let alpha, _), .gray(_, let alpha): layer.opacity = alpha
         }
         guard layer.opacity > 0 else { return layer }
-        var images = [CGGlyph: LayerTree.Image]()
         for (glyph, position) in zip(run.glyphs, run.positions) {
             try SVGResourceBudget.check()
             if images[glyph] == nil {

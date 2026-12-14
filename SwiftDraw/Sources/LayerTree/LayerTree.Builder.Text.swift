@@ -84,6 +84,8 @@ extension LayerTree.Builder {
         var scaleX: LayerTree.Float = 1
         /// On a path every glyph of a cluster turns about the same typographic midpoint.
         var pathMidpoint: LayerTree.Float?
+        /// Translation in inline / cross coordinates after undoing the vertical line's rotation.
+        var uprightOrigin: LayerTree.Point?
     }
 
     /// SVG 2 §11.5.3 text chunk: runs drawn one after the other from an absolute position.
@@ -179,7 +181,9 @@ extension LayerTree.Builder {
                         characters.append(TextCharacter(character: character, style: style))
                     }
                 case .span(let span):
-                    let spanState = createState(for: span, inheriting: state)
+                    var spanState = createState(for: span, inheriting: state)
+                    // Inline spans share the line's writing mode, but can change glyph orientation.
+                    spanState.writingMode = state.writingMode
                     guard spanState.display != .none else { continue }
                     let index = lists.count
                     let start = characters.count
@@ -284,7 +288,18 @@ extension LayerTree.Builder {
                 $0.state.fontSize.isFinite && $0.state.letterSpacing.isFinite && $0.state.wordSpacing.isFinite
             })
         else { return invalidLayout() }
-        if onPath {
+        let vertical = state.writingMode != .horizontal
+        if vertical {
+            // Lay out a vertical line in normalized coordinates (inline, cross) = (y, -x).
+            // This keeps anchor, lists, textLength and path offsets on the same inline axis.
+            for index in characters.indices {
+                let original = characters[index]
+                characters[index].x = original.y
+                characters[index].y = onPath ? nil : original.x.map { -$0 }
+                characters[index].dx = original.dy
+                characters[index].dy = -original.dx
+            }
+        } else if onPath {
             // SVG 2 §11.8.3. Absolute x positions become path offsets. For horizontal text,
             // only relative dy moves a glyph off its baseline, and absolute y is ignored.
             for index in characters.indices { characters[index].y = nil }
@@ -338,7 +353,7 @@ extension LayerTree.Builder {
                     advance: s.end - s.origin.x,
                     extent: s.extent,
                     rotate: s.rotate,
-                    glyphs: s.isNatural && !onPath ? nil : s.glyphs,
+                    glyphs: s.isNatural && !onPath && !vertical ? nil : s.glyphs,
                     usesColorFont: s.usesColorFont
                 )
             )
@@ -427,7 +442,8 @@ extension LayerTree.Builder {
                         glyph: $0.glyph,
                         position: LayerTree.Point(visualX + $0.offset.x * scale, pen.y + $0.offset.y),
                         scaleX: scale,
-                        pathMidpoint: onPath ? visualX + shape.advance * scale / 2 : nil
+                        pathMidpoint: onPath || vertical ? visualX + shape.advance * scale / 2 : nil,
+                        uprightOrigin: $0.uprightOrigin
                     )
                 }
             )
@@ -511,18 +527,39 @@ extension LayerTree.Builder {
         var result = [ShapedCharacter]()
         var group = [TextCharacter]()
         var groupFont: (LayerTree.TextAttributes, Bool)?
+        var groupFlow = GlyphFlow.horizontal
+        let vertical = characters.first.map { $0.style.state.writingMode != .horizontal } ?? false
 
         func shape() {
             guard let (font, ligatures) = groupFont else { return }
             let characters = group.map(\.character)
-            let runs = Self.makeShapedText(String(characters), with: font, ligatures: ligatures, kerning: !onPath)
-            result.append(contentsOf: Self.makeShapedCharacters(runs, for: characters, visualOrder: onPath))
+            let runs = Self.makeShapedText(
+                String(characters),
+                with: font,
+                ligatures: ligatures && groupFlow != .uprightHorizontal,
+                kerning: !onPath && !vertical,
+                verticalForms: groupFlow == .vertical
+            )
+            // Upright horizontal scripts use logical LTR order even under an
+            // inherited RTL direction. Their cursive characters are isolated.
+            let visual = groupFlow == .horizontal && (onPath || vertical)
+            var clusters = Self.makeShapedCharacters(runs, for: characters, visualOrder: visual)
+            #if canImport(CoreText)
+            if groupFlow == .uprightHorizontal {
+                Self.orientHorizontalClustersUpright(&clusters, with: font)
+            }
+            #endif
+            result.append(contentsOf: clusters)
             group = []
         }
 
         for character in characters {
-            let isAbsolute = character.x != nil || character.y != nil
-            if !isAbsolute, group.last?.style === character.style {
+            let flow =
+                vertical
+                ? GlyphFlow(character.character, orientation: character.style.state.textOrientation) : .horizontal
+            let isolated = flow == .uprightHorizontal && Self.isCursive(character.character)
+            let continues = character.x == nil && character.y == nil && !isolated && groupFlow == flow
+            if continues, group.last?.style === character.style {
                 group.append(character)
                 continue
             }
@@ -532,11 +569,12 @@ extension LayerTree.Builder {
             font.baseline = .auto
             // CSS Text 3 §8.2: letter-spacing turns optional ligatures off
             let key = (font, character.state.letterSpacing == 0)
-            if let current = groupFont, current.0 == key.0, current.1 == key.1, !isAbsolute {
+            if continues, let current = groupFont, current.0 == key.0, current.1 == key.1 {
                 group.append(character)
             } else {
                 shape()
                 groupFont = key
+                groupFlow = flow
                 group = [character]
             }
         }
@@ -552,6 +590,11 @@ extension LayerTree.Builder {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
         let chunks = makeTextChunks(for: text, with: state)
+        #if canImport(CoreText)
+        if state.writingMode != .horizontal {
+            return makeVerticalTextContents(chunks, for: text, isClip: isClip)
+        }
+        #endif
         // SVG 2 §8.10: paint servers in objectBoundingBox units fill the whole text's box, so every run
         // of a gradient continues where the previous one ends. Measured only when a run needs it.
         var bounds: LayerTree.Rect??
@@ -666,10 +709,16 @@ extension LayerTree.Builder {
             for run in chunk.runs {
                 let attributes = builder.makeTextAttributes(with: run.state)
                 let font = CGProvider.createFont(for: attributes).font
-                let ascent = LayerTree.Float(CTFontGetAscent(font))
+                let vertical = run.state.writingMode != .horizontal
+                let ascent =
+                    vertical ? browserAscent(of: font, attributes: attributes) : LayerTree.Float(CTFontGetAscent(font))
                 let descent = LayerTree.Float(CTFontGetDescent(font))
                 let origin = LayerTree.Point(run.origin.x + shift, run.origin.y)
-                let baseline = origin.y + makeBaselineOffset(with: attributes, shifts: run.state.baselineShifts)
+                let offset =
+                    vertical
+                    ? verticalBaseline(font: font, attributes: attributes, shifts: run.state.baselineShifts).offset
+                    : makeBaselineOffset(with: attributes, shifts: run.state.baselineShifts, face: font)
+                let baseline = origin.y + offset
                 let extent = run.horizontalExtent
                 var cell = LayerTree.Rect(
                     x: extent.lowerBound + shift,
@@ -681,6 +730,9 @@ extension LayerTree.Builder {
                     cell = cell.applying(
                         makeRotation(run.rotate, about: LayerTree.Point(origin.x, baseline)).toMatrix()
                     )
+                }
+                if run.state.writingMode != .horizontal {
+                    cell = cell.applying(.init(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0))
                 }
                 result = result.map { $0.union(cell) } ?? cell
             }
@@ -863,10 +915,17 @@ extension LayerTree.Builder {
 
     static func makeBaselineOffset(
         with attributes: LayerTree.TextAttributes,
-        shifts: [BaselineShiftEntry] = []
+        shifts: [BaselineShiftEntry] = [],
+        face: CTFont? = nil,
+        verticalAscent: LayerTree.Float? = nil
     ) -> LayerTree.Float {
-        let font = CGProvider.createFont(for: attributes).font
-        var offset = makeYOffset(font: font, baseline: attributes.baseline)
+        let font = face ?? CGProvider.createFont(for: attributes).font
+        let baseline: DOM.TextBaseline
+        switch attributes.baseline {
+        case .auto, .inherit: baseline = verticalAscent == nil ? .alphabetic : .central
+        default: baseline = attributes.baseline
+        }
+        var offset = makeYOffset(font: font, baseline: baseline, ascent: verticalAscent)
         for entry in shifts {
             offset -= makeBaselineShift(entry.shift, font: font, fontSize: entry.fontSize)
         }
@@ -951,8 +1010,12 @@ extension LayerTree.Builder {
     /// How far down the glyphs move so that `baseline` of the font sits on the text's `y`, from the
     /// font's ascent, descent and x-height, as resvg and browsers derive the baselines a font does
     /// not list (CSS Inline 3 §4.2).
-    static func makeYOffset(font: CTFont, baseline: DOM.TextBaseline) -> LayerTree.Float {
-        let ascent = LayerTree.Float(CTFontGetAscent(font))
+    static func makeYOffset(
+        font: CTFont,
+        baseline: DOM.TextBaseline,
+        ascent suppliedAscent: LayerTree.Float? = nil
+    ) -> LayerTree.Float {
+        let ascent = suppliedAscent ?? LayerTree.Float(CTFontGetAscent(font))
         let descent = LayerTree.Float(CTFontGetDescent(font))
         switch baseline {
         case .auto, .alphabetic, .inherit:

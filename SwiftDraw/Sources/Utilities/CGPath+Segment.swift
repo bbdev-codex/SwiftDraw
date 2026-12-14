@@ -140,8 +140,15 @@ extension String {
 
     /// - Parameter ligatures: false keeps only the ligatures the script requires (CSS: letter-spacing
     ///   turns optional ligatures off)
-    func toLine(font: CTFont, kerning: Bool = true, ligatures: Bool = true, rightToLeft: Bool = false) -> CTLine {
+    func toLine(
+        font: CTFont,
+        kerning: Bool = true,
+        ligatures: Bool = true,
+        rightToLeft: Bool = false,
+        verticalForms: Bool = false
+    ) -> CTLine {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
+        if verticalForms { attributes[kCTVerticalFormsAttributeName] = true }
         if rightToLeft {
             var direction = CTWritingDirection.rightToLeft
             attributes[kCTParagraphStyleAttributeName] = withUnsafePointer(to: &direction) { value in

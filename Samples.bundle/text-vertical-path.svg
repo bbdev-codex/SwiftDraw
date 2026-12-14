@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="320" height="250" font-family="Helvetica" font-size="22">
+  <title>Vertical forms on a path and in adjacent columns</title>
+  <rect width="320" height="250" rx="8" fill="#f5f7fb"/>
+  <path id="trail" d="M24 64Q160 12 296 64" stroke="#c5d1dd" fill="none"/>
+  <g writing-mode="vertical-lr" fill="#233750">
+    <text text-anchor="middle">
+      <textPath xlink:href="#trail" startOffset="50%">縦書きの例</textPath>
+    </text>
+    <text x="70" y="90"><tspan>南口</tspan><tspan y="90" dx="90">東口</tspan><tspan y="90" dx="90">西口</tspan></text>
+    <text x="70" y="160" font-size="18" fill="#276858"><tspan>South</tspan><tspan y="160" dx="90">East</tspan><tspan y="160" dx="90">West</tspan></text>
+  </g>
+</svg>
