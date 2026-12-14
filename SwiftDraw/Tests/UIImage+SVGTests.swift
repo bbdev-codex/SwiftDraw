@@ -34,7 +34,11 @@ import Testing
 
 #if canImport(UIKit)
 import UIKit
+#if canImport(WatchKit)
+import WatchKit
+#endif
 
+@MainActor
 struct UIImageSVGTests {
 
     @Test
@@ -47,6 +51,21 @@ struct UIImageSVGTests {
     func missingImageDoesNotLoad() {
         let image = UIImage(svgNamed: "missing.svg", in: .test)
         #expect(image == nil)
+    }
+
+    @Test
+    func backgroundRasterizationKeepsThePlatformScale() async throws {
+        let svg = try SVG.parseXML(#"<svg width="8" height="8"><circle cx="4" cy="4" r="4"/></svg>"#)
+        #if os(watchOS)
+        let expected = WKInterfaceDevice.current().screenScale
+        #elseif os(visionOS)
+        let expected: CGFloat = 1
+        #else
+        let expected = UIGraphicsImageRendererFormat.preferred().scale
+        #endif
+        #expect(svg.rasterize().scale.isApproximately(expected, tolerance: 0.001))
+        let scale = await Task.detached { svg.rasterize().scale }.value
+        #expect(scale.isApproximately(expected, tolerance: 0.001))
     }
 
     @Test

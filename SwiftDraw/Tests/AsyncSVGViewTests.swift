@@ -31,6 +31,7 @@
 
 #if canImport(SwiftUI)
 import Foundation
+import SwiftDrawDOM
 @testable import SwiftDraw
 import Testing
 
@@ -52,24 +53,106 @@ struct AsyncSVGViewTests {
         #expect((failure.error as? URLError)?.code == .timedOut)
     }
 
-    @Test
-    func loaderUsesURLRequestAndURLSession() async throws {
-        var request = URLRequest(url: URL(string: "https://example.invalid/image.svg")!)
+    private static func request(_ name: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://example.invalid/\(name).svg")!)
         request.setValue("SwiftDraw", forHTTPHeaderField: "X-Loader")
+        return request
+    }
 
+    private static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [SVGTestURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        return URLSession(configuration: configuration)
+    }
+
+    @Test
+    func loaderUsesURLRequestAndURLSession() async throws {
+        let session = Self.makeSession()
         defer { session.invalidateAndCancel() }
 
         let loaded = try await AsyncSVGLoader.load(
-            from: request,
+            from: Self.request("image"),
             options: .hideUnsupportedFilters,
             session: session
         )
 
         #expect(loaded.size.width == 20)
         #expect(loaded.size.height == 10)
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func parsingLeavesTheMainThreadAndKeepsTaskCancellation(_ cancel: Bool) async throws {
+        let session = Self.makeSession()
+        defer { session.invalidateAndCancel() }
+        let offMain = Mutex<Bool?>(nil)
+        let task = Task { @MainActor in
+            // This synchronous parser callback observes the actual execution
+            // context and can cancel the caller halfway through the document.
+            try await LogSink.$diagnostics.withValue({ diagnostic in
+                guard case .unsupportedElement = diagnostic else { return }
+                offMain.withLock { $0 = !Thread.isMainThread }
+                if cancel { withUnsafeCurrentTask { $0?.cancel() } }
+            }) {
+                try await AsyncSVGLoader.load(from: Self.request("diagnostic"), options: .default, session: session)
+            }
+        }
+        if cancel {
+            await #expect(throws: CancellationError.self) { try await task.value }
+        } else {
+            let loaded = try await task.value
+            #expect(loaded.size.width == 20)
+        }
+        #expect(offMain.copy() == true)
+    }
+
+    @Test
+    func remoteDocumentsUseTheUntrustedViewportLimit() async {
+        let session = Self.makeSession()
+        defer { session.invalidateAndCancel() }
+        let error = SVG.LimitError(resource: .dimension, limit: SVG.Limits.untrusted.maxDimension)
+        await #expect(throws: error) {
+            try await AsyncSVGLoader.load(from: Self.request("wide"), options: .default, session: session)
+        }
+    }
+
+    @Test
+    func unknownContentLengthStillHasAnExactByteBoundary() async throws {
+        let session = Self.makeSession()
+        defer { session.invalidateAndCancel() }
+        let request = Self.request("blocks")
+        var limits = SVG.Limits.untrusted
+        limits.maxInputBytes = SVGTestURLProtocol.blocks.count
+        let accepted = try await AsyncSVGLoader.load(from: request, options: .default, session: session, limits: limits)
+        #expect(accepted.title == "地球")
+        limits.maxInputBytes -= 1
+        let error = SVG.LimitError(resource: .inputBytes, limit: limits.maxInputBytes)
+        await #expect(throws: error) {
+            try await AsyncSVGLoader.load(from: request, options: .default, session: session, limits: limits)
+        }
+    }
+
+    @Test
+    func streamedResponsesRejectOversizedHeadersBeforeParsing() async {
+        guard #available(iOS 15, macOS 12, tvOS 15, watchOS 8, *) else { return }
+        let session = Self.makeSession()
+        defer { session.invalidateAndCancel() }
+        let error = SVG.LimitError(resource: .inputBytes, limit: SVG.Limits.untrusted.maxInputBytes)
+        await #expect(throws: error) {
+            try await AsyncSVGLoader.load(from: Self.request("advertised"), options: .default, session: session)
+        }
+    }
+
+    @Test
+    func loaderPreservesTransportErrors() async throws {
+        let session = Self.makeSession()
+        defer { session.invalidateAndCancel() }
+        do {
+            _ = try await AsyncSVGLoader.load(from: Self.request("timeout"), options: .default, session: session)
+            Issue.record("Expected the custom transport to time out")
+        } catch let error as URLError {
+            #expect(error.code == .timedOut)
+        }
     }
 
     @Test
@@ -131,18 +214,46 @@ private final class SVGTestURLProtocol: URLProtocol, @unchecked Sendable {
         }
 
         let statusCode = request.value(forHTTPHeaderField: "X-Loader") == "SwiftDraw" ? 200 : 400
+        var headers = ["Content-Type": "image/svg+xml"]
+        let data: Data
+        switch url.lastPathComponent {
+        case "diagnostic.svg":
+            data = Data(#"<svg width="20" height="10"><unknown/><circle r="2"/></svg>"#.utf8)
+        case "wide.svg":
+            let width = SVG.Limits.untrusted.maxDimension + 1
+            data = Data("<svg width='\(width)' height='10'><circle r='2'/></svg>".utf8)
+        case "blocks.svg":
+            data = Self.blocks
+        case "advertised.svg":
+            headers["Content-Length"] = "2147483647"
+            data = Self.svgData
+        case "timeout.svg":
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        default:
+            data = Self.svgData
+        }
         let response = HTTPURLResponse(
             url: url,
             statusCode: statusCode,
             httpVersion: nil,
-            headerFields: ["Content-Type": "image/svg+xml"]
+            headerFields: headers
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.svgData)
+        client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}
+
+    static let blocks = Data(
+        """
+        <svg width="20" height="10">
+          <!--\(String(repeating: "x", count: 65_536))-->
+          <title>地球</title>
+        </svg>
+        """.utf8
+    )
 
     private static let svgData = Data(
         """

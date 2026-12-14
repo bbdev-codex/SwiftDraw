@@ -58,6 +58,34 @@ rotated edges retain the extra margin. A mask wholly outside the destination hid
 without allocating a surface. When the mask has no common enclosing clip, the renderer uses
 the destination clip.
 
+## Remote SwiftUI images
+
+`AsyncSVGView` parses downloaded data off the main actor with `SVG.Limits.untrusted`. It uses the
+configured URL session, including the session supplied by `asyncSVGURLSession(_:)`. A failed
+limit check reaches the view's failure phase as an `SVG.LimitError`. Changing the request or
+removing the view cancels outstanding work.
+
+On iOS 15, macOS 12, tvOS 15, watchOS 8, visionOS and later, SwiftDraw rejects a declared
+response size above the input limit and counts the bytes actually delivered. It stops collecting
+the response if a missing or inaccurate header hides an oversized body. URLSession can buffer
+additional bytes internally. On earlier systems, URLSession buffers the entire response before
+SwiftDraw can enforce the input limit. If a hard transfer cap is essential on those systems,
+use a bounded transport and pass the resulting data to the throwing initializer.
+
+Streaming adds CPU work because URLSession delivers individual bytes. SwiftDraw appends them to
+the parser input in 16 KiB blocks. On an arm64 Mac running macOS 27.2.1, streaming added about
+14 ms per MiB for large test bodies. The table shows median elapsed time for three paired loads.
+Both loaders used optimized transfer code and the same debug build of the checked parser.
+An in-memory `URLProtocol` served a 20 × 10 SVG padded with an XML comment of the stated size.
+The measurements include parsing and exclude network latency.
+
+| Comment size | Buffered | Streamed |
+| --- | ---: | ---: |
+| 4 KiB | 0.63 ms | 0.74 ms |
+| 64 KiB | 1.59 ms | 2.53 ms |
+| 1 MiB | 18.55 ms | 31.69 ms |
+| 4 MiB | 71.66 ms | 127.37 ms |
+
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.
