@@ -175,11 +175,16 @@ extension LayerTree.Builder {
     struct TextInput {
         var characters: [TextCharacter]
         var lengths: [TextLength]
+
+        var hasVisibleText: Bool {
+            characters.contains { $0.state.visibility == .visible }
+        }
     }
 
     func collectTextCharacters(
         for text: DOM.Text,
         with state: State,
+        reportMissingReferences: Bool = false,
         positionSection: ((Int) -> Void)? = nil
     ) -> TextInput {
         // Charge before any character or per-run arrays are allocated.
@@ -232,6 +237,15 @@ extension LayerTree.Builder {
                     // Inline spans share the line's writing mode, but can change glyph orientation.
                     spanState.writingMode = state.writingMode
                     guard spanState.display != .none else { continue }
+                    if span.unresolvedReference {
+                        // A missing tref has no characters to charge. Measurements may
+                        // visit it too, but only selected paint content reports an omission.
+                        guard SVGResourceBudget.spend() else { return }
+                        if reportMissingReferences, spanState.visibility == .visible {
+                            LogSink.missingContent("Unresolved or external SVG text reference")
+                        }
+                        continue
+                    }
                     let index = lists.count
                     let start = characters.count
                     lists.append(
@@ -786,10 +800,11 @@ extension LayerTree.Builder {
         isClip: Bool = false,
         filteredLayer: LayerTree.Layer? = nil
     ) -> LayerTree.Layer.Contents? {
-        if !text.sections.isEmpty {
+        if !text.sections.isEmpty || !text.omittedSections.isEmpty {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
-        let chunks = makeTextChunks(for: text, with: state)
+        let input = collectTextCharacters(for: text, with: state, reportMissingReferences: true)
+        let chunks = makeTextChunks(input, with: state)
         var images = ColorGlyphCache()
         return makeTextContents(
             from: text,

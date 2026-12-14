@@ -150,6 +150,9 @@ package extension DOM {
         }
 
         package var sections = [Section]()
+        /// Missing geometry and references must not split a line or consume character positions.
+        /// Keep the runs separately until the renderer knows whether the label is visible.
+        package var omittedSections = [Section]()
         package var textPath: TextPath? {
             for section in sections {
                 if case .path(let path) = section { return path }
@@ -200,6 +203,8 @@ package extension DOM {
     /// A `<tspan>` within text content: its own presentation attributes over its runs.
     final class TextSpan: GraphicsElement {
         package var runs: [TextRun]
+        /// An unresolved tref differs from a successful reference to empty text.
+        package var unresolvedReference = false
         /// Absolute `x` and `y`, relative `dx` and `dy`, and `rotate`: lists with one value per character
         /// (SVG 2 §11.5.2). They override the lists of the span's ancestors for its own characters.
         /// An absolute position starts a new text chunk.

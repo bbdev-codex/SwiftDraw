@@ -12,6 +12,16 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
 
+### Missing label content
+
+An unresolved `tref` or a `textPath` without usable geometry can remove
+part or all of a label. SwiftDraw reports `.missingContent` when the
+affected text is selected for drawing and visible. An unused definition,
+an unselected `switch` branch or a hidden label does not trigger this
+diagnostic. An empty reference to an existing element contributes no
+characters. The parser still enforces [resource limits](ResourceLimits.md)
+while resolving references.
+
 ## Text on a closed path
 
 To center a label across the starting point of a circular path, close the path with `Z` and set `text-anchor="middle"`. The [compass example](../Samples.bundle/text-closed-path.svg) centers “NORTHERN SKY” there. “SOUTHERN SKY” uses `side="right"` and `startOffset="150%"` to read upright inside the lower arc. Both labels should be complete.

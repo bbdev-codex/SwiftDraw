@@ -159,13 +159,31 @@ extension LayerTree.Builder {
         var pathY: LayerTree.Float = 0
         var images = ColorGlyphCache()
         let layer = LayerTree.Layer()
+        func style(for section: DOM.Text.Section) -> State {
+            switch section {
+            case .inline: state
+            case .path(let path): createState(for: path, inheriting: state)
+            }
+        }
+
+        // Missing geometry and empty references were excluded from the position
+        // lists. Resolve their visibility only when this label is selected.
+        for section in text.omittedSections {
+            guard SVGResourceBudget.spend() else { return nil }
+            let sectionState = style(for: section)
+            guard sectionState.display != .none else { continue }
+            let input = collectTextCharacters(
+                for: DOM.Text(runs: section.runs),
+                with: sectionState,
+                reportMissingReferences: true
+            )
+            if case .path = section, input.hasVisibleText, SVGResourceBudget.spend(0) {
+                LogSink.missingContent("Missing SVG text path geometry")
+            }
+        }
         for section in text.sections {
             guard SVGResourceBudget.spend() else { return nil }
-            let sectionState: State
-            switch section {
-            case .inline: sectionState = state
-            case .path(let path): sectionState = createState(for: path, inheriting: state)
-            }
+            let sectionState = style(for: section)
             guard sectionState.display != .none else { continue }
 
             let part = DOM.Text(runs: section.runs)
@@ -177,7 +195,7 @@ extension LayerTree.Builder {
                 part.textLength = length
                 part.lengthAdjust = path.lengthAdjust
             }
-            let input = collectTextCharacters(for: part, with: sectionState) { count in
+            let input = collectTextCharacters(for: part, with: sectionState, reportMissingReferences: true) { count in
                 func slice(_ values: [DOM.Float]) -> [DOM.Float] {
                     Array(values.dropFirst(offset).prefix(count))
                 }
@@ -210,7 +228,9 @@ extension LayerTree.Builder {
                 }
             case .path(let path):
                 guard let geometry = resolveTextPath(path) else {
-                    LogSink.missingContent("Unresolved SVG text path")
+                    if input.hasVisibleText, SVGResourceBudget.spend(0) {
+                        LogSink.missingContent("Unresolved SVG text path")
+                    }
                     continuation = nil
                     continue
                 }

@@ -36,16 +36,18 @@ extension XMLParser {
     func parseText(_ att: any AttributeParser, element: XML.Element) throws -> DOM.Text? {
         let whiteSpace = parseWhiteSpace(element, att: att) ?? .collapse
         if element.children.contains(where: { $0.name == "textPath" }) {
-            let sections = try parseTextSections(element, whiteSpace: whiteSpace)
-            guard !sections.isEmpty else { return nil }
+            var omitted = [DOM.Text.Section]()
+            let sections = try parseTextSections(element, whiteSpace: whiteSpace, omitted: &omitted)
+            guard !sections.isEmpty || !omitted.isEmpty else { return nil }
             let text = DOM.Text(runs: sections.flatMap(\.runs))
             text.sections = sections
+            text.omittedSections = omitted
             applyPositions(att, to: text)
             return text
         }
 
         let runs = DOM.TextRun.collapsingWhitespace(try parseTextRuns(element), whiteSpace: whiteSpace)
-        guard !DOM.TextRun.plainText(of: runs).isEmpty else { return nil }
+        guard DOM.TextRun.hasContent(runs) else { return nil }
         let text = DOM.Text(runs: runs)
         applyPositions(att, to: text)
         return text
@@ -59,7 +61,11 @@ extension XMLParser {
     }
 
     /// A path establishes its own text chunk. Straight runs before and after it still draw.
-    private func parseTextSections(_ element: XML.Element, whiteSpace: DOM.WhiteSpace) throws -> [DOM.Text.Section] {
+    private func parseTextSections(
+        _ element: XML.Element,
+        whiteSpace: DOM.WhiteSpace,
+        omitted: inout [DOM.Text.Section]
+    ) throws -> [DOM.Text.Section] {
         var sections = [DOM.Text.Section]()
         var inline = [DOM.TextRun]()
         func flush() {
@@ -72,14 +78,20 @@ extension XMLParser {
                 trimLeading = DOM.TextRun.plainText(of: previous.runs).hasSuffix(" ")
             }
             let runs = DOM.TextRun.collapsingWhitespace(inline, whiteSpace: whiteSpace, trimLeading: trimLeading)
-            if !DOM.TextRun.plainText(of: runs).isEmpty { sections.append(.inline(runs)) }
+            if DOM.TextRun.hasContent(runs, includingMissing: false) {
+                sections.append(.inline(runs))
+            } else if DOM.TextRun.hasContent(runs) {
+                omitted.append(.inline(runs))
+            }
             inline.removeAll(keepingCapacity: true)
         }
         for node in element.nodes {
             if case .element(let child) = node, child.name == "textPath" {
                 guard let path = try parseTextPath(child, inheriting: whiteSpace) else { continue }
-                guard path.path != nil || path.href != nil else {
-                    LogSink.missingContent("Missing SVG text path geometry")
+                guard path.path != nil || path.href != nil,
+                    DOM.TextRun.hasContent(path.runs, includingMissing: false)
+                else {
+                    omitted.append(.path(path))
                     continue
                 }
                 flush()
@@ -102,7 +114,7 @@ extension XMLParser {
             try parseTextRuns(e),
             whiteSpace: parseWhiteSpace(e, att: att) ?? whiteSpace
         )
-        guard !DOM.TextRun.plainText(of: runs).isEmpty else { return nil }
+        guard DOM.TextRun.hasContent(runs) else { return nil }
 
         let textPath = DOM.TextPath(href: try? att.parseHref(), runs: runs)
         (textPath.textLength, textPath.lengthAdjust) = parseTextLength(att)
@@ -172,7 +184,11 @@ extension XMLParser {
         span.whiteSpace = parseWhiteSpace(e, att: att)
         if e.name == "tref" {
             if DOM.presentationAttributes(for: span, styles: []).display == DOM.DisplayMode.none { return span }
-            span.runs = try referencedText(att)
+            if let runs = try referencedText(att) {
+                span.runs = runs
+            } else {
+                span.unresolvedReference = true
+            }
         } else {
             span.runs = try parseTextRuns(e)
         }
@@ -189,13 +205,12 @@ extension XMLParser {
 
     /// SVG 1.1 §10.6. Only character data is inserted. Do not import styles or positions from
     /// the target, expand nested references, cross a foreign namespace or load another file.
-    private func referencedText(_ attributes: any AttributeParser) throws -> [DOM.TextRun] {
+    private func referencedText(_ attributes: any AttributeParser) throws -> [DOM.TextRun]? {
         try SVGResourceBudget.charge(.references, 1)
         guard let href = try? attributes.parseHref(), href.absoluteString.hasPrefix("#"),
             let id = href.fragmentID, !id.isEmpty, let source = referenceContext.firstWithID[id]
         else {
-            LogSink.missingContent("Unresolved or external SVG text reference")
-            return []
+            return nil
         }
         var text = ""
         var pending = [XML.Element.Node.element(source)]
@@ -318,6 +333,19 @@ extension XMLParser {
 }
 
 package extension DOM.TextRun {
+
+    /// Preserve a missing reference even if it is the only part of the label.
+    /// Selection, display and inherited visibility are resolved by the layer builder.
+    static func hasContent(_ runs: [DOM.TextRun], includingMissing: Bool = true) -> Bool {
+        runs.contains { run in
+            switch run {
+            case .text(let text): !text.isEmpty
+            case .span(let span):
+                (includingMissing && span.unresolvedReference)
+                    || hasContent(span.runs, includingMissing: includingMissing)
+            }
+        }
+    }
 
     /// The characters of the runs, in order
     static func plainText(of runs: [DOM.TextRun]) -> String {
