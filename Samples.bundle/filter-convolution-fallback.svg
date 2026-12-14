@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="60" viewBox="0 0 96 60">
+  <title>The shifted input, zero-divisor identity and unfiltered baseline line up</title>
+  <defs>
+    <filter id="short" filterUnits="userSpaceOnUse" x="0" y="0" width="96" height="60">
+      <feOffset in="SourceGraphic" dx="8" result="shifted"/>
+      <feConvolveMatrix in="shifted" order="3" kernelMatrix="1 2 3 4"/>
+    </filter>
+    <filter id="zero">
+      <feConvolveMatrix order="1" kernelMatrix="2" divisor="0"/>
+    </filter>
+  </defs>
+  <rect width="96" height="60" fill="white"/>
+  <g fill="#14705a">
+    <rect x="4" y="4" width="72" height="12" filter="url(#short)"/>
+    <rect x="12" y="24" width="72" height="12" filter="url(#zero)"/>
+    <rect x="12" y="44" width="72" height="12"/>
+  </g>
+</svg>

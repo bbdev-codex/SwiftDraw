@@ -1662,7 +1662,8 @@ private extension LayerTree.FilterLayer {
                     width += abs(x.width) + abs(y.width)
                     height += abs(x.height) + abs(y.height)
                 }
-            case .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer, .turbulence, .image, .tile:
+            case .passThrough, .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer, .turbulence,
+                .image, .tile:
                 break
             }
         }

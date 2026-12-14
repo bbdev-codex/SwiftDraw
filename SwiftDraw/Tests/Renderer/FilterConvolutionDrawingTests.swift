@@ -46,6 +46,24 @@ struct FilterConvolutionDrawingTests {
         try check(replay)
     }
 
+    @Test(
+        arguments: [
+            (#"in="SourceAlpha" order="3" kernelMatrix="1 2 3 4""#, [0, 0, 0, 255]),
+            (#"order="1" kernelMatrix="2" divisor="0""#, [255, 0, 0, 255]),
+        ] as [(String, [UInt8])]
+    )
+    func malformedCountAndZeroDivisorKeepTheSelectedPixels(attributes: String, expected: [UInt8]) throws {
+        let svg = try image(attributes)
+        let context = try CGContextTilingTests.makeContext(width: 16, height: 8)
+        try context.draw(svg, limits: .untrusted)
+        let row = try #require(context.data).assumingMemoryBound(to: UInt8.self) + context.bytesPerRow * 4
+        let bytes = UnsafeBufferPointer(start: row, count: 16 * 4)
+        #expect(Array(bytes[28..<32]) == [0, 0, 0, 0])
+        #expect(Array(bytes[32..<36]) == expected)
+        #expect(Array(bytes[36..<40]) == expected)
+        #expect(Array(bytes[40..<44]) == [0, 0, 0, 0])
+    }
+
     @Test
     func wrapReadsTheOppositeEdgeWhenClipped() throws {
         let svg = try image(#"order="2 1" kernelMatrix="1 0" targetX="0" edgeMode="wrap""#, x: 0)

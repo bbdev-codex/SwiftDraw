@@ -43,6 +43,14 @@ struct FilterBitmapTests {
     let white: [UInt8] = [255, 255, 255, 255]
     let clear: [UInt8] = [0, 0, 0, 0]
 
+    // SwiftDraw fork change. Saturation must survive the linear-to-sRGB table
+    // even at a rounding boundary in the premultiplied output.
+    @Test(arguments: [(0.5 / 255, 1), (0.5, 128), (254.5 / 255, 255)] as [(Float, UInt8)])
+    func saturatedLinearChannelsRoundWithAlpha(alpha: Float, byte: UInt8) {
+        let input = FilterPixel(r: alpha, g: 0, b: alpha, a: alpha)
+        #expect(FilterBitmap.encode(input, linear: true) == [byte, 0, byte, byte])
+    }
+
     @Test
     func sourceAlphaKeepsOnlyAlpha() {
         let source = FilterBitmap.make([[red, halfBlue, [10, 20, 30, 40]]])

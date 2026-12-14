@@ -283,12 +283,13 @@ package extension DOM {
             case turbulence
         }
 
-        // Filter Effects 1 §9.9: values as written. An order of 0 is one that could not be read; the layer tree
-        // checks the order, kernel size and target and treats an error as transparent black.
+        // SwiftDraw fork change. Keep a syntax error distinct from a numeric list with
+        // the wrong coefficient count. An order of zero indicates an invalid order.
         package struct ConvolveMatrix: Hashable {
             package var orderX: Int
             package var orderY: Int
             package var kernelMatrix: [DOM.Float]
+            package var hasMalformedKernel = false
             // nil when missing
             package var divisor: DOM.Float?
             package var bias: DOM.Float

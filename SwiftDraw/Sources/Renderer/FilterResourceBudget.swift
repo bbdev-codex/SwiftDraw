@@ -77,7 +77,7 @@ extension LayerTree.FilterLayer {
                 passes = 4
             case .image, .composite:
                 passes = 2
-            case .offset, .flood:
+            case .passThrough, .offset, .flood:
                 passes = 1
             }
             let work = workArea.multipliedReportingOverflow(by: UInt64(passes))
