@@ -734,6 +734,7 @@ extension LayerTree {
             }
 
             let converted = stops.resolved(using: colorConverter)
+            guard !converted.stops.isEmpty else { return [] }
             let gradient = provider.createGradient(from: converted)
             let start = provider.createPoint(from: pathStart)
             let end = provider.createPoint(from: pathEnd)
@@ -762,6 +763,7 @@ extension LayerTree {
             let endRadius = gradient.endRadius
 
             let converted = gradient.gradient.resolved(using: colorConverter)
+            guard !converted.stops.isEmpty else { return [] }
             let gradient = provider.createGradient(from: converted)
             let apha = provider.createFloat(from: opacity)
             commands.append(.setAlpha(apha))
