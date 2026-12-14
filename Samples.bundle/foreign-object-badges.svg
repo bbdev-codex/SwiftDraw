@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="184" font-family="Helvetica" font-size="16" color="#173b43">
+  <title>Inline badges with vertical alignment and wrapping</title>
+  <style>
+    .card { padding:8px;background:#eef5fb;line-height:1.5 }
+    .tag { display:inline-block;padding:0 4px;font-size:14px;background:#cce7dc;color:#125642 }
+    .counter { display:inline-block;padding:0 3px;font-size:11px;background:#256348;color:white;vertical-align:middle }
+  </style>
+  <foreignObject x="8" y="8" width="344" height="168">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="card">
+      <div>Build <span class="tag">#14</span> complete</div>
+      <div>Pending <span class="counter">5</span> items</div>
+      <div><span class="tag">ingest</span> → <span class="tag">parse</span> → <span class="tag">store</span></div>
+      <div style="width:170px">Text before <span class="tag">inline label</span> after the tag</div>
+    </div>
+  </foreignObject>
+</svg>

@@ -16,7 +16,16 @@ extension LayerTree.Builder.LabelLayout {
         var items = [Item]()
         private var paragraph = Paragraph()
 
-        mutating func collect(_ children: [DOM.Label.Node], style: Style, width: Float) throws {
+        mutating func collect(
+            _ children: [DOM.Label.Node],
+            style: Style,
+            width: Float,
+            flex: Bool = false,
+            nested: Bool = false
+        ) throws {
+            // An inline-block amidst prose is one unbreakable attachment on the line. Keep
+            // standalone generator containers and flex items on the simpler block path.
+            let embed = !flex && (nested || Self.hasInlineSiblings(children))
             for child in children {
                 try SVGResourceBudget.check()
                 switch child {
@@ -27,12 +36,31 @@ extension LayerTree.Builder.LabelLayout {
                 case .element(let element):
                     if element.display == .inline {
                         try inline(element, style: style, width: width)
+                    } else if embed && (element.display == .inlineBlock || element.display == .inlineFlex) {
+                        paragraph.box(element, style: style)
                     } else {
                         flush()
                         items.append(.block(element, style))
                     }
                 }
             }
+        }
+
+        private static func hasInlineSiblings(_ children: [DOM.Label.Node]) -> Bool {
+            guard children.count > 1 else { return false }
+            var count = 0
+            for child in children {
+                switch child {
+                case .text(let text):
+                    if text.utf8.contains(where: { $0 > 32 }) { count += 1 }
+                case .lineBreak:
+                    count += 1
+                case .element(let element):
+                    if [.inline, .inlineBlock, .inlineFlex].contains(element.display) { count += 1 }
+                }
+                if count > 1 { return true }
+            }
+            return false
         }
 
         private mutating func inline(_ element: DOM.Label, style: Style, width: Float) throws {
@@ -51,7 +79,7 @@ extension LayerTree.Builder.LabelLayout {
             if let controls { paragraph.control(controls.open, style: style) }
             paragraph.space(rtl ? margin.right : margin.left, style: style)
             paragraph.space(rtl ? padding.right : padding.left, style: inherited)
-            try collect(element.children, style: inherited, width: width)
+            try collect(element.children, style: inherited, width: width, nested: true)
             paragraph.space(rtl ? padding.left : padding.right, style: inherited)
             paragraph.space(rtl ? margin.left : margin.right, style: style)
             if let controls { paragraph.control(controls.close, style: style) }
@@ -93,6 +121,7 @@ extension LayerTree.Builder.LabelLayout {
             var text: String
             var style: Style
             var spacer: Float?
+            var box: DOM.Label?
         }
         var runs = [Run]()
         private var pendingSpace: Style?
@@ -120,6 +149,12 @@ extension LayerTree.Builder.LabelLayout {
         mutating func space(_ width: Float, style: Style) {
             guard width > 0 else { return }
             runs.append(.init(text: "\u{FFFC}", style: style, spacer: width))
+            atLineStart = false
+        }
+
+        mutating func box(_ element: DOM.Label, style: Style) {
+            flushSpace()
+            runs.append(.init(text: "\u{FFFC}", style: style, box: element))
             atLineStart = false
         }
 
