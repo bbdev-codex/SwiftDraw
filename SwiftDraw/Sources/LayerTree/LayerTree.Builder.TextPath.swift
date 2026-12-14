@@ -171,11 +171,11 @@ extension LayerTree.Builder {
                 continuation = measure.position(at: side == .right ? 0 : measure.length)?.point
                 guard start.isFinite else { continue }
                 #if canImport(CoreText)
-                let baseline = TextBaseline(measure: measure, side: side, offset: start)
+                let baseline = TextBaseline.path(measure, side: side, offset: start)
                 let chunks = makeTextChunks(for: part, with: sectionState, onPath: true, initialY: pathY)
                 pathY = chunks.last?.finalY ?? pathY
                 for chunk in chunks {
-                    guard drawPathText(chunk, on: path, along: baseline, into: layer, isClip: isClip) else {
+                    guard drawProjectedText(chunk, on: path, along: baseline, into: layer, isClip: isClip) else {
                         return nil
                     }
                 }
@@ -186,10 +186,32 @@ extension LayerTree.Builder {
     }
 
     #if canImport(CoreText)
-    private struct TextBaseline {
-        let measure: LayerTree.Path.Measure
-        let side: DOM.TextPath.Side
-        let offset: LayerTree.Float
+    func makeVerticalTextContents(
+        _ chunks: [TextChunk],
+        for text: DOM.Text,
+        isClip: Bool
+    ) -> LayerTree.Layer.Contents? {
+        let layer = LayerTree.Layer()
+        let needsBounds = chunks.contains { chunk in chunk.runs.contains { needsOutlines(for: $0.state) } }
+        let bounds = needsBounds ? Self.makeTextBounds(for: chunks, builder: self) : nil
+        for chunk in chunks {
+            guard
+                drawProjectedText(
+                    chunk,
+                    on: text,
+                    along: .vertical,
+                    into: layer,
+                    isClip: isClip,
+                    bounds: bounds
+                )
+            else { return nil }
+        }
+        return layer.contents.isEmpty ? nil : .layer(layer)
+    }
+
+    private enum TextBaseline {
+        case vertical
+        case path(LayerTree.Path.Measure, side: DOM.TextPath.Side, offset: LayerTree.Float)
 
         func placement(
             of glyph: PlacedGlyph,
@@ -197,15 +219,30 @@ extension LayerTree.Builder {
             baseline: LayerTree.Float,
             rotation: LayerTree.Float
         ) -> LayerTree.Transform.Matrix? {
-            guard let midpoint = glyph.pathMidpoint, glyph.scaleX.isFinite, glyph.scaleX > 0,
-                let frame = LayerTree.Builder.makeGlyphTransform(
-                    midpoint: offset + shift + midpoint,
-                    advance: (midpoint - glyph.position.x) * 2,
-                    dy: glyph.position.y + baseline,
-                    along: measure,
-                    side: side
+            guard let midpoint = glyph.pathMidpoint, glyph.scaleX.isFinite, glyph.scaleX > 0 else { return nil }
+            let frame: LayerTree.Transform.Matrix
+            switch self {
+            case .vertical:
+                frame = .init(
+                    a: 0,
+                    b: 1,
+                    c: -1,
+                    d: 0,
+                    tx: -glyph.position.y - baseline,
+                    ty: glyph.position.x + shift
                 )
-            else { return nil }
+            case .path(let measure, let side, let offset):
+                guard
+                    let transform = LayerTree.Builder.makeGlyphTransform(
+                        midpoint: offset + shift + midpoint,
+                        advance: (midpoint - glyph.position.x) * 2,
+                        dy: glyph.position.y + baseline,
+                        along: measure,
+                        side: side
+                    )
+                else { return nil }
+                frame = transform
+            }
             return LayerTree.Transform.scale(sx: glyph.scaleX, sy: 1).toMatrix()
                 .concatenated(LayerTree.Transform.rotate(radians: rotation * .pi / 180).toMatrix())
                 .concatenated(frame)
@@ -213,13 +250,14 @@ extension LayerTree.Builder {
     }
 
     /// Reuse straight text's shaping, span positions, spacing and fitting. Only the final
-    /// projection of each cluster and its baseline is specific to a curved text section.
-    private func drawPathText(
+    /// projection of each cluster and its baseline varies with the line's geometry.
+    private func drawProjectedText(
         _ chunk: TextChunk,
-        on textPath: DOM.TextPath,
+        on text: DOM.GraphicsElement,
         along baseline: TextBaseline,
         into layer: LayerTree.Layer,
-        isClip: Bool
+        isClip: Bool,
+        bounds: LayerTree.Rect? = nil
     ) -> Bool {
         let shift = chunk.shift
         for run in chunk.runs where run.state.visibility == .visible {
@@ -232,10 +270,18 @@ extension LayerTree.Builder {
             }
             state.fillRule = .nonzero
             let attributes = makeTextAttributes(with: state)
-            let dy = Self.makeBaselineOffset(with: attributes, shifts: state.baselineShifts)
             let font = CGProvider.createFont(for: attributes)
+            let metrics: (offset: LayerTree.Float, center: LayerTree.Float)
+            if state.writingMode == .horizontal {
+                metrics = (Self.makeBaselineOffset(with: attributes, shifts: state.baselineShifts, face: font.font), 0)
+            } else {
+                metrics = Self.verticalBaseline(font: font.font, attributes: attributes, shifts: state.baselineShifts)
+            }
             let decorations = decorationGeometry(for: run, isClip: isClip)
             let ink = decorations.isEmpty ? layer : LayerTree.Layer()
+            #if canImport(ImageIO)
+            var colorImages = [String: [CGGlyph: LayerTree.Image]]()
+            #endif
             var decoratedMidpoint: LayerTree.Float?
             var activeName: String?
             var face = font.font
@@ -244,12 +290,14 @@ extension LayerTree.Builder {
 
             func flush() {
                 guard !outlines.isEmpty else { return }
-                ink.appendContents(makeShapeContents(from: .path(outlines.makePath()), with: state))
+                let shape = makeShapeContents(from: .path(outlines.makePath()), with: state, boundingBox: bounds)
+                ink.appendContents(makePaintedContents(shape, for: text, with: state))
                 outlines = CGMutablePath()
             }
 
             for glyph in glyphs {
-                guard let m = baseline.placement(of: glyph, shift: shift, baseline: dy, rotation: run.rotate)
+                guard
+                    var m = baseline.placement(of: glyph, shift: shift, baseline: metrics.offset, rotation: run.rotate)
                 else { continue }
                 if !decorations.isEmpty, let midpoint = glyph.pathMidpoint, midpoint != decoratedMidpoint {
                     decorations.forEach {
@@ -262,6 +310,17 @@ extension LayerTree.Builder {
                     face = font.face(named: glyph.fontName)
                     writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
                 }
+                if let origin = glyph.uprightOrigin {
+                    let upright = LayerTree.Transform.Matrix(
+                        a: 0,
+                        b: -1,
+                        c: 1,
+                        d: 0,
+                        tx: origin.x,
+                        ty: origin.y - metrics.center
+                    )
+                    m = upright.concatenated(m)
+                }
                 #if canImport(ImageIO)
                 if run.usesColorFont, CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs) {
                     flush()
@@ -272,12 +331,16 @@ extension LayerTree.Builder {
                         positions: [.zero]
                     )
                     do {
-                        if let image = try makeColorGlyphLayer(for: placed, face: face) {
+                        if let image = try makeColorGlyphLayer(
+                            for: placed,
+                            face: face,
+                            images: &colorImages[glyph.fontName, default: [:]]
+                        ) {
                             image.transform = [.matrix(m)]
                             ink.appendContents(.layer(image))
                         }
                     } catch {
-                        LogSink.missingContent("Could not draw a color glyph on an SVG path")
+                        LogSink.missingContent("Could not place an SVG color glyph")
                         return false
                     }
                     continue
@@ -296,13 +359,13 @@ extension LayerTree.Builder {
             flush()
             if !decorations.isEmpty {
                 for geometry in decorations {
-                    if let lines = decorationContents(geometry, on: \.behind, for: textPath) {
+                    if let lines = decorationContents(geometry, on: \.behind, for: text, bounds: { bounds }) {
                         layer.appendContents(lines)
                     }
                 }
                 ink.contents.forEach(layer.appendContents)
                 for geometry in decorations {
-                    if let strike = decorationContents(geometry, on: \.inFront, for: textPath) {
+                    if let strike = decorationContents(geometry, on: \.inFront, for: text, bounds: { bounds }) {
                         layer.appendContents(strike)
                     }
                 }

@@ -9,6 +9,39 @@ import Testing
 @testable import SwiftDraw
 
 struct ColorGlyphTests {
+    @Test
+    func projectedCopiesReuseTheSourceBitmapAndKeepTheirPositions() throws {
+        let builder = LayerTree.Builder(svg: DOM.SVG(width: 120, height: 100))
+        let name = "AppleColorEmoji"
+        let font = CGProvider.createCTFont(for: [.postScript(name)], size: 18)
+        let line = "😀".toLine(font: font)
+        let runs = try #require(CTLineGetGlyphRuns(line) as? [CTRun])
+        let shaped = try #require(runs.first)
+        var glyph = CGGlyph(0)
+        CTRunGetGlyphs(shaped, .init(location: 0, length: 1), &glyph)
+        var run = LayerTree.GlyphRun(
+            attributes: .init(color: .black, font: [.postScript(name)], size: 18, anchor: .start, baseline: .auto),
+            fontName: name,
+            glyphs: [glyph],
+            positions: [.init(10, 22)]
+        )
+        var images = [CGGlyph: LayerTree.Image]()
+        let first = try #require(try builder.makeColorGlyphLayer(for: run, face: font, images: &images))
+        #expect(images.count == 1)
+        run.positions = [.init(10, 50)]
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 0
+        let second = try SVGExecution.run(limits: limits) {
+            try builder.makeColorGlyphLayer(for: run, face: font, images: &images)
+        }
+        guard case .image(let a) = first.contents.first, case .image(let b) = second?.contents.first else {
+            Issue.record("Missing projected color glyph")
+            return
+        }
+        #expect(a.bitmap == b.bitmap)
+        #expect((b.origin.y - a.origin.y).isApproximately(28, tolerance: 0.001))
+    }
+
     @Test(arguments: [Float.infinity, -Float.infinity, Float.nan])
     func rejectsNonfiniteOrigins(_ x: Float) {
         #expect(throws: LayerTree.Error.self) { try draw("😀", face: "AppleColorEmoji", x: x) }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="290" font-size="24"
+     font-family="Helvetica" fill="#233750">
+  <title>Vertical text columns with mixed glyph orientations</title>
+  <rect width="300" height="290" rx="8" fill="#f5f7fb"/>
+  <path d="M70 20V270 M150 20V270 M230 20V270" stroke="#c5d1dd"/>
+  <g writing-mode="vertical-rl">
+    <text x="230" y="20">「日本語。」</text>
+    <text x="150" y="145" text-anchor="middle">東京 <tspan fill="#276858">Tokyo</tspan> 🌐</text>
+    <text x="70" y="270" text-anchor="end" style="text-orientation:upright">ABC</text>
+  </g>
+</svg>
