@@ -57,6 +57,7 @@ extension LayerTree.Builder {
         var fontName: String
         var glyphs: [ShapedGlyph]
         var synthesizedVerticalMetrics: VerticalMetrics?
+        var rightToLeft = false
     }
 
     /// A glyph of a character, about the character's origin on the baseline (y down)
@@ -77,6 +78,82 @@ extension LayerTree.Builder {
         var visualOffset: LayerTree.Float = 0
     }
 
+    /// Optional mapping from visual positions to logical character indices.
+    /// Only reordered runs that need explicit placement allocate this storage.
+    struct TextVisualOrder {
+        private let indices: [Int]
+
+        init() {
+            self.indices = []
+        }
+
+        init(
+            groups: [(start: Int, order: [Int])],
+            characters: inout [TextCharacter],
+            drawnIndices: [Int]?,
+            spacings: [LayerTree.Float],
+            projectedOrFitted: Bool
+        ) {
+            // In SVG 2, dx, dy, rotate and the character's style travel
+            // together in visual order. Absolute positions start independent
+            // chunks, so the x and y of the first slot stay at its leading edge.
+            // A single natural run is already reordered by Core Text at draw time.
+            var placed = [Int]()
+            for (start, order) in groups {
+                func slot(_ offset: Int) -> Int { drawnIndices?[start + offset] ?? (start + offset) }
+                let first = slot(0)
+                let leading = characters[first]
+                let style = leading.style
+                let startsChunk = start == 0 || leading.x != nil || leading.y != nil
+                // Authors commonly start a line with <tspan x="..." dy="...">.
+                // Its single relative offset translates the whole line. Keep the
+                // origin intact, while per-character lists follow their glyphs.
+                let offsetX = startsChunk && leading.singleDX
+                let offsetY = startsChunk && leading.singleDY
+                let positioned =
+                    projectedOrFitted
+                    || order.indices.contains {
+                        let index = slot($0)
+                        let item = characters[index]
+                        return item.style !== style || (item.dx != 0 && !(index == first && offsetX))
+                            || (item.dy != 0 && !(index == first && offsetY)) || item.rotate != 0
+                            || spacings[index] != 0
+                    }
+                if positioned {
+                    if let index = order.first, index != 0 {
+                        if offsetX {
+                            characters[slot(index)].dx += leading.dx
+                            characters[first].dx = 0
+                        }
+                        if offsetY {
+                            characters[slot(index)].dy += leading.dy
+                            characters[first].dy = 0
+                        }
+                    }
+                    if placed.isEmpty { placed = Array(repeating: -1, count: characters.count) }
+                    for (position, index) in order.enumerated() {
+                        placed[slot(position)] = slot(index)
+                    }
+                }
+            }
+            self.indices = placed
+        }
+
+        subscript(position: Int) -> Int? {
+            guard !indices.isEmpty, indices[position] >= 0 else { return nil }
+            return indices[position]
+        }
+
+        /// textLength applies to a logical range but the gaps between its
+        /// characters must be measured between consecutive visual positions.
+        var positions: [Int]? {
+            guard !indices.isEmpty else { return nil }
+            var result = Array(indices.indices)
+            for (position, index) in indices.enumerated() where index >= 0 { result[index] = position }
+            return result
+        }
+    }
+
     /// The glyphs of each character of `text` (grapheme clusters, as Swift's `Character`), from the
     /// glyphs the shaper produced for it.
     static func makeShapedCharacters(_ runs: [ShapedRun], for text: String) -> [ShapedCharacter] {
@@ -89,7 +166,8 @@ extension LayerTree.Builder {
     static func makeShapedCharacters(
         _ runs: [ShapedRun],
         for characters: [Character],
-        visualOrder: Bool = false
+        visualOrder: Bool = false,
+        reportOrder: (([Int]) -> Void)? = nil
     ) -> [ShapedCharacter] {
         // UTF-16 offset of the start of each character
         var starts = [Int]()
@@ -99,6 +177,11 @@ extension LayerTree.Builder {
             offset += character.utf16.count
         }
         var glyphs = Array(repeating: [(String, ShapedGlyph)](), count: starts.count)
+        // Core Text gives runs and their glyphs in paint order. Keep the first
+        // occurrence of each cluster, including marks or fallback glyphs spread
+        // across several runs. Ordinary LTR lines need no extra array.
+        let trackOrder = reportOrder != nil && runs.contains(where: \.rightToLeft)
+        var order = [Int]()
         var previous = -1
         var reordered = false
         for run in runs {
@@ -112,18 +195,36 @@ extension LayerTree.Builder {
                     if starts[mid] <= glyph.index { lower = mid } else { upper = mid }
                 }
                 guard lower < glyphs.count else { continue }
+                if trackOrder, glyphs[lower].isEmpty { order.append(lower) }
                 glyphs[lower].append((run.fontName, glyph))
             }
         }
+        if trackOrder, reordered {
+            if order.count < glyphs.count {
+                // Keep zero-glyph ligature continuations adjacent to their base.
+                // They still occupy slots in the SVG's positioning lists.
+                var complete = Array(glyphs.indices.prefix { glyphs[$0].isEmpty })
+                for index in order {
+                    complete.append(index)
+                    var next = index + 1
+                    while next < glyphs.count, glyphs[next].isEmpty {
+                        complete.append(next)
+                        next += 1
+                    }
+                }
+                order = complete
+            }
+        }
+        let reorderedClusters = trackOrder && reordered && !order.elementsEqual(characters.indices)
         // a character's glyphs are placed about its leftmost one; a mark with no advance of its own (a
         // combining character in a tspan of its own) is placed from where the characters before it
         // end, so it keeps its place over its base
         let metrics = runs.first?.synthesizedVerticalMetrics
         var end = LayerTree.Float(0)
-        return glyphs.map { glyphs in
+        func cluster(_ glyphs: [(String, ShapedGlyph)]) -> ShapedCharacter {
             let advance = glyphs.reduce(0) { $0 + $1.1.advance }
             let start = advance == 0 ? end : glyphs.map(\.1.x).min() ?? end
-            let displacement = visualOrder && reordered ? start - end : 0
+            let displacement = visualOrder && reordered && !reorderedClusters ? start - end : 0
             end += advance
             // Synthesize one cell per grapheme. Keep dependent marks and variation
             // selectors with their base instead of giving them extra line advances.
@@ -145,6 +246,15 @@ extension LayerTree.Builder {
                 visualOffset: displacement
             )
         }
+        guard reorderedClusters else { return glyphs.map(cluster) }
+
+        // A mark in a separate span has no advance. Its offset is relative to
+        // the preceding visual cells, even when its base occurs later in paint
+        // order. Return the cells in logical order for the positioning lists.
+        reportOrder?(order)
+        var result = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
+        for index in order { result[index] = cluster(glyphs[index]) }
+        return result
     }
 
     /// CSS Text 3 §8.2: `letter-spacing` is not applied to cursive scripts, whose letters join
@@ -253,7 +363,8 @@ extension LayerTree.Builder {
                 ShapedRun(
                     fontName: CTFontCopyPostScriptName(face) as String,
                     glyphs: glyphs,
-                    synthesizedVerticalMetrics: metrics
+                    synthesizedVerticalMetrics: metrics,
+                    rightToLeft: CTRunGetStatus(run).contains(.rightToLeft)
                 )
             )
         }
