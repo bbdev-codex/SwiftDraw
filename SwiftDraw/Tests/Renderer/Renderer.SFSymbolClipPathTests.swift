@@ -145,6 +145,66 @@ struct RendererSFSymbolClipPathTests {
         #expect(paths.isEmpty)
     }
 
+    // SwiftDraw fork change. A deep group must leave its siblings untouched and
+    // apply nested clips to the appropriate paths in the original drawing order.
+    @Test
+    func deepGroupsPreserveOrderSourceIndicesAndClipScope() throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        func paths(depth: Int) throws -> [SFSymbolRenderer.SymbolPath] {
+            let open = String(repeating: #"<g transform="translate(1 0)">"#, count: depth)
+            let close = String(repeating: "</g>", count: depth)
+            let xml = """
+                <svg width="700" height="60" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <clipPath id="window"><rect x="2" width="16" height="25"/></clipPath>
+                    <clipPath id="small"><rect x="6" y="8" width="9" height="7"/></clipPath>
+                  </defs>
+                  <rect x="1" width="3" height="6" class="hierarchical-0"/>
+                  <g transform="translate(\(500 - depth) 0)">
+                    \(open)
+                    <g clip-path="url(#window)">
+                      <rect width="24" height="5" class="hierarchical-1"/>
+                      <g clip-path="url(#small)">
+                        <rect y="10" width="24" height="10" class="hierarchical-2"/>
+                        <rect y="18" width="24" height="4"/>
+                      </g>
+                    </g>
+                    \(close)
+                  </g>
+                  <rect x="600" y="20" width="5" height="5" class="hierarchical-3"/>
+                </svg>
+                """
+            return try SVGExecution.run(limits: .default) {
+                let svg = try DOM.SVG.parse(data: Data(xml.utf8))
+                return SFSymbolRenderer.getPaths(for: svg) ?? []
+            }
+        }
+        let flat = try paths(depth: 0)
+        let deep = try paths(depth: 498)
+        try #require(flat.count == 4)
+        try #require(deep.count == 4)
+        #expect(deep.map(\.class) == ["hierarchical-0", "hierarchical-1", "hierarchical-2", "hierarchical-3"])
+        #expect(deep[0].source == flat[0].source)
+        #expect(deep[3].source == flat[3].source)
+        for i in [1, 2] {
+            #expect(deep[i].source.count == flat[i].source.count + 498)
+            var expected = flat[i].source
+            let common = zip(expected, deep[i].source).prefix { $0 == $1 }.count
+            expected.insert(contentsOf: repeatElement(0, count: 498), at: common)
+            #expect(deep[i].source == expected)
+        }
+        let boxes: [LayerTree.Rect] = [
+            .init(x: 1, y: 0, width: 3, height: 6),
+            .init(x: 502, y: 0, width: 16, height: 5),
+            .init(x: 506, y: 10, width: 9, height: 5),
+            .init(x: 600, y: 20, width: 5, height: 5),
+        ]
+        for (index, box) in boxes.enumerated() {
+            expectBounds(flat[index].path.bounds, equal: box, tolerance: 0.01)
+            expectBounds(deep[index].path.bounds, equal: box, tolerance: 0.01)
+        }
+    }
+
     // SwiftDraw fork change. A group reuses one union while preserving the source
     // and class of every clipped path, including when the contours coincide.
     @Test
