@@ -41,6 +41,13 @@ the gradient has been drawn. Sampling costs one setup unit plus one unit per 16 
 against `maxWork`. Direct bitmap drawing uses the native gradient without this extra surface.
 The cache estimate counts the native stops and any retained source stops for varying alpha.
 
+SVG masks also charge sampling work before allocation. A single clip enclosing all mask content
+can narrow the surface to its overlap with the destination. Bitmap drawing allows a pixel around
+the edge for antialiasing. A PDF mask gets extra space to keep Quartz interpolation from fading
+the edges of small masked shapes at thumbnail scales. A mask wholly outside the destination
+hides the target without allocating a surface. When the mask has no common enclosing clip,
+the renderer uses the destination clip.
+
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.

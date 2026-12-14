@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="116" viewBox="0 0 320 116">
+  <title>Repeated local masks, rotated mask region and disjoint clipping</title>
+  <defs>
+    <mask id="ring" maskContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill="white"/>
+      <circle cx=".5" cy=".5" r=".25" fill="black"/>
+    </mask>
+    <mask id="window" maskUnits="userSpaceOnUse" x="-24" y="-31" width="48" height="62">
+      <rect x="-50" y="-50" width="100" height="100" fill="white"/>
+    </mask>
+    <mask id="outside" maskUnits="userSpaceOnUse" x="400" y="0" width="80" height="80">
+      <rect width="480" height="80" fill="white"/>
+    </mask>
+  </defs>
+  <rect x="9" y="16" width="76" height="84" fill="#18365b" opacity=".8" mask="url(#ring)"/>
+  <rect x="91" y="16" width="76" height="84" fill="#14756b" opacity=".8" mask="url(#ring)"/>
+  <g transform="translate(221 58) rotate(30)">
+    <rect x="-46" y="-46" width="92" height="92" fill="#9b385e" mask="url(#window)"/>
+  </g>
+  <rect x="270" y="18" width="40" height="80" fill="red" mask="url(#outside)"/>
+</svg>

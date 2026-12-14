@@ -60,7 +60,6 @@ extension CGRenderer {
         }
         clipToMask { pixels in
             guard SVGExecution.current != nil else { return true }
-            guard SVGExecution.spend(1 + pixels / 16) else { return false }
             reservation = SVGExecution.SurfaceReservation(pixels: pixels)
             return reservation != nil
         } draw: { mask in

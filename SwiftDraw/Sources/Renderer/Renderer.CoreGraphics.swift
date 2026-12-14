@@ -934,30 +934,78 @@ struct CGRenderer: Renderer {
     }
 
     private func clip(toMask contents: [RendererCommand<CGTypes>], reserving: (Int) -> Bool) {
-        clipToMask(reserving: reserving) { mask in
+        guard !contents.isEmpty else {
+            ctx.clip(to: .zero)
+            return
+        }
+        guard SVGExecution.current == nil || SVGExecution.spend(1 + contents.count / 16) else { return }
+        clipToMask(bounds: Self.enclosingMaskClip(contents), reserving: reserving) { mask in
             // The bitmap's default space is its pixel grid. CGPattern matrices are relative to that.
             CGRenderer(context: mask, baseCTM: .identity).perform(contents)
         }
     }
 
+    // SwiftDraw fork change. A mask region is normally an enclosing clip on a single layer.
+    // Only use that bound if every mark is inside the saved state. Siblings, transforms
+    // before the clip, and compound mask content fall back to the full destination clip.
+    static func enclosingMaskClip(_ contents: [RendererCommand<CGTypes>]) -> CGRect? {
+        guard contents.count >= 3, case .pushState = contents[0],
+            case .setClip(let path, _) = contents[1], case .popState = contents[contents.count - 1]
+        else { return nil }
+        var depth = 1
+        for command in contents.dropFirst(2).dropLast() {
+            switch command {
+            case .pushState: depth += 1
+            case .popState:
+                guard depth > 1 else { return nil }
+                depth -= 1
+            default: break
+            }
+        }
+        return depth == 1 ? path.boundingBox : nil
+    }
+
     // SwiftDraw fork change. A PDF gradient can supply its alpha plane to the same bounded mask renderer.
-    func clipToMask(reserving: (Int) -> Bool, draw: (CGContext) -> Void) {
+    func clipToMask(bounds: CGRect? = nil, reserving: (Int) -> Bool, draw: (CGContext) -> Void) {
         // Ask for the clip bounds in device coordinates. Transforming an axis-aligned
         // bounding box back from a rotated or sheared gradient can grow it far beyond
         // the page, wasting mask pixels and reducing the resolution of the visible part.
         let toDevice = ctx.userSpaceToDeviceSpaceTransform
         ctx.saveGState()
         ctx.concatenate(toDevice.inverted())
-        let deviceRect = ctx.boundingBoxOfClipPath.integral
+        var deviceRect = ctx.boundingBoxOfClipPath.integral
         ctx.restoreGState()
         guard !deviceRect.isNull, !deviceRect.isEmpty, !deviceRect.isInfinite else { return }
         let oversample: CGFloat = ctx.isBitmapContext ? 1 : 2
+        if let bounds {
+            // A disjoint mask hides the entire target. Skipping the clip would reveal it.
+            guard !bounds.isEmpty else {
+                ctx.clip(to: .zero)
+                return
+            }
+            let projected = bounds.applying(toDevice)
+            // Keep a pixel for antialiasing. Quartz resamples PDF masks between
+            // image endpoints. A half-extent margin keeps the two outer edges
+            // from sampling too far into transparent pixels at thumbnail scales.
+            let dx = oversample > 1 ? max(1, projected.width / 2) : 1
+            let dy = oversample > 1 ? max(1, projected.height / 2) : 1
+            let snap = CGAffineTransform(scaleX: 1 / oversample, y: 1 / oversample)
+            let crop = projected.insetBy(dx: -dx, dy: -dy).applying(snap).integral.applying(snap.inverted())
+            guard !projected.isEmpty, deviceRect.intersects(projected) else {
+                ctx.clip(to: .zero)
+                return
+            }
+            deviceRect = deviceRect.intersection(crop)
+        }
         guard
             let mask = CGContext.makeLuminanceMask(
                 deviceRect: deviceRect,
                 oversample: oversample,
                 maxPixels: CGRenderer.maxMaskPixels,
-                reserving: reserving
+                reserving: { pixels in
+                    guard SVGExecution.current == nil || SVGExecution.spend(1 + pixels / 16) else { return false }
+                    return reserving(pixels)
+                }
             )
         else {
             ctx.clip(to: .zero)
