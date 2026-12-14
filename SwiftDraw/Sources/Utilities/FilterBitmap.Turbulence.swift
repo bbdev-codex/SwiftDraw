@@ -78,6 +78,7 @@ extension FilterBitmap {
                     guard !Task.isCancelled else { return }
                     var x = 0
                     while x < width {
+                        if x.isMultiple(of: 256), Task.isCancelled { return }
                         var sum = PerlinNoise.turbulence(
                             tables,
                             a * Double(x) + c * Double(y) + tx,
