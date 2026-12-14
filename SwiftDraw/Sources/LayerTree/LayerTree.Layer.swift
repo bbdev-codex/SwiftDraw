@@ -225,6 +225,7 @@ extension LayerTree {
         var anchor: DOM.TextAnchor
         var baseline: DOM.TextBaseline
         var direction: DOM.TextDirection = .ltr
+        var language: String?
 
         enum Font: Hashable {
             case truetype(Data)

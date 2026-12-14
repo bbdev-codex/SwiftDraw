@@ -202,7 +202,8 @@ extension LayerTree.Builder {
             kerning: kerning,
             ligatures: ligatures,
             rightToLeft: !verticalForms && attributes.direction == .rtl,
-            verticalForms: verticalForms
+            verticalForms: verticalForms,
+            language: attributes.language
         )
         let glyphRuns = CTLineGetGlyphRuns(line)
         var runs = [ShapedRun]()

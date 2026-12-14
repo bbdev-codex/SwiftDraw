@@ -121,6 +121,9 @@ extension LayerTree.Builder.LabelLayout {
                 .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
                 Self.styleKey: NSNumber(value: formats.count),
             ]
+            if let language = run.style.language {
+                attributes[.init(kCTLanguageAttributeName as String)] = language
+            }
             var box: Box?
             if let element = run.box {
                 var embedded = try layout(element, parent: run.style, available: available, fit: true)

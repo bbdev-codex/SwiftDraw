@@ -72,6 +72,7 @@ extension XMLParser {
                 case .element(let child):
                     if child.attributes["hidden"] != nil { continue }
                     let label = DOM.Label()
+                    label.language = XMLParser.language(in: child.attributes)
                     let name = child.name.lowercased()
                     let supported = defaults(for: name, attributes: child.attributes, label: label)
                     var inherited = variables

@@ -840,7 +840,8 @@ extension LayerTree.Builder {
             isItalic: state.fontStyle != .normal,
             anchor: state.physicalAnchor,
             baseline: state.alignmentBaseline ?? state.textBaseline,
-            direction: state.direction
+            direction: state.direction,
+            language: state.language
         )
     }
 
@@ -1394,6 +1395,7 @@ extension LayerTree.Builder {
         var decorationPaints = [State]()
         var writingMode: DOM.WritingMode = .horizontal
         var textOrientation: DOM.TextOrientation = .mixed
+        var language: String?
         var direction: DOM.TextDirection = .ltr
 
         /// SVG 2 §11.8.2. Resolve the inherited logical anchor after each element's direction has cascaded.
@@ -1533,6 +1535,8 @@ extension LayerTree.Builder {
         state.decorationPaints = existing.decorationPaints
         state.writingMode = attributes.writingMode ?? existing.writingMode
         state.textOrientation = attributes.textOrientation ?? existing.textOrientation
+        let language = attributes.language ?? existing.language
+        state.language = language?.isEmpty == true ? nil : language
         state.direction = attributes.direction ?? existing.direction
         state.textBaseline = attributes.dominantBaseline.flatMap { $0 == .inherit ? nil : $0 } ?? existing.textBaseline
         switch attributes.alignmentBaseline {

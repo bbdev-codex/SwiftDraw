@@ -27,3 +27,22 @@ The following medians use three runs per cell on macOS 27.2.1 arm64 with Swift 6
 | Rotated 15° after | 557 | 0.53 | 58.3 | 32.6 |
 
 Profiling attributed most straight-text time to Core Graphics appending a transformed path to a growing destination. The writer now transforms each incoming outline first. Rotated glyphs produced many independently allocated paths. Comparing those by geometry during cache admission caused quadratic work. The storage-based estimate avoids that comparison. The rotated case still generates separate commands per letter, and its peak footprint increased in this run. The benchmark reports both memory counters to make this tradeoff visible.
+
+## Alternating writing directions and glyph orientations
+
+A column alternating Latin and CJK glyphs needs a change of orientation at every character. Upright cursive letters need isolated forms. Both can trigger one Core Text line per character. Each shaping operation charges the work budget for line setup. Within one SVG text element, SwiftDraw reuses up to 64 isolated single-scalar shapes for the current style. It also reuses up to 16 fallback font writers and their color images while projecting a run. Multiple-scalar clusters keep their individual shaping.
+
+To profile the two cases with the same command-line setup, run the extended script against the CLI from each revision.
+
+```sh
+python3 Tools/TextMetrics/bench.py --suite vertical .build/debug/swiftdrawcli > .build/vertical-bench.json
+```
+
+These debug medians compare `2bb03d1` and `0f5badd` on the same Mac as above. All eight pairs had identical PNG hashes. The benchmark ran serially on a shared machine, so other activity affects wall time. User CPU time also fell substantially.
+
+| 8,192 characters | Wall ms | User CPU s | Max resident MB | Peak footprint MB |
+|---|---:|---:|---:|---:|
+| Alternating Latin and CJK before | 3,930 | 2.99 | 120.2 | 59.7 |
+| Alternating Latin and CJK after | 789 | 0.76 | 101.4 | 48.3 |
+| Isolated Arabic before | 3,659 | 2.99 | 84.6 | 30.6 |
+| Isolated Arabic after | 486 | 0.47 | 77.2 | 27.1 |

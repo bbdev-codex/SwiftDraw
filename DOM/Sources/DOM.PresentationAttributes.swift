@@ -84,6 +84,9 @@ package extension DOM {
         package var textDecoration: TextDecoration?
         package var writingMode: WritingMode?
         package var textOrientation: TextOrientation?
+        /// SVG 2 §5.11.3. Inherit the language with the text style. Only
+        /// XML can set it. An empty tag forgets the enclosing language.
+        package var language: String?
         package var direction: TextDirection?
         package var dominantBaseline: TextBaseline?
         /// not inherited: the baseline of a `<tspan>` itself, when not its `dominant-baseline`
@@ -249,6 +252,7 @@ extension DOM.PresentationAttributes {
         merged.textDecoration = att.textDecoration ?? textDecoration
         merged.writingMode = att.writingMode ?? writingMode
         merged.textOrientation = att.textOrientation ?? textOrientation
+        merged.language = att.language ?? language
         merged.direction = att.direction ?? direction
         merged.dominantBaseline = att.dominantBaseline ?? dominantBaseline
         merged.alignmentBaseline = att.alignmentBaseline ?? alignmentBaseline

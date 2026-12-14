@@ -10,6 +10,12 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
 
+## Language and font fallback
+
+Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs) on an SVG element, text span or XHTML label to select localized forms. The value inherits through descendants, including XHTML inside a `foreignObject`. An empty tag clears the inherited language. The XML spelling takes precedence when both are present. The parser accepts ASCII language tags up to 255 bytes with subtags of one to eight characters and leaves language matching to the platform.
+
+The [regional forms sample](../Samples.bundle/text-language.svg) repeats the same six characters with Simplified Chinese, Japanese and Traditional Chinese tags. Compare the diagonal stroke in 刃 and the upper part of 骨. The renderer supplies [the Core Text language attribute](https://developer.apple.com/documentation/coretext/kctlanguageattributename) during measurement, glyph selection and outline creation. Exact glyphs depend on the selected font and available fallback faces. A language tag does not select a conditional `switch` branch or change the system language.
+
 ## Vertical writing
 
 Set `writing-mode="vertical-rl"` or `writing-mode="vertical-lr"` on `text` or an ancestor. [Legacy SVG aliases](https://www.w3.org/TR/css-writing-modes-3/#svg-writing-mode) such as `tb` and `tb-rl` are accepted. Each explicitly placed column uses the same layout in both vertical modes. Authors position additional columns using `x` and `y`. Automatic wrapping and column progression via CSS `inline-size` are outside the current subset.

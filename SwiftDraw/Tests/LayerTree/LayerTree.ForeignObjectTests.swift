@@ -38,6 +38,31 @@ struct ForeignObjectTests {
 
     #if canImport(CoreText) && canImport(ImageIO)
     @Test
+    func labelLanguageInheritsAcrossTheNamespaceBoundary() throws {
+        let tree = try layer(
+            """
+            <foreignObject width="140" height="60" xml:lang="ja">
+              <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:22px">骨<span lang="zh-Hant">骨</span>骨</div>
+            </foreignObject>
+            """
+        )
+        let shaped = runs(in: tree)
+        let expected = ["ja", "zh-Hant", "ja"].flatMap { language in
+            let attributes = LayerTree.TextAttributes(
+                color: .black,
+                font: [.name("Helvetica")],
+                size: 22,
+                anchor: .start,
+                baseline: .auto,
+                language: language
+            )
+            return LayerTree.Builder.makeShapedText("骨", with: attributes)
+        }
+        #expect(shaped.flatMap(\.glyphs) == expected.flatMap(\.glyphs).map(\.glyph))
+        #expect(shaped.map(\.fontName) == expected.map(\.fontName))
+    }
+
+    @Test
     func drawsInlineHTMLLabels() throws {
         let tree = try layer(
             """

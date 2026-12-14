@@ -39,12 +39,19 @@ def run(args, folder):
     source = folder / "sample.svg"
     destination = folder / "sample.png"
     rows = []
-    for mode, attributes in (("straight", ""), ("rotate", 'rotate="15"')):
+    if args.suite == "vertical":
+        cases = (
+            ("mixed", 'writing-mode="vertical-rl"', "A本"),
+            ("isolated", 'writing-mode="vertical-rl" text-orientation="upright"', "ب"),
+        )
+    else:
+        cases = (("straight", "", "V"), ("rotate", 'rotate="15"', "V"))
+    for mode, attributes, pattern in cases:
         for count in (128, 1024, 4096, 8192):
             # Fixed output size separates path construction from the cost of drawing more pixels.
             source.write_text(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="80">'
-                f'<text x="10" y="40" {attributes}>{"V" * count}</text></svg>',
+                f'<text x="10" y="40" {attributes}>{pattern * (count // len(pattern))}</text></svg>',
                 encoding="utf-8",
             )
             samples = [render(args.cli, source, destination) for _ in range(args.repetitions)]
@@ -64,6 +71,7 @@ def run(args, folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, help="path to swiftdrawcli")
+    parser.add_argument("--suite", choices=("standard", "vertical"), default="standard")
     parser.add_argument("--repetitions", type=int, default=3, choices=range(1, 16))
     arguments = parser.parse_args()
     if platform.system() != "Darwin":

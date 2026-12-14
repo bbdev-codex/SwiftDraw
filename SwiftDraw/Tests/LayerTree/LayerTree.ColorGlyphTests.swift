@@ -10,6 +10,36 @@ import Testing
 
 struct ColorGlyphTests {
     @Test
+    func revisitingAnEmojiFaceDoesNotAllocateAnotherRasterSurface() throws {
+        let repeated = String(repeating: "😀本", count: 32)
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="64" height="2048">
+                  <text x="32" y="16" writing-mode="vertical-rl" font-size="18">\(repeated)</text>
+                </svg>
+                """
+        )
+        let builder = LayerTree.Builder(svg: svg)
+        let text = try #require(svg.childElements.first as? DOM.Text)
+        let state = builder.createState(for: text, inheriting: .init())
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 32768
+        let content = try SVGExecution.run(limits: limits) {
+            builder.makeTextContents(from: text, with: state)
+        }
+        guard case .layer(let layer) = content else {
+            Issue.record("Missing vertical column")
+            return
+        }
+        let images = layer.contents.compactMap { item -> LayerTree.Image? in
+            guard case .layer(let child) = item, case .image(let image) = child.contents.first else { return nil }
+            return image
+        }
+        try #require(images.count == 32)
+        #expect(images.allSatisfy { $0.bitmap == images[0].bitmap })
+    }
+
+    @Test
     func projectedCopiesReuseTheSourceBitmapAndKeepTheirPositions() throws {
         let builder = LayerTree.Builder(svg: DOM.SVG(width: 120, height: 100))
         let name = "AppleColorEmoji"
