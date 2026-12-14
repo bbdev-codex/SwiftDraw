@@ -9,6 +9,55 @@ import Testing
 @testable import SwiftDraw
 
 struct ColorGlyphTests {
+    private func images(in layer: LayerTree.Layer) -> [LayerTree.Image] {
+        layer.contents.flatMap { item -> [LayerTree.Image] in
+            switch item {
+            case .layer(let child): return images(in: child)
+            case .image(let image): return [image]
+            default: return []
+            }
+        }
+    }
+
+    enum Placement: CaseIterable { case rotated, vertical, path, styled, html }
+
+    @Test(arguments: Placement.allCases)
+    func repeatedGlyphsAcrossStyledOrRotatedRunsFitOneSmallSurfaceBudget(_ placement: Placement) throws {
+        let faces = String(repeating: "😀", count: 32)
+        let label: String
+        switch placement {
+        case .rotated:
+            label = "<text x='20' y='50' rotate='15'>\(faces)</text>"
+        case .vertical:
+            label = "<text x='50' y='20' rotate='15' writing-mode='vertical-rl'>\(faces)</text>"
+        case .path:
+            label = "<text rotate='15'><textPath path='M10 50H1000'>\(faces)</textPath></text>"
+        case .styled:
+            label = "<text x='20' y='50'>\(String(repeating: "<tspan>😀</tspan>", count: 32))</text>"
+        case .html:
+            label = """
+                <foreignObject width="1000" height="80">
+                  <div xmlns="http://www.w3.org/1999/xhtml">\(String(repeating: "<span>😀</span>", count: 32))</div>
+                </foreignObject>
+                """
+        }
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="1024" height="1024" font-size="18" font-family="Helvetica">
+                  \(label)
+                </svg>
+                """
+        )
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 32768
+        let layer = try SVGExecution.run(limits: limits) {
+            LayerTree.Builder(svg: svg).makeLayer()
+        }
+        let copies = images(in: layer)
+        try #require(copies.count == 32)
+        #expect(copies.allSatisfy { $0.bitmap == copies[0].bitmap })
+    }
+
     @Test
     func revisitingAnEmojiFaceDoesNotAllocateAnotherRasterSurface() throws {
         let repeated = String(repeating: "😀本", count: 32)
@@ -55,7 +104,7 @@ struct ColorGlyphTests {
             glyphs: [glyph],
             positions: [.init(10, 22)]
         )
-        var images = [CGGlyph: LayerTree.Image]()
+        var images = LayerTree.Builder.ColorGlyphCache()
         let first = try #require(try builder.makeColorGlyphLayer(for: run, face: font, images: &images))
         #expect(images.count == 1)
         run.positions = [.init(10, 50)]
@@ -70,6 +119,31 @@ struct ColorGlyphTests {
         }
         #expect(a.bitmap == b.bitmap)
         #expect((b.origin.y - a.origin.y).isApproximately(28, tolerance: 0.001))
+
+        run.scaleX = 2
+        run.attributes.color = .gray(white: 0, a: 0.5)
+        let stretched = try SVGExecution.run(limits: limits) {
+            try builder.makeColorGlyphLayer(for: run, face: font, images: &images)
+        }
+        guard case .image(let c) = stretched?.contents.first else {
+            Issue.record("Missing stretched color glyph")
+            return
+        }
+        #expect(c.bitmap == a.bitmap)
+        #expect(stretched?.opacity == 0.5)
+        let width = try #require(a.width)
+        let stretchedWidth = try #require(c.width)
+        #expect(stretchedWidth.isApproximately(2 * width, tolerance: 0.001))
+        #expect(c.origin.x.isApproximately(10 + 2 * (a.origin.x - 10), tolerance: 0.001))
+
+        // A new point size requires its own surface even with the same glyph ID.
+        let larger = CGProvider.createCTFont(for: [.postScript(name)], size: 36)
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 0)) {
+            try SVGExecution.run(limits: limits) {
+                try builder.makeColorGlyphLayer(for: run, face: larger, images: &images)
+            }
+        }
+        #expect(images.count == 1)
     }
 
     @Test(arguments: [Float.infinity, -Float.infinity, Float.nan])
@@ -108,7 +182,8 @@ struct ColorGlyphTests {
             positions: [.init(x, 24), .init(30, 24)],
             scaleX: scaleX
         )
-        return try builder.makeColorGlyphLayer(for: run, face: font)
+        var images = LayerTree.Builder.ColorGlyphCache()
+        return try builder.makeColorGlyphLayer(for: run, face: font, images: &images)
     }
 
     @Test(arguments: ["", "letter-spacing='2'", "textLength='166' lengthAdjust='spacingAndGlyphs'", "stroke='black'"])

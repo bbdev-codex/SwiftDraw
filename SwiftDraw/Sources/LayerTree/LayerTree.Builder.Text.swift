@@ -790,7 +790,15 @@ extension LayerTree.Builder {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
         let chunks = makeTextChunks(for: text, with: state)
-        return makeTextContents(from: text, chunks: chunks, with: state, isClip: isClip, filteredLayer: filteredLayer)
+        var images = ColorGlyphCache()
+        return makeTextContents(
+            from: text,
+            chunks: chunks,
+            with: state,
+            isClip: isClip,
+            images: &images,
+            filteredLayer: filteredLayer
+        )
     }
 
     func makeTextContents(
@@ -798,6 +806,7 @@ extension LayerTree.Builder {
         chunks: [TextChunk],
         with state: State,
         isClip: Bool,
+        images: inout ColorGlyphCache,
         filteredLayer: LayerTree.Layer? = nil
     ) -> LayerTree.Layer.Contents? {
         // SVG 2 §8.10: paint servers in objectBoundingBox units fill the whole text's box, so every run
@@ -814,7 +823,13 @@ extension LayerTree.Builder {
         // A second pass through shaping would charge for each character twice.
         #if canImport(CoreText)
         if state.writingMode != .horizontal {
-            let contents = makeVerticalTextContents(chunks, for: text, isClip: isClip, textBounds: textBounds)
+            let contents = makeVerticalTextContents(
+                chunks,
+                for: text,
+                isClip: isClip,
+                images: &images,
+                textBounds: textBounds
+            )
             if contents != nil { filteredLayer?.textBounds = textBounds() }
             return contents
         }
@@ -837,6 +852,7 @@ extension LayerTree.Builder {
                     shift: shift,
                     isClip: isClip,
                     for: text,
+                    images: &images,
                     bounds: textBounds
                 ) {
                     contents.append(runContents)
@@ -870,6 +886,7 @@ extension LayerTree.Builder {
         shift: LayerTree.Float,
         isClip: Bool,
         for text: DOM.Text,
+        images: inout ColorGlyphCache,
         bounds: () -> LayerTree.Rect?
     ) -> LayerTree.Layer.Contents? {
         // SVG 1.1 §11.6.2: a hidden run is not drawn, but keeps its advance
@@ -896,6 +913,7 @@ extension LayerTree.Builder {
             rotate: run.rotate,
             usesColorFont: run.usesColorFont,
             for: text,
+            images: &images,
             bounds: bounds
         )
     }
@@ -973,6 +991,7 @@ extension LayerTree.Builder {
         rotate: LayerTree.Float = 0,
         usesColorFont: Bool = false,
         for text: DOM.Text? = nil,
+        images: inout ColorGlyphCache,
         bounds: () -> LayerTree.Rect? = { nil }
     ) -> LayerTree.Layer.Contents? {
         // state already holds the cascaded font-family, font-size, font-weight, font-style and text-anchor
@@ -1002,7 +1021,11 @@ extension LayerTree.Builder {
             layer.transform = rotation
             for run in runs {
                 do {
-                    if let color = try makeColorGlyphLayer(for: run, face: font.face(named: run.fontName)) {
+                    if let color = try makeColorGlyphLayer(
+                        for: run,
+                        face: font.face(named: run.fontName),
+                        images: &images
+                    ) {
                         layer.appendContents(.layer(color))
                     } else if needsOutlines(for: state), let outline = CGProvider.createGlyphPath(from: run) {
                         var paint = state

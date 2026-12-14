@@ -325,7 +325,7 @@ extension LayerTree.Builder.LabelLayout {
             glyphs: glyphs,
             positions: positions.map { .init(baseline.x + Float($0.x), y - Float($0.y)) }
         )
-        if let colors = try builder.makeColorGlyphLayer(for: glyphRun, face: run.face) {
+        if let colors = try builder.makeColorGlyphLayer(for: glyphRun, face: run.face, images: &colorGlyphs) {
             layer.appendContents(.layer(colors))
         } else {
             layer.appendContents(.glyphs(glyphRun))

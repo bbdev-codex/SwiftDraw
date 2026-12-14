@@ -26,6 +26,12 @@ Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs
 
 The [regional forms sample](../Samples.bundle/text-language.svg) repeats the same six characters with Simplified Chinese, Japanese and Traditional Chinese tags. Compare the diagonal stroke in 刃 and the upper part of 骨. The renderer supplies [the Core Text language attribute](https://developer.apple.com/documentation/coretext/kctlanguageattributename) during measurement, glyph selection and outline creation. Exact glyphs depend on the selected font and available fallback faces. A language tag does not select a conditional `switch` branch or change the system language.
 
+### Repeated color glyphs
+
+SwiftDraw rasterizes an emoji once and reuses its PNG across rotations, changes of paint, line breaks and path sections in a single `text` element or XHTML label. A horizontal stretch changes the displayed width. A new glyph or font size needs a separate bitmap. The cache keeps up to eight Core Text faces, then starts over. It lasts only for that label.
+
+Every new source bitmap counts against the [surface pixel budget](ResourceLimits.md), including a bitmap recreated after eviction. Every placement still consumes drawing work. Decoded PNGs also count against the image limits. A label with 32 copies of the same rotated emoji at 18 units fits a 32,768-pixel source budget in the [native tests](../SwiftDraw/Tests/LayerTree/LayerTree.ColorGlyphTests.swift).
+
 ## Bidirectional labels
 
 SVG uses a left-to-right base direction by default. For a right-to-left paragraph, set `direction="rtl"` on `text` or an ancestor. This also places `text-anchor="start"` at the right edge of a horizontal line. In the [mixed diagram example](../Samples.bundle/text-bidi.svg), read the numbers and units in the first two lines, then check that the override reads “321 CBA” from left to right.
@@ -35,6 +41,8 @@ SVG uses a left-to-right base direction by default. For a right-to-left paragrap
 - A bold number or a separate language tag should leave the surrounding words in the same visual order. In the [styled distance example](../Samples.bundle/text-bidi-styles.svg), the first three rows should start visually with “23”. The last three should start visually with “km”. SwiftDraw shapes a mixed-direction horizontal chunk as one Core Text paragraph. A change of font, size or language can change the glyphs in a run while preserving its place in that paragraph.
 - Embedded, isolated and overridden spans keep their enclosing direction through nested paint changes. SwiftDraw inserts the corresponding [Unicode direction controls](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi) during shaping. Those controls take no space in the SVG positioning lists. An absolute coordinate starts a new chunk and reopens any active spans. Vertical orientation changes still separate shaping runs.
 - A literal direction mark in pasted text still influences shaping. SwiftDraw excludes these controls and unused soft hyphens from the [list of addressable characters](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm). In `<text x="16 90 150">3&#x200E;km</text>`, “k” starts at x=90 and “m” at x=150. An invisible mark adds no extra letter spacing.
+
+An Arabic word keeps its joining forms when a list of rotations separates its letters. Each glyph turns around its own position while the baseline advances stay unchanged. Large angles can make adjacent letters overlap. To rotate a complete word as a unit, apply a transform to the text element.
 
 ## Vertical writing
 
