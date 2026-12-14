@@ -21,6 +21,12 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
   light wins. Missing lights produce a transparent result. The diffuse result is opaque.
   Specular coverage equals the strongest colour component. Lighting calculations take
   place in the primitive's requested colour space.
+- A [spot light](https://www.w3.org/TR/filter-effects-1/#elementdef-fespotlight)
+  with negative `specularExponent` increases the light strength away from the beam axis.
+  In `filter-spot-focus.svg` a focus of −1 exactly cancels the diffuse falloff on the
+  flat left disc. The right disc uses the default focus of 1. A separate exponent on
+  `feSpecularLighting` controls the highlight. The renderer combines opposing exponents
+  in logarithmic space so even very large powers can cancel.
 - The default lighting kernel reads adjacent bitmap pixels. Explicit `kernelUnitLength`
   follows the element transform, with bilinear interpolation for fractional positions.
   Light coordinates in `objectBoundingBox` use the box origin, dimensions and normalized
@@ -106,6 +112,16 @@ convolution sample fell from 8.61% to 0.00% on white and from 5.16% to 0.00% on 
 The largest change was the asymmetric shift in the lower left. All five new samples
 also passed direct versus PDF comparison at 2× on both backgrounds. Use explicit
 kernel units for predictable spacing when a page will be replayed at different scales.
+
+### Spot light focus
+
+At 2×, `filter-spot-focus.svg` differed from resvg by 0.51% and WebKit by 29.21%.
+The pinned resvg case `feSpotLight/specularExponent=-10` differed by 1.34% from
+its reference PNG. The differing pixels followed the diagonal cutoff between the
+illuminated plane and the unlit area. SwiftDraw evaluates the beam at pixel centres.
+[WebKit](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/filters/SpotLightSource.cpp)
+clamps the focus to the range 1–128. The two renderers therefore differ across
+the illuminated interior on the negative focus examples.
 
 ### Displacement
 

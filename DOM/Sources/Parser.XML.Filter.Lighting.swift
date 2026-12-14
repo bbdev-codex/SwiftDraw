@@ -40,7 +40,9 @@ extension XMLParser {
         return .spot(
             origin: origin,
             target: SIMD3(number("pointsAtX"), number("pointsAtY"), number("pointsAtZ")),
-            exponent: max(0, parseFiniteFloat(attributes, "specularExponent") ?? 1),
+            // Filter Effects 1 §11.4. The focus of the beam can be negative and is
+            // independent of the surface's specular exponent.
+            exponent: parseFiniteFloat(attributes, "specularExponent") ?? 1,
             coneAngle: parseFiniteFloat(attributes, "limitingConeAngle")
         )
     }

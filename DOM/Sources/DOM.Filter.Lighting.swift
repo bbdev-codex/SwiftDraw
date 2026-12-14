@@ -1,7 +1,7 @@
 // SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
 
 package extension DOM.Filter {
-    // Filter Effects 1 §§9.11, 9.19 and 11. Coordinates are in primitiveUnits, angles in degrees.
+    // Filter Effects 1 §§9.10, 9.19 and 11. Coordinates are in primitiveUnits, angles in degrees.
     enum Light: Hashable {
         case distant(azimuth: DOM.Float, elevation: DOM.Float)
         case point(SIMD3<DOM.Float>)

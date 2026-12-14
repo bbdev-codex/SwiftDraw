@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="64" viewBox="0 0 128 64">
+  <title>Negative focus cancels the falloff on the left. Positive focus dims the right edge.</title>
+  <defs>
+    <filter id="inverse" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"
+            color-interpolation-filters="sRGB">
+      <feDiffuseLighting surfaceScale="0" lighting-color="#5acdbe">
+        <feSpotLight x="32" y="32" z="16" pointsAtX="32" pointsAtY="32"
+                     specularExponent="-1" limitingConeAngle="60"/>
+      </feDiffuseLighting>
+    </filter>
+    <filter id="focused" filterUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"
+            color-interpolation-filters="sRGB">
+      <feDiffuseLighting surfaceScale="0" lighting-color="#5acdbe">
+        <feSpotLight x="32" y="32" z="16" pointsAtX="32" pointsAtY="32"
+                     specularExponent="1" limitingConeAngle="60"/>
+      </feDiffuseLighting>
+    </filter>
+  </defs>
+  <rect width="64" height="64" filter="url(#inverse)"/>
+  <rect width="64" height="64" transform="translate(64)" filter="url(#focused)"/>
+</svg>
