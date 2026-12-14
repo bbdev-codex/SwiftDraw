@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="flow" width="420" height="164" viewBox="0 0 420 164">
+  <title>Diagram labels in inline spans and table cells</title>
+  <style>
+    #flow { font-family: Helvetica; font-size: 16px; color: #172945 }
+    .node { fill: #e7f2ff; stroke: #45688c; stroke-width: 1.5 }
+    .link { fill: none; stroke: #45688c; stroke-width: 2 }
+    #flow p { margin: 0 }
+    .nodeLabel { text-align: center }
+    .nodeLabel p:last-child { font-size: 13px; color: #375778 }
+    .edgeLabel p { background: #edf3fb; color: #3c5873 }
+  </style>
+  <path class="link" d="M158 82 H253"/>
+  <path fill="#45688c" d="M251 76 L262 82 L251 88 Z"/>
+  <rect class="node" x="10" y="40" width="148" height="84" rx="9"/>
+  <rect class="node" x="262" y="40" width="148" height="84" rx="9"/>
+  <g class="nodeLabel" transform="translate(24 60)">
+    <foreignObject width="120" height="44">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="display:table;width:120px;white-space:nowrap;line-height:1.5">
+        <span><p><strong>Read</strong></p><p>UTF-8 input</p></span>
+      </div>
+    </foreignObject>
+  </g>
+  <foreignObject x="183" y="70" width="54" height="24">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="display:table-cell;white-space:nowrap;line-height:1.5">
+      <span class="edgeLabel"><p>chunks</p></span>
+    </div>
+  </foreignObject>
+  <g class="nodeLabel" transform="translate(276 60)">
+    <foreignObject width="120" height="44">
+      <div xmlns="http://www.w3.org/1999/xhtml" style="display:table;width:120px;white-space:nowrap;line-height:1.5">
+        <span><p><strong>Parse</strong></p><p>XML &amp; CSS</p></span>
+      </div>
+    </foreignObject>
+  </g>
+</svg>

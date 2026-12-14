@@ -35,13 +35,21 @@ struct LayerTreeCommandGeneratorTests {
 
     @Test
     func shapesDocumentCommandCount() throws {
-        let svg = try DOM.SVG.parse(fileNamed: "shapes.svg", in: .test)
-        let layer = LayerTree.Builder(svg: svg).makeLayer()
-        let generator = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
-        let commands = generator.renderCommands(for: layer, colorConverter: .default)
-
-        // includes a translate and scale into the bounding box for each of the two objectBoundingBox gradients
-        #expect(commands.count == 169)
+        let original = try String(contentsOf: Bundle.test.url(forResource: "shapes.svg"), encoding: .utf8)
+        func count(_ xml: String) throws -> Int {
+            let svg = try DOM.SVG.parse(data: Data(xml.utf8))
+            let layer = LayerTree.Builder(svg: svg).makeLayer()
+            let generator = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
+            return generator.renderCommands(for: layer, colorConverter: .default).count
+        }
+        // The original vector budget includes two objectBoundingBox gradients. Keep it as a control,
+        // then check the additional graphics state and draw for the formerly missing color glyph.
+        #expect(try count(original.replacingOccurrences(of: " 😀", with: "")) == 169)
+        #if canImport(CoreText) && canImport(ImageIO)
+        #expect(try count(original) == 172)
+        #else
+        #expect(try count(original) == 169)
+        #endif
     }
 
     @Test

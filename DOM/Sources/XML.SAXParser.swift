@@ -71,7 +71,7 @@ package extension XML {
                     root.labelError = "non-XHTML child"
                     return false
                 }
-                guard depth - startDepth <= 32, remainingElements > 0 else {
+                guard depth - startDepth < 32, remainingElements > 0 else {
                     root.labelError = "label exceeds the nesting or element limit"
                     return false
                 }

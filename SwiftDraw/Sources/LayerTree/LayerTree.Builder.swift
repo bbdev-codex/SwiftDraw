@@ -381,27 +381,20 @@ extension LayerTree {
                     return makeTextPathContents(from: textPath, with: state)
                 }
                 return makeTextContents(from: text, with: state)
+            } else if let object = element as? DOM.ForeignObject {
+                return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {
                 return isVisible ? try? Builder.makeImageContents(from: image) : nil
             } else if let use = element as? DOM.Use {
                 return try? makeUseLayerContents(from: use, with: state)
             } else if let sw = element as? DOM.Switch {
-                // SVG 2 §5.8.2: only the first direct child whose conditions evaluate to true is rendered,
-                // even if it then draws nothing (such as `display="none"`)
-                guard
-                    let e = sw.childElements.first(where: {
-                        !($0 is DOM.ForeignObject) && $0.passesConditions(languages: languages)
-                    })
-                else {
-                    return .layer(Layer())
-                }
                 // A switch can also be reached through a reference, outside its XML ancestor chain.
                 guard SVGResourceBudget.allows(.recursiveDepth, active.switchDepth + 1),
                     active.switchDepth < 16
                 else { return .layer(Layer()) }
                 active.switchDepth += 1
                 defer { active.switchDepth -= 1 }
-                return .layer(makeLayer(from: e, inheriting: state))
+                return makeSwitchContents(from: sw, with: state)
             }
 
             return nil

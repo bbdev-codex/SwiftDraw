@@ -103,8 +103,17 @@ struct RendererCoreGraphicsCostTests {
     @Test
     func shapesEstimatedCost() throws {
         let image = try #require(SVG(named: "shapes.svg", in: .test))
-        // includes a translate and scale into the bounding box for each of the two objectBoundingBox gradients
-        #expect(image.commands.estimatedCost == 19252)
+        let xml = try String(contentsOf: Bundle.test.url(forResource: "shapes.svg"), encoding: .utf8)
+        let control = try SVG.fromXML(xml.replacingOccurrences(of: " 😀", with: ""))
+        // Keep the old vector cost exact. The standalone color glyph is a second image and one
+        // additional optimized draw. Core Text can choose different glyph bounds on each OS.
+        #expect(control.commands.estimatedCost == 19252)
+        let images = Set(image.commands.allImages)
+        #expect(images.count == 2)
+        let emoji = try #require(images.max(by: { $0.width < $1.width }))
+        #expect(emoji.width > 20 && emoji.height > 20)
+        #expect(image.commands.count == control.commands.count + 1)
+        #expect(image.commands.estimatedCost == 19252 + 8 + emoji.bytesPerRow * emoji.height)
     }
 }
 

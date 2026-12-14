@@ -11,10 +11,10 @@ import Testing
 struct ColorGlyphTests {
     private func draw(_ string: String, face: String) throws -> LayerTree.Layer? {
         let builder = LayerTree.Builder(svg: DOM.SVG(width: 100, height: 50))
-        let font = CTFontCreateWithName(face as CFString, 18, nil)
+        let font = CGProvider.createCTFont(for: [.postScript(face)], size: 18)
         let text = NSAttributedString(string: string, attributes: [.init(kCTFontAttributeName as String): font])
         let line = CTLineCreateWithAttributedString(text)
-        let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+        let runs = try #require(CTLineGetGlyphRuns(line) as? [CTRun])
         let shaped = try #require(runs.first)
         var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(shaped))
         try #require(!glyphs.isEmpty)

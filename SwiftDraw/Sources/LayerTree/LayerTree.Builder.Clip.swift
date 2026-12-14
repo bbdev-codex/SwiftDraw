@@ -309,6 +309,8 @@ extension LayerTree.Builder {
 
         if let shape = Self.makeShape(from: element) {
             return Bounds(shape.path.bounds)
+        } else if let object = element as? DOM.ForeignObject {
+            return Bounds(LayerTree.Rect(x: object.x, y: object.y, width: object.width, height: object.height))
         } else if let image = element as? DOM.Image {
             guard let width = image.width, let height = image.height else { return .unknown }
             return Bounds(LayerTree.Rect(x: image.x ?? 0, y: image.y ?? 0, width: width, height: height))

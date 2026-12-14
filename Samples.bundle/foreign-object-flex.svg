@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="130" viewBox="0 0 360 130">
+  <title>One-pixel flex containers with explicit SVG fallback</title>
+  <rect x="8" y="18" width="152" height="94" rx="12" fill="#d6f3eb" stroke="#386b60"/>
+  <rect x="200" y="18" width="152" height="94" rx="12" fill="#fff0d4" stroke="#92642f"/>
+  <g transform="translate(-0.5,-0.5)">
+    <switch>
+      <foreignObject width="100%" height="100%" style="overflow:visible;text-align:left">
+        <div xmlns="http://www.w3.org/1999/xhtml"
+          style="display:flex;align-items:unsafe center;justify-content:unsafe center;width:148px;height:1px;padding-top:65px;margin-left:10px">
+          <div style="box-sizing:border-box;font-size:0;text-align:center">
+            <div style="display:inline-block;font-size:15px;font-family:Helvetica;color:var(--fg,#194f43);line-height:1.2">
+              <b>Download</b><br/>9 of 12 items
+            </div>
+          </div>
+        </div>
+      </foreignObject>
+      <text x="84" y="70" text-anchor="middle" font-family="Helvetica" font-size="14">Download: 9 / 12</text>
+    </switch>
+  </g>
+  <switch>
+    <foreignObject x="200" y="18" width="152" height="94" requiredExtensions="http://www.w3.org/1999/xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml"
+        style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;text-align:center">
+        <div style="font-size:15px;font-family:Helvetica;color:#643e1d;line-height:1.2">
+          <b>Upload</b><br/><i>Queued</i>
+        </div>
+      </div>
+    </foreignObject>
+    <text x="276" y="70" text-anchor="middle" font-family="Helvetica" font-size="14">Upload queued</text>
+  </switch>
+</svg>

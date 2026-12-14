@@ -1,0 +1,311 @@
+// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+
+#if canImport(CoreText) && canImport(ImageIO)
+import CoreText
+import Foundation
+import SwiftDrawDOM
+
+extension LayerTree.Builder.LabelLayout {
+    typealias LabelIssue = LayerTree.Builder.LabelIssue
+
+    struct FontKey: Hashable {
+        let family: [DOM.FontFamily]
+        let size: Float
+        let weight: Int
+        let style: DOM.FontStyle
+    }
+
+    struct Font {
+        let attributes: LayerTree.TextAttributes
+        let face: CTFont
+        let ascent: Float
+        let descent: Float
+        let normalHeight: Float
+
+        init(attributes: LayerTree.TextAttributes) {
+            self.attributes = attributes
+            self.face = CGProvider.createCTFont(for: attributes)
+            let ascent = Float(CTFontGetAscent(face))
+            let descent = Float(CTFontGetDescent(face))
+            // Web-compatible line metrics for the three classic Apple families. Locally installed
+            // faces have a smaller ascent than the corresponding document fonts on other systems.
+            let family = CTFontCopyFamilyName(face) as String
+            let adjustment: Float
+            switch attributes.font.first {
+            case .truetype, .synthesized: adjustment = 0
+            default:
+                let legacy = family == "Helvetica" || family == "Times" || family == "Courier"
+                adjustment = legacy ? (0.15 * (ascent + descent)).rounded() : 0
+            }
+            self.ascent = ascent + adjustment
+            self.descent = descent
+            self.normalHeight =
+                (ascent + adjustment).rounded() + descent.rounded() + Float(CTFontGetLeading(face)).rounded()
+        }
+    }
+
+    private func font(for style: Style) throws -> Font {
+        let key = FontKey(family: style.family, size: style.size, weight: style.weight, style: style.slant)
+        if let cached = fonts[key] { return cached }
+        guard fonts.count < 256, style.family.count <= 64 else { throw LabelIssue("label exceeds the font limit") }
+        let families = style.family.flatMap { builder.makeFonts(with: $0, weight: style.weight, style: style.slant) }
+        let attributes = LayerTree.TextAttributes(
+            color: .black,
+            font: families,
+            size: max(style.size, 0.01),
+            weight: style.weight,
+            isItalic: style.slant != .normal,
+            anchor: .start,
+            baseline: .auto
+        )
+        let font = Font(attributes: attributes)
+        fonts[key] = font
+        return font
+    }
+
+    struct RunStyle {
+        let style: Style
+        let font: Font
+    }
+
+    struct TextBox {
+        let style: Style
+        let width: Float
+        let lines: [Line]
+    }
+
+    struct Line {
+        struct Run {
+            let shaped: CTRun
+            let face: CTFont
+            let format: RunStyle
+        }
+
+        var runs = [Run]()
+        var width: Float = 0
+        var above: Float = 0
+        var below: Float = 0
+        var rtl = false
+        private var hasMetrics = false
+
+        /// Each inline box contributes half its extra leading above and half below. The parent's
+        /// font contributes a zero-width strut even for an empty line created by a break.
+        mutating func include(_ style: Style, font: Font) throws {
+            guard style.size > 0 else { return }
+            let height: Float
+            switch style.lineHeight {
+            case .normal:
+                height = font.normalHeight
+            case .multiplier(let scale):
+                height = style.size * scale
+            case .length(let length):
+                height = try style.length(length, basis: style.size)
+            }
+            guard height.isFinite, height <= 1_048_576 else { throw LabelIssue("invalid label line height") }
+            let baseline = (height + font.ascent - font.descent) / 2 + style.rise
+            above = hasMetrics ? max(above, baseline) : baseline
+            below = hasMetrics ? max(below, height - baseline) : height - baseline
+            hasMetrics = true
+        }
+    }
+
+    private static let styleKey = NSAttributedString.Key("SwiftDrawLabelStyle")
+
+    func typeset(_ paragraph: Paragraph, style: Style, width: Float, fit: Bool) throws -> Box {
+        let text = NSMutableAttributedString(string: "")
+        let paragraphStyle = Self.paragraphStyle(direction: style.direction)
+        var formats = [RunStyle]()
+        for run in paragraph.runs {
+            let face = try font(for: run.style)
+            var attributes: [NSAttributedString.Key: Any] = [
+                .init(kCTFontAttributeName as String): face.face,
+                .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
+                Self.styleKey: NSNumber(value: formats.count),
+            ]
+            if run.style.spacing != 0 {
+                attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
+            }
+            formats.append(RunStyle(style: run.style, font: face))
+            text.append(NSAttributedString(string: run.text, attributes: attributes))
+        }
+        let typesetter = CTTypesetterCreateWithAttributedString(text)
+        let lines = try wrap(typesetter, text: text, style: style, formats: formats, width: width)
+        let measuredWidth = fit ? (lines.map(\.width).max() ?? 0) : width
+        let layer = try newLayer()
+        textBoxes[ObjectIdentifier(layer)] = TextBox(style: style, width: measuredWidth, lines: lines)
+        let height = lines.reduce(Float.zero) { $0 + $1.above + $1.below }
+        return Box(layer: layer, width: measuredWidth, height: height)
+    }
+
+    /// Snap the line baseline in the local CSS viewport, after fractional flex positioning and
+    /// before SVG transforms. Never round individual glyphs, advances, or diacritics.
+    func drawText(in layer: LayerTree.Layer, offset: Float) throws {
+        let top = offset + layer.transform.toMatrix().ty
+        guard let text = textBoxes.removeValue(forKey: ObjectIdentifier(layer)) else {
+            for item in layer.contents {
+                if case .layer(let child) = item { try drawText(in: child, offset: top) }
+            }
+            return
+        }
+        var y = top
+        for line in text.lines {
+            let x = text.style.horizontalOffset(text.width - line.width, rtl: line.rtl)
+            let baseline = (y + line.above).rounded() - top
+            for run in line.runs {
+                try draw(run, at: .init(x, baseline), into: layer)
+            }
+            y += line.above + line.below
+        }
+    }
+
+    private static func paragraphStyle(direction: DOM.Label.Direction) -> CTParagraphStyle {
+        var writing: CTWritingDirection
+        switch direction {
+        case .rtl: writing = .rightToLeft
+        case .ltr: writing = .leftToRight
+        case .auto: writing = .natural
+        }
+        return withUnsafePointer(to: &writing) { pointer in
+            var setting = CTParagraphStyleSetting(
+                spec: .baseWritingDirection,
+                valueSize: MemoryLayout<CTWritingDirection>.size,
+                value: pointer
+            )
+            return CTParagraphStyleCreate(&setting, 1)
+        }
+    }
+
+    /// Indices throughout are UTF-16 offsets supplied by Core Text. Hard breaks are excluded from
+    /// shaped lines so they never contribute a glyph or affect bidi ordering.
+    private func wrap(
+        _ typesetter: CTTypesetter,
+        text: NSAttributedString,
+        style: Style,
+        formats: [RunStyle],
+        width: Float
+    ) throws -> [Line] {
+        let string = text.string as NSString
+        let strut = try font(for: style)
+        var lines = [Line]()
+        var start = 0
+        while start < string.length {
+            let range = NSRange(location: start, length: string.length - start)
+            let hard = string.range(of: "\n", range: range).location
+            let end = hard == NSNotFound ? string.length : hard
+            repeat {
+                guard remainingLines > 0 else { throw LabelIssue("label exceeds the line limit") }
+                remainingLines -= 1
+                try SVGResourceBudget.check()
+                let index = (text.attribute(Self.styleKey, at: start, effectiveRange: nil) as? NSNumber)?.intValue ?? 0
+                let current = formats[index].style
+                var stop = end
+                if start < end, current.whiteSpace != .nowrap, current.whiteSpace != .pre {
+                    let count = CTTypesetterSuggestLineBreak(typesetter, start, Double(max(width, 0.01)))
+                    stop = min(end, start + count)
+                    if stop <= start { stop = min(end, NSMaxRange(string.rangeOfComposedCharacterSequence(at: start))) }
+                    if !current.breakWords { stop = Self.wordBoundary(after: stop, in: string, end: end) }
+                }
+                var visibleEnd = stop
+                if [.normal, .nowrap, .preLine].contains(current.whiteSpace) {
+                    while visibleEnd > start, string.character(at: visibleEnd - 1) == 32 { visibleEnd -= 1 }
+                }
+                var line = Line()
+                line.rtl = style.direction == .rtl
+                try line.include(style, font: strut)
+                if visibleEnd > start {
+                    let range = CFRange(location: start, length: visibleEnd - start)
+                    let shaped = CTTypesetterCreateLine(typesetter, range)
+                    line.width = Float(CTLineGetTypographicBounds(shaped, nil, nil, nil))
+                    let runs = CTLineGetGlyphRuns(shaped)
+                    for i in 0..<CFArrayGetCount(runs) {
+                        let run = unsafeBitCast(CFArrayGetValueAtIndex(runs, i), to: CTRun.self)
+                        let attributes = CTRunGetAttributes(run) as NSDictionary
+                        guard let index = (attributes[Self.styleKey.rawValue] as? NSNumber)?.intValue,
+                            formats.indices.contains(index)
+                        else { throw LabelIssue("missing label style") }
+                        let format = formats[index]
+                        let face = "".resolveRunFont(attributes: attributes, fallback: format.font.face)
+                        if style.direction == .auto, CTRunGetStringRange(run).location == start {
+                            line.rtl = CTRunGetStatus(run).contains(.rightToLeft)
+                        }
+                        try line.include(format.style, font: format.font)
+                        line.runs.append(.init(shaped: run, face: face, format: format))
+                    }
+                }
+                lines.append(line)
+                start = stop
+            } while start < end
+            start = end + 1
+        }
+        return lines
+    }
+
+    /// Core Text allows an emergency break inside an overlong word. CSS normal wrapping lets it
+    /// overflow instead. Keep ordinary Latin words together without changing CJK break opportunities.
+    private static func wordBoundary(after proposed: Int, in string: NSString, end: Int) -> Int {
+        func isWord(_ unit: unichar) -> Bool {
+            (48...57).contains(unit) || (65...90).contains(unit) || (97...122).contains(unit) || unit == 95
+        }
+        guard proposed > 0, proposed < end, isWord(string.character(at: proposed - 1)) else { return proposed }
+        var index = proposed
+        while index < end, isWord(string.character(at: index)) { index += 1 }
+        while index < end, string.character(at: index) == 32 { index += 1 }
+        return index
+    }
+
+    private func draw(_ run: Line.Run, at baseline: LayerTree.Point, into layer: LayerTree.Layer) throws {
+        let style = run.format.style
+        let count = CTRunGetGlyphCount(run.shaped)
+        guard count > 0, style.visible, style.opacity > 0, style.size > 0 else { return }
+        guard count <= remainingGlyphs, SVGResourceBudget.spend(count) else {
+            throw LabelIssue("label exceeds the glyph limit")
+        }
+        remainingGlyphs -= count
+        var glyphs = [CGGlyph](repeating: 0, count: count)
+        var positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run.shaped, .init(), &glyphs)
+        CTRunGetPositions(run.shaped, .init(), &positions)
+        let y = baseline.y - style.rise
+        let x = baseline.x + Float(positions[0].x)
+        let width = Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
+        if let background = style.background {
+            let ascent = run.format.font.ascent
+            let height = ascent + run.format.font.descent
+            let rect = LayerTree.Rect(x: x, y: y - ascent, width: width, height: height)
+            layer.appendContents(rectangle(rect, color: background, style: style))
+        }
+        var attributes = run.format.font.attributes
+        attributes.color = LayerTree.Color.create(from: style.color, current: .keyword(.black)).withAlpha(style.opacity)
+        let glyphRun = LayerTree.GlyphRun(
+            attributes: attributes,
+            fontName: CTFontCopyPostScriptName(run.face) as String,
+            glyphs: glyphs,
+            positions: positions.map { .init(baseline.x + Float($0.x), y - Float($0.y)) }
+        )
+        if let colors = try builder.makeColorGlyphLayer(for: glyphRun, face: run.face) {
+            layer.appendContents(.layer(colors))
+        } else {
+            layer.appendContents(.glyphs(glyphRun))
+        }
+        let thickness = max(0.5, Float(CTFontGetUnderlineThickness(run.face)))
+        if style.underline {
+            let rect = LayerTree.Rect(
+                x: x,
+                y: y - Float(CTFontGetUnderlinePosition(run.face)),
+                width: width,
+                height: thickness
+            )
+            layer.appendContents(rectangle(rect, color: style.color, style: style))
+        }
+        if style.strike {
+            let rect = LayerTree.Rect(
+                x: x,
+                y: y - Float(CTFontGetXHeight(run.face)) / 2,
+                width: width,
+                height: thickness
+            )
+            layer.appendContents(rectangle(rect, color: style.color, style: style))
+        }
+    }
+}
+#endif
