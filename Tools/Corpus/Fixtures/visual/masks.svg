@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="124" viewBox="0 0 320 124">
+  <title>Luminance mask and rotated clipping path</title>
+  <defs>
+    <mask id="hole" maskUnits="userSpaceOnUse" x="10" y="10" width="130" height="104">
+      <rect x="10" y="10" width="130" height="104" rx="16" fill="#fff"/>
+      <circle cx="75" cy="62" r="30" fill="#000"/>
+    </mask>
+    <clipPath id="diamond">
+      <rect x="206" y="27" width="70" height="70" transform="rotate(45 241 62)"/>
+    </clipPath>
+  </defs>
+  <rect width="320" height="124" fill="#f6eedc"/>
+  <rect width="160" height="124" fill="#6551ab" mask="url(#hole)"/>
+  <rect x="160" width="160" height="124" fill="#048578" clip-path="url(#diamond)"/>
+</svg>

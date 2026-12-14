@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="184" viewBox="0 0 420 184">
+  <title>Refraction through a prism</title>
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="10%" stop-color="#d3f7ff"/>
+      <stop offset="95%" stop-color="#a4c8e6"/>
+    </linearGradient>
+    <marker id="head" orient="auto" markerWidth="5" markerHeight="5" refX="4" refY="2">
+      <path d="M0 0L4 2 0 4Z" fill="#273c59"/>
+    </marker>
+  </defs>
+  <path d="M122 152L201 16 280 152Z" stroke="#46658d" fill="url(#glass)" stroke-width="2"/>
+  <g fill="none" stroke-width="3">
+    <path d="M19 100L170 70" stroke="#273c59" marker-end="url(#head)"/>
+    <path d="M170 70L239 82" stroke="#fff"/>
+    <path d="M239 82L396 51" stroke="#d53636"/>
+    <path d="M239 82L396 72" stroke="#db8012"/>
+    <path d="M239 82L396 94" stroke="#15a059"/>
+    <path d="M239 82L396 116" stroke="#2e62b1"/>
+    <path d="M239 82L396 138" stroke="#7536a9"/>
+  </g>
+  <g font-family="Helvetica, sans-serif" fill="#26374a" font-size="16" text-anchor="middle">
+    <text x="75" y="120">incident</text>
+    <text x="201" y="175">prism</text>
+    <text x="351" y="34">spectrum</text>
+  </g>
+</svg>

@@ -34,9 +34,9 @@
   "diagrams/drawio-32.8.3": {
     "size": [351, 98],
     "checks": [
-      {"label": "Gateway", "rect": [40, 31, 64, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Gateway (bold)", "rect": [40, 31, 64, 16], "color": "#000000", "tolerance": 120, "coverage": [23, 45]},
       {"label": "port 80", "rect": [47, 51, 50, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
-      {"label": "Worker", "rect": [250, 31, 56, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Worker (bold)", "rect": [250, 31, 56, 16], "color": "#000000", "tolerance": 120, "coverage": [22, 45]},
       {"label": "port 90", "rect": [252, 51, 50, 16], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
       {"label": "Gateway box", "rect": [25, 16, 85, 10], "color": "#eaf3ff", "tolerance": 12, "coverage": [90, 100]},
       {"label": "Worker box", "rect": [234, 16, 85, 10], "color": "#eaf3ff", "tolerance": 12, "coverage": [90, 100]},
@@ -109,7 +109,8 @@
       {"label": "input arrowhead", "rect": [256, 88, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
       {"label": "Yes arrowhead", "rect": [530, 45, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
       {"label": "No arrowhead", "rect": [530, 130, 5, 4], "color": "#000000", "tolerance": 125, "coverage": [14, 100]},
-      {"label": "Read outline", "rect": [7, 77, 3, 30], "color": "#28253d", "tolerance": 82, "coverage": [25, 100]}
+      {"label": "Read outline", "rect": [7, 77, 3, 30], "color": "#28253d", "tolerance": 82, "coverage": [25, 100]},
+      {"label": "Read shadow", "rect": [25, 118, 90, 2], "color": "#f0f0f0", "tolerance": 4, "coverage": [80, 100]}
     ]
   },
   "icons/figma-clock": {
@@ -118,6 +119,162 @@
       {"label": "Face", "rect": [2, 6, 4, 12], "color": "#000000", "tolerance": 155, "coverage": [7, 55]},
       {"label": "Minute hand", "rect": [10, 7, 4, 5], "color": "#000000", "tolerance": 155, "coverage": [6, 70]},
       {"label": "Hour hand", "rect": [12, 12, 4, 4], "color": "#000000", "tolerance": 155, "coverage": [5, 65]}
+    ]
+  },
+  "publication/chart": {
+    "size": [420, 248],
+    "checks": [
+      {"label": "Title", "rect": [44, 6, 109, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Mar", "rect": [75, 211, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Jun", "rect": [160, 211, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Sep", "rect": [245, 211, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Dec", "rect": [330, 211, 40, 20], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Mar bar", "rect": [72, 158, 45, 34], "color": "#31789a", "tolerance": 58, "coverage": [15, 50]},
+      {"label": "Jun bar", "rect": [157, 79, 45, 113], "color": "#31789a", "tolerance": 58, "coverage": [15, 50]},
+      {"label": "Sep bar", "rect": [242, 55, 45, 137], "color": "#31789a", "tolerance": 58, "coverage": [15, 50]},
+      {"label": "Dec bar", "rect": [327, 133, 45, 59], "color": "#31789a", "tolerance": 58, "coverage": [15, 50]},
+      {"label": "June point", "rect": [177, 53, 6, 6], "color": "#c23d50", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Plot clip", "rect": [11, 51, 30, 18], "color": "#ffffff", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  },
+  "publication/optics": {
+    "size": [420, 184],
+    "checks": [
+      {"label": "Incident", "rect": [46, 110, 60, 14], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Prism", "rect": [178, 161, 46, 19], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Spectrum", "rect": [312, 21, 76, 18], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Incident arrowhead", "rect": [157, 66, 7, 4], "color": "#273c59", "tolerance": 55, "coverage": [12, 90]},
+      {"label": "Red", "rect": [370, 48, 20, 12], "color": "#d53636", "tolerance": 44, "coverage": [12, 40]},
+      {"label": "Orange", "rect": [370, 67, 20, 12], "color": "#db8012", "tolerance": 44, "coverage": [12, 40]},
+      {"label": "Green", "rect": [370, 87, 20, 12], "color": "#15a059", "tolerance": 44, "coverage": [12, 40]},
+      {"label": "Blue", "rect": [370, 107, 20, 12], "color": "#2e62b1", "tolerance": 44, "coverage": [12, 40]},
+      {"label": "Violet", "rect": [370, 126, 20, 12], "color": "#7536a9", "tolerance": 44, "coverage": [12, 40]}
+    ]
+  },
+  "text/anchors": {
+    "size": [360, 222],
+    "checks": [
+      {"label": "RTL start", "rect": [115, 16, 60, 32], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "RTL end", "rect": [185, 67, 60, 32], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "RTL middle left", "rect": [144, 118, 30, 32], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "RTL middle right", "rect": [185, 118, 30, 32], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "LTR override", "rect": [185, 169, 60, 32], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "RTL start right margin", "rect": [188, 16, 65, 32], "color": "#ffffff", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "RTL end left margin", "rect": [105, 67, 65, 32], "color": "#ffffff", "tolerance": 5, "coverage": [100, 100]}
+    ]
+  },
+  "text/embedded-font": {
+    "size": [360, 110],
+    "checks": [
+      {"label": "Silkscreen SWIFT", "rect": [20, 21, 110, 25], "color": "#2ff3c0", "tolerance": 30, "coverage": [12, 65]},
+      {"label": "Silkscreen final digit", "rect": [230, 21, 22, 25], "color": "#2ff3c0", "tolerance": 30, "coverage": [10, 60]},
+      {"label": "System fallback", "rect": [17, 66, 195, 30], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]}
+    ]
+  },
+  "text/international": {
+    "size": [390, 254],
+    "checks": [
+      {"label": "French", "rect": [18, 14, 230, 22], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Arabic RTL", "rect": [254, 50, 114, 34], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Hebrew RTL", "rect": [252, 92, 116, 27], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Japanese", "rect": [17, 129, 258, 31], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Devanagari", "rect": [17, 169, 117, 33], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Globe emoji", "rect": [17, 210, 33, 30], "color": "#3349ac", "tolerance": 105, "coverage": [4, 52]},
+      {"label": "Technologist emoji", "rect": [67, 210, 33, 30], "color": "#875939", "tolerance": 72, "coverage": [3, 55]},
+      {"label": "Sun emoji", "rect": [116, 210, 33, 30], "color": "#ffad00", "tolerance": 75, "coverage": [3, 52]}
+    ]
+  },
+  "text/math": {
+    "size": [330, 130],
+    "checks": [
+      {"label": "Integral", "rect": [28, 19, 22, 78], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Upper limit", "rect": [60, 18, 13, 23], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Lower limit", "rect": [45, 92, 17, 21], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Exponent", "rect": [110, 41, 15, 22], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Numerator", "rect": [265, 30, 18, 29], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Denominator", "rect": [265, 73, 18, 28], "color": "#000000", "tolerance": 120, "coverage": [3, 45]},
+      {"label": "Fraction bar", "rect": [252, 65, 42, 2], "color": "#16273c", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "text/path": {
+    "size": [360, 150],
+    "checks": [
+      {"label": "Northern arc center", "rect": [146, 10, 63, 22], "color": "#932c51", "tolerance": 43, "coverage": [8, 55]},
+      {"label": "Northern arc left", "rect": [81, 26, 34, 29], "color": "#932c51", "tolerance": 43, "coverage": [6, 48]},
+      {"label": "Southern arc center", "rect": [148, 121, 63, 22], "color": "#155d7d", "tolerance": 43, "coverage": [8, 55]},
+      {"label": "Southern arc right", "rect": [236, 100, 35, 30], "color": "#155d7d", "tolerance": 43, "coverage": [6, 48]}
+    ]
+  },
+  "visual/alpha": {
+    "size": [320, 145],
+    "checks": [
+      {"label": "Green over navy", "rect": [26, 55, 18, 34], "color": "#207c74", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Group overlap", "rect": [72, 55, 18, 34], "color": "#88684c", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Orange over navy", "rect": [115, 55, 18, 34], "color": "#88684c", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Green over white", "rect": [186, 55, 18, 34], "color": "#93e3c9", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Independent overlap", "rect": [231, 55, 18, 34], "color": "#c6c28a", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Orange over white", "rect": [275, 55, 18, 34], "color": "#fbcfa2", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "visual/brand": {
+    "size": [180, 180],
+    "checks": [
+      {"label": "Transparent corner", "rect": [0, 0, 10, 10], "color": "#ffffff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Sky gradient", "rect": [64, 14, 43, 15], "color": "#1e2556", "tolerance": 18, "coverage": [90, 100]},
+      {"label": "Spark instance", "rect": [39, 34, 16, 16], "color": "#ffe4a6", "tolerance": 25, "coverage": [12, 50]},
+      {"label": "Sun", "rect": [71, 60, 35, 22], "color": "#f6ae55", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Distant hills", "rect": [21, 88, 27, 27], "color": "#8ab5d1", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Foreground hill", "rect": [88, 108, 26, 13], "color": "#183852", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Trail", "rect": [69, 126, 53, 28], "color": "#fdf8e5", "tolerance": 25, "coverage": [22, 55]}
+    ]
+  },
+  "visual/css-use": {
+    "size": [300, 115],
+    "checks": [
+      {"label": "Alarm inherited", "rect": [24, 28, 19, 15], "color": "#b13931", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Safe inherited", "rect": [124, 28, 19, 15], "color": "#117d63", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "ID precedence", "rect": [224, 28, 19, 15], "color": "#6742a1", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Plus sign", "rect": [232, 54, 35, 4], "color": "#ffffff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Descendant stroke", "rect": [31, 19, 36, 2], "color": "#1d2036", "tolerance": 82, "coverage": [90, 100]}
+    ]
+  },
+  "visual/filters": {
+    "size": [318, 130],
+    "checks": [
+      {"label": "Source graphic", "rect": [34, 31, 78, 55], "color": "#44b998", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Soft colored shadow", "rect": [55, 96, 53, 6], "color": "#887bbb", "tolerance": 32, "coverage": [80, 100]},
+      {"label": "Ring stroke", "rect": [190, 56, 4, 14], "color": "#000000", "tolerance": 70, "coverage": [85, 100]},
+      {"label": "Hollow ring", "rect": [211, 47, 38, 31], "color": "#ffffff", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "visual/masks": {
+    "size": [320, 124],
+    "checks": [
+      {"label": "Mask body", "rect": [19, 21, 18, 72], "color": "#6551ab", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Mask knockout", "rect": [61, 47, 27, 30], "color": "#f6eedc", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Clipped diamond", "rect": [222, 45, 39, 35], "color": "#048578", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Clip corner", "rect": [194, 14, 29, 15], "color": "#f6eedc", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "visual/raster": {
+    "size": [290, 110],
+    "checks": [
+      {"label": "Square interior", "rect": [57, 39, 30, 31], "color": "#0000ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Meet margin", "rect": [21, 39, 14, 31], "color": "#ffe199", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Stretched interior", "rect": [187, 39, 60, 31], "color": "#0000ff", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Stretched left border", "rect": [170, 39, 6, 31], "color": "#18d03f", "tolerance": 30, "coverage": [90, 100]}
+    ]
+  },
+  "visual/viewport": {
+    "size": [420, 120],
+    "checks": [
+      {"label": "Meet margin", "rect": [24, 27, 12, 64], "color": "#eee8d5", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Meet header", "rect": [44, 25, 70, 6], "color": "#e46068", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Meet circle", "rect": [64, 45, 30, 30], "color": "#66dca6", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Slice header hidden", "rect": [200, 22, 20, 7], "color": "#66dca6", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Slice overflow", "rect": [151, 5, 118, 10], "color": "#eee8d5", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "None header", "rect": [284, 25, 110, 6], "color": "#e46068", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Stretched ellipse", "rect": [303, 52, 74, 16], "color": "#66dca6", "tolerance": 12, "coverage": [90, 100]}
     ]
   }
 }

@@ -88,3 +88,30 @@ the shaft. Coverage upper bounds reject blank backgrounds incorrectly filled
 with the expected text color. These are visibility and position checks.
 They cannot tell if labels are spelled correctly or whether type shaping and
 kerning are exact. Review the images when a renderer disagrees.
+
+## Additional offline inputs
+
+[Reader.md](Reader.md) is a short original Markdown document that links to
+the same images using ordinary, reference-style and HTML image syntax.
+The art in `publication`, `text` and `visual` is original to this corpus and
+covered by the repository license. Two SVGs embed resources from SwiftDraw
+0.31.0 with the following provenance.
+
+* [embedded-font.svg](Fixtures/text/embedded-font.svg) embeds the unchanged
+  [Silkscreen WOFF2 fixture](../../SwiftDraw/Tests/Test.bundle/Silkscreen-Regular.woff2)
+  under the [SIL Open Font License](Notices/Silkscreen-OFL.txt) from
+  [the Silkscreen project](https://github.com/google/fonts/blob/main/ofl/silkscreen/OFL.txt).
+  The mint row should use a pixel face and extend farther right than the white row.
+* [raster.svg](Fixtures/visual/raster.svg) reuses the 16×16 pixel PNG in
+  [LayerTree.FilterImageTests.swift](../../SwiftDraw/Tests/LayerTree/LayerTree.FilterImageTests.swift).
+  The first copy stays square, the other stretches to twice its width.
+
+The shape tests include transformed clip paths, group versus fill opacity,
+pattern fills, a multi-stage filter, luminance masking, fragment references,
+CSS inheritance and nested [viewports](https://www.w3.org/TR/SVG2/coords.html#PreserveAspectRatioAttribute).
+Check the two right-aligned labels, each emoji, each side of the anchor guide,
+the exponent and both limits of the integral separately. The draw.io heading
+checks use the extra ink in bold text to distinguish it from the plain SVG
+fallback. A missing filter shadow can easily be overlooked when inspecting a
+transparent PNG against a dark background, so the Mermaid 12 shadow has its
+own region too.

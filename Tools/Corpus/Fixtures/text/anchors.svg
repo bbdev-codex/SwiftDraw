@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="222" viewBox="0 0 360 222">
+  <title>RTL start, end and middle at a shared anchor followed by a Latin override</title>
+  <style>.rtl { direction: rtl; unicode-bidi: embed; }</style>
+  <path d="M180 0V222" stroke="#d2d7e4" stroke-width="2"/>
+  <g font-family="Helvetica, sans-serif" fill="#172847" font-size="23">
+    <g class="rtl">
+      <text x="180" y="41" text-anchor="start">שלום</text>
+      <text x="180" y="92" text-anchor="end">שלום</text>
+      <text x="180" y="143" text-anchor="middle">שלום</text>
+      <text x="180" y="194" direction="ltr" text-anchor="start">Hello</text>
+    </g>
+  </g>
+</svg>

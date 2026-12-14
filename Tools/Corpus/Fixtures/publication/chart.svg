@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="248" viewBox="0 0 420 248">
+  <title>Seasonal observations by station</title>
+  <defs>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#d7ebf6"/>
+      <path d="M-2 2l4 -4M0 8l8 -8M6 10l4 -4" stroke="#31789a" stroke-width="2"/>
+    </pattern>
+    <clipPath id="axes"><rect x="46" y="30" width="354" height="170"/></clipPath>
+  </defs>
+  <g font-family="Helvetica, sans-serif" fill="#2f3b4c" font-size="16">
+    <text x="46" y="21" font-weight="bold">Observations</text>
+    <g text-anchor="end">
+      <text x="37" y="205">0</text>
+      <text x="37" y="125">10</text>
+      <text x="37" y="45">20</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="95" y="226">Mar</text>
+      <text x="180" y="226">Jun</text>
+      <text x="265" y="226">Sep</text>
+      <text x="350" y="226">Dec</text>
+    </g>
+  </g>
+  <path d="M46 120H400M46 40H400" stroke="#b1b8c8" stroke-dasharray="3 5"/>
+  <g clip-path="url(#axes)">
+    <path d="M66 205V152H124V205M151 205V72H209V205M236 205V48H294V205M321 205V128H379V205"
+          fill="url(#hatch)" stroke="#31789a"/>
+    <path d="M5 39L95 112 180 56 265 88 350 152 420 97" stroke="#c23d50" stroke-width="4" fill="none"/>
+    <g fill="#c23d50">
+      <circle cx="95" cy="112" r="6"/>
+      <circle cx="180" cy="56" r="6"/>
+      <circle cx="265" cy="88" r="6"/>
+      <circle cx="350" cy="152" r="6"/>
+    </g>
+  </g>
+  <path d="M46 30V200H400" fill="none" stroke="#26374a" stroke-width="2"/>
+</svg>

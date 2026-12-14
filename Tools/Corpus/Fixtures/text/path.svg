@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="360" height="150" viewBox="0 0 360 150">
+  <title>Two curved baselines with precise start offsets</title>
+  <defs>
+    <path id="crest" d="M35 96 Q180 -42 325 96"/>
+    <path id="trough" d="M35 75 Q180 205 325 75"/>
+  </defs>
+  <g font-family="Helvetica, sans-serif" font-size="21" text-anchor="middle" font-weight="bold">
+    <text fill="#932c51"><textPath xlink:href="#crest" startOffset="50%">NORTHERN RIDGE</textPath></text>
+    <text fill="#155d7d"><textPath xlink:href="#trough" startOffset="50%">SOUTHERN BASIN</textPath></text>
+  </g>
+  <path d="M158 63l22 -12 22 12v24l-22 12 -22 -12z" fill="#e6c771"/>
+</svg>
