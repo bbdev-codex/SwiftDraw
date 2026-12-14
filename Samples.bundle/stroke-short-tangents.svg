@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="216" viewBox="0 0 224 216">
+  <title>Short endpoint tangents on wide cubic strokes</title>
+  <g fill="none" stroke-width="18" stroke-linejoin="bevel">
+    <path d="M20 142C20.0001 142 135 27 135.0001 27" stroke="#23654c"/>
+    <path d="M52 160C52.1 160 173 39 173.1 39" stroke="#91344a"/>
+    <path d="M198 24C198 44 198.1 188 198 188H30" stroke="#274769"/>
+  </g>
+</svg>

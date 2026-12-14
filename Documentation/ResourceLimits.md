@@ -48,7 +48,7 @@ acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi 
 | `maxRecursiveDepth` | 16 | 16 | Recursive structures such as nested SVG viewports and text spans |
 | `maxSelectorDepth` | 32 | 32 | Compound selectors in a CSS chain |
 | `maxDimension` | 16,777,216 | 1,048,576 | Longest viewport or PDF page side, in user units |
-| `maxPathSegments` | 1,000,000 | 250,000 | Parsed segments, extra text-path subdivisions and estimated native dash components |
+| `maxPathSegments` | 1,000,000 | 250,000 | Parsed segments, extra curve subdivisions for text and stroking, and estimated dash components |
 | `maxReferences` | 20,000 | 8,000 | Reference expansions |
 | `maxReferenceDepth` | 16 | 16 | Reference nesting |
 | `maxLayers` | 200,000 | 40,000 | Layer tree construction |
