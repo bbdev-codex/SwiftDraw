@@ -232,9 +232,12 @@ An isolated [gradient fixture](../../Samples.bundle/gradient-alpha-overlay.svg)
 includes both a constant highlight and varying stop alpha. Each row compares
 direct drawing to the same page size at a different output resolution.
 Build the probe at `46f90b2` for the earlier result. It contains the
-`0c36539` renderer unchanged. Use the current fixture and manifest for
-both runs. All 12 [colour checks](paint-regions.json) passed with direct
-drawing. Only the two outside the overlays passed in the earlier PDF.
+`0c36539` renderer unchanged. Use the current fixture for both runs. Check
+the saved PNGs with `swiftdraw-diff check` from `468ad86` or later and the
+current [paint manifest](paint-regions.json) to include the black background.
+All 12 checks over white and all 8 over black passed with direct drawing.
+Only the two regions outside the overlays passed on each background in the
+earlier PDF.
 
 | Scale | Earlier on white | Earlier on black | 43e8b62 on white | 43e8b62 on black |
 |---|---:|---:|---:|---:|
@@ -242,9 +245,9 @@ drawing. Only the two outside the overlays passed in the earlier PDF.
 | 2× | 64.27% | 66.34% | 0.00% | 0.00% |
 | 3× | 64.28% | 66.52% | 0.00% | 0.00% |
 
-After the fix both drawing paths passed all 12 checks at every scale.
-WebKit, resvg and SwiftDraw 0.31.0 also passed all 12 in direct drawing
-at 2×. The percentages use the normal blur and channel threshold. A
+After the fix both drawing paths passed all 20 checks at every scale.
+WebKit, resvg and SwiftDraw 0.31.0 also passed all 12 checks over white
+in direct drawing at 2×. The percentages use the normal blur and channel threshold. A
 score of zero still allows small pixel differences.
 
 At 43e8b62 the 25 core inputs passed all 153 checks in both paths at

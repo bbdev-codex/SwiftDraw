@@ -13,7 +13,15 @@
       {"label": "Backing between shapes", "rect": [140, 75, 15, 55], "color": "#82a0b7", "tolerance": 3, "coverage": [98, 100]},
       {"label": "Backing outside circular clip", "rect": [160, 95, 10, 12], "color": "#82a0b7", "tolerance": 3, "coverage": [98, 100]},
       {"label": "Opaque center under highlight", "rect": [221, 102, 3, 2], "color": "#f4eee6", "tolerance": 9, "coverage": [95, 100]},
-      {"label": "Translucent radial falloff", "rect": [195, 101, 4, 4], "color": "#d2c09d", "tolerance": 8, "coverage": [95, 100]}
+      {"label": "Translucent radial falloff", "rect": [195, 101, 4, 4], "color": "#d2c09d", "tolerance": 8, "coverage": [95, 100]},
+      {"label": "Fade starts transparent over black", "rect": [154, 17, 4, 22], "color": "#0d0b04", "tolerance": 9, "coverage": [95, 100], "matte": "black"},
+      {"label": "Fill opacity at the amber stop over black", "rect": [195, 17, 4, 22], "color": "#925426", "tolerance": 8, "coverage": [95, 100], "matte": "black"},
+      {"label": "Translucent magenta tail over black", "rect": [270, 17, 4, 22], "color": "#240813", "tolerance": 7, "coverage": [95, 100], "matte": "black"},
+      {"label": "Amber over blue over black", "rect": [51, 75, 4, 55], "color": "#c67940", "tolerance": 8, "coverage": [95, 100], "matte": "black"},
+      {"label": "Magenta over blue over black", "rect": [126, 75, 4, 55], "color": "#3b2c4c", "tolerance": 6, "coverage": [95, 100], "matte": "black"},
+      {"label": "Backing between shapes over black", "rect": [140, 75, 15, 55], "color": "#0f2d44", "tolerance": 3, "coverage": [98, 100], "matte": "black"},
+      {"label": "Backing outside circular clip over black", "rect": [160, 95, 10, 12], "color": "#0f2d44", "tolerance": 3, "coverage": [98, 100], "matte": "black"},
+      {"label": "Translucent radial falloff over black", "rect": [195, 101, 4, 4], "color": "#b7a582", "tolerance": 9, "coverage": [95, 100], "matte": "black"}
     ]
   }
 }

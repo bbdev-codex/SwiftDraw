@@ -82,13 +82,15 @@ sits on the right with another translucent highlight above it.
 "$pdf_tool" --out .build/pdf-paint-2x --regions Tools/Corpus/paint-regions.json Samples.bundle/gradient-alpha-overlay.svg
 ```
 
-The twelve [paint checks](paint-regions.json) cover both sides of the
-badge, three positions along the ramp, its effect over the blue backing,
-the clip boundary and the highlight. These expectations use source-over
-composition of the authored sRGB colours and opacities, then composition
-on white. Repeat at 1× and 3× to exercise both sides of the PDF page
-scale. At `0c36539`, all 12 checks passed with direct drawing at every
-resolution. PDF replay passed only the two checks outside the overlays.
+The [paint checks](paint-regions.json) cover both sides of the badge,
+three positions along the ramp, its effect over the blue backing, the
+clip boundary and the highlight. Use the authored sRGB colours and
+opacities with source-over composition, then composite onto white (12
+checks) or black (8 checks). For example, `#1b527c` at 55% opacity over
+black gives `#0f2d44` in the gap between the shapes. Repeat at 1× and
+3× to test replay below and above the PDF page scale. At `0c36539`, all
+20 checks passed with direct drawing at every resolution. PDF replay
+passed only the four checks outside the overlays.
 
 ## Fixture provenance
 
