@@ -65,6 +65,20 @@ additional bytes internally. On earlier systems, URLSession buffers the entire r
 SwiftDraw can enforce the input limit. If a hard transfer cap is essential on those systems,
 use a bounded transport and pass the resulting data to the throwing initializer.
 
+Streaming adds CPU work because URLSession delivers individual bytes. SwiftDraw appends them to
+the parser input in 16 KiB blocks. On an arm64 Mac running macOS 27.2.1, streaming added about
+14 ms per MiB for large test bodies. The table shows median elapsed time for three paired loads.
+Both loaders used optimized transfer code and the same debug build of the checked parser.
+An in-memory `URLProtocol` served a 20 × 10 SVG padded with an XML comment of the stated size.
+The measurements include parsing and exclude network latency.
+
+| Comment size | Buffered | Streamed |
+| --- | ---: | ---: |
+| 4 KiB | 0.63 ms | 0.74 ms |
+| 64 KiB | 1.59 ms | 2.53 ms |
+| 1 MiB | 18.55 ms | 31.69 ms |
+| 4 MiB | 71.66 ms | 127.37 ms |
+
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.
