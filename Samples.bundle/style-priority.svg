@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="80" viewBox="0 0 220 80">
+  <title>Invalid presentation priorities inherit green while the inline declaration wins</title>
+  <style>.last { fill: red !important }</style>
+  <g fill="green">
+    <rect x="10" y="10" width="60" height="60" fill="red !important"/>
+    <rect x="80" y="10" width="60" height="60" opacity="0 !important"/>
+    <rect x="150" y="10" width="60" height="60" class="last" style="fill: green !important"/>
+  </g>
+</svg>

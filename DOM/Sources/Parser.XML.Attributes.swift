@@ -59,7 +59,9 @@ extension XMLParser {
 
         func parse<T>(_ key: String, _ exp: (String) throws -> T) throws -> T {
             do {
-                return try parse(style[key], with: exp, for: key)
+                // SwiftDraw fork change. Only CSS declarations can carry a priority.
+                // Preserve raw XML strings such as IDs and fragment references.
+                return try parse(style[key].map(Self.removingImportant), with: exp, for: key)
             } catch XMLParser.Error.missingAttribute(_) {
                 return try parse(element[key], with: exp, for: key)
             } catch let error {
@@ -86,7 +88,7 @@ extension XMLParser {
 
         func parse<T>(_ value: String?, with expression: (String) throws -> T, for key: String) throws -> T {
             guard let value = value else { throw XMLParser.Error.missingAttribute(name: key) }
-            guard let result = try? expression(Self.removingImportant(from: value)) else {
+            guard let result = try? expression(value) else {
                 throw XMLParser.Error.invalidAttribute(name: key, value: value)
             }
             return result

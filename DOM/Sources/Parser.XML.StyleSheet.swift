@@ -52,6 +52,9 @@ extension XMLParser {
         var sheets = [DOM.StyleSheet]()
 
         for e in findStyleElements(within: element) {
+            // SwiftDraw fork change. SVG 2 §6.2 uses the HTML style processing model.
+            // An absent or empty type selects CSS. Other languages must not affect the cascade.
+            if let type = e.attributes["type"], !type.isEmpty, type.lowercased() != "text/css" { continue }
             do {
                 try sheets.append(parseStyleSheetElement(e.innerText, element: e, forLabels: element.containsLabels))
             } catch {
@@ -595,6 +598,11 @@ extension Dictionary: AttributeParser where Key == String, Value == String {
         guard let value = self[key] else {
             throw XMLParser.Error.missingAttribute(name: key)
         }
-        return try exp(XMLParser.Attributes.removingImportant(from: value))
+        // SwiftDraw fork change. SVG 2 §6.6 treats a presentation attribute as a CSS value.
+        // Priority is invalid here. The declaration parser already separated valid CSS priorities.
+        if value.contains("!"), XMLParser.Attributes.removingImportant(from: value) != value {
+            throw XMLParser.Error.invalidAttribute(name: key, value: value)
+        }
+        return try exp(value)
     }
 }
