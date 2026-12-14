@@ -4,6 +4,7 @@ The [fixtures](Fixtures) are inputs for the developer-only
 [swiftdraw-diff](../swiftdraw-diff) package. Rendering needs a logged-in macOS
 session. The committed SVGs work offline once the tools have been built. No
 browser libraries, network access or fixture downloads are needed by SwiftDraw.
+See the [comparison results](RESULTS.md) for measured differences and their causes.
 
 From the repository root, with resvg installed, compare the same inputs on both
 revisions. Pick a new output directory for each run. The renderer replaces its
