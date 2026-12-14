@@ -186,6 +186,57 @@ struct SVGCheckedDrawingTests {
         #expect(pattern.repeatCount(in: CGRect(x: -1, y: -1, width: 30, height: 20)) == 12)
     }
 
+    private func translucentPattern() throws -> SVG {
+        try image(
+            """
+            <defs>
+              <pattern id="tile" patternUnits="userSpaceOnUse" width="4" height="4">
+                <g opacity="0.5"><rect width="4" height="4" fill="red"/></g>
+              </pattern>
+            </defs>
+            <rect width="16" height="16" fill="url(#tile)"/>
+            """
+        )
+    }
+
+    @Test
+    func concurrentPatternCallbacksKeepTheCorrectBudget() async throws {
+        let svg = try translucentPattern()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<4 {
+                group.addTask {
+                    let ctx = try Self.bitmap()
+                    ctx.clear(CGRect(x: 0, y: 0, width: 64, height: 64))
+                    if index.isMultiple(of: 2) {
+                        // The tile fits exactly. Its nested opacity group requires more space.
+                        var limits = SVG.Limits.untrusted
+                        limits.maxSurfacePixels = 16
+                        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 16)) {
+                            try ctx.draw(svg, limits: limits)
+                        }
+                    } else {
+                        try ctx.draw(svg, limits: .untrusted)
+                        let data = try #require(ctx.data)
+                        let bytes = UnsafeRawBufferPointer(start: data, count: ctx.height * ctx.bytesPerRow)
+                        #expect(bytes.contains(where: { $0 != 0 }))
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    @Test
+    func patternCallbackFailurePropagatesOutOfPDFExport() throws {
+        let svg = try translucentPattern()
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 16
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 16)) {
+            _ = try svg.pdfData(limits: limits)
+        }
+        #expect(try !svg.pdfData(limits: .untrusted).isEmpty)
+    }
+
     @Test
     func aMidDrawFailurePreservesCallerStateAndPath() throws {
         let ctx = try Self.bitmap()

@@ -734,6 +734,7 @@ extension LayerTree {
             }
 
             let converted = stops.resolved(using: colorConverter)
+            guard !converted.stops.isEmpty else { return [] }
             let gradient = provider.createGradient(from: converted)
             let start = provider.createPoint(from: pathStart)
             let end = provider.createPoint(from: pathEnd)
@@ -762,6 +763,7 @@ extension LayerTree {
             let endRadius = gradient.endRadius
 
             let converted = gradient.gradient.resolved(using: colorConverter)
+            guard !converted.stops.isEmpty else { return [] }
             let gradient = provider.createGradient(from: converted)
             let apha = provider.createFloat(from: opacity)
             commands.append(.setAlpha(apha))
@@ -1259,8 +1261,15 @@ extension LayerTree.FilterResolver {
         if let value = matrix.divisor {
             divisor = value
         } else {
-            let sum = matrix.kernelMatrix.reduce(0, +)
-            let magnitude = matrix.kernelMatrix.reduce(0) { $0 + abs($1) }
+            // Each reference with an implicit divisor has to visit every kernel coefficient.
+            guard SVGResourceBudget.spend(2 * matrix.kernelMatrix.count) else { return .flood(.none) }
+            var sum: Float = 0
+            var magnitude: Float = 0
+            for (index, coefficient) in matrix.kernelMatrix.enumerated() {
+                if index.isMultiple(of: 4096), Task.isCancelled { return .flood(.none) }
+                sum += coefficient
+                magnitude += abs(coefficient)
+            }
             divisor = abs(sum) > magnitude * 1e-5 && sum.isFinite ? sum : 1
         }
         return .convolveMatrix(

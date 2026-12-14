@@ -1,0 +1,96 @@
+// SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
+
+#if canImport(CoreText) && canImport(CoreGraphics)
+import CoreGraphics
+import CoreText
+import Foundation
+import SwiftDrawDOM
+import Testing
+@testable import SwiftDraw
+
+struct SVGGlyphLimitsTests {
+    @Test
+    func chargesEveryCopyOfAnOutline() throws {
+        let path = CGMutablePath()
+        path.move(to: .zero)
+        path.addLine(to: CGPoint(x: 2, y: 3))
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 32
+        #expect(throws: SVG.LimitError(resource: .work, limit: 32)) {
+            try SVGExecution.run(limits: limits) {
+                var budget = GlyphOutlineBudget()
+                let first = budget.charge(path, glyph: 1, bold: false)
+                let second = budget.charge(path, glyph: 1, bold: false)
+                let third = budget.charge(path, glyph: 1, bold: false)
+                #expect(first && second && !third)
+            }
+        }
+        limits.maxWork = 31
+        #expect(throws: SVG.LimitError(resource: .work, limit: 31)) {
+            try SVGExecution.run(limits: limits) {
+                var budget = GlyphOutlineBudget()
+                let accepted = budget.charge(path, glyph: 1, bold: true)
+                #expect(!accepted)
+            }
+        }
+    }
+
+    @Test
+    func synthesizedBoldFollowsRotatedAndStretchedGlyphs() throws {
+        let font = CGProvider.createCTFont(for: [.postScript("Helvetica")], size: 18)
+        var letter = UniChar(65)
+        var glyph: CGGlyph = 0
+        let found = CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1)
+        try #require(found)
+        var writer = GlyphOutlineWriter(face: font, synthesis: [.bold, .oblique])
+        #expect(writer.boldOffset > 0)
+        let local = CGMutablePath()
+        let drawn = writer.append(glyph, to: local)
+        try #require(drawn && !local.isEmpty)
+        let transform = CGAffineTransform(a: 0, b: 2, c: -1, d: 0, tx: 76, ty: 30)
+        let expected = CGMutablePath()
+        expected.addPath(local, transform: transform)
+        let actual = CGMutablePath()
+        let transformed = writer.append(glyph, transform: transform, to: actual)
+        #expect(transformed)
+        let a = actual.boundingBoxOfPath
+        let b = expected.boundingBoxOfPath
+        #expect(abs(a.minX - b.minX) < 0.001)
+        #expect(abs(a.minY - b.minY) < 0.001)
+        #expect(abs(a.maxX - b.maxX) < 0.001)
+        #expect(abs(a.maxY - b.maxY) < 0.001)
+    }
+
+    @Test
+    func bothShapedAndPositionedTextCheckTheOutlineCost() throws {
+        let font = CGProvider.createCTFont(for: [.postScript("Helvetica")], size: 18)
+        let face = CTFontCopyPostScriptName(font) as String
+        var letter = UniChar(65)
+        var glyph: CGGlyph = 0
+        let found = CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1)
+        try #require(found)
+        let run = LayerTree.GlyphRun(
+            attributes: .init(color: .black, font: [.postScript(face)], size: 18, anchor: .start, baseline: .auto),
+            fontName: face,
+            glyphs: [glyph],
+            positions: [.init(0, 18)]
+        )
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1)) {
+            try SVGExecution.run(limits: limits) {
+                #expect("A".toGlyphs(font: font).isEmpty)
+            }
+        }
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1)) {
+            try SVGExecution.run(limits: limits) {
+                #expect(CGProvider.createGlyphPath(from: run) == nil)
+            }
+        }
+        try SVGExecution.run(limits: .untrusted) {
+            #expect("A".toGlyphs(font: font).count == 1)
+            #expect(CGProvider.createGlyphPath(from: run)?.isEmpty == false)
+        }
+    }
+}
+#endif

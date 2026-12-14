@@ -172,6 +172,7 @@ extension String {
     ) -> CGPath? {
         let path = CGMutablePath()
         for glyph in toGlyphs(font: font, rightToLeft: rightToLeft, synthesis: synthesis) {
+            guard !Task.isCancelled else { return nil }
             path.addPath(glyph.path, transform: CGAffineTransform(translationX: glyph.x, y: 0))
         }
         return path
@@ -197,19 +198,17 @@ extension String {
         var glyphs = [Glyph]()
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
-        // glyph space is y up: flip it about the baseline
-        let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: 0)
 
         for idx in 0..<CFArrayGetCount(glyphRuns) {
             let val = CFArrayGetValueAtIndex(glyphRuns, idx)
             let run = unsafeBitCast(val, to: CTRun.self)
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let runFont = resolveRunFont(attributes: attributes, fallback: font)
-            let runSynthesis = synthesis(runFont)
-            let boldOffset = runSynthesis.contains(.bold) ? Self.syntheticBoldOffset(for: runFont) : 0
-            let skew = runSynthesis.contains(.oblique) ? Self.syntheticObliqueTransform : .identity
-
+            // SwiftDraw fork change. Account for the generated outlines before adding them to the line.
+            var writer = GlyphOutlineWriter(face: runFont, synthesis: synthesis(runFont))
+            let boldOffset = writer.boldOffset
             for idx in 0..<CTRunGetGlyphCount(run) {
+                guard !Task.isCancelled else { return [] }
                 let glyphRange = CFRange(location: idx, length: 1)
                 var glyph: CGGlyph = 0
                 var position: CGPoint = .zero
@@ -218,17 +217,7 @@ extension String {
                 CTRunGetPositions(run, glyphRange, &position)
                 CTRunGetAdvances(run, glyphRange, &advance)
                 let outline = CGMutablePath()
-                var t = skew
-                if let glyphPath = CTFontCreatePathForGlyph(runFont, glyph, &t) {
-                    outline.addPath(glyphPath, transform: flip)
-                    if boldOffset > 0 {
-                        // a second copy, offset; filled nonzero, the two copies merge
-                        outline.addPath(
-                            glyphPath,
-                            transform: flip.concatenating(CGAffineTransform(translationX: boldOffset, y: 0))
-                        )
-                    }
-                }
+                guard writer.append(glyph, to: outline) else { return [] }
                 glyphs.append(Glyph(path: outline, x: position.x + boldAdvance, advance: advance.width + boldOffset))
                 boldAdvance += boldOffset
             }

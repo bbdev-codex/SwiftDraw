@@ -226,7 +226,8 @@ struct CGProvider: RendererTypeProvider {
 
     private func createPath(from path: LayerTree.Path) -> CGPath {
         let cgPath = CGMutablePath()
-        for s in path.segments {
+        for (index, s) in path.segments.enumerated() {
+            if index.isMultiple(of: 1024), Task.isCancelled { return CGMutablePath() }
             switch s {
             case .move(let p):
                 cgPath.move(to: createPoint(from: p))
@@ -249,6 +250,7 @@ struct CGProvider: RendererTypeProvider {
         let cgPath = CGMutablePath()
 
         for path in subPaths {
+            guard !Task.isCancelled else { return CGMutablePath() }
             cgPath.addPath(path)
         }
 
@@ -263,23 +265,12 @@ struct CGProvider: RendererTypeProvider {
     static func createGlyphPath(from run: LayerTree.GlyphRun) -> CGPath? {
         let font = createFont(for: run.attributes)
         let face = font.face(named: run.fontName)
-        let synthesis = font.synthesis(for: face)
-        let boldOffset = synthesis.contains(.bold) ? String.syntheticBoldOffset(for: face) : 0
-        var skew = synthesis.contains(.oblique) ? String.syntheticObliqueTransform : .identity
-        // glyph space is y up: flip it about the baseline, and stretch it for spacingAndGlyphs
-        let flip = CGAffineTransform(a: CGFloat(run.scaleX), b: 0, c: 0, d: -1, tx: 0, ty: 0)
+        var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+        let stretch = CGAffineTransform(scaleX: CGFloat(run.scaleX), y: 1)
         let path = CGMutablePath()
         for (glyph, position) in zip(run.glyphs, run.positions) {
-            guard let outline = CTFontCreatePathForGlyph(face, CGGlyph(glyph), &skew) else { continue }
             let origin = CGAffineTransform(translationX: CGFloat(position.x), y: CGFloat(position.y))
-            path.addPath(outline, transform: flip.concatenating(origin))
-            if boldOffset > 0 {
-                // a second copy, offset; filled nonzero, the two copies merge
-                path.addPath(
-                    outline,
-                    transform: flip.concatenating(origin.translatedBy(x: boldOffset * CGFloat(run.scaleX), y: 0))
-                )
-            }
+            guard writer.append(glyph, transform: stretch.concatenating(origin), to: path) else { return nil }
         }
         return path
     }

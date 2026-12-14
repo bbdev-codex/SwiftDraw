@@ -64,6 +64,7 @@ extension FilterBitmap {
         for row in 0..<matrix.orderY {
             guard !Task.isCancelled else { return result }
             for column in 0..<matrix.orderX {
+                if column.isMultiple(of: 4096), Task.isCancelled { return result }
                 let weight = matrix.kernelMatrix[
                     (matrix.orderY - row - 1) * matrix.orderX + (matrix.orderX - column - 1)
                 ]
@@ -128,6 +129,7 @@ extension FilterBitmap {
                                 var r: Float = 0, g: Float = 0, b: Float = 0, a: Float = 0
                                 var t = 0
                                 while t < tapCount {
+                                    if t >= 8192, t.isMultiple(of: 8192), Task.isCancelled { return }
                                     var sx = x + dxs[t]
                                     var sy = y + dys[t]
                                     if sx < 0 || sx >= width || sy < 0 || sy >= height {

@@ -29,7 +29,9 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Account for generated gradient samples before expanding them.
 import Foundation
+import SwiftDrawDOM
 
 extension LayerTree.Gradient {
 
@@ -39,6 +41,7 @@ extension LayerTree.Gradient {
     /// Renderers interpolate the stops in sRGB, so a gradient interpolated in linear light, or one whose
     /// colours `converter` does not convert linearly (a `linearRGB` mask), is resampled with extra stops.
     func resolved(using converter: any ColorConverter) -> LayerTree.Gradient {
+        guard SVGResourceBudget.spend(8 * stops.count) else { return LayerTree.Gradient(stops: []) }
         guard interpolation == .linearRGB || !converter.preservesInterpolation else {
             return convertColor(using: converter)
         }
@@ -85,17 +88,21 @@ extension LayerTree.Gradient {
                     _ t1: LayerTree.Float,
                     _ s1: Sample,
                     depth: Int
-                ) {
+                ) -> Bool {
+                    guard depth < Self.maxResampleDepth else { return true }
+                    guard SVGResourceBudget.spend(8) else { return false }
                     let t = (t0 + t1) / 2
                     let s = converted(interpolate(from.color, to.color, t))
                     let d = s.components - (s0.components + s1.components) * 0.5
                     let error = max(max(abs(d.x), abs(d.y)), max(abs(d.z), abs(d.w)))
-                    guard depth < Self.maxResampleDepth, error > tolerance else { return }
-                    subdivide(t0, s0, t, s, depth: depth + 1)
+                    guard error > tolerance else { return true }
+                    guard subdivide(t0, s0, t, s, depth: depth + 1) else { return false }
                     result.append(Stop(offset: from.offset + (to.offset - from.offset) * t, color: s.color, opacity: 1))
-                    subdivide(t, s, t1, s1, depth: depth + 1)
+                    return subdivide(t, s, t1, s1, depth: depth + 1)
                 }
-                subdivide(0, converted(from.color), 1, converted(to.color), depth: 0)
+                guard subdivide(0, converted(from.color), 1, converted(to.color), depth: 0) else {
+                    return LayerTree.Gradient(stops: [])
+                }
             }
             result.append(Stop(offset: stops[index].offset, color: converted(color).color, opacity: 1))
         }

@@ -25,10 +25,14 @@ public extension SVG {
             throw LimitError(resource: .dimension, limit: dimension)
         }
         let output = BoundedPDFOutput(maxBytes: max(0, maxBytes))
-        return try output.data(size: size) { context, page in
-            context.translateBy(x: 0, y: size.height)
-            context.scaleBy(x: 1, y: -1)
-            try context.draw(self, in: page, limits: limits)
+        // Core Graphics may evaluate a pattern only while closing the page or the document.
+        // Keep that work in the same scope so a callback failure discards the entire PDF.
+        return try SVGExecution.run(limits: limits) {
+            try output.data(size: size) { context, page in
+                context.translateBy(x: 0, y: size.height)
+                context.scaleBy(x: 1, y: -1)
+                try context.drawWithinBudget(self, in: page)
+            }
         }
     }
 }

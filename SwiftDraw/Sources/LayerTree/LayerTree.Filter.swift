@@ -191,6 +191,12 @@ extension LayerTree.FilterLayer {
         var named = [String: Int]()
         var inputs = [[Input]]()
         for (index, primitive) in primitives.enumerated() {
+            // SwiftDraw fork change. A single merge can name many inputs, and each use of a
+            // filter resolves the names again. Account before creating the per-use input array.
+            guard SVGResourceBudget.spend(4 * primitive.inputs.count) else { return [] }
+            for case .result(let name)? in primitive.inputs {
+                guard SVGResourceBudget.spend(1 + name.utf8.count / 16) else { return [] }
+            }
             let previous: Input = index == 0 ? .sourceGraphic : .primitive(index - 1)
             inputs.append(
                 primitive.inputs.map { input in
@@ -207,6 +213,7 @@ extension LayerTree.FilterLayer {
                 }
             )
             if let result = primitive.result {
+                guard SVGResourceBudget.spend(1 + result.utf8.count / 16) else { return [] }
                 named[result] = index
             }
         }

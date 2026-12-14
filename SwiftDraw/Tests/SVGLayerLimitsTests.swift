@@ -99,6 +99,28 @@ struct SVGLayerLimitsTests {
     }
 
     @Test
+    func generatedGradientSamplesAreChargedBeforeConversion() throws {
+        var gradient = LayerTree.Gradient(stops: [
+            .init(offset: 0, color: LayerTree.Color(0, 0, 0), opacity: 1),
+            .init(offset: 1, color: LayerTree.Color(255, 255, 255), opacity: 1),
+        ])
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 16
+        let ordinary = try SVGExecution.run(limits: limits) { gradient.resolved(using: .default) }
+        #expect(ordinary.stops.count == 2)
+
+        gradient.interpolation = .linearRGB
+        #expect(throws: SVG.LimitError(resource: .work, limit: 16)) {
+            try SVGExecution.run(limits: limits) {
+                let resolved = gradient.resolved(using: .default)
+                #expect(resolved.stops.isEmpty)
+            }
+        }
+        let expanded = try SVGExecution.run(limits: .untrusted) { gradient.resolved(using: .default) }
+        #expect(expanded.stops.count > 2)
+    }
+
+    @Test
     func unrelatedCyclesStillLeaveValidGraphicsIntact() throws {
         let body = """
             <defs><g id="cycle"><use href="#cycle"/></g></defs>

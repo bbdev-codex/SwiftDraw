@@ -28,6 +28,9 @@ and the caller's path even on failure. Discard a partially painted bitmap if the
 
 For vector output use `try svg.pdfData(size: pageSize, limits: limits, maxBytes: byteLimit)`.
 This checks page dimensions, rendering resources and the bytes accumulated in the PDF data consumer.
+The budget stays active while the page closes, including pattern callbacks that Core Graphics defers
+until after a normal draw returns. A draw into a caller-owned PDF context can only report failures
+that occur before the call returns.
 An oversized stream throws `SVG.PDFError.byteLimitExceeded`. No partial data is returned.
 
 ## Presets
@@ -74,6 +77,8 @@ the entire draw, so repeatedly evaluating a small filter can exhaust the work li
   `PUBLIC` and `SYSTEM` declarations are accepted with external entity resolution disabled.
 - Embedded resources are read from data URLs. SVG image and font references do not authorize
   file reads or network requests. Loading the outer document is a separate caller responsibility.
+  Only a fragment such as `#mark` resolves a local definition. A reference such as `icons.svg#mark`
+  cannot select an unrelated element in the current document.
 - Base64 payload length is checked before decoding. For raster data, both file signatures and ImageIO
   types must agree with the supported type. SwiftDraw recognizes PNG, JPEG, GIF, WebP and AVIF when
   available on the platform. An omitted MIME type can be inferred from a recognized raster signature.
@@ -82,6 +87,9 @@ the entire draw, so repeatedly evaluating a small filter can exhaust the work li
   and reconstructed font before growing buffers. A separate 64 MiB per-font ceiling applies to compressed
   fonts even when `maxFontBytes` is higher. The [WOFF2 header](https://www.w3.org/TR/WOFF2/#woff20Header)
   gives a size estimate, so the decoder also accounts for actual reconstruction.
+- Work charges include extra gradient stops for linear-light interpolation and the path elements
+  in glyph outlines. A cached glyph count is reused within a font run, and each copy of the outline
+  is charged before being added to the final drawing.
 - Filter charges include source graphics, active intermediate results and temporary storage. Turbulence
   uses the octave count and convolution uses the kernel size. Mask and opacity surfaces stay charged
   through compositing. Pattern checks cover tile size and repetition count. When parsing text,
