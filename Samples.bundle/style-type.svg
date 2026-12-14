@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="80" viewBox="0 0 220 80">
+  <title>The unknown style language leaves the third square green</title>
+  <style>.first { fill: green }</style>
+  <style type="text/css">.second { fill: green !important }</style>
+  <style type="text/unsupported">.third { fill: red !important }</style>
+  <rect x="10" y="10" width="60" height="60" class="first" fill="red"/>
+  <rect x="80" y="10" width="60" height="60" class="second" fill="red"/>
+  <rect x="150" y="10" width="60" height="60" class="third" fill="green"/>
+</svg>
