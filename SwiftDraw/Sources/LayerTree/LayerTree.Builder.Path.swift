@@ -40,10 +40,13 @@ extension LayerTree.Builder {
     typealias Point = LayerTree.Point
 
     static func createPath(from element: DOM.Path) throws -> LayerTree.Path {
+        // SwiftDraw fork change. Repeated uses of a path must each fit the expansion budget.
+        try SVGResourceBudget.charge(.work, 4 * element.segments.count)
         let path = Path()
         var state = PathState()
 
-        for s in element.segments {
+        for (index, s) in element.segments.enumerated() {
+            if index.isMultiple(of: 256) { try SVGResourceBudget.check() }
             // SVG 2 §9.5.3: a command after closepath starts a new subpath at the closed subpath's start
             if state.isClosed, !s.isMove {
                 path.segments.append(.move(to: state.location))

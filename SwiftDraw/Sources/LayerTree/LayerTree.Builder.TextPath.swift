@@ -117,6 +117,8 @@ extension LayerTree.Builder {
             for textRun in textRuns {
                 switch textRun {
                 case .text(let string):
+                    // SwiftDraw fork change. Check text-path work before shaping the run.
+                    guard SVGResourceBudget.spend(64 * string.utf8.count) else { return }
                     // a font-size of 0 draws nothing (CoreText would fall back to its default size)
                     guard !string.isEmpty, state.fontSize > 0 else { continue }
                     let attributes = makeTextAttributes(with: state)

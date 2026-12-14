@@ -77,13 +77,22 @@ extension LayerTree.Builder {
         let key = ObjectIdentifier(element)
         if let cached = recursion.ancestors[key] { return cached }
         var path = [DOM.GraphicsElement]()
+        // SwiftDraw fork change. Bound the search for each referenced element and avoid nested calls
+        // through deep groups. Keep the current path in document order to preserve inherited style.
         func find(in container: any ContainerElement) -> Bool {
-            for child in container.childElements {
+            var stack: [(any ContainerElement, Int)] = [(container, 0)]
+            while let (current, index) = stack.popLast() {
+                guard SVGResourceBudget.spend() else { return false }
+                guard index < current.childElements.count else {
+                    if !stack.isEmpty { path.removeLast() }
+                    continue
+                }
+                let child = current.childElements[index]
                 if child === element { return true }
+                stack.append((current, index + 1))
                 if let inner = child as? any ContainerElement {
                     path.append(child)
-                    if find(in: inner) { return true }
-                    path.removeLast()
+                    stack.append((inner, 0))
                 }
             }
             return false

@@ -150,13 +150,12 @@ extension LayerTree.Builder {
         let ordered = makeOrderedContainers()
         guard !ordered.isEmpty else { return [] }
 
-        let lookup = makeContainerLookup()
         var edges = [ReferencedContainer: [(Reference, ReferencedContainer)]]()
         // out of line: inlining it into the loops below makes the optimizer slow
         @inline(never)
         func edgesOf(_ container: ReferencedContainer) -> [(Reference, ReferencedContainer)] {
             if let cached = edges[container] { return cached }
-            let found = makeReferences(in: container, lookup: lookup)
+            let found = makeReferences(in: container, lookup: definitions)
             edges[container] = found
             return found
         }
@@ -169,7 +168,7 @@ extension LayerTree.Builder {
             while let container = stack.popLast() {
                 for (reference, target) in edgesOf(container) where !invalid.contains(reference) {
                     steps += 1
-                    guard steps <= Self.maxRecursionSteps else { return invalid }
+                    guard steps <= Self.maxRecursionSteps, SVGResourceBudget.spend(8) else { return invalid }
                     if target == start {
                         invalid.insert(reference)
                     } else if visited.insert(target).inserted {
@@ -197,33 +196,42 @@ extension LayerTree.Builder {
             .map(\.element.container)
     }
 
-    /// The first mask, pattern and marker with each id is the one referenced.
-    private func makeContainerLookup() -> ContainerLookup {
-        var lookup = ContainerLookup()
-        for mask in svg.defs.masks {
-            if let id = mask.id, lookup.masks[id] == nil { lookup.masks[id] = mask }
-        }
-        for pattern in svg.defs.patterns where lookup.patterns[pattern.id] == nil {
-            lookup.patterns[pattern.id] = pattern
-        }
-        for marker in svg.defs.markers {
-            if let id = marker.id, lookup.markers[id] == nil { lookup.markers[id] = marker }
-        }
-        return lookup
-    }
+    // SwiftDraw fork change. Index each kind once. Repeated references should not perform one
+    // linear scan of all the document's paint servers for each shape or href-chain step.
+    struct DefinitionIndex {
+        let masks: [String: DOM.Mask]
+        let patterns: [String: DOM.Pattern]
+        let markers: [String: DOM.Marker]
+        let linearGradients: [String: DOM.LinearGradient]
+        let radialGradients: [String: DOM.RadialGradient]
+        let filters: [String: DOM.Filter]
+        let clipPaths: [String: DOM.ClipPath]
 
-    /// The masks, patterns and markers by id.
-    struct ContainerLookup {
-        var masks = [String: DOM.Mask]()
-        var patterns = [String: DOM.Pattern]()
-        var markers = [String: DOM.Marker]()
+        init(_ defs: DOM.SVG.Defs) {
+            self.masks = Self.index(defs.masks) { $0.id }
+            self.patterns = Self.index(defs.patterns) { $0.id }
+            self.markers = Self.index(defs.markers) { $0.id }
+            self.linearGradients = Self.index(defs.linearGradients) { $0.id }
+            self.radialGradients = Self.index(defs.radialGradients) { $0.id }
+            self.filters = Self.index(defs.filters) { $0.id }
+            self.clipPaths = Self.index(defs.clipPaths) { $0.id }
+        }
+
+        private static func index<T>(_ elements: [T], id: (T) -> String?) -> [String: T] {
+            var result = [String: T]()
+            for element in elements.reversed() {
+                guard SVGResourceBudget.spend() else { return [:] }
+                if let key = id(element) { result[key] = element }
+            }
+            return result
+        }
     }
 
     /// The references to patterns, masks and markers made by the contents of `container`,
     /// including what the `<use>` elements there draw.
     func makeReferences(
         in container: ReferencedContainer,
-        lookup: ContainerLookup
+        lookup: DefinitionIndex
     ) -> [(Reference, ReferencedContainer)] {
         let children: [DOM.GraphicsElement]
         let state: State
@@ -256,7 +264,7 @@ extension LayerTree.Builder {
         while let item = stack.popLast() {
             // an element drawn by uses fanning out at every level is visited once per copy
             steps += 1
-            guard steps <= Self.maxRecursionSteps else { break }
+            guard steps <= Self.maxRecursionSteps, SVGResourceBudget.spend(8) else { break }
             let element = item.element
             let instance = item.instance
             let state = createReferencedState(for: element, inheriting: item.state)
@@ -321,7 +329,7 @@ extension LayerTree.Builder {
         }
         search: while let element = stack.popLast() {
             recursion.useSteps += 1
-            guard recursion.useSteps <= Self.maxUseRecursionSteps else { break }
+            guard recursion.useSteps <= Self.maxUseRecursionSteps, SVGResourceBudget.spend() else { break }
             if let inner = element as? DOM.Use {
                 if inner === use {
                     result = true

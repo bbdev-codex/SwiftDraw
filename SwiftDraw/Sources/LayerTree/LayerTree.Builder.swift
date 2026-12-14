@@ -40,6 +40,7 @@ extension LayerTree {
     struct Builder {
 
         let svg: DOM.SVG
+        let definitions: DefinitionIndex
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
 
@@ -47,6 +48,7 @@ extension LayerTree {
         private final class Active {
             var elements = Set<AnyHashable>()
             var depth = 0
+            var switchDepth = 0
             var total = 0
         }
         private let active = Active()
@@ -65,6 +67,7 @@ extension LayerTree {
 
         init(svg: DOM.SVG, languages: [String] = Builder.preferredLanguages) {
             self.svg = svg
+            self.definitions = DefinitionIndex(svg.defs)
             self.languages = languages
         }
 
@@ -82,7 +85,12 @@ extension LayerTree {
         /// Builds a referenced use, mask, pattern or marker, or returns `cycle` when the reference is
         /// already being built or exceeds the depth or document budget.
         func building<R>(_ key: some Hashable, cycle: R, _ build: () throws -> R) rethrows -> R {
-            guard active.depth < Self.maxReferenceDepth,
+            // SwiftDraw fork change. A checked load reports excessive expansion to its caller.
+            // Cycles still end locally, and direct builder users retain the original hard ceilings.
+            guard !active.elements.contains(key),
+                SVGResourceBudget.allows(.referenceDepth, active.depth + 1),
+                SVGResourceBudget.consume(.references, 1),
+                active.depth < Self.maxReferenceDepth,
                 active.total < Self.maxReferences,
                 active.elements.insert(key).inserted
             else { return cycle }
@@ -257,6 +265,7 @@ extension LayerTree {
             var resultLayer: Layer? = nil
 
             while let (currentElement, currentState, parentLayer, parentIsFiltered) = stack.popLast() {
+                guard SVGResourceBudget.consume(.layers, 1) else { return Layer() }
                 // a <symbol> is only drawn as the root of a <use> that references it
                 if currentElement is DOM.Symbol, parentLayer != nil {
                     continue
@@ -289,6 +298,7 @@ extension LayerTree {
                     }
                 } else if let container = currentElement as? any ContainerElement {
                     // Push children in reverse so they are processed in the original order
+                    guard SVGResourceBudget.spend(container.childElements.count) else { return Layer() }
                     for child in container.childElements.reversed() {
                         stack.append((child, newState, contentLayer, isFiltered))
                     }
@@ -346,6 +356,7 @@ extension LayerTree {
                 l.filterRegion = last.region
                 l.filterImages = makeFilterImages(for: last.primitives)
                 for filter in filters.dropLast().reversed() {
+                    guard SVGResourceBudget.consume(.layers, 1) else { return nil }
                     let inner = Layer()
                     inner.filters = filter.primitives
                     inner.filterRegion = filter.region
@@ -380,6 +391,12 @@ extension LayerTree {
                 guard let e = sw.childElements.first(where: { $0.passesConditions(languages: languages) }) else {
                     return .layer(Layer())
                 }
+                // A switch can also be reached through a reference, outside its XML ancestor chain.
+                guard SVGResourceBudget.allows(.recursiveDepth, active.switchDepth + 1),
+                    active.switchDepth < 16
+                else { return .layer(Layer()) }
+                active.switchDepth += 1
+                defer { active.switchDepth -= 1 }
                 return .layer(makeLayer(from: e, inheriting: state))
             }
 
@@ -403,7 +420,7 @@ extension LayerTree {
             state: State? = nil
         ) -> Layer? {
             guard let maskId = attributes.mask?.fragmentID,
-                let mask = svg.defs.masks.first(where: { $0.id == maskId }),
+                let mask = definitions.masks[maskId],
                 !isInvalid(element, .mask)
             else { return nil }
 
@@ -448,8 +465,9 @@ extension LayerTree {
                     var maskState = createState(for: mask, inheriting: makeInheritedState(from: mask.ancestors))
                     // SVG 1.1 §11.5: `display` does not apply to `<mask>`; only its children can be hidden
                     maskState.display = .inline
-                    mask.childElements.forEach {
-                        let contents = Layer.Contents.layer(makeLayer(from: $0, inheriting: maskState))
+                    for child in mask.childElements {
+                        guard SVGResourceBudget.spend() else { return nil }
+                        let contents = Layer.Contents.layer(makeLayer(from: child, inheriting: maskState))
                         content.appendContents(contents)
                     }
 
@@ -479,15 +497,18 @@ extension LayerTree {
             with state: State
         ) -> [(primitives: [FilterPrimitive], region: FilterRegion)]? {
             guard let values = attributes.filter else { return [] }
+            // A filter list is represented by nested drawing layers.
+            guard SVGResourceBudget.allows(.recursiveDepth, values.count) else { return nil }
             var filters = [(primitives: [FilterPrimitive], region: FilterRegion)]()
             var hasMissingURL = false
             for value in values {
                 switch value {
                 case .url(let url):
                     if let filterId = url.fragmentID,
-                        let filter = svg.defs.filters.first(where: { $0.id == filterId })
+                        let filter = definitions.filters[filterId]
                     {
                         let filter = resolvingHref(filter)
+                        guard SVGResourceBudget.spend(16 * filter.primitives.count) else { return nil }
                         // Filter Effects 1 §5.1: a filter without primitives paints transparent black, hiding the element
                         let primitives =
                             filter.primitives.isEmpty
@@ -523,8 +544,9 @@ extension LayerTree {
             var visited: Set<String> = [filter.id]
             var href = filter.href
             while let id = href?.fragmentID, visited.insert(id).inserted,
-                let referenced = svg.defs.filters.first(where: { $0.id == id })
+                let referenced = definitions.filters[id]
             {
+                guard SVGResourceBudget.consume(.references, 1) else { break }
                 if resolved.primitives.isEmpty { resolved.primitives = referenced.primitives }
                 resolved.x = resolved.x ?? referenced.x
                 resolved.y = resolved.y ?? referenced.y
@@ -565,7 +587,7 @@ extension LayerTree.Builder {
                     .withAlpha(state.strokeOpacity).maybeNone()
                 stroke = .color(color)
             case .url(let paintId):
-                if let element = svg.defs.patterns.first(where: { $0.id == paintId.fragmentID }) {
+                if let id = paintId.fragmentID, let element = definitions.patterns[id] {
                     stroke = .pattern(makePattern(for: element))
                 } else {
                     switch makeGradientPaint(for: paintId) {
@@ -636,6 +658,9 @@ extension LayerTree.Builder {
 
     /// SVG 1.1 §11.4: odd-length lists repeat to even length; a zero sum renders solid.
     func makeDashArray(with state: State) -> [LayerTree.Float] {
+        guard !state.strokeDashArray.isEmpty, SVGResourceBudget.spend(state.strokeDashArray.count * 4) else {
+            return []
+        }
         var lengths = state.strokeDashArray.map { makeDashLength($0, fontSize: state.fontSize) }
         guard !lengths.isEmpty, lengths.allSatisfy({ $0 >= 0 && $0.isFinite }), lengths.reduce(0, +) > 0 else {
             return []
@@ -653,7 +678,7 @@ extension LayerTree.Builder {
         guard case .urlWithFallback(let url, let color) = paint else { return paint }
         guard let id = url.fragmentID else { return .color(color) }
         let units: LayerTree.Gradient.Units
-        if let element = svg.defs.patterns.first(where: { $0.id == id }) {
+        if let element = definitions.patterns[id] {
             let patternUnits = makePatternChain(for: element).lazy.compactMap(\.patternUnits).first
             units = patternUnits == .userSpaceOnUse ? .userSpaceOnUse : .objectBoundingBox
         } else if let element = makeGradientElement(for: id), makeGradientPaint(for: url) != nil {
@@ -668,9 +693,9 @@ extension LayerTree.Builder {
     }
 
     func makeGradientElement(for id: String) -> GradientElement? {
-        if let element = svg.defs.linearGradients.first(where: { $0.id == id }) {
+        if let element = definitions.linearGradients[id] {
             return .linear(element)
-        } else if let element = svg.defs.radialGradients.first(where: { $0.id == id }) {
+        } else if let element = definitions.radialGradients[id] {
             return .radial(element)
         }
         return nil
@@ -684,7 +709,7 @@ extension LayerTree.Builder {
             .withAlpha(state.fillOpacity).maybeNone()
 
         if case .url(let patternId) = state.fill,
-            let element = svg.defs.patterns.first(where: { $0.id == patternId.fragmentID })
+            let id = patternId.fragmentID, let element = definitions.patterns[id]
         {
             let pattern = makePattern(for: element)
             return LayerTree.FillAttributes(pattern: pattern, rule: state.fillRule, opacity: state.fillOpacity)
@@ -716,13 +741,13 @@ extension LayerTree.Builder {
 
     /// nil when the url does not name a gradient, or the gradient has no stops.
     func makeGradientPaint(for gradientId: URL) -> GradientPaint? {
-        let id = gradientId.fragmentID
-        if let element = svg.defs.linearGradients.first(where: { $0.id == id }) {
+        guard let id = gradientId.fragmentID else { return nil }
+        if let element = definitions.linearGradients[id] {
             if let color = makeSolidColor(for: .linear(element)) {
                 return .color(color)
             }
             return makeGradient(for: element).map(GradientPaint.linear)
-        } else if let element = svg.defs.radialGradients.first(where: { $0.id == id }) {
+        } else if let element = definitions.radialGradients[id] {
             if let color = makeSolidColor(for: .radial(element)) {
                 return .color(color)
             }
@@ -941,8 +966,9 @@ extension LayerTree.Builder {
         // A pattern reached again inside itself paints nothing
         building(element.id, cycle: ()) {
             buildingContents {
-                pattern.contents = (template?.childElements ?? []).map {
-                    .layer(makeLayer(from: $0, inheriting: state))
+                for child in template?.childElements ?? [] {
+                    guard SVGResourceBudget.spend() else { break }
+                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state)))
                 }
             }
         }
@@ -957,8 +983,9 @@ extension LayerTree.Builder {
         var current = element
         while let id = current.href?.fragmentID,
             !visited.contains(id),
-            let next = svg.defs.patterns.first(where: { $0.id == id })
+            let next = definitions.patterns[id]
         {
+            guard SVGResourceBudget.consume(.references, 1) else { break }
             visited.insert(id)
             chain.append(next)
             current = next
@@ -1162,9 +1189,10 @@ extension LayerTree.Builder {
         var visited: Set<String> = [element.id]
         var next = element.href?.fragmentID
         while let id = next, visited.insert(id).inserted {
-            if let linear = svg.defs.linearGradients.first(where: { $0.id == id }) {
+            guard SVGResourceBudget.consume(.references, 1) else { break }
+            if let linear = definitions.linearGradients[id] {
                 chain.append(.linear(linear))
-            } else if let radial = svg.defs.radialGradients.first(where: { $0.id == id }) {
+            } else if let radial = definitions.radialGradients[id] {
                 chain.append(.radial(radial))
             } else {
                 break
@@ -1234,6 +1262,7 @@ extension LayerTree.Builder {
     }
 
     func makeGradientStops(for element: DOM.LinearGradient) -> [LayerTree.Gradient.Stop] {
+        guard SVGResourceBudget.spend(8 * element.stops.count) else { return [] }
         return element.stops.map {
             LayerTree.Gradient.Stop(
                 offset: $0.offset,
@@ -1244,6 +1273,7 @@ extension LayerTree.Builder {
     }
 
     func makeGradientStops(for element: DOM.RadialGradient) -> [LayerTree.Gradient.Stop] {
+        guard SVGResourceBudget.spend(8 * element.stops.count) else { return [] }
         return element.stops.map {
             LayerTree.Gradient.Stop(
                 offset: $0.offset,
@@ -1482,6 +1512,7 @@ extension LayerTree.Builder {
     }
 
     static func createTransforms(from transforms: [DOM.Transform]) -> [LayerTree.Transform] {
+        guard !transforms.isEmpty, SVGResourceBudget.spend(8 * transforms.count) else { return [] }
         return transforms.flatMap { createTransform(for: $0) }
     }
 

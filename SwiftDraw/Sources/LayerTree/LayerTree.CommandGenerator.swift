@@ -65,15 +65,21 @@ extension LayerTree {
             ]
 
             while let step = stack.popLast() {
+                // SwiftDraw fork change. Stop promptly after a nested mask, filter or pattern hit a limit.
+                guard SVGResourceBudget.spend() else { return [] }
+                let start = commands.count
                 switch step {
                 case let .beginLayer(layer, colorConverter):
                     beginLayer(layer, colorConverter: colorConverter, commands: &commands, stack: &stack)
                 case let .contents(cmd):
+                    // Already charged before holding this command array on the stack.
                     commands.append(contentsOf: cmd)
+                    continue
 
                 case let .endLayer(_, state):
                     endLayer(state, commands: &commands)
                 }
+                guard SVGResourceBudget.consume(.commands, commands.count - start) else { return [] }
             }
 
             return commands
@@ -132,8 +138,10 @@ extension LayerTree {
 
             //push render of all of the layer contents in reverse order
             for contents in layer.contents.reversed() {
+                guard SVGResourceBudget.spend() else { return }
                 switch makeRenderContents(for: contents, colorConverter: colorConverter) {
                 case let .simple(cmd):
+                    guard SVGResourceBudget.consume(.commands, cmd.count) else { return }
                     stack.append(.contents(cmd))
                 case let .layer(layer):
                     stack.append(.beginLayer(layer, colorConverter))
@@ -210,6 +218,7 @@ extension LayerTree {
         ) -> [RendererCommand<P.Types>] {
             switch makeRenderContents(for: contents, colorConverter: colorConverter) {
             case .simple(let commands):
+                guard SVGResourceBudget.consume(.commands, commands.count) else { return [] }
                 return commands
             case .layer(let layer):
                 return renderCommands(for: layer, colorConverter: colorConverter)
@@ -425,10 +434,12 @@ extension LayerTree {
             }
             var patternCommands = [RendererCommand<P.Types>]()
             if contentTransform != .identity {
+                guard SVGResourceBudget.consume(.commands, 3) else { return nil }
                 patternCommands.append(.pushState)
                 patternCommands.append(.concatenate(transform: provider.createTransform(from: contentTransform)))
             }
             for contents in resolvedPattern.contents {
+                guard SVGResourceBudget.spend() else { return nil }
                 patternCommands.append(contentsOf: renderCommands(for: contents, colorConverter: colorConverter))
             }
             if contentTransform != .identity {
@@ -590,6 +601,7 @@ extension LayerTree {
         }
 
         func renderCommands(forTransforms transforms: [Transform]) -> [RendererCommand<P.Types>] {
+            guard SVGResourceBudget.allows(.commands, transforms.count) else { return [] }
             return transforms.map { renderCommand(forTransform: $0) }
         }
 
@@ -640,8 +652,10 @@ extension LayerTree {
                 case .linearLuminance: .linearLuminance
                 case .alpha: .alpha
                 }
-            let drawMask = layer.contents.flatMap {
-                renderCommands(for: $0, colorConverter: converter)
+            var drawMask = [RendererCommand<P.Types>]()
+            for contents in layer.contents {
+                guard SVGResourceBudget.spend() else { return [] }
+                drawMask.append(contentsOf: renderCommands(for: contents, colorConverter: converter))
             }
             return [.clipToMask(drawMask)]
         }
@@ -707,6 +721,7 @@ extension LayerTree {
                 let periods = Self.spreadPeriods(start: pathStart, end: pathEnd, transform: transforms, covering: area)
             {
                 if periods.count <= Self.maxSpreadPeriods(stopCount: stops.stops.count) {
+                    guard SVGResourceBudget.spend(8 * periods.count * stops.stops.count) else { return [] }
                     let vector = LayerTree.Point(pathEnd.x - pathStart.x, pathEnd.y - pathStart.y)
                     stops = stops.spread(gradient.spread, periods: periods)
                     pathEnd = pathStart.offset(vector, times: LayerTree.Float(periods.upperBound + 1))
@@ -1266,46 +1281,36 @@ extension LayerTree.FilterResolver {
     // Text counts with the box the builder measured for it (`textBounds`); nil when the contents
     // include text that was not measured: the filter is then dropped rather than clipping the text away.
     func makeBounds(for layer: LayerTree.Layer) -> LayerTree.Rect? {
+        // Work from the parent transform down instead of recursively copying and transforming every
+        // descendant point once per ancestor. The depth of a filtered group need not consume call stack.
+        var stack: [(LayerTree.Layer, LayerTree.Transform.Matrix, Bool)] = [(layer, .identity, false)]
         var points = [LayerTree.Point]()
-        guard appendBounds(of: layer, to: &points, isTextMeasured: false), !points.isEmpty else { return nil }
-        return .makeBounds(between: points)
-    }
-
-    /// Appends the corners of the layer's contents; false when it draws text without a measured box.
-    /// - Parameter isTextMeasured: an ancestor's `textBounds` already covers the text of this layer
-    private func appendBounds(
-        of layer: LayerTree.Layer,
-        to points: inout [LayerTree.Point],
-        isTextMeasured: Bool
-    ) -> Bool {
-        var isTextMeasured = isTextMeasured
-        if let bounds = layer.textBounds {
-            points.append(contentsOf: bounds.corners)
-            isTextMeasured = true
-        }
-        for contents in layer.contents {
-            switch contents {
-            case .shape(let shape, _, _):
-                if let rect = shape.bounds {
-                    points.append(contentsOf: rect.corners)
+        while let (current, transform, ancestorMeasured) = stack.popLast() {
+            guard SVGResourceBudget.spend(1 + current.contents.count) else { return nil }
+            let isTextMeasured = ancestorMeasured || current.textBounds != nil
+            if let bounds = current.textBounds {
+                points.append(contentsOf: bounds.corners.map(transform.transform(point:)))
+            }
+            for contents in current.contents {
+                switch contents {
+                case .shape(let shape, _, _):
+                    if let rect = shape.bounds {
+                        points.append(contentsOf: rect.corners.map(transform.transform(point:)))
+                    }
+                case .image(let image):
+                    if let width = image.width, let height = image.height {
+                        let rect = LayerTree.Rect(x: image.origin.x, y: image.origin.y, width: width, height: height)
+                        points.append(contentsOf: rect.corners.map(transform.transform(point:)))
+                    }
+                case .text, .glyphs:
+                    guard isTextMeasured else { return nil }
+                case .layer(let child):
+                    let matrix = child.transform.toMatrix().concatenated(transform)
+                    stack.append((child, matrix, isTextMeasured))
                 }
-            case .image(let image):
-                if let width = image.width, let height = image.height {
-                    points.append(
-                        contentsOf: LayerTree.Rect(x: image.origin.x, y: image.origin.y, width: width, height: height)
-                            .corners
-                    )
-                }
-            case .text, .glyphs:
-                guard isTextMeasured else { return false }
-            case .layer(let child):
-                var childPoints = [LayerTree.Point]()
-                guard appendBounds(of: child, to: &childPoints, isTextMeasured: isTextMeasured) else { return false }
-                let matrix = child.transform.toMatrix()
-                points.append(contentsOf: childPoints.map { matrix.transform(point: $0) })
             }
         }
-        return true
+        return points.isEmpty ? nil : .makeBounds(between: points)
     }
 
     static func logUnsupportedFilters(_ filters: [LayerTree.FilterPrimitive], options: SVG.Options) {

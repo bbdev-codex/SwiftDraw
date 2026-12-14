@@ -66,7 +66,9 @@ extension LayerTree.Builder {
 
         var markers = [LayerTree.Layer]()
         func append(_ marker: DOM.Marker?, at vertex: MarkerVertex, isStart: Bool = false) {
+            // SwiftDraw fork change. The contents are shared but every placement allocates a layer.
             guard let marker, let inner = markerContents(of: marker),
+                SVGResourceBudget.consume(.layers, 1),
                 let layer = makeMarkerLayer(
                     for: marker,
                     contents: inner,
@@ -80,8 +82,9 @@ extension LayerTree.Builder {
 
         // marker-start on the first vertex, marker-mid on every other but the last, marker-end on the last
         append(start, at: vertices[0], isStart: true)
-        if vertices.count > 2 {
+        if mid != nil, vertices.count > 2 {
             for vertex in vertices[1..<(vertices.count - 1)] {
+                guard SVGResourceBudget.spend() else { return [] }
                 append(mid, at: vertex)
             }
         }
@@ -137,7 +140,7 @@ extension LayerTree.Builder {
 
     func resolveMarker(_ url: DOM.URL?) -> DOM.Marker? {
         guard let id = url?.fragmentID else { return nil }
-        return svg.defs.markers.first { $0.id == id }
+        return definitions.markers[id]
     }
 
     /// The contents of a marker in its own coordinate system, clipped to its viewport unless
