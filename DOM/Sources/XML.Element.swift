@@ -56,9 +56,15 @@ package extension XML {
 
         /// Appends character data to `innerText` and to the last text node.
         package func appendText(_ string: String) {
-            innerText = innerText.map { $0.appending(string) } ?? string
-            if case .text(let text)? = nodes.last {
-                nodes[nodes.count - 1] = .text(text + string)
+            // SwiftDraw fork change. XML parsers may fragment text into many small callbacks.
+            if innerText == nil {
+                innerText = string
+            } else {
+                innerText?.append(string)
+            }
+            if case .text? = nodes.last, case .text(var text) = nodes.removeLast() {
+                text.append(string)
+                nodes.append(.text(text))
             } else {
                 nodes.append(.text(string))
             }

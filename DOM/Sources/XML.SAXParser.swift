@@ -52,9 +52,11 @@ package extension XML {
         private var foreignDepth = 0
         private var elements: [Element]
 
-        private var currentElement: Element {
-            return elements.last!
-        }
+        // SwiftDraw fork change. Count XML before namespace filtering and before creating DOM nodes.
+        private var nesting = 0
+        private var recursiveDepth = 0
+        private let recursiveElements: Set<String> = ["svg", "symbol", "tspan", "textPath"]
+        private var aborted = false
 
         private init(data: Data) {
             self.parser = FoundationXMLParser(data: data)
@@ -63,16 +65,23 @@ package extension XML {
 
             parser.delegate = self
             parser.shouldProcessNamespaces = true
+            parser.shouldResolveExternalEntities = false
+            parser.externalEntityResolvingPolicy = .never
         }
 
         package static func parse(data: Data) throws -> Element {
+            guard SVGResourceBudget.consume(.inputBytes, data.count), Prolog.allows(data) else {
+                try SVGResourceBudget.check()
+                throw XMLParser.Error.invalidDocument(error: nil, element: nil, line: 1, column: 1)
+            }
             let parser = SAXParser(data: data)
 
             guard
                 parser.parser.parse(),
-
+                !parser.aborted, parser.nesting == 0, parser.elements.isEmpty,
                 let rootNode = parser.rootNode
             else {
+                try SVGResourceBudget.check()
                 throw XMLParser.Error.invalidDocument(
                     error: parser.parser.parserError,
                     element: parser.elements.last?.name,
@@ -93,6 +102,29 @@ package extension XML {
             validNamespaces.contains(uri ?? "")
         }
 
+        private func abort() {
+            guard !aborted else { return }
+            aborted = true
+            parser.abortParsing()
+        }
+
+        package func parser(
+            _ parser: FoundationXMLParser,
+            foundInternalEntityDeclarationWithName name: String,
+            value: String?
+        ) {
+            abort()
+        }
+
+        package func parser(
+            _ parser: FoundationXMLParser,
+            foundExternalEntityDeclarationWithName name: String,
+            publicID: String?,
+            systemID: String?
+        ) {
+            abort()
+        }
+
         package func parser(
             _ parser: FoundationXMLParser,
             didStartElement elementName: String,
@@ -100,7 +132,16 @@ package extension XML {
             qualifiedName _: String?,
             attributes attributeDict: [String: String] = [:]
         ) {
-            guard self.parser === parser else { return }
+            guard self.parser === parser, !aborted else { return }
+            nesting += 1
+            if recursiveElements.contains(elementName) { recursiveDepth += 1 }
+            let size = attributeDict.reduce(elementName.utf8.count) { $0 + $1.key.utf8.count + $1.value.utf8.count }
+            guard SVGResourceBudget.consume(.elements, 1),
+                SVGResourceBudget.consume(.xmlBytes, size),
+                SVGResourceBudget.spend(1 + attributeDict.count),
+                SVGResourceBudget.allows(.depth, nesting), nesting <= 512,
+                SVGResourceBudget.allows(.recursiveDepth, recursiveDepth), recursiveDepth <= 16
+            else { return abort() }
             guard foreignDepth == 0, isValidNamespaceURI(namespaceURI) else {
                 foreignDepth += 1
                 return
@@ -123,20 +164,31 @@ package extension XML {
             namespaceURI: String?,
             qualifiedName _: String?
         ) {
+            guard !aborted else { return }
+            nesting -= 1
+            if recursiveElements.contains(elementName) { recursiveDepth -= 1 }
             if foreignDepth > 0 {
                 foreignDepth -= 1
                 return
             }
-            guard isValidNamespaceURI(namespaceURI), currentElement.name == elementName else {
-                return
+            guard isValidNamespaceURI(namespaceURI), elements.last?.name == elementName else {
+                return abort()
             }
 
             elements.removeLast()
         }
 
         package func parser(_ parser: FoundationXMLParser, foundCharacters string: String) {
+            guard SVGResourceBudget.consume(.xmlBytes, string.utf8.count), SVGResourceBudget.spend() else {
+                return abort()
+            }
             guard foreignDepth == 0, let element = elements.last else { return }
             element.appendText(string)
+        }
+
+        package func parser(_ parser: FoundationXMLParser, foundCDATA CDATABlock: Data) {
+            guard let text = String(data: CDATABlock, encoding: .utf8) else { return abort() }
+            self.parser(parser, foundCharacters: text)
         }
     }
 }

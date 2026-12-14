@@ -13,6 +13,10 @@ public struct SVGResourceLimits: Hashable, Sendable {
     public var maxElements = 100_000
     /// Includes wrappers from foreign namespaces. The root has depth one.
     public var maxDepth = 512
+    /// Nested SVG viewports, symbols and text spans use recursive parsers, unlike ordinary groups.
+    public var maxRecursiveDepth = 16
+    /// Compound selectors in a chain that is matched from right to left.
+    public var maxSelectorDepth = 32
     /// Longest side of the root viewport in user units. This is independent of the raster resolution.
     public var maxDimension = 16_777_216
     public var maxPathSegments = 1_000_000
@@ -65,7 +69,8 @@ public struct SVGResourceLimits: Hashable, Sendable {
 /// The first limit exceeded during a checked operation, without any source data in the error.
 public struct SVGResourceLimitError: Error, Equatable, Sendable {
     public enum Resource: String, Hashable, Sendable {
-        case inputBytes, xmlBytes, elements, depth, dimension, pathSegments, references, referenceDepth
+        case inputBytes, xmlBytes, elements, depth, recursiveDepth, selectorDepth, dimension, pathSegments
+        case references, referenceDepth
         case layers, commands, embeddedBytes, imagePixels, fontBytes, outputPixels, surfacePixels, filterWork, work
     }
 
@@ -85,6 +90,8 @@ extension SVGResourceLimits {
         case .xmlBytes: maxXMLBytes
         case .elements: maxElements
         case .depth: min(maxDepth, 512)
+        case .recursiveDepth: min(maxRecursiveDepth, 16)
+        case .selectorDepth: min(maxSelectorDepth, 32)
         case .dimension: maxDimension
         case .pathSegments: maxPathSegments
         case .references: min(maxReferences, 20_000)
