@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See the [integrated comparison](#revision-8ba0bbe) for the full CLI and native PDF measurements.
+See [the latest native run and sample comparisons](#revision-e67ff0e)
+and [the earlier full CLI and native measurements](#revision-8ba0bbe).
 
 ## Baseline
 
@@ -615,3 +616,95 @@ transparency, scores at or above 1%, and failed or unavailable bitmap
 and PDF checks. A dash means no value or flag applies. The last three
 columns give passed checks over expected checks. Classification
 uses unrounded percentages.
+
+## Revision e67ff0e
+
+At [e67ff0e](https://github.com/bbdev-codex/SwiftDraw/tree/e67ff0e6aa5f88296076bf068ebebde9870d0414),
+**all 1,814 pages SwiftDraw exported from the resvg suite** and
+**all 335 pages it exported from the smaller sets** scored below
+1% on both backgrounds at 2×. The
+[skewed merge](#checking-the-skewed-merge) now exports and
+[fractional erosion](#fractional-morphology-follow-up) scores zero.
+This rerun used macOS 27.2.1 (26B131), one worker, the [same input
+sets](#revision-8ba0bbe) plus the harbor lights sample, and
+`--filter-downsampling 4` for both native paths. The factor allows
+[smaller filter buffers](../../Documentation/ResourceLimits.md) when
+necessary. The work limit stays at 67,108,864 units.
+
+| Native set | Scale | Exported | Below 1% on both | Zero on both | Bitmap checks | Replay checks |
+|---|---:|---:|---:|---:|---:|---:|
+| Seven smaller sets | 1× | 335/337 | 324/335 | 297/335 | 509/509 | 509/509 |
+| Seven smaller sets | 2× | 335/337 | 335/335 | 331/335 | 509/509 | 509/509 |
+| Seven smaller sets | 3× | 334/337 | 333/334 | 330/334 | 492/509 | 492/509 |
+| [Full resvg](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests) | 2× | 1,814/1,820 | 1,814/1,814 | 1,811/1,814 | 51/51 | 51/51 |
+
+The smaller sets include 17 cases from the full suite. The
+[same 11 pages at 1×](#sampling-at-different-replay-scales) and
+[default convolution spacing at 3×](#convolution-spacing) still exceed
+the threshold. Each of the 2,816 shared native bitmap PNGs matched its
+`8ba0bbe` counterpart byte for byte, including the capped Ibex rerun.
+All 16 changed replay PNGs contain morphology. The larger of the two
+scores for `filter-feMorphology` fell from 0.25% to 0.05% at 1×. At
+3× the scores rose from zero to 0.40% on white and 0.65% on black.
+No new pages require review.
+
+The [remaining exclusions](#missing-content-and-unavailable-comparisons)
+include six external rejections, the malformed sample and the W3C document
+with an internal DTD subset. Missing-content warnings persist for four
+W3C inputs and 25 resvg inputs. No drawing was blank on just one native
+path. The explicit 3072 × 2118 Ibex request at 3× still exceeds both
+preview limits. All 17 unavailable checks remain in each denominator.
+Automatic sizing gave 2400 × 1656 and zero difference on white and black.
+
+The [native scores](Replay/native-e67ff0e.tsv) pair this run with
+`8ba0bbe`. PNG columns compare the saved bytes at each scale. `new`
+means the earlier run lacked the image. `field-auto` records the capped
+rerun separately. A dash means there was no value or flag. The review
+column uses unrounded percentages and includes failed or unavailable
+checks.
+
+### Checking the skewed merge
+
+Both the [resvg merge](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/filters/feMerge/complex-transform.svg)
+and the [harbor lights](Replay/README.md#harbor-lights) fit on
+400 × 400 point pages at the **default** filter setting. The renderer
+can drop its optional antialiasing samples while retaining a sample
+per page unit. Their PDFs measured 23,426 and 57,572 bytes respectively.
+At 1× the merge scored 0.78% on white and 0.97% on black. Its 2× and
+3× scores and every harbor lights score were zero.
+
+The [separate controls](README.md#checking-the-filter-work-limit)
+passed all 14 region checks per native path at 1×, 2× and 3× with
+both the default and factor four. Changing the allowance produced
+byte-identical PNGs for each path at each scale. The [measurements](Replay/filter-page-e67ff0e.tsv)
+show the percentage of pixels near each target colour at the two
+joins. Every other region had 100% coverage.
+
+### Sample comparisons with WebKit and resvg
+
+The [245 sample comparisons](Replay/samples-e67ff0e.tsv) used
+[WebKit](https://webkit.org/) 22625.2.8.11.9 with font smoothing off
+and the resvg 0.51.0 CLI at 2×. Neither revision supplied an image for
+`invalid.svg`. For the 243 rendered samples shared with the `8ba0bbe`
+run, all three PNGs per sample matched their earlier versions byte for
+byte. The other input sets retain their earlier reference comparisons.
+
+| CLI | Below 1% vs WebKit | Below 1% vs resvg | Below 1% vs either | Region checks |
+|---|---:|---:|---:|---:|
+| [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0) | 171/244 | 177/244 | 195/244 | 166/257 |
+| `e67ff0e` | 205/244 | 191/244 | 228/244 | 257/257 |
+
+The harbor lights sample moved from 3.74% versus WebKit and 2.32%
+versus resvg to zero against both. At the lower join 10.49% of the
+pixels fell within tolerance of the expected linear RGB mixture in the
+new CLI image, up from zero.
+
+At a tolerance of 0.5 percentage points the tool flagged the
+[same eight comparisons](Review/README.md) as before. These passed
+77/77 region checks, up from 34/77 on 0.31.0. Five moved closer to
+WebKit while the text rule scored them
+against resvg alone. The remaining three exercise [negative radii](#gradient-templates-and-invalid-radii),
+[closed paths](../../Documentation/SVGText.md#text-on-a-closed-path) and
+[fitted path text](../../Documentation/SVGText.md#reference-differences-worth-checking).
+The sample table preserves every category and the references used
+to judge each row.

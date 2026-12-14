@@ -1,0 +1,13 @@
+file	scale	max downsampling	pixels	PDF bytes	white %	black %	bitmap checks	PDF checks	bitmap sRGB mix %	PDF sRGB mix %	bitmap linear mix %	PDF linear mix %
+complex-transform	1	1	200x200	23426	0.78395	0.96657	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	1	1	200x200	57572	0.00000	0.00000	8/8	8/8	6.25000	7.63889	9.02778	10.41667
+complex-transform	1	4	200x200	23426	0.78395	0.96657	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	1	4	200x200	57572	0.00000	0.00000	8/8	8/8	6.25000	7.63889	9.02778	10.41667
+complex-transform	2	1	400x400	23426	0.00000	0.00000	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	2	1	400x400	57572	0.00000	0.00000	8/8	8/8	7.63889	7.81250	10.41667	10.76389
+complex-transform	2	4	400x400	23426	0.00000	0.00000	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	2	4	400x400	57572	0.00000	0.00000	8/8	8/8	7.63889	7.81250	10.41667	10.76389
+complex-transform	3	1	600x600	23426	0.00000	0.00000	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	3	1	600x600	57572	0.00000	0.00000	8/8	8/8	7.71605	7.79321	10.18519	10.57099
+complex-transform	3	4	600x600	23426	0.00000	0.00000	6/6	6/6	-	-	-	-
+filter-linear-skew-budget	3	4	600x600	57572	0.00000	0.00000	8/8	8/8	7.71605	7.79321	10.18519	10.57099

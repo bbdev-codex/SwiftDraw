@@ -1,0 +1,26 @@
+{
+  "filter-linear-skew-budget": {
+    "size": [200, 200],
+    "checks": [
+      {"label": "Near red light", "rect": [48, 44, 12, 12], "color": "#ee331e", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Near blue light", "rect": [84, 44, 12, 12], "color": "#1537ec", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Near lights blend in sRGB", "rect": [68, 44, 12, 12], "color": "#823585", "tolerance": 20, "coverage": [2, 22]},
+      {"label": "Far red light", "rect": [100, 116, 12, 12], "color": "#ee331e", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Far blue light", "rect": [136, 116, 12, 12], "color": "#1537ec", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Far lights blend in linear RGB", "rect": [116, 116, 12, 12], "color": "#b035ad", "tolerance": 20, "coverage": [2, 22]},
+      {"label": "Clear band on white", "rect": [84, 84, 32, 4], "color": "#ffffff", "tolerance": 1, "coverage": [100, 100]},
+      {"label": "Clear band on black", "rect": [84, 84, 32, 4], "color": "#000000", "tolerance": 1, "coverage": [100, 100], "matte": "black"}
+    ]
+  },
+  "complex-transform": {
+    "size": [200, 200],
+    "checks": [
+      {"label": "Original yellow square", "rect": [36, 48, 20, 8], "color": "#ffff00", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Original blue square", "rect": [68, 72, 16, 4], "color": "#0000ff", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Offset yellow square", "rect": [104, 88, 20, 8], "color": "#ffff00", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Offset blue square", "rect": [136, 112, 16, 4], "color": "#0000ff", "tolerance": 6, "coverage": [99, 100]},
+      {"label": "Clear margin on white", "rect": [96, 40, 16, 8], "color": "#ffffff", "tolerance": 1, "coverage": [100, 100]},
+      {"label": "Clear margin on black", "rect": [96, 40, 16, 8], "color": "#000000", "tolerance": 1, "coverage": [100, 100], "matte": "black"}
+    ]
+  }
+}

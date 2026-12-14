@@ -1,10 +1,11 @@
 # SVG drawing and native PDF replay
 
 These unmodified PNGs show how the same authored artwork looks in a
-direct bitmap and after exporting and reopening a PDF. The current
-renderer is SwiftDraw `8ba0bbe` on macOS 27.2.1. Select any image to
-inspect it at full size. The [license](../../../LICENSE.txt) covers
-the examples, which were authored for this fork.
+direct bitmap and after exporting and reopening a PDF. The examples
+use SwiftDraw `8ba0bbe` on macOS 27.2.1 except where a different revision
+is listed. Select any image to inspect it at full size. The
+[license](../../../LICENSE.txt) covers the examples, which were authored
+for this fork.
 
 See the [workflow](../README.md#comparing-native-pdf-output-with-direct-drawing)
 and [measurements](../RESULTS.md#revision-8ba0bbe). The tests composite
@@ -67,3 +68,16 @@ present in both images. See the [spacing experiment](../RESULTS.md#convolution-s
 | Direct bitmap | Replayed PDF |
 |---|---|
 | [![Default convolution spacing, direct](direct/filter-feConvolveMatrix.png)](direct/filter-feConvolveMatrix.png) | [![Default convolution spacing, pdf](pdf/filter-feConvolveMatrix.png)](pdf/filter-feConvolveMatrix.png) |
+
+## Harbor lights
+
+At 2× the [skewed lights](../../../Samples.bundle/filter-linear-skew-budget.svg)
+should keep their red and blue centres. Look for a brighter purple join
+in the lower row, where the colours mix in linear RGB. The clear band
+between rows must remain transparent. At `e67ff0e` the bitmap and the
+400 × 400 point PDF each pass the [eight checks](../filter-page.json).
+See the [measurements at three scales](../RESULTS.md#checking-the-skewed-merge).
+
+| Direct bitmap | Replayed PDF |
+|---|---|
+| [![Harbor lights, direct](direct/filter-linear-skew-budget.png)](direct/filter-linear-skew-budget.png) | [![Harbor lights, PDF](pdf/filter-linear-skew-budget.png)](pdf/filter-linear-skew-budget.png) |

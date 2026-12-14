@@ -256,6 +256,60 @@ comparison. The full set contains deliberately invalid inputs.
   .build/corpus-inputs/resvg/tests
 ```
 
+### Checking the filter work limit
+
+Use the [resvg inputs](#external-test-suites) and pass both files
+individually so their names match [filter-page.json](filter-page.json).
+The [harbor lights](../../Samples.bundle/filter-linear-skew-budget.svg)
+should have a darker sRGB blend at the upper join and a lighter linear
+RGB blend below. The [skewed merge](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/filters/feMerge/complex-transform.svg)
+should keep both original squares and their blurred copies. The clear
+regions must stay transparent on both backgrounds.
+
+```sh
+lights=Samples.bundle/filter-linear-skew-budget.svg
+merge=.build/corpus-inputs/resvg/tests/filters/feMerge/complex-transform.svg
+checks=Tools/Corpus/filter-page.json
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --regions "$checks" \
+    --out ".build/filter-default-$scale" "$lights" "$merge"
+  "$pdf_tool" --scale "$scale" --regions "$checks" --filter-downsampling 4 \
+    --out ".build/filter-four-$scale" "$lights" "$merge"
+done
+```
+
+Both native previews use a 200 × 200 viewport. The browser comparison
+uses a 150 × 150 viewport for the square sample with only a `viewBox`.
+To repeat the 257 CLI checks, start with `.build/all-sample-regions.json`
+from the previous section. Scale the eight sample rectangles by ¾ before
+checking the saved 2× comparison. Leave their colour and coverage limits
+unchanged.
+
+```sh
+"$diff_tool" compare --base 0.31.0 --head e67ff0e --resvg --scale 2 --jobs 1 \
+  --out .build/samples-e67ff0e Samples.bundle
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+name = "filter-linear-skew-budget"
+sample = json.loads(Path("Tools/Corpus/filter-page.json").read_text())[name]
+for record in [sample, *sample["checks"]]:
+    key = "rect" if "rect" in record else "size"
+    assert all(v % 4 == 0 for v in record[key])
+    record[key] = [3 * v // 4 for v in record[key]]
+
+regions = json.loads(Path(".build/all-sample-regions.json").read_text())
+assert name not in regions
+regions[name] = sample
+Path(".build/cli-sample-regions.json").write_text(json.dumps(regions))
+PY
+"$diff_tool" check .build/cli-sample-regions.json .build/samples-e67ff0e
+```
+
+The comparison exits with status 1 for the [eight flagged cases](RESULTS.md#revision-e67ff0e).
+Run the saved-image checks even when it requests review.
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
