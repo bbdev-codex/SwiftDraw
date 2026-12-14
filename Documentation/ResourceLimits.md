@@ -77,6 +77,8 @@ the entire draw, so repeatedly evaluating a small filter can exhaust the work li
   `PUBLIC` and `SYSTEM` declarations are accepted with external entity resolution disabled.
 - Embedded resources are read from data URLs. SVG image and font references do not authorize
   file reads or network requests. Loading the outer document is a separate caller responsibility.
+  Only a fragment such as `#mark` resolves a local definition. A reference such as `icons.svg#mark`
+  cannot select an unrelated element in the current document.
 - Base64 payload length is checked before decoding. For raster data, both file signatures and ImageIO
   types must agree with the supported type. SwiftDraw recognizes PNG, JPEG, GIF, WebP and AVIF when
   available on the platform. An omitted MIME type can be inferred from a recognized raster signature.

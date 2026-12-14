@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="16">
+  <defs>
+    <rect id="shape" width="16" height="16" fill="blue"/>
+    <linearGradient id="paint"><stop offset="0" stop-color="red"/></linearGradient>
+  </defs>
+  <rect width="48" height="16" fill="white"/>
+  <use href="#shape"/>
+  <use href="other-document.svg#shape" x="16"/>
+  <rect x="32" width="16" height="16" fill="url(other-document.svg#paint) #00ff00"/>
+</svg>
