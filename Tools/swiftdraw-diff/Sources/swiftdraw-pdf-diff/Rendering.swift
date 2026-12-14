@@ -122,11 +122,13 @@ struct NativeDrawing {
 
     func direct() throws -> Raster {
         try Raster(size: pixels) { context in
+            let baseCTM = context.ctm
             context.translateBy(x: 0, y: CGFloat(pixels.height))
             context.scaleBy(x: 1, y: -1)
             try context.draw(
                 svg,
                 in: CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height),
+                baseCTM: baseCTM,
                 limits: .untrusted
             )
         }
