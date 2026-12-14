@@ -10,6 +10,47 @@
       {"label": "Upload line gap", "rect": [270, 64, 32, 2], "color": "#fff0d4", "tolerance": 8, "coverage": [100, 100]}
     ]
   },
+  "text-bidi": {
+    "size": [360, 240],
+    "checks": [
+      {"label": "Default 2 lower bar", "rect": [121, 32, 10, 3], "color": "#233750", "tolerance": 86, "coverage": [52, 90]},
+      {"label": "Default unit k stem", "rect": [214, 19, 3, 16], "color": "#233750", "tolerance": 86, "coverage": [24, 88]},
+      {"label": "RTL unit k stem", "rect": [206, 60, 3, 16], "color": "#233750", "tolerance": 86, "coverage": [24, 88]},
+      {"label": "RTL word end", "rect": [296, 60, 32, 18], "color": "#233750", "tolerance": 86, "coverage": [10, 42]},
+      {"label": "Override 3 upper curve", "rect": [240, 102, 4, 5], "color": "#233750", "tolerance": 86, "coverage": [16, 75]},
+      {"label": "Override A apex", "rect": [318, 101, 5, 5], "color": "#233750", "tolerance": 86, "coverage": [51, 88]},
+      {"label": "Red bet on the right", "rect": [161, 143, 20, 17], "color": "#c85443", "tolerance": 70, "coverage": [6, 37]},
+      {"label": "No red bet on the left", "rect": [120, 143, 33, 17], "color": "#c85443", "tolerance": 70, "coverage": [0, 0]},
+      {"label": "Fitted left edge", "rect": [120, 184, 25, 17], "color": "#233750", "tolerance": 86, "coverage": [10, 42]},
+      {"label": "Fitted right edge", "rect": [300, 184, 28, 17], "color": "#233750", "tolerance": 86, "coverage": [10, 42]},
+      {"label": "No ink past fitted width", "rect": [329, 182, 20, 21], "color": "#233750", "tolerance": 86, "coverage": [0, 0]}
+    ]
+  },
+  "text-closed-path": {
+    "size": [480, 240],
+    "checks": [
+      {"label": "North before the seam", "rect": [33, 24, 77, 60], "color": "#223a5d", "tolerance": 88, "coverage": [4, 26]},
+      {"label": "North after the seam", "rect": [130, 24, 77, 60], "color": "#223a5d", "tolerance": 88, "coverage": [4, 26]},
+      {"label": "Clear below north", "rect": [61, 176, 118, 28], "color": "#223a5d", "tolerance": 88, "coverage": [0, 0]},
+      {"label": "South before the seam", "rect": [282, 138, 68, 65], "color": "#00866f", "tolerance": 76, "coverage": [4, 26]},
+      {"label": "South after the seam", "rect": [370, 138, 68, 65], "color": "#00866f", "tolerance": 76, "coverage": [4, 26]},
+      {"label": "Clear above south", "rect": [306, 39, 108, 22], "color": "#00866f", "tolerance": 76, "coverage": [0, 0]}
+    ]
+  },
+  "text-language": {
+    "size": [420, 264],
+    "checks": [
+      {"label": "Simplified Chinese 刃 short stroke", "rect": [127, 37, 7, 10], "color": "#233750", "tolerance": 90, "coverage": [16, 60]},
+      {"label": "Simplified Chinese 骨 upper left", "rect": [267, 32, 10, 6], "color": "#233750", "tolerance": 90, "coverage": [22, 75]},
+      {"label": "Japanese 刃 extended diagonal", "rect": [140, 129, 7, 8], "color": "#233750", "tolerance": 90, "coverage": [10, 56]},
+      {"label": "Japanese 骨 upper right", "rect": [279, 120, 5, 4], "color": "#233750", "tolerance": 90, "coverage": [12, 76]},
+      {"label": "Traditional Chinese 刃 diagonal", "rect": [133, 216, 5, 6], "color": "#233750", "tolerance": 90, "coverage": [25, 74]},
+      {"label": "Traditional Chinese 骨 curved foot", "rect": [263, 230, 5, 6], "color": "#233750", "tolerance": 90, "coverage": [10, 56]},
+      {"label": "Vertical Simplified Chinese", "rect": [365, 16, 26, 46], "color": "#233750", "tolerance": 90, "coverage": [7, 46]},
+      {"label": "Vertical Japanese", "rect": [365, 104, 26, 46], "color": "#233750", "tolerance": 90, "coverage": [7, 46]},
+      {"label": "Vertical Traditional Chinese", "rect": [365, 192, 26, 46], "color": "#233750", "tolerance": 90, "coverage": [7, 46]}
+    ]
+  },
   "text-color-glyphs": {
     "size": [420, 154],
     "checks": [

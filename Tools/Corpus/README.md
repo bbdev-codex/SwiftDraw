@@ -93,11 +93,11 @@ kerning are exact. Review the images when a renderer disagrees.
 
 ## Text and label samples
 
-Use [sample-regions.json](sample-regions.json) to verify the six
+Use [sample-regions.json](sample-regions.json) to verify the nine
 [SwiftDraw samples](../../Samples.bundle) that exercise XHTML labels, color
-glyphs, bidirectional text, vertical layouts and fitted labels on paths.
+glyphs, bidirectional text, regional glyphs, vertical layouts and text on paths.
 When resvg and WebKit disagree on text, the comparison's default text
-verdict follows resvg. These 75 checks independently
+verdict follows resvg. These 101 checks independently
 measure the requested layout on each renderer. They can also be applied to the
 complete `Samples.bundle` report.
 
@@ -106,7 +106,10 @@ for scale in 1 2 3; do
   output=".build/text-samples-${scale}x"
   "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$output" \
     Samples.bundle/foreign-object-flex.svg \
+    Samples.bundle/text-bidi.svg \
+    Samples.bundle/text-closed-path.svg \
     Samples.bundle/text-color-glyphs.svg \
+    Samples.bundle/text-language.svg \
     Samples.bundle/text-writing-direction.svg \
     Samples.bundle/text-vertical.svg \
     Samples.bundle/text-vertical-path.svg \
@@ -122,6 +125,17 @@ done
 * The globe, compass and sailboat should each include multiple colors.
   Clear margins help detect rows of missing-glyph boxes, which could otherwise
   satisfy a simple dark-pixel check.
+* The default mixed-direction row starts with “23” and ends with “km”.
+  The right-to-left row starts visually with “km”. The override reads
+  “321 CBA” from left to right. Check the red bet second from the right
+  and the fitted word between the two guides.
+* On the two circular paths, look for “NORTHERN SKY” across the top of
+  the first circle and “SOUTHERN SKY” inside the second at the bottom.
+  Each label should cross its midpoint. Check both halves separately.
+* The three language rows repeat the same characters. The checks sample
+  the diagonal in 刃, the top of 骨 and its curved lower stroke. These
+  particular stroke locations depend on the installed CJK fonts. Review
+  the glyphs when testing on a system with a different font collection.
 * The Arabic and Hebrew labels should sit on opposite sides of the axis. The
   centered mixed-direction label should have “km” on the left. The two
   left-to-right overrides have distinct anchors. Inspect the letter forms and
