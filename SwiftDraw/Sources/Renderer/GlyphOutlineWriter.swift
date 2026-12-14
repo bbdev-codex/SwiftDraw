@@ -5,6 +5,21 @@ import CoreGraphics
 import CoreText
 import SwiftDrawDOM
 
+extension CGMutablePath {
+    /// SwiftDraw fork change. On some OS releases Core Graphics rescans the entire
+    /// destination when appending a path with a transform. Applying the transform to
+    /// the incoming outline keeps the cost proportional to that glyph's complexity.
+    func appendGlyph(_ outline: CGPath, applying transform: CGAffineTransform) {
+        guard !outline.isEmpty else { return }
+        var transform = transform
+        if let placed = outline.copy(using: &transform) {
+            addPath(placed)
+        } else {
+            addPath(outline, transform: transform)
+        }
+    }
+}
+
 /// Use one writer per shaped font run. Its transform maps SVG coordinates relative to the
 /// glyph's baseline origin (positive y down) onto the destination, including any rotation.
 struct GlyphOutlineWriter {
@@ -26,10 +41,10 @@ struct GlyphOutlineWriter {
         guard let outline = CTFontCreatePathForGlyph(face, glyph, &skew) else { return true }
         guard budget.charge(outline, glyph: glyph, bold: boldOffset > 0) else { return false }
         let placement = CGAffineTransform(scaleX: 1, y: -1).concatenating(transform)
-        path.addPath(outline, transform: placement)
+        path.appendGlyph(outline, applying: placement)
         if boldOffset > 0 {
             // Offset in local coordinates so a rotated or stretched glyph carries its bold stroke with it.
-            path.addPath(outline, transform: placement.translatedBy(x: boldOffset, y: 0))
+            path.appendGlyph(outline, applying: placement.translatedBy(x: boldOffset, y: 0))
         }
         return true
     }

@@ -304,15 +304,12 @@ struct CGProvider: RendererTypeProvider {
         with attributes: LayerTree.TextAttributes
     ) -> Types.Path? {
         let font = CGProvider.createFont(for: attributes)
-        guard
-            let path = text.toPath(
-                font: font.font,
-                rightToLeft: attributes.direction == .rtl,
-                synthesis: font.synthesis(for:)
-            )
-        else { return nil }
-        var transform = CGAffineTransform(translationX: createFloat(from: origin.x), y: createFloat(from: origin.y))
-        return path.copy(using: &transform)
+        return text.toPath(
+            font: font.font,
+            origin: createPoint(from: origin),
+            rightToLeft: attributes.direction == .rtl,
+            synthesis: font.synthesis(for:)
+        )
     }
 
     /// A document can name any face. Never ask the reader to activate or download one while rendering it.

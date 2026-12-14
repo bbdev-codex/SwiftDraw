@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="164"
+     font-family="Times" font-size="48" fill="#243a59">
+  <title>Combining marks positioned by the shaper</title>
+  <rect width="340" height="164" rx="8" fill="#f6f7fb"/>
+  <path d="M16 66H324M16 138H324" stroke="#a9b8ce"/>
+  <text x="20" y="66">x&#x301; y&#x302; z&#x303; x&#x308; q&#x323;</text>
+  <text x="20" y="138">عَرَبِيّ</text>
+  <text x="190" y="138">קָרָא</text>
+</svg>

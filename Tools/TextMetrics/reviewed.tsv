@@ -1,0 +1,24 @@
+fixture	WebKit before (%)	resvg before (%)	WebKit after (%)	resvg after (%)
+painting/display/none-on-tref.svg	40.64	40.50	0.00	0.00
+structure/a/inside-text.svg	40.80	40.86	0.00	0.00
+structure/a/inside-tspan.svg	18.85	18.91	0.00	0.00
+structure/a/on-tspan.svg	24.53	24.83	0.00	0.00
+text/alignment-baseline/two-textPath-with-middle-on-first.svg	19.55	19.75	0.00	0.50
+text/lengthAdjust/text-on-path.svg	32.24	32.09	0.00	0.00
+text/text-decoration/tspan-decoration.svg	9.48	10.31	0.00	0.73
+text/textPath/link-to-rect.svg	35.69	36.00	0.00	0.38
+text/textPath/side=right.svg	42.87	42.97	42.87	42.97
+text/textPath/startOffset-with-zero-pathLength.svg	11.25	11.25	0.00	0.00
+text/textPath/tspan-with-absolute-position.svg	26.01	26.02	0.00	0.00
+text/textPath/tspan-with-relative-position.svg	25.90	26.17	0.00	0.58
+text/textPath/two-paths.svg	19.78	19.84	0.00	0.36
+text/textPath/with-coordinates-on-text.svg	30.22	30.39	0.00	0.00
+text/textPath/with-letter-spacing.svg	29.02	28.95	0.00	0.08
+text/tref/link-to-a-complex-text.svg	27.87	27.83	0.00	0.00
+text/tref/link-to-a-non-text-element.svg	35.59	35.58	0.00	0.00
+text/tref/link-to-text.svg	35.59	35.58	0.00	0.00
+text/tref/position-attributes.svg	35.59	35.58	0.00	0.00
+text/tref/style-attributes.svg	35.59	35.58	0.00	0.00
+text/tref/with-a-title-child.svg	26.60	26.46	0.00	0.00
+text/tref/with-text.svg	26.60	26.46	0.00	0.00
+text/tref/xml-space.svg	18.81	18.74	0.00	0.00
