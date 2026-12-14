@@ -77,6 +77,11 @@ before allocating the extra storage. It reuses that plane across colour channels
 fills and alpha-only shadows stay on the accelerated byte path. The blur radius does not multiply
 the scratch allocation or the number of passes.
 
+An `feTile` result reserves the same destination space and work for any tile period. Integral
+tiles repeat through row copies. Fractional and transformed tiles sample the input once per
+destination pixel in user space. A clipped draw can retain the offscreen source tile as well as
+the visible output, with the full intermediate rectangle charged to the surface limit.
+
 ## Resource handling
 
 - XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG

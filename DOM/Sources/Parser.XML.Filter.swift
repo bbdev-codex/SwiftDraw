@@ -308,6 +308,9 @@ extension XMLParser {
             )
         case "feTurbulence":
             return .turbulence(try parseTurbulence(e))
+        // SwiftDraw fork change. The standard input machinery resolves this primitive's source.
+        case "feTile":
+            return .tile
         case "feConvolveMatrix":
             return .convolveMatrix(try parseConvolveMatrix(e))
         case "feImage":

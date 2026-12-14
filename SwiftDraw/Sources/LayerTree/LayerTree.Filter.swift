@@ -97,6 +97,8 @@ extension LayerTree {
             case morphology(DOM.Filter.MorphologyOperator, radiusX: Float, radiusY: Float)
             // noise in user space, with no input
             case turbulence(Turbulence)
+            // SwiftDraw fork change. Repeat the first input's subregion across the output.
+            case tile
             // a kernel in pixels of the bitmap, checked
             case convolveMatrix(ConvolveMatrix)
             // a layer drawn in user space, with no input
@@ -274,7 +276,7 @@ extension LayerTree.Filter {
         case .unsupported:
             return false
         case .offset, .flood, .composite, .merge, .blend, .colorMatrix, .dropShadow, .componentTransfer, .morphology,
-            .turbulence, .convolveMatrix, .image:
+            .turbulence, .convolveMatrix, .image, .tile:
             return true
         }
     }
@@ -286,7 +288,7 @@ extension LayerTree.Filter {
             return 5
         case .gaussianBlur, .unsupported, .offset, .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer,
             .morphology,
-            .turbulence, .convolveMatrix, .image:
+            .turbulence, .convolveMatrix, .image, .tile:
             return 1
         }
     }

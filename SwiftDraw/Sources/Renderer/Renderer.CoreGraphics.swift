@@ -1233,8 +1233,25 @@ struct FilterLayerGeometry {
         }
         var rect = region.applying(toDevice)
         if !visible.isInfinite {
+            var needed = visible.applying(toDevice)
+            // SwiftDraw fork change. feTile can repeat a wholly offscreen input into the
+            // visible clip. Include that input before adding the spread of upstream effects.
+            if rect.intersects(needed) {
+                for primitive in filter.primitives where primitive.effect == .tile {
+                    guard case .primitive(let index) = primitive.inputs.first else { continue }
+                    let source = filter.primitives[index].subregion
+                    guard source.width > 0, source.height > 0 else { continue }
+                    let tile = CGRect(
+                        x: CGFloat(source.x),
+                        y: CGFloat(source.y),
+                        width: CGFloat(source.width),
+                        height: CGFloat(source.height)
+                    )
+                    needed = needed.union(tile.applying(toDevice))
+                }
+            }
             let spread = filter.deviceSpread(toDevice)
-            rect = rect.intersection(visible.applying(toDevice).insetBy(dx: -spread.width, dy: -spread.height))
+            rect = rect.intersection(needed.insetBy(dx: -spread.width, dy: -spread.height))
         }
         self.deviceRect = rect
     }
@@ -1443,7 +1460,7 @@ private extension LayerTree.FilterLayer {
                 // oversample per device pixel
                 width += CGFloat(matrix.orderX) * 2
                 height += CGFloat(matrix.orderY) * 2
-            case .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer, .turbulence, .image:
+            case .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer, .turbulence, .image, .tile:
                 break
             }
         }

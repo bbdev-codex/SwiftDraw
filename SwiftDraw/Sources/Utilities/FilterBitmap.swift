@@ -196,6 +196,13 @@ extension LayerTree.FilterLayer {
                 transform: environment.transform,
                 linear: isLinear
             )
+        case .tile:
+            if case .primitive(let source) = primitive.inputs.first {
+                result = input(0).tiled(from: primitives[source].subregion, transform: environment.transform)
+            } else {
+                // Standard inputs already cover the filter region.
+                result = input(0)
+            }
         case .convolveMatrix(let matrix):
             // the kernel stays on the pixel axes, facing user space's x and y (it is not rotated)
             result = FilterBitmap.convolve(

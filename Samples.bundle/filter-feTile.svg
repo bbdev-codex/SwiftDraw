@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="120" viewBox="0 0 180 120">
+  <defs>
+    <filter id="grid" filterUnits="userSpaceOnUse" x="0" y="0" width="180" height="120">
+      <feFlood x="4" y="4" width="16" height="12" flood-color="#18846c"/>
+      <feOffset dx="6" dy="2" result="sample"/>
+      <feTile in="sample" x="26" y="22" width="128" height="72"/>
+    </filter>
+  </defs>
+  <rect x="20" y="16" width="140" height="84" fill="#e1f1ed"/>
+  <g filter="url(#grid)"/>
+</svg>
