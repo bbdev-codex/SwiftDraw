@@ -30,6 +30,14 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
   Set `kernelUnitLength` for a distance in user or bounding-box units that follows the
   artwork during scaling, rotation and skew. The renderer combines the bilinear sampling
   weights with the kernel once. Even tiny spacing requires no resampled image.
+- [`feDisplacementMap`](https://www.w3.org/TR/filter-effects-1/#elementdef-fedisplacementmap)
+  reads the selected straight channels of `in2` in the requested colour space. A
+  half-transparent red map moves artwork by the same distance as opaque red when the
+  red and green channels control displacement. Alpha selectors use the opacity as given.
+  The default scale is zero. Positive and negative scales follow both axes of the
+  primitive coordinate system through rotation, skew and reflection. The source keeps
+  its premultiplied colours. Fractional positions interpolate up to four pixels, with
+  transparent black outside the image. A flat map reduces to a single offset.
 
 These choices follow [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/).
 See [Resource limits](ResourceLimits.md) for scratch storage, weighted work and cancellation.
@@ -37,9 +45,10 @@ See [Resource limits](ResourceLimits.md) for scratch storage, weighted work and 
 ## Reproducing the checks
 
 The offline samples include `filter-linear-blur.svg`, `filter-chart-shadow.svg`,
-`filter-feTile.svg`, `filter-lighting.svg` and `filter-kernel-spacing.svg`. The tests
-also check partial clips, mirrored transforms, subpixel tile periods, colour values
-and resource boundaries.
+`filter-feTile.svg`, `filter-lighting.svg`, `filter-kernel-spacing.svg` and
+`filter-displacement.svg`. In the last example the two teal bars fit the outlined
+slots. The tests also check partial clips, mirrored transforms, subpixel tile periods,
+colour values and resource boundaries.
 
 ```sh
 swift test -j 1 --filter 'Filter.*Tests|LinearLightBlurTests|SVGCheckedDrawingTests'
@@ -97,3 +106,22 @@ convolution sample fell from 8.61% to 0.00% on white and from 5.16% to 0.00% on 
 The largest change was the asymmetric shift in the lower left. All five new samples
 also passed direct versus PDF comparison at 2× on both backgrounds. Use explicit
 kernel units for predictable spacing when a page will be replayed at different scales.
+
+### Displacement
+
+The uniform and semi-transparent map cases from resvg, together with the local
+displacement sample, scored 0.00% against resvg at 1×, 2× and 3×. All four
+[colour checks](../Tools/Corpus/filter-regions.json) passed at each scale. At 2×
+WebKit shifted two edges of the local sample by one point. In a separate test
+with a 64×32 bounding box, `scale=".5"` and a red map, SwiftDraw moved the shape
+16 units left and 8 down. WebKit moved it 16 left and 7 down. The resvg output
+moved it 12 units on both axes. SwiftDraw applies the width and height separately.
+
+```sh
+diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
+for scale in 1 2 3; do
+    output=".build/displacement-${scale}x"
+    "$diff_tool" --resvg --jobs 1 --scale "$scale" --out "$output" Samples.bundle/filter-displacement.svg
+    "$diff_tool" check Tools/Corpus/filter-regions.json "$output"
+done
+```

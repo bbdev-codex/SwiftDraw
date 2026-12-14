@@ -168,7 +168,7 @@ extension XMLParser {
             primitive.inputs = e.children
                 .filter { $0.name == "feMergeNode" }
                 .map { Self.parseFilterInput($0.attributes["in"]) }
-        case .composite, .blend:
+        case .composite, .blend, .displacementMap:
             primitive.inputs = [Self.parseFilterInput(e.attributes["in"]), Self.parseFilterInput(e.attributes["in2"])]
         case .flood(.currentColor, let opacity):
             primitive.effect = .flood(color: resolveCurrentColor(att, context: context), opacity: opacity)
@@ -299,6 +299,12 @@ extension XMLParser {
             let att: any AttributeParser = try parseAttributes(e)
             let mode: DOM.Filter.BlendMode? = try? att.parseRaw("mode")
             return .blend(mode ?? .normal)
+        case "feDisplacementMap":
+            // SwiftDraw fork change. Negative values reverse the displacement direction.
+            let att: any AttributeParser = try parseAttributes(e)
+            let x: DOM.Filter.Channel? = try? att.parseRaw("xChannelSelector")
+            let y: DOM.Filter.Channel? = try? att.parseRaw("yChannelSelector")
+            return .displacementMap(scale: parseFiniteFloat(att, "scale") ?? 0, x: x ?? .alpha, y: y ?? .alpha)
         case "feColorMatrix":
             let att: any AttributeParser = try parseAttributes(e)
             return .colorMatrix(parseColorMatrix(att))

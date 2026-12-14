@@ -118,16 +118,63 @@ struct ParserXMLFilterTests {
         #expect(filter.filterUnits == nil)
     }
 
+    // SwiftDraw fork change. Keep the previous fixture as a positive case for displacement.
     @Test
-    func parseUnknownPrimitiveIsUnsupported() throws {
+    func displacementDefaultsBothAxesToTheMapsAlpha() throws {
         let element = XML.Element.makeMockFilter()
         element.children = [
             .makeElement("feDisplacementMap", ["scale": "10"]),
             .makeElement("desc"),
         ]
+        let filter = try XMLParser().parseFilter(element)
+        #expect(filter.effects == [.displacementMap(scale: 10, x: .alpha, y: .alpha)])
+        #expect(filter.primitives.first?.inputs == [nil, nil])
+    }
+
+    @Test
+    func displacementKeepsTheSelectedChannelsAndNegativeScale() throws {
+        let element = XML.Element.makeMockFilter()
+        element.children = [
+            .makeElement(
+                "feDisplacementMap",
+                [
+                    "scale": "-3.5", "xChannelSelector": "B", "yChannelSelector": "R",
+                    "in": "SourceGraphic", "in2": "noise",
+                ]
+            ),
+            .makeElement(
+                "feDisplacementMap",
+                [
+                    "scale": "1e200", "xChannelSelector": "?", "yChannelSelector": "G",
+                    "in": "warped", "in2": "SourceAlpha",
+                ]
+            ),
+        ]
+        let filter = try XMLParser().parseFilter(element)
+        #expect(
+            filter.effects == [
+                .displacementMap(scale: -3.5, x: .blue, y: .red),
+                .displacementMap(scale: 0, x: .alpha, y: .green),
+            ]
+        )
+        #expect(
+            filter.primitives.map(\.inputs) == [
+                [.sourceGraphic, .result("noise")], [.result("warped"), .sourceAlpha],
+            ]
+        )
+    }
+
+    // feCustom is a shader primitive in the 2012 Filter Effects draft.
+    @Test
+    func parseUnknownPrimitiveIsUnsupported() throws {
+        let element = XML.Element.makeMockFilter()
+        element.children = [
+            .makeElement("feCustom", ["scale": "10"]),
+            .makeElement("desc"),
+        ]
 
         let filter = try XMLParser().parseFilter(element)
-        #expect(filter.effects == [.unsupported(name: "feDisplacementMap")])
+        #expect(filter.effects == [.unsupported(name: "feCustom")])
     }
 
     // Filter Effects 1 §9.15: href as written, with no input; image-rendering is inherited from the <filter>

@@ -124,6 +124,12 @@ surface checks include the expanded kernel before allocating it. A wrapping edge
 require the whole filter region even when the destination is clipped to a small rectangle.
 The implementation also bounds the product of nonzero taps and pixels at 268,435,456.
 
+Each `feDisplacementMap` reserves eight work units per output pixel. It uses the two input
+bitmaps and the result, without a separate displacement buffer. A clipped draw can read
+source pixels outside the visible area. The renderer expands the clip by half the absolute
+scale along each transformed axis plus one pixel for interpolation, subject to the filter
+region and device limits. The work and surface budgets include that expanded area.
+
 ## Resource handling
 
 - All file-based entry points, including Swift source and SF Symbol generators, read local regular

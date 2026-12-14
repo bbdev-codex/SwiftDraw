@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="56" viewBox="0 0 160 56">
+  <title>Opposite map colours move teal bars into the outlined slots</title>
+  <filter id="move" filterUnits="userSpaceOnUse" x="0" y="0" width="160" height="56">
+    <feFlood x="0" width="80" flood-color="red" flood-opacity=".5" result="west"/>
+    <feFlood x="80" width="80" flood-color="cyan" result="east"/>
+    <feMerge result="directions">
+      <feMergeNode in="west"/>
+      <feMergeNode in="east"/>
+    </feMerge>
+    <feDisplacementMap in="SourceGraphic" in2="directions" scale="16"
+                       xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <g fill="none" stroke="#234759" stroke-width="2">
+    <rect x="25" y="21" width="38" height="26"/>
+    <rect x="101" y="5" width="38" height="26"/>
+  </g>
+  <g filter="url(#move)" fill="#14705a">
+    <rect x="36" y="16" width="32" height="20"/>
+    <rect x="96" y="16" width="32" height="20"/>
+  </g>
+</svg>

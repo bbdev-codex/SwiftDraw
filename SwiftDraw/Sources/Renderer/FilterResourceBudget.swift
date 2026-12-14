@@ -70,6 +70,9 @@ extension LayerTree.FilterLayer {
                 passes = lighting.kernelUnitLength == nil ? 16 : 48
             case .merge:
                 passes = 2 * max(1, primitive.inputs.count)
+            case .displacementMap:
+                // Two straight channels, a transformed vector and up to four source taps.
+                passes = 8
             case .blend, .colorMatrix, .componentTransfer, .tile:
                 passes = 4
             case .image, .composite:
