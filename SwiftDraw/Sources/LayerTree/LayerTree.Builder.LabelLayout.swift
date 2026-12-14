@@ -52,6 +52,8 @@ extension LayerTree.Builder {
             var strike = false
             var rise: Float = 0
             var background: DOM.Color?
+            var backgroundTop: Float = 0
+            var backgroundBottom: Float = 0
             var opacity: Float = 1
 
             func inheriting(_ label: DOM.Label) throws -> Style {
@@ -234,7 +236,7 @@ extension LayerTree.Builder.LabelLayout {
         )
 
         var flow = Flow()
-        try flow.collect(label.children, style: style)
+        try flow.collect(label.children, style: style, width: proposed.width)
         flow.flush()
         var children = [Box]()
         for item in flow.items {

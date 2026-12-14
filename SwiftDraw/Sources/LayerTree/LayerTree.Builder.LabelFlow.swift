@@ -16,7 +16,7 @@ extension LayerTree.Builder.LabelLayout {
         var items = [Item]()
         private var paragraph = Paragraph()
 
-        mutating func collect(_ children: [DOM.Label.Node], style: Style) throws {
+        mutating func collect(_ children: [DOM.Label.Node], style: Style, width: Float) throws {
             for child in children {
                 try SVGResourceBudget.check()
                 switch child {
@@ -26,17 +26,35 @@ extension LayerTree.Builder.LabelLayout {
                     paragraph.lineBreak(style: style)
                 case .element(let element):
                     if element.display == .inline {
-                        let inherited = try style.inheriting(element)
-                        let controls = Self.directionalControls(element, direction: inherited.direction)
-                        if let controls { paragraph.control(controls.open, style: style, opening: true) }
-                        try collect(element.children, style: inherited)
-                        if let controls { paragraph.control(controls.close, style: style, opening: false) }
+                        try inline(element, style: style, width: width)
                     } else {
                         flush()
                         items.append(.block(element, style))
                     }
                 }
             }
+        }
+
+        private mutating func inline(_ element: DOM.Label, style: Style, width: Float) throws {
+            var inherited = try style.inheriting(element)
+            let controls = Self.directionalControls(element, direction: inherited.direction)
+            let padding = try Insets(element.padding, style: inherited, width: width)
+            let margin = try Insets(element.margin, style: inherited, width: width)
+            if element.background != nil {
+                inherited.backgroundTop = padding.top
+                inherited.backgroundBottom = padding.bottom
+            }
+            let rtl = inherited.direction == .rtl
+            if controls != nil || padding.width > 0 || margin.width > 0 {
+                paragraph.flushSpace(style: style)
+            }
+            if let controls { paragraph.control(controls.open, style: style) }
+            paragraph.space(rtl ? margin.right : margin.left, style: style)
+            paragraph.space(rtl ? padding.right : padding.left, style: inherited)
+            try collect(element.children, style: inherited, width: width)
+            paragraph.space(rtl ? padding.left : padding.right, style: inherited)
+            paragraph.space(rtl ? margin.left : margin.right, style: style)
+            if let controls { paragraph.control(controls.close, style: style) }
         }
 
         /// CSS Writing Modes §2.2 expresses inline embeddings and isolates as Unicode controls.
@@ -74,16 +92,26 @@ extension LayerTree.Builder.LabelLayout {
         struct Run {
             var text: String
             var style: Style
+            var spacer: Float?
         }
         var runs = [Run]()
         private var pendingSpace = false
         private var atLineStart = true
 
-        mutating func control(_ value: String, style: Style, opening: Bool) {
-            if opening, pendingSpace {
+        mutating func flushSpace(style: Style) {
+            if pendingSpace {
                 runs.append(.init(text: " ", style: style))
                 pendingSpace = false
             }
+        }
+
+        mutating func space(_ width: Float, style: Style) {
+            guard width > 0 else { return }
+            runs.append(.init(text: "\u{FFFC}", style: style, spacer: width))
+            atLineStart = false
+        }
+
+        mutating func control(_ value: String, style: Style) {
             var marker = style
             marker.visible = false
             marker.spacing = 0

@@ -66,6 +66,7 @@ extension LayerTree.Builder.LabelLayout {
     struct RunStyle {
         let style: Style
         let font: Font
+        let spacer: Float?
     }
 
     struct TextBox {
@@ -127,10 +128,12 @@ extension LayerTree.Builder.LabelLayout {
                 .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
                 Self.styleKey: NSNumber(value: formats.count),
             ]
-            if run.style.spacing != 0 {
+            if let spacer = run.spacer {
+                attributes[.init(kCTRunDelegateAttributeName as String)] = try Self.spacer(width: spacer)
+            } else if run.style.spacing != 0 {
                 attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
             }
-            formats.append(RunStyle(style: run.style, font: face))
+            formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer))
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
         let typesetter = CTTypesetterCreateWithAttributedString(text)
@@ -140,6 +143,24 @@ extension LayerTree.Builder.LabelLayout {
         textBoxes[ObjectIdentifier(layer)] = TextBox(style: style, width: measuredWidth, lines: lines)
         let height = lines.reduce(Float.zero) { $0 + $1.above + $1.below }
         return Box(layer: layer, width: measuredWidth, height: height)
+    }
+
+    /// Inline padding and margins consume horizontal space during line breaking without painting
+    /// text or increasing the line height. The delegate owns its width until Core Text releases it.
+    private static func spacer(width: Float) throws -> CTRunDelegate {
+        var callbacks = CTRunDelegateCallbacks(
+            version: kCTRunDelegateCurrentVersion,
+            dealloc: { Unmanaged<NSNumber>.fromOpaque($0).release() },
+            getAscent: { _ in 0 },
+            getDescent: { _ in 0 },
+            getWidth: { CGFloat(Unmanaged<NSNumber>.fromOpaque($0).takeUnretainedValue().doubleValue) }
+        )
+        let value = Unmanaged.passRetained(NSNumber(value: width))
+        guard let delegate = CTRunDelegateCreate(&callbacks, value.toOpaque()) else {
+            value.release()
+            throw LabelIssue("could not allocate inline label spacing")
+        }
+        return delegate
     }
 
     /// Snap the line baseline in the local CSS viewport, after fractional flex positioning and
@@ -272,13 +293,14 @@ extension LayerTree.Builder.LabelLayout {
         CTRunGetPositions(run.shaped, .init(), &positions)
         let y = baseline.y - style.rise
         let x = baseline.x + Float(positions[0].x)
-        let width = Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
+        let width = run.format.spacer ?? Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
         if let background = style.background {
-            let ascent = run.format.font.ascent
-            let height = ascent + run.format.font.descent
+            let ascent = run.format.font.ascent + style.backgroundTop
+            let height = ascent + run.format.font.descent + style.backgroundBottom
             let rect = LayerTree.Rect(x: x, y: y - ascent, width: width, height: height)
             layer.appendContents(rectangle(rect, color: background, style: style))
         }
+        guard run.format.spacer == nil else { return }
         var attributes = run.format.font.attributes
         attributes.color = LayerTree.Color.create(from: style.color, current: .keyword(.black)).withAlpha(style.opacity)
         let glyphRun = LayerTree.GlyphRun(

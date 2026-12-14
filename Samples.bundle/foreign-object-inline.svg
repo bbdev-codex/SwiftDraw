@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="124" font-family="Helvetica" font-size="14" color="#1d3554">
+  <title>Padding around inline text participates in wrapping</title>
+  <style>
+    .note { background:#edf4fa; padding:10px; line-height:1.5 }
+    .tag { background:#c7e9db; color:#135844; padding:2px 4px }
+  </style>
+  <foreignObject x="8" y="8" width="150" height="108">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="note">
+      <span class="tag">Ready</span> for <b>review</b> with the new settings.
+    </div>
+  </foreignObject>
+  <foreignObject x="168" y="8" width="156" height="108">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="note">
+      Phase <span class="tag" style="margin:0 2px">A</span> complete<br/>
+      Phase <span class="tag" style="margin:0 2px">B</span> queued
+    </div>
+  </foreignObject>
+</svg>

@@ -196,6 +196,21 @@ struct ForeignObjectTests {
     }
 
     @Test
+    func inlinePaddingMovesTextAndFollowingRunsWithoutAddingGlyphs() throws {
+        let basic = try label("HH", style: "font-size:14px")
+        let padded = try label(
+            "<span style='background:#fefce8;padding:3px 6px;margin:0 2px'>H</span>H",
+            style: "font-size:14px"
+        )
+        let expected = glyphPositions(in: basic)
+        let actual = glyphPositions(in: padded)
+        try #require(expected.count == 2 && actual.count == 2)
+        #expect((actual[0].x - expected[0].x).isApproximately(8, tolerance: 0.001))
+        #expect((actual[1].x - expected[1].x).isApproximately(16, tolerance: 0.001))
+        #expect(actual[0].y.isApproximately(expected[0].y, tolerance: 0.001))
+    }
+
+    @Test
     func preformattedLineBreaksAndBlankLines() throws {
         let tree = try label("A\n\nB<br/>C", style: "white-space:pre;line-height:1.5;font-size:14px")
         let positions = glyphPositions(in: tree)
