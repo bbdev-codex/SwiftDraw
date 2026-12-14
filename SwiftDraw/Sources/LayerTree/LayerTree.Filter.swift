@@ -101,7 +101,7 @@ extension LayerTree {
             case tile
             // SwiftDraw fork change. Height map and light positions in user space.
             case lighting(Lighting)
-            // a kernel in pixels of the bitmap, checked
+            // a kernel in pixels of the bitmap or in resolved user units, checked
             case convolveMatrix(ConvolveMatrix)
             // a layer drawn in user space, with no input
             case image(Image)
@@ -139,6 +139,7 @@ extension LayerTree {
             var targetY: Int
             var edgeMode: DOM.Filter.EdgeMode
             var preserveAlpha: Bool
+            var kernelUnitLength: SIMD2<Float>?
         }
 
         enum Input: Hashable {
@@ -266,6 +267,17 @@ extension LayerTree.Layer {
                 return false
             }
         }
+    }
+}
+
+extension LayerTree.Size {
+    // SwiftDraw fork change. Resolve kernelUnitLength after expanding the shorthand so
+    // non-square object bounding boxes scale the two axes independently.
+    func kernelUnitLength(_ value: SIMD2<Float>?) -> SIMD2<Float>? {
+        guard let value else { return nil }
+        let x = min(Float.greatestFiniteMagnitude, value.x * width)
+        let y = min(Float.greatestFiniteMagnitude, value.y * height)
+        return x > 0 && y > 0 ? SIMD2(x, y) : nil
     }
 }
 

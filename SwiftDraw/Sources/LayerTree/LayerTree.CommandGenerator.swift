@@ -1233,7 +1233,7 @@ extension LayerTree.FilterResolver {
             else { return .flood(.none) }
             return .lighting(lighting)
         case .convolveMatrix(let matrix):
-            return makeConvolveMatrix(matrix)
+            return makeConvolveMatrix(matrix, scale: scale)
         case .image:
             // resolved with its subregion by makeFilterImage
             return nil
@@ -1267,7 +1267,10 @@ extension LayerTree.FilterResolver {
     // orderX × orderY and a target outside the kernel are errors: transparent black, as in resvg and Safari.
     // A divisor of zero is an error too, as in resvg and Safari. A missing divisor is the sum of the kernel,
     // or 1 when that is zero (within rounding: 0.1 × 8 - 0.8 is not quite 0 in Float).
-    func makeConvolveMatrix(_ matrix: DOM.Filter.ConvolveMatrix) -> LayerTree.FilterLayer.Effect {
+    func makeConvolveMatrix(
+        _ matrix: DOM.Filter.ConvolveMatrix,
+        scale: LayerTree.Size = .init(1, 1)
+    ) -> LayerTree.FilterLayer.Effect {
         let targetX = matrix.targetX ?? matrix.orderX / 2
         let targetY = matrix.targetY ?? matrix.orderY / 2
         let size = matrix.orderX.multipliedReportingOverflow(by: matrix.orderY)
@@ -1304,7 +1307,8 @@ extension LayerTree.FilterResolver {
                 targetX: targetX,
                 targetY: targetY,
                 edgeMode: matrix.edgeMode,
-                preserveAlpha: matrix.preserveAlpha
+                preserveAlpha: matrix.preserveAlpha,
+                kernelUnitLength: scale.kernelUnitLength(matrix.kernelUnitLength)
             )
         )
     }

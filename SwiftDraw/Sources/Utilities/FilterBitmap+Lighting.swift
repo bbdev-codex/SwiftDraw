@@ -15,7 +15,7 @@ extension FilterBitmap {
         var result = FilterBitmap(width: width, height: height)
         guard width > 0, height > 0, let inverse = transform.invertedMatrix() else { return result }
         let shader = LightingShader(model, color: color, transform: transform, inverse: inverse, linear: linear)
-        let kernel = model.kernelUnitLength.map { FilterHeightMap.Kernel(units: $0, transform: transform) }
+        let kernel = model.kernelUnitLength.map { FilterKernelGrid(units: $0, transform: transform) }
         pixels.withUnsafeBufferPointer { input in
             result.pixels.withUnsafeMutableBufferPointer { output in
                 guard let source = input.baseAddress, let destination = output.baseAddress else { return }

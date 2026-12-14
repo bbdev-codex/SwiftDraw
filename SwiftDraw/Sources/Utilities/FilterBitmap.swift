@@ -76,6 +76,8 @@ extension LayerTree.FilterLayer {
         var blur: (inout FilterBitmap, Float, Float) -> Void
         // SwiftDraw fork change. A renderer can provide high-precision linear-light interpolation.
         var linearBlur: ((inout FilterBitmap, Float, Float) -> Void)?
+        // Internal antialiasing oversample, independent of the SVG's transform.
+        var pixelScale: Float = 1
         // straight (non-premultiplied) RGBA of a colour in the encoding of the bitmaps
         var color: (LayerTree.Color) -> SIMD4<Float> = FilterBitmap.components(of:)
         // the pixels an feImage primitive (by index) draws, rasterized through `transform` at the size of the
@@ -213,12 +215,10 @@ extension LayerTree.FilterLayer {
                 linear: isLinear
             )
         case .convolveMatrix(let matrix):
-            // the kernel stays on the pixel axes, facing user space's x and y (it is not rotated)
             result = FilterBitmap.convolve(
                 input(0),
                 matrix,
-                flipX: environment.transform.a < 0,
-                flipY: environment.transform.d < 0,
+                grid: matrix.grid(transform: environment.transform, pixelScale: environment.pixelScale),
                 linear: isLinear
             )
         case .image:

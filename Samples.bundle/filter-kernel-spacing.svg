@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="92" viewBox="0 0 192 92">
+  <defs>
+    <filter id="shift" filterUnits="userSpaceOnUse" x="0" y="0" width="192" height="92">
+      <feConvolveMatrix order="4 1" targetX="0" kernelMatrix="1 0 0 0"
+                        kernelUnitLength="1" edgeMode="none"/>
+    </filter>
+    <g id="columns">
+      <rect x="22" y="12" width="24" height="30"/>
+      <rect x="64" y="12" width="24" height="30"/>
+      <rect x="106" y="12" width="24" height="30"/>
+      <rect x="148" y="12" width="24" height="30"/>
+    </g>
+  </defs>
+  <!-- The two rows align after the upper row moves three user units left. -->
+  <g fill="#5b5eb3" filter="url(#shift)"><use href="#columns"/></g>
+  <use href="#columns" fill="#18846c" transform="translate(-3 38)"/>
+</svg>

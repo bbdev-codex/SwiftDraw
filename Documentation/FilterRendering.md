@@ -1,0 +1,99 @@
+# Native filter rendering
+
+SwiftDraw resolves each SVG filter into a graph of primitives in the element's user space.
+Core Graphics draws just the filtered content into a bounded offscreen surface. The rest
+of the page can keep vector geometry in a PDF. A regression test replays a PDF at 16× and
+checks both a lit surface and a neighbouring one-eighth-unit stripe.
+
+## Rendering choices
+
+- Gaussian blurs default to linear light. Mixed colours use floating-point planes to
+  preserve dark shades and avoid dark bands between complementary colours. Explicit
+  `color-interpolation-filters="sRGB"` uses the encoded components. When all downstream
+  readers use only alpha, as in a drop shadow, the blur can skip colour conversion.
+  A second reader that consumes colour keeps the full calculation.
+- `feTile` repeats the input primitive's clipped subregion from its own origin in both
+  directions. Its output defaults to the filter region. A screen clip can hide the
+  source while other copies remain visible. Integral periods use row copies. Fractional
+  and transformed periods map each destination pixel centre back into user space.
+- `feDiffuseLighting` and `feSpecularLighting` use alpha as a height field, including
+  one-sided Sobel derivatives at edges and corners. The first distant, point or spot
+  light wins. Missing lights produce a transparent result. The diffuse result is opaque.
+  Specular coverage equals the strongest colour component. Lighting calculations take
+  place in the primitive's requested colour space.
+- The default lighting kernel reads adjacent bitmap pixels. Explicit `kernelUnitLength`
+  follows the element transform, with bilinear interpolation for fractional positions.
+  Light coordinates in `objectBoundingBox` use the box origin, dimensions and normalized
+  diagonal for the Z axis. The numeric `surfaceScale` controls the height independently.
+- `feConvolveMatrix` uses pixel spacing by default. A PDF page has no physical pixel
+  grid, so the renderer uses one page unit before its internal antialiasing oversample.
+  Set `kernelUnitLength` for a distance in user or bounding-box units that follows the
+  artwork during scaling, rotation and skew. The renderer combines the bilinear sampling
+  weights with the kernel once. Even tiny spacing requires no resampled image.
+
+These choices follow [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/).
+See [Resource limits](ResourceLimits.md) for scratch storage, weighted work and cancellation.
+
+## Reproducing the checks
+
+The offline samples include `filter-linear-blur.svg`, `filter-chart-shadow.svg`,
+`filter-feTile.svg`, `filter-lighting.svg` and `filter-kernel-spacing.svg`. The tests
+also check partial clips, mirrored transforms, subpixel tile periods, colour values
+and resource boundaries.
+
+```sh
+swift test -j 1 --filter 'Filter.*Tests|LinearLightBlurTests|SVGCheckedDrawingTests'
+```
+
+The [corpus instructions](../Tools/Corpus/README.md) describe the pinned resvg 0.51.0
+fixtures and comparison tools. After acquiring the corpus, run the filter subset with
+the sibling reference PNGs at 2×.
+
+```sh
+diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
+"$diff_tool" --resvg --resvg-png sibling --scale 2 --jobs 1 \
+    --out .build/filter-reference-2x .build/corpus-inputs/resvg/tests/filters
+```
+
+### Targeted results
+
+The initial comparison identified 27 filter cases for which the references agreed
+within 1% and both differed from SwiftDraw by at least 1%. The table summarizes only
+that group. It uses WebKit 22625.2.8.11.9 and resvg 0.51.0 on macOS at 2×. Each entry
+is the mean per-file percentage of ink pixels over the comparison threshold, before
+and after the fixes. The tool applies a small blur and a channel tolerance of 32/255.
+Zero means no differences beyond that threshold.
+
+| Cases | Count | WebKit before | WebKit after | resvg before | resvg after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default colour space and merged blurs | 4 | 4.93% | 1.09% | 3.79% | 0.00% |
+| Repeating tiles | 3 | 68.78% | 0.00% | 69.54% | 0.32% |
+| Diffuse and specular lighting | 20 | 77.47% | 0.06% | 76.56% | 0.00% |
+| All selected cases | 27 | 65.76% | 0.21% | 65.00% | 0.04% |
+
+All 27 matched resvg within 1%. Twenty-five also matched WebKit. The remaining two
+were `feMerge/color-interpolation-filters=linearRGB` and `feMerge/complex-transform`.
+The blur, chart, tiling and lighting samples passed both reference thresholds at 1× and 3×.
+The chart sample also passed at 2×.
+
+Additional probes showed disagreement between engines about point and spot lights
+in bounding-box units. SwiftDraw placed the highlights with WebKit. For skewed point
+and spot lighting, residual differences clustered along the edges of the filter
+region. Fractional tile periods at 1× and 3× also produced differences between engines.
+Inspect phase, coverage and clipping on these cases alongside the pixel score.
+
+### Convolution and PDF replay
+
+In `filter-kernel-spacing.svg`, the filtered upper row and translated lower row must
+align. At 2× SwiftDraw matched WebKit. The resvg image moved the upper row by three
+bitmap pixels, which is half the authored distance at this resolution. The existing
+`filter-feConvolveMatrix.svg` and five external convolution fixtures retained
+byte-identical direct PNGs. The latter covered wrap, wrapping a kernel wider than its
+target, preserving alpha and two asymmetric targets. Large differences between
+references on the oversized wrap case predate this change.
+
+At a 600×400 page and output size, the PDF replay discrepancy for the existing
+convolution sample fell from 8.61% to 0.00% on white and from 5.16% to 0.00% on black.
+The largest change was the asymmetric shift in the lower left. All five new samples
+also passed direct versus PDF comparison at 2× on both backgrounds. Use explicit
+kernel units for predictable spacing when a page will be replayed at different scales.

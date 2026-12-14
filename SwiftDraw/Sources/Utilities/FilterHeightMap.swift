@@ -50,23 +50,9 @@ struct FilterHeightMap {
         )
     }
 
-    struct Kernel {
-        var xx: Double
-        var xy: Double
-        var yx: Double
-        var yy: Double
-
-        init(units: SIMD2<Float>, transform: LayerTree.Transform.Matrix) {
-            self.xx = Double(units.x) * Double(transform.a)
-            self.xy = Double(units.x) * Double(transform.b)
-            self.yx = Double(units.y) * Double(transform.c)
-            self.yy = Double(units.y) * Double(transform.d)
-        }
-    }
-
     // An explicit kernelUnitLength specifies offsets along the user axes. Bilinear
     // sampling supports fractional offsets, rotation and skew with a fixed cost.
-    func gradient(x: Int, y: Int, kernel k: Kernel) -> Gradient {
+    func gradient(x: Int, y: Int, kernel k: FilterKernelGrid) -> Gradient {
         let x = Double(x)
         let y = Double(y)
         func contains(_ x: Double, _ y: Double) -> Bool {
