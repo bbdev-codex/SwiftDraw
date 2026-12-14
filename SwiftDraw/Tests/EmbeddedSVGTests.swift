@@ -186,6 +186,24 @@ struct EmbeddedSVGTests {
     }
 
     @Test
+    func externalFilterImageRequiresFallbackOnlyWhenFiltersAreEnabled() throws {
+        let xml = """
+            <svg width="100" height="60" xmlns:xlink="http://www.w3.org/1999/xlink">
+              <filter id="f"><feImage xlink:href="photo.png"/></filter>
+              <rect width="100" height="60" fill="blue" filter="url(#f)"/>
+            </svg>
+            """
+        let counts = SVG.DiagnosticCounts()
+        let svg = try SVG(parsingXML: xml, limits: .untrusted, diagnostics: counts.record)
+        #expect(counts.counts == [.missingContent: 1])
+        #expect(try pixel(svg, 50, 30) == clear)
+        let plain = try SVG(parsingXML: xml, options: .disableFilters, limits: .untrusted) { issue in
+            Issue.record("Unexpected diagnostic for a disabled filter: \(issue)")
+        }
+        #expect(try pixel(plain, 50, 30) == blue)
+    }
+
+    @Test
     func anIntentionallyHiddenImageNeedsNoResource() throws {
         let xml = "<svg width='100' height='60'><image href='file:///missing.svg' width='0' height='10'/></svg>"
         let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted) { issue in

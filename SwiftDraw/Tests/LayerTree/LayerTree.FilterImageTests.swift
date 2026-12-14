@@ -33,6 +33,9 @@
 @testable import SwiftDraw
 import Foundation
 import Testing
+#if !canImport(Darwin)
+import Synchronization
+#endif
 
 // Filter Effects 1 §9.15 feImage, with the cases of resvg's filters/feImage tests
 struct LayerTreeFilterImageTests {
@@ -174,8 +177,51 @@ struct LayerTreeFilterImageTests {
         ##"<feImage href="image.png"/>"##,
     ])
     func unresolvedReferenceIsTransparent(primitive: String) throws {
-        let filter = try makeFilterLayer(primitive)
+        let filter = try makeFilterLayer(primitive, definitions: "<rect id='empty' fill='green'/>")
         #expect(filter.effects == [.flood(.none)])
+    }
+
+    // SwiftDraw fork change. Preserve the transparent result and tell callers when it
+    // replaces requested content. Do not include a file name or fragment in the report.
+    @Test(arguments: ["#missing", "#lg", "image.png", "sprite.svg#r", "https://example.invalid/private.png"])
+    func reportsOnlyTheActiveUnresolvedReference(_ href: String) throws {
+        let issues = Mutex([SVGDiagnostic]())
+        let filter = try LogSink.$diagnostics.withValue({ issue in
+            issues.withLock { $0.append(issue) }
+        }) {
+            try makeFilterLayer(
+                """
+                <feImage href="#unused"/>
+                <feImage href="\(href)" result="missing"/>
+                <feImage href="#loop" result="cycle"/>
+                <feMerge><feMergeNode in="missing"/><feMergeNode in="cycle"/></feMerge>
+                """,
+                definitions: cycle
+            )
+        }
+        #expect(filter.effects.first == .flood(.none))
+        #expect(issues.copy() == [.missingContent("Unresolved or external SVG filter image reference")])
+    }
+
+    @Test(
+        arguments: [
+            "<feImage/>",
+            "<feImage href=''/>",
+            "<feImage xmlns:xlink='http://www.w3.org/1999/xlink' xlink:href=''/>",
+            "<feImage href='#r'/>",
+            "<feImage href='#loop'/>",
+            "<feImage href='image.png'/><feFlood/>",
+            "<feImage href='image.png' width='0'/>",
+            "<feImage href='image.png' x='300' width='10'/>",
+            "<feImage href='#unused'/><feImage href='\(LayerTreeFilterImageTests.png)'/>",
+        ]
+    )
+    func emptyLocalOrUnusedImagesNeedNoFallback(_ primitive: String) throws {
+        try LogSink.$diagnostics.withValue({ issue in
+            Issue.record("Unexpected diagnostic: \(issue)")
+        }) {
+            _ = try makeFilterLayer(primitive, definitions: cycle)
+        }
     }
 
     // self-recursive, recursive-links: an element drawing itself, directly or through an ancestor or another
@@ -203,7 +249,11 @@ struct LayerTreeFilterImageTests {
             size: .init(200, 200),
             options: .default
         )
-        #expect(generator.makeFilterLayer(for: inner)?.effects == [.flood(.none)])
+        LogSink.$diagnostics.withValue({ issue in
+            Issue.record("Unexpected diagnostic for a cycle: \(issue)")
+        }) {
+            #expect(generator.makeFilterLayer(for: inner)?.effects == [.flood(.none)])
+        }
     }
 
     // embedded-png, with-subregion: an image is fitted into the subregion before the filter region clips it
@@ -354,8 +404,16 @@ struct LayerTreeFilterImageTests {
 
 private extension LayerTreeFilterImageTests {
 
+    var cycle: String {
+        """
+        <filter id="cycle"><feImage href="#loop"/></filter>
+        <rect id="loop" width="10" height="10" filter="url(#cycle)"/>
+        """
+    }
+
     func makeFilterLayer(
         _ primitive: String,
+        definitions: String = "",
         primitiveUnits: String = "userSpaceOnUse",
         languages: [String] = LayerTree.Builder.preferredLanguages
     ) throws -> LayerTree.FilterLayer {
@@ -365,7 +423,7 @@ private extension LayerTreeFilterImageTests {
                     <defs>
                         <rect id="r" x="36" y="36" width="120" height="120" fill="green" />
                         <rect id="t" width="60" height="60" fill="green" opacity="0.5" transform="translate(10)" />
-                        <rect id="empty" fill="green" />
+                        \##(definitions)
                         <g id="g"><rect width="60" height="60" fill="green" /></g>
                         <use id="u" href="#g" />
                         <g id="blues" fill="blue"><rect id="inner" width="60" height="60" /></g>

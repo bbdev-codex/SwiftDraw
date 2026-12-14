@@ -12,8 +12,11 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
   `preserveAspectRatio` on `feImage` determines alignment and fitting. The child has
   its own styles, IDs and fonts. It keeps the caller's language preferences, byte
   and rendering budgets, and reference depth even when an `image` and a filter
-  refer to one another through several embedded documents. Malformed embedded
-  images report missing content. External files and network addresses never load.
+  refer to one another through several embedded documents. External files and
+  network addresses never load. When a filter requires an unavailable external
+  image, unresolved fragment or malformed data URL, it paints transparent black
+  for that primitive and reports `.missingContent` without the address. Disabled
+  filters, unused primitives, empty subregions and cycles do not trigger this report.
 - Gaussian blurs default to linear light. Mixed colours use floating-point planes to
   preserve dark shades and avoid dark bands between complementary colours. Explicit
   `color-interpolation-filters="sRGB"` uses the encoded components. When all downstream

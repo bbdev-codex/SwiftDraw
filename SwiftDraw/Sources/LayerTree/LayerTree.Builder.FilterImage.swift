@@ -41,21 +41,24 @@ extension LayerTree.Builder {
 
     /// Filter Effects 1 §9.15: the elements the `<feImage>` primitives of a filter reference, keyed by the
     /// index of the primitive. Each is built as a `<use>` would draw it, in the user space of the element the
-    /// filter applies to; the layer tree places it in the primitive subregion. An image `href`, a missing or
-    /// non-graphics element, and a reference back to an element being built (the filtered element itself, or
-    /// an ancestor) have no entry: the primitive is then an image or transparent black.
+    /// filter applies to. The layer tree places it in the primitive subregion. Defer image data and
+    /// unresolved references until that subregion is known. Cycles have no entry and paint transparent black.
     func prepareFilterImages(for target: LayerTree.Layer) {
         for (index, primitive) in target.filters.enumerated() {
-            guard case .image(let image) = primitive.effect else { continue }
-            // SwiftDraw fork change. Defer decoding until the unclipped subregion is known.
-            if image.href?.isDataURL == true {
-                target.filterImageContext = .init(
+            guard case .image(let image) = primitive.effect, let href = image.href else { continue }
+            // SwiftDraw fork change. Wait for the active filter graph and image subregion
+            // before decoding a data URL or reporting an unresolved reference.
+            if href.isDataURL {
+                target.deferredFilterImages[index] = .embedded(
                     depth: embeddedDocumentDepth,
                     languages: languages
                 )
                 continue
             }
-            guard let element = referencedElement(of: image) else { continue }
+            guard let element = referencedElement(of: image) else {
+                if !href.absoluteString.isEmpty { target.deferredFilterImages[index] = .unresolved }
+                continue
+            }
             let layer = building(FilterImageKey(element: ObjectIdentifier(element)), cycle: nil) {
                 () -> LayerTree.Layer? in
                 buildingContents {

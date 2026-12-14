@@ -1035,7 +1035,7 @@ extension LayerTree.FilterResolver {
                         effect: makeFilterImage(
                             image,
                             element: layer.filterImages[index],
-                            context: layer.filterImageContext,
+                            deferred: subregion.isEmpty ? nil : layer.deferredFilterImages[index],
                             placement: placement
                         ),
                         inputs: sources,
@@ -1162,7 +1162,7 @@ extension LayerTree.FilterResolver {
     func makeFilterImage(
         _ image: DOM.Filter.Image,
         element: LayerTree.Layer?,
-        context: LayerTree.Layer.FilterImageContext?,
+        deferred: LayerTree.Layer.DeferredFilterImage?,
         placement: LayerTree.Rect?
     ) -> LayerTree.FilterLayer.Effect {
         guard let placement else { return .flood(.none) }
@@ -1172,7 +1172,7 @@ extension LayerTree.FilterResolver {
                 layer.transform = [.translate(tx: placement.x, ty: placement.y)]
             }
             layer.appendContents(.layer(element))
-        } else if let href = image.href, href.isDataURL, let context {
+        } else if case .embedded(let depth, let languages) = deferred, let href = image.href {
             // SwiftDraw fork change. Use the same image loader, clipping, resource
             // limits and isolated child document as an ordinary <image>.
             let source = DOM.Image(href: href)
@@ -1184,8 +1184,8 @@ extension LayerTree.FilterResolver {
             do {
                 let contents = try LayerTree.Builder.makeImageContents(
                     from: source,
-                    languages: context.languages,
-                    depth: context.depth
+                    languages: languages,
+                    depth: depth
                 )
                 layer.appendContents(contents)
             } catch {
@@ -1195,6 +1195,9 @@ extension LayerTree.FilterResolver {
                 return .flood(.none)
             }
         } else {
+            if case .unresolved = deferred, SVGResourceBudget.spend(0) {
+                LogSink.missingContent("Unresolved or external SVG filter image reference")
+            }
             return .flood(.none)
         }
         return .image(LayerTree.FilterLayer.Image(layer: layer, isPixelated: image.isPixelated))
