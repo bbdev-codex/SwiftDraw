@@ -96,6 +96,7 @@ package extension XML {
         // SwiftDraw fork change. Count XML before namespace filtering and before creating DOM nodes.
         private var nesting = 0
         private var recursiveDepth = 0
+        private var textDepth = 0
         private let recursiveElements: Set<String> = ["svg", "symbol", "switch", "tspan", "textPath"]
         private var aborted = false
 
@@ -175,7 +176,11 @@ package extension XML {
         ) {
             guard self.parser === parser, !aborted else { return }
             nesting += 1
-            if recursiveElements.contains(elementName) { recursiveDepth += 1 }
+            if elementName == "text" { textDepth += 1 }
+            // Links are ordinary iterative containers except when nested inside a text run.
+            if recursiveElements.contains(elementName) || (elementName == "a" && textDepth > 0) {
+                recursiveDepth += 1
+            }
             let size = attributeDict.reduce(elementName.utf8.count) { $0 + $1.key.utf8.count + $1.value.utf8.count }
             guard SVGResourceBudget.consume(.elements, 1),
                 SVGResourceBudget.consume(.xmlBytes, size),
@@ -230,7 +235,10 @@ package extension XML {
         ) {
             guard !aborted else { return }
             nesting -= 1
-            if recursiveElements.contains(elementName) { recursiveDepth -= 1 }
+            if elementName == "text" { textDepth -= 1 }
+            if recursiveElements.contains(elementName) || (elementName == "a" && textDepth > 0) {
+                recursiveDepth -= 1
+            }
             if foreignDepth > 0 {
                 foreignDepth -= 1
                 return

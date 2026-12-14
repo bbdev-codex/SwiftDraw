@@ -65,8 +65,9 @@ package struct XMLParser {
     let referenceContext = ReferenceContext()
 
     final class ReferenceContext {
-        // the XML elements that are the first in the document with their id
-        var firstWithID = Set<ObjectIdentifier>()
+        // SwiftDraw fork change. The same document-order index resolves forward references
+        // to character data and identifies which graphics element a <use> can reference.
+        var firstWithID = [String: XML.Element]()
         // the graphics element parsed from each of them, by id
         var elements = [String: DOM.GraphicsElement]()
     }

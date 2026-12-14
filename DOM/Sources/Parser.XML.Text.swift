@@ -93,14 +93,14 @@ extension XMLParser {
         }
     }
 
-    /// The character data and `<tspan>` children of a text content element, in document order.
+    /// SwiftDraw fork change. Preserve inline links and local text references in document order.
     func parseTextRuns(_ e: XML.Element) throws -> [DOM.TextRun] {
         var runs = [DOM.TextRun]()
         for node in e.nodes {
             switch node {
             case .text(let text):
                 runs.append(.text(text))
-            case .element(let child) where child.name == "tspan":
+            case .element(let child) where ["tspan", "a", "tref"].contains(child.name):
                 runs.append(.span(try parseTextSpan(child)))
             case .element:
                 // other children (<title>, <desc>, nested <textPath>…) draw nothing
@@ -122,16 +122,50 @@ extension XMLParser {
             inheriting: fontSize
         )
 
-        let span = DOM.TextSpan(runs: try parseTextRuns(e))
+        let span = DOM.TextSpan()
         try applyTextContentAttributes(of: e, att: att, to: span)
+        span.whiteSpace = parseWhiteSpace(e, att: att)
+        if e.name == "tref" {
+            if DOM.presentationAttributes(for: span, styles: []).display == DOM.DisplayMode.none { return span }
+            span.runs = try referencedText(att)
+        } else {
+            span.runs = try parseTextRuns(e)
+        }
+        // A link supplies style without navigation or position lists.
+        if e.name == "a" { return span }
         span.xList = parseDefaultedLengthList(att, "x", .horizontal) ?? []
         span.yList = parseDefaultedLengthList(att, "y", .vertical) ?? []
         span.dxList = parseDefaultedLengthList(att, "dx", .horizontal) ?? []
         span.dyList = parseDefaultedLengthList(att, "dy", .vertical) ?? []
         span.rotateList = parseNumberList(att, "rotate") ?? []
         (span.textLength, span.lengthAdjust) = parseTextLength(att)
-        span.whiteSpace = parseWhiteSpace(e, att: att)
         return span
+    }
+
+    /// SVG 1.1 §10.6. Only character data is inserted. Do not import styles or positions from
+    /// the target, expand nested references, cross a foreign namespace or load another file.
+    private func referencedText(_ attributes: any AttributeParser) throws -> [DOM.TextRun] {
+        try SVGResourceBudget.charge(.references, 1)
+        guard let href = try? attributes.parseHref(), href.absoluteString.hasPrefix("#"),
+            let id = href.fragmentID, !id.isEmpty, let source = referenceContext.firstWithID[id]
+        else {
+            LogSink.missingContent("Unresolved or external SVG text reference")
+            return []
+        }
+        var text = ""
+        var pending = [XML.Element.Node.element(source)]
+        while let node = pending.popLast() {
+            switch node {
+            case .element(let element):
+                guard element.name != "foreignObject" else { continue }
+                try SVGResourceBudget.charge(.work, element.nodes.count + 1)
+                pending.append(contentsOf: element.nodes.reversed())
+            case .text(let value):
+                try SVGResourceBudget.charge(.work, value.utf8.count)
+                text.append(value)
+            }
+        }
+        return text.isEmpty ? [] : [.text(text)]
     }
 
     /// CSS `white-space`, else `xml:space`; nil when neither is set, and the parent's applies.
