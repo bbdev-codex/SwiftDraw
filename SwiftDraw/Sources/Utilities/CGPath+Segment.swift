@@ -156,20 +156,13 @@ extension String {
         // The initial SVG direction is LTR even if the first strong character is
         // Arabic or Hebrew. Only plaintext asks Core Text to infer a paragraph.
         if bidi != .plaintext {
-            var direction = rightToLeft ? CTWritingDirection.rightToLeft : .leftToRight
+            let direction = rightToLeft ? CTWritingDirection.rightToLeft : .leftToRight
             if bidi == .override || bidi == .isolateOverride {
                 attributes[kCTWritingDirectionAttributeName] = [
                     Int(direction.rawValue) | Int(kCTWritingDirectionOverride)
                 ]
             }
-            attributes[kCTParagraphStyleAttributeName] = withUnsafePointer(to: &direction) { value in
-                var setting = CTParagraphStyleSetting(
-                    spec: .baseWritingDirection,
-                    valueSize: MemoryLayout<CTWritingDirection>.size,
-                    value: value
-                )
-                return CTParagraphStyleCreate(&setting, 1)
-            }
+            attributes[kCTParagraphStyleAttributeName] = LayerTree.Builder.textParagraphStyle(direction)
         }
         if !kerning {
             // a kern of zero turns the font's own kerning off

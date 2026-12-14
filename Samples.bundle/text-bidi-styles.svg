@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="290" font-family="Helvetica" font-size="24" fill="#233750">
+  <title>Keeping a mixed-direction distance label together across styles</title>
+  <rect width="360" height="290" rx="10" fill="#f5f7fb"/>
+  <path d="M124 15V275M336 15V275M16 143H344" stroke="#c5d1dd"/>
+  <g fill="#276858" font-size="15">
+    <text x="18" y="39">Default</text>
+    <text x="18" y="81">Bold</text>
+    <text x="18" y="123">Language</text>
+    <text x="18" y="181">RTL</text>
+    <text x="18" y="223">Bold</text>
+    <text x="18" y="265">Language</text>
+  </g>
+  <text x="124" y="39">מרחק 23 km</text>
+  <text x="124" y="81">מרחק <tspan font-weight="bold" fill="#b44535">23</tspan> km</text>
+  <text x="124" y="123"><tspan lang="he">מרחק</tspan> 23 <tspan lang="en" fill="#276858">km</tspan></text>
+  <g direction="rtl">
+    <text x="336" y="181">מרחק 23 km</text>
+    <text x="336" y="223">מרחק <tspan font-weight="bold" fill="#b44535">23</tspan> km</text>
+    <text x="336" y="265"><tspan lang="he">מרחק</tspan> 23 <tspan lang="en" fill="#276858">km</tspan></text>
+  </g>
+</svg>

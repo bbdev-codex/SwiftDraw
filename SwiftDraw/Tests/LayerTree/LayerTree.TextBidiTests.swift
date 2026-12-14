@@ -35,6 +35,29 @@ struct LayerTreeTextBidiTests {
     }
 
     @Test
+    func nestedScopesSurvivePaintChangesAndCloseAtTheirOwnBoundary() throws {
+        let (builder, text, state) = try layout(
+            """
+            <text>A<tspan unicode-bidi="isolate" direction="rtl">ב<tspan fill="blue">ג</tspan><tspan
+              unicode-bidi="bidi-override" direction="ltr">D</tspan></tspan><tspan
+              unicode-bidi="isolate" direction="rtl">ה</tspan>F</text>
+            """
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        try #require(items.count == 6)
+        let outer = try #require(items[1].style.scope)
+        let inner = try #require(items[3].style.scope)
+        let sibling = try #require(items[4].style.scope)
+        #expect(items[0].style.scope == nil)
+        #expect(items[2].style.scope === outer)
+        #expect(items[5].style.scope == nil)
+        #expect(Builder.TextBidiScope.transition(from: nil, to: inner) == "\u{2067}\u{202D}")
+        #expect(Builder.TextBidiScope.transition(from: inner, to: outer) == "\u{202C}")
+        #expect(Builder.TextBidiScope.transition(from: inner, to: sibling) == "\u{202C}\u{2069}\u{2067}")
+        #expect(Builder.TextBidiScope.transition(from: sibling, to: nil) == "\u{2069}")
+    }
+
+    @Test
     func visualOrderKeepsLigaturesAndDuplicateGlyphIndicesTogether() throws {
         let run = Builder.ShapedRun(
             fontName: "RTL",
@@ -196,6 +219,96 @@ struct LayerTreeTextBidiTests {
         let chunk = try #require(builder.makeTextChunks(for: text, with: state).first)
         #expect(chunk.runs.map(\.string).joined() == expected)
         #expect(chunk.anchor == (direction == "rtl" ? .end : .start))
+    }
+
+    @Test
+    func mixedStyleParagraphsChargeEachFontChangeToTheWorkBudget() throws {
+        let (builder, text, state) = try layout(
+            """
+            <text>מרחק <tspan font-weight="bold">23</tspan> km</text>
+            """
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 767
+        #expect(throws: SVG.LimitError(resource: .work, limit: 767)) {
+            _ = try SVGExecution.run(limits: limits) {
+                builder.makeShapedCharacters(for: items, paragraph: (.ltr, .normal)) { _, _ in }
+            }
+        }
+    }
+
+    @Test(
+        arguments: [
+            ("ltr", "23 קחרמ km"), ("rtl", "km 23 קחרמ"),
+        ] as [(String, String)],
+        [false, true]
+    )
+    func changingFontAndLanguageKeepsTheDistanceTogether(_ label: (String, String), _ path: Bool) throws {
+        let (direction, expected) = label
+        let (builder, text, state) = try layout(
+            """
+            <text x="150" direction="\(direction)"><tspan lang="he">מרחק</tspan> <tspan
+              font-weight="bold" fill="red">23</tspan> <tspan lang="en">km</tspan></text>
+            """
+        )
+        let chunks = builder.makeTextChunks(for: text, with: state, onPath: path)
+        try #require(chunks.count == 1)
+        let runs = chunks[0].runs
+        #expect(runs.map(\.string).joined() == expected)
+        #expect(runs.first { $0.string == "קחרמ" }?.state.language == "he")
+        #expect(runs.first { $0.string == "km" }?.state.language == "en")
+        let digits = try #require(runs.first { $0.string == "23" })
+        #expect(digits.state.fontWeight == 700)
+        #expect(digits.state.fill != state.fill)
+        let glyphs = try #require(digits.glyphs)
+        #expect(glyphs.count == 2)
+        #expect(glyphs.allSatisfy { ($0.pathMidpoint != nil) == path })
+    }
+
+    @Test(arguments: ["font-weight='bold'", "font-size='36'", "lang='en'"])
+    func arabicWordsKeepTheirOrderAcrossAnEmphasizedNumber(_ attributes: String) throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="15">السعر <tspan \(attributes)>23</tspan> ريال</text>
+            """
+        )
+        let runs = builder.makeTextChunks(for: text, with: state).flatMap(\.runs)
+        #expect(runs.map(\.string).joined() == "لاير 23 رعسلا")
+        let digits = try #require(runs.first { $0.string == "23" })
+        let glyphs = try #require(digits.glyphs)
+        try #require(glyphs.count == 2)
+        #expect(glyphs[1].position.x > glyphs[0].position.x)
+    }
+
+    @Test(arguments: ["bidi-override", "isolate-override"])
+    func inlineControlsLeaveTheOriginalPositionListsIntact(_ mode: String) throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="50" rotate="1 2 3 4">A<tspan direction="rtl" unicode-bidi="\(mode)">B<tspan
+               font-size="32">C</tspan></tspan>D</text>
+            """
+        )
+        let runs = builder.makeTextChunks(for: text, with: state).flatMap(\.runs)
+        #expect(runs.map(\.string) == ["A", "C", "B", "D"])
+        #expect(runs.map(\.rotate) == [1, 3, 2, 4])
+        #expect(runs.map(\.state.fontSize) == [22, 32, 22, 22])
+        #expect(runs.allSatisfy { $0.glyphs?.count == 1 })
+    }
+
+    @Test
+    func absoluteCoordinatesReopenTheEnclosingOverrideOnTheNewLine() throws {
+        let (builder, text, state) = try layout(
+            """
+            <text x="50" y="30">A<tspan direction="rtl" unicode-bidi="bidi-override">BC<tspan
+              x="120" dy="35">DE</tspan></tspan>F</text>
+            """
+        )
+        let chunks = builder.makeTextChunks(for: text, with: state)
+        try #require(chunks.count == 2)
+        #expect(chunks[0].runs.map(\.string).joined() == "ACB")
+        #expect(chunks[1].runs.map(\.string).joined() == "EDF")
+        #expect(chunks[1].runs.allSatisfy { $0.origin.y.isApproximately(65, tolerance: 0.001) })
     }
 
     @Test

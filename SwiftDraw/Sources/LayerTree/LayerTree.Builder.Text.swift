@@ -43,9 +43,11 @@ extension LayerTree.Builder {
     /// should not allocate the entire paint, stroke and font state for each character.
     final class TextRunStyle {
         let state: State
+        let scope: TextBidiScope?
 
-        init(_ state: State) {
+        init(_ state: State, scope: TextBidiScope? = nil) {
             self.state = state
+            self.scope = scope
         }
     }
 
@@ -177,11 +179,11 @@ extension LayerTree.Builder {
         // in document order, so an ancestor's lists are applied before its descendants'
         var lists = [Lists]()
 
-        func collect(_ runs: [DOM.TextRun], state: State) {
+        func collect(_ runs: [DOM.TextRun], state: State, scope: TextBidiScope? = nil) {
             for run in runs {
                 switch run {
                 case .text(let string):
-                    let style = TextRunStyle(state)
+                    let style = TextRunStyle(state, scope: scope)
                     for character in string {
                         characters.append(TextCharacter(character: character, style: style))
                     }
@@ -202,7 +204,19 @@ extension LayerTree.Builder {
                             rotate: span.rotateList
                         )
                     )
-                    collect(span.runs, state: spanState)
+                    var context = scope
+                    // A nested paint change stays in its enclosing context. An
+                    // explicitly declared embedding starts a distinct scope,
+                    // even when it uses the same mode as its parent.
+                    if spanState.unicodeBidi != .normal,
+                        spanState.unicodeBidi != state.unicodeBidi
+                            || DOM.presentationAttributes(for: span, styles: svg.styles).unicodeBidi
+                                == spanState.unicodeBidi,
+                        let controls = spanState.unicodeBidi.controls(rtl: spanState.direction == .rtl)
+                    {
+                        context = TextBidiScope(parent: scope, controls: controls)
+                    }
+                    collect(span.runs, state: spanState, scope: context)
                     lists[index].range = start..<characters.count
                     if let length = span.textLength {
                         lengths.append(
@@ -324,7 +338,8 @@ extension LayerTree.Builder {
         let drawnIndices = isDrawn.contains(false) ? characters.indices.filter { isDrawn[$0] } : nil
         let shapes = makeShapedCharacters(
             for: drawnIndices?.map { characters[$0] } ?? characters,
-            onPath: onPath
+            onPath: onPath,
+            paragraph: (state.direction, state.unicodeBidi)
         ) { start, order in
             reordered.append((start, order))
         }
@@ -563,6 +578,7 @@ extension LayerTree.Builder {
     func makeShapedCharacters(
         for characters: [TextCharacter],
         onPath: Bool = false,
+        paragraph: (direction: DOM.TextDirection, bidi: DOM.UnicodeBidi)? = nil,
         reportOrder: ((Int, [Int]) -> Void)? = nil
     ) -> [ShapedCharacter] {
         var result = [ShapedCharacter]()
@@ -626,8 +642,42 @@ extension LayerTree.Builder {
             return true
         }
 
+        #if canImport(CoreText)
+        // Each source text node owns a distinct style object. If both ends
+        // belong to the same one, the whole label uses a single style.
+        let mixedStyles = !vertical && characters.first?.style !== characters.last?.style
+        var shapedThrough = 0
+        #endif
         for (index, character) in characters.enumerated() {
             if index.isMultiple(of: 1024), Task.isCancelled { return [] }
+            #if canImport(CoreText)
+            if index < shapedThrough { continue }
+            if mixedStyles, let paragraph, let reportOrder, index == 0 || character.x != nil || character.y != nil {
+                let end = characters[(index + 1)...].firstIndex { $0.x != nil || $0.y != nil } ?? characters.endIndex
+                let chunk = characters[index..<end]
+                if Self.needsBidiParagraph(chunk, direction: paragraph.direction, mode: paragraph.bidi) {
+                    guard shape() else { return [] }
+                    groupFont = nil
+                    guard
+                        let runs = makeBidiParagraph(
+                            chunk,
+                            direction: paragraph.direction,
+                            mode: paragraph.bidi,
+                            kerning: !onPath
+                        )
+                    else { return [] }
+                    var order: [Int]?
+                    result.append(
+                        contentsOf: Self.makeShapedCharacters(runs, for: chunk.map(\.character)) { order = $0 }
+                    )
+                    // A directional context can change punctuation even when
+                    // no cluster moved. Retain the glyphs shaped in context.
+                    reportOrder(index, order ?? Array(0..<chunk.count))
+                    shapedThrough = end
+                    continue
+                }
+            }
+            #endif
             let flow =
                 vertical
                 ? GlyphFlow(character.character, orientation: character.style.state.textOrientation) : .horizontal
