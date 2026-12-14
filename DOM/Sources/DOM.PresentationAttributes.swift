@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Represent blending and text presentation attributes.
+
 import Foundation
 
 package extension DOM {

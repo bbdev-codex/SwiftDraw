@@ -28,6 +28,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Lay out runs on open and closed paths.
+
 import SwiftDrawDOM
 import Foundation
 #if canImport(CoreText)

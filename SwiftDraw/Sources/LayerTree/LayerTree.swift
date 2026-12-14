@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Model compositing and native text rendering.
+
 import SwiftDrawDOM
 
 enum LayerTree { /* namespace */  }

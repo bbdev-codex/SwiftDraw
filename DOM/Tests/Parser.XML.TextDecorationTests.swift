@@ -1,4 +1,4 @@
-// SwiftDraw • Decorations on SVG text. See LICENSE.txt.
+// SwiftDraw fork • Decorations on SVG text. See LICENSE.txt.
 
 import Foundation
 import Testing

@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Exercise comma and whitespace separators.
+
 import Testing
 @testable import SwiftDrawDOM
 

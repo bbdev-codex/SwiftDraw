@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Bound parallel work when running external renderers.
 import Foundation
 import Subprocess
 import Synchronization

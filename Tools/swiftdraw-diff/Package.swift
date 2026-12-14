@@ -1,5 +1,7 @@
 // swift-tools-version:6.2
 
+// SwiftDraw fork change. Include the native PDF comparison tool.
+
 // The companion swiftdraw-pdf-diff checks native PDF export against direct Core Graphics drawing.
 //
 // Private, macOS-only dev tool: scores SwiftDraw's rendering against WebKit and, optionally, resvg.

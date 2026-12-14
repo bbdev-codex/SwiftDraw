@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Write the direction of SVG text.
+
 import SwiftDrawDOM
 import Foundation
 

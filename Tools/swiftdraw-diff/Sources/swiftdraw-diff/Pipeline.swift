@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Limit concurrent rendering and scoring jobs.
 import Foundation
 import SwiftDrawDiffCore
 

@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Dispatch the extra comparison modes.
 import Foundation
 import SwiftDrawDiffCore
 

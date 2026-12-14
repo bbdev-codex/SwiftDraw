@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Check invalid path offsets and units.
+
 import Foundation
 import Testing
 @testable import SwiftDrawDOM

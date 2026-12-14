@@ -27,6 +27,8 @@
 //
 //  3. This notice may not be removed or altered from any source distribution.
 
+// SwiftDraw fork change. Check visible children of hidden text.
+
 import SwiftDrawDOM
 @testable import SwiftDraw
 import Testing

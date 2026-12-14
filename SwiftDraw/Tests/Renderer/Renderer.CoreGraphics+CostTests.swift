@@ -26,6 +26,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Include retained color glyphs in the cost checks.
+
 #if canImport(CoreGraphics)
 import CoreGraphics
 import Foundation

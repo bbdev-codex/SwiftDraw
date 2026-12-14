@@ -27,6 +27,8 @@
 //
 //  3. This notice may not be removed or altered from any source distribution.
 
+// SwiftDraw fork change. Track color glyphs and their positions.
+
 import SwiftDrawDOM
 import Foundation
 #if canImport(CoreText)

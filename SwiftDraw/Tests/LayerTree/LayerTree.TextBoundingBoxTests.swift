@@ -27,6 +27,8 @@
 //
 //  3. This notice may not be removed or altered from any source distribution.
 
+// SwiftDraw fork change. Verify bounds and work charges for filtered text.
+
 import Foundation
 import SwiftDrawDOM
 @testable import SwiftDraw

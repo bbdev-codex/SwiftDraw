@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Preserve line height when parsing label fonts.
+
 import Foundation
 
 extension XMLParser {

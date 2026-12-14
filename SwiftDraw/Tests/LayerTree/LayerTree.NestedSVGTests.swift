@@ -26,6 +26,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Exercise nested viewport clipping.
+
 import SwiftDrawDOM
 @testable import SwiftDraw
 import Testing

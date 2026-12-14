@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Honor the comparison job limit.
 import Foundation
 import SwiftDrawDiffCore
 

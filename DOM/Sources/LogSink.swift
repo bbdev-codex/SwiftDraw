@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Deliver structured diagnostics for an individual load.
+
 import Foundation
 
 /// Nonfatal issues in a single SVG load. A handler can decline artwork with omitted content.

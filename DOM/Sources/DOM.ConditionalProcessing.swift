@@ -28,6 +28,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Evaluate XHTML support for native labels.
+
 import Foundation
 
 package extension DOM.GraphicsElement {

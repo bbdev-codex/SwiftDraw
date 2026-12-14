@@ -1,4 +1,4 @@
-// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+// SwiftDraw fork • Native labels in foreignObject. See LICENSE.txt.
 
 import SwiftDrawDOM
 

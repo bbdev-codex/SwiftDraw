@@ -1,3 +1,4 @@
+// SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
 import Foundation
 import Testing
 @testable import SwiftDrawDiffCore

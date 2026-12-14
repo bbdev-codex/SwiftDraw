@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Verify the image scale on background workers.
+
 @testable import SwiftDraw
 import Testing
 

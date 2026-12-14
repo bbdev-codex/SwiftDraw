@@ -1,4 +1,4 @@
-// SwiftDraw • Color glyph support. See LICENSE.txt.
+// SwiftDraw fork • Color glyph support. See LICENSE.txt.
 
 #if canImport(CoreText) && canImport(ImageIO)
 import CoreText

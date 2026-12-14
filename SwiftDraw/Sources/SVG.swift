@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Honor loading options, content identity and viewport defaults.
+
 import SwiftDrawDOM
 public import Foundation
 

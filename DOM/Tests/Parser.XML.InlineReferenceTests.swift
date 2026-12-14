@@ -1,4 +1,4 @@
-// SwiftDraw • References and links inside SVG text. See LICENSE.txt.
+// SwiftDraw fork • References and links inside SVG text. See LICENSE.txt.
 
 import Foundation
 import Testing

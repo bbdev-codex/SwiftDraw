@@ -26,6 +26,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Check command counts with and without a color glyph.
+
 import SwiftDrawDOM
 @testable import SwiftDraw
 import Foundation

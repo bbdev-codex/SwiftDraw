@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Represent text direction and inherited styles.
+
 import Foundation
 
 package enum DOM { /* namespace */  }
