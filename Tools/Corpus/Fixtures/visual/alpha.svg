@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="145" viewBox="0 0 320 145">
+  <title>Group opacity compared with overlapping fill opacities</title>
+  <rect x="0" y="0" width="160" height="145" fill="#183054"/>
+  <rect x="160" y="0" width="160" height="145" fill="#fff"/>
+  <g opacity=".5">
+    <circle cx="60" cy="72" r="46" fill="#28c894"/>
+    <circle cx="100" cy="72" r="46" fill="#f8a044"/>
+  </g>
+  <g fill-opacity="50%">
+    <circle cx="220" cy="72" r="46" fill="#28c894"/>
+    <circle cx="260" cy="72" r="46" fill="#f8a044"/>
+  </g>
+</svg>

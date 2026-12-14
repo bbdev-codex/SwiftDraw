@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="115" viewBox="0 0 300 115">
+  <title>Inherited theme colors inside symbol instances</title>
+  <style>
+    .alarm { color: #b13931; }
+    .safe { color: #117d63; }
+    #queued { color: #6742a1; }
+    .pair > use { stroke: #1d2036; stroke-width: 3; }
+  </style>
+  <defs>
+    <symbol id="status" viewBox="0 0 80 80">
+      <rect x="4" y="4" width="72" height="72" rx="19" fill="currentColor"/>
+      <path d="M24 40h32M40 24v32" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+  <g class="pair" transform="translate(10 16)">
+    <use href="#status" width="80" height="80" class="alarm"/>
+    <use href="#status" x="100" width="80" height="80" class="safe"/>
+    <use href="#status" x="200" width="80" height="80" id="queued" class="safe"/>
+  </g>
+</svg>

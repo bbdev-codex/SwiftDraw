@@ -1,0 +1,24 @@
+<svg width="180" height="180" viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink">
+  <title>Observatory brand mark</title>
+  <defs>
+    <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#191c48"/>
+      <stop offset="1" stop-color="#4271bf"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="8" y="8" width="164" height="164" rx="38"/></clipPath>
+    <path id="spark" d="M0 -8L2 -2 8 0 2 2 0 8 -2 2 -8 0 -2 -2Z"/>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="180" height="180" fill="url(#sky)"/>
+    <g fill="#ffe4a6">
+      <use xlink:href="#spark" x="47" y="42"/>
+      <use xlink:href="#spark" x="139" y="63"/>
+      <use xlink:href="#spark" x="124" y="32"/>
+    </g>
+    <circle cx="90" cy="86" r="39" fill="#f6ae55"/>
+    <path d="M-5 170V85L39 67 78 108 117 76 190 121V200H-5Z" fill="#8ab5d1"/>
+    <path d="M-5 178V125L31 136 98 91 191 154V191H-5Z" fill="#183852"/>
+    <path d="M66 154Q89 122 123 125Q128 129 124 134Q91 141 84 154Z" fill="#fdf8e5"/>
+  </g>
+</svg>

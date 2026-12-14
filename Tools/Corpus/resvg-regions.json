@@ -1,0 +1,90 @@
+{
+  "filters/feTile/simple-case": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Repeated green tiles", "rect": [42, 42, 66, 66], "color": "#2e8b57", "tolerance": 48, "coverage": [11, 32]},
+      {"label": "Clear outside filter extent", "rect": [6, 34, 11, 86], "color": "#ffffff", "tolerance": 10, "coverage": [100, 100]}
+    ]
+  },
+  "masking/clipPath/malformed-path-child": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Empty clip hides fill", "rect": [5, 5, 140, 140], "color": "#ffffff", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Unclipped frame remains", "rect": [6, 0, 138, 3], "color": "#000000", "tolerance": 124, "coverage": [14, 80]}
+    ]
+  },
+  "painting/stroke-dasharray/path-length": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Second calibrated dash", "rect": [48, 73, 16, 4], "color": "#008000", "tolerance": 5, "coverage": [100, 100]},
+      {"label": "First gap", "rect": [31, 73, 12, 4], "color": "#ffffff", "tolerance": 5, "coverage": [100, 100]}
+    ]
+  },
+  "painting/stroke-linecap/zero-length-path-with-square": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Top square", "rect": [69, 47, 10, 10], "color": "#008000", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Bottom square", "rect": [69, 92, 10, 10], "color": "#008000", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Unrotated square corner", "rect": [68, 45, 2, 2], "color": "#008000", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Clear above square", "rect": [73, 42, 4, 2], "color": "#ffffff", "tolerance": 10, "coverage": [90, 100]}
+    ]
+  },
+  "structure/a/inside-text": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Linked text", "rect": [28, 54, 90, 42], "color": "#000000", "tolerance": 120, "coverage": [8, 54]}
+    ]
+  },
+  "structure/image/embedded-gif": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Orange corner", "rect": [107, 19, 19, 12], "color": "#ff9900", "tolerance": 47, "coverage": [87, 100]},
+      {"label": "Black logo outline", "rect": [18, 24, 113, 49], "color": "#000000", "tolerance": 69, "coverage": [9, 44]},
+      {"label": "White SVG letters", "rect": [29, 79, 91, 47], "color": "#ffffff", "tolerance": 42, "coverage": [19, 72]}
+    ]
+  },
+  "structure/image/embedded-jpeg-without-mime": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Orange corner", "rect": [107, 19, 19, 12], "color": "#ff9900", "tolerance": 47, "coverage": [87, 100]},
+      {"label": "Black logo outline", "rect": [18, 24, 113, 49], "color": "#000000", "tolerance": 69, "coverage": [9, 44]},
+      {"label": "White SVG letters", "rect": [29, 79, 91, 47], "color": "#ffffff", "tolerance": 42, "coverage": [19, 72]}
+    ]
+  },
+  "structure/image/embedded-svg": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Orange corner", "rect": [107, 19, 19, 12], "color": "#ff9900", "tolerance": 47, "coverage": [87, 100]},
+      {"label": "Black logo outline", "rect": [18, 24, 113, 49], "color": "#000000", "tolerance": 69, "coverage": [9, 44]},
+      {"label": "White SVG letters", "rect": [29, 79, 91, 47], "color": "#ffffff", "tolerance": 42, "coverage": [19, 72]}
+    ]
+  },
+  "structure/image/nested-embedded-png": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Orange corner", "rect": [107, 19, 19, 12], "color": "#ff9900", "tolerance": 47, "coverage": [87, 100]},
+      {"label": "Black logo outline", "rect": [18, 24, 113, 49], "color": "#000000", "tolerance": 69, "coverage": [9, 44]},
+      {"label": "White SVG letters", "rect": [29, 79, 91, 47], "color": "#ffffff", "tolerance": 42, "coverage": [19, 72]}
+    ]
+  },
+  "structure/style/invalid-type": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Ignore non-CSS style", "rect": [22, 22, 106, 106], "color": "#008000", "tolerance": 3, "coverage": [100, 100]}
+    ]
+  },
+  "structure/svg/background-color": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Half-transparent blue root", "rect": [24, 5, 96, 7], "color": "#7f7fff", "tolerance": 6, "coverage": [100, 100]},
+      {"label": "Green over root", "rect": [25, 33, 46, 65], "color": "#008000", "tolerance": 12, "coverage": [90, 100]}
+    ]
+  },
+  "structure/svg/nested-svg-with-overflow-visible": {
+    "size": [150, 150],
+    "checks": [
+      {"label": "Visible overflow outside nested viewport", "rect": [105, 101, 31, 27], "color": "#008000", "tolerance": 12, "coverage": [90, 100]},
+      {"label": "Outside circle remains clear", "rect": [7, 9, 27, 16], "color": "#ffffff", "tolerance": 4, "coverage": [100, 100]}
+    ]
+  }
+}

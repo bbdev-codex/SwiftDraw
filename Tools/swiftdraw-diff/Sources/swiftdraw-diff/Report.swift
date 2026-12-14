@@ -59,7 +59,7 @@ struct Reporter {
         )
 
         let progress = Progress("Scoring", total: rendered.count)
-        let scores = await concurrentMap(rendered) { r -> ScoresReport.Score in
+        let scores = await concurrentMap(rendered, limit: options.jobs) { r -> ScoresReport.Score in
             defer { progress.tick() }
             return score(r, dirs: dirs)
         }

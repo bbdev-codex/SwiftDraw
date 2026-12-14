@@ -8,6 +8,8 @@ public struct Options: Equatable, Sendable {
         case report
         /// Score base and head and report what changed.
         case compare
+        /// Check regions on existing renders without running or building any renderer.
+        case check
     }
 
     /// Where pre-rendered resvg PNGs come from.
@@ -37,6 +39,8 @@ public struct Options: Equatable, Sendable {
     public var match = 1.0
     /// Pixels per point: 1, 2 or 3 (what `swiftdrawcli --scale` accepts).
     public var scale = 2
+    /// Maximum number of parallel SwiftDraw or resvg renders or scoring tasks.
+    public var jobs = ProcessInfo.processInfo.activeProcessorCount
     /// Longest side in points.
     public var maxDimension = 1024.0
     public var fontSmoothing = false
@@ -80,6 +84,13 @@ public struct Options: Equatable, Sendable {
             o.command = command
             rest = rest.dropFirst()
         }
+        if o.command == .check {
+            guard rest.count == 2, rest.allSatisfy({ !$0.hasPrefix("-") && fileExists($0) }) else {
+                throw Error("check needs a manifest file and an existing report directory")
+            }
+            o.inputs = rest.map { URL(fileURLWithPath: $0) }
+            return o
+        }
         var iterator = rest.makeIterator()
         func value(_ flag: String) throws(Error) -> String {
             guard let v = iterator.next() else { throw Error("\(flag) needs a value") }
@@ -106,6 +117,10 @@ public struct Options: Equatable, Sendable {
                     throw Error("--scale must be 1, 2 or 3 (swiftdrawcli's 1x, 2x, 3x), got '\(text)'")
                 }
                 o.scale = s
+            case "--jobs":
+                let text = try value(a)
+                guard let jobs = Int(text), jobs > 0 else { throw Error("--jobs needs a positive integer") }
+                o.jobs = jobs
             case "--max": o.maxDimension = try number(a) { $0 >= 1 }
             case "--font-smoothing": o.fontSmoothing = true
             case "--html": o.html = true
@@ -167,6 +182,10 @@ public struct Options: Equatable, Sendable {
               report what changed. Exits 1 if any file regressed: moved further from a reference by more
               than --tolerance percentage points without moving closer to the other.
 
+          swiftdraw-diff check <regions.json> <report-dir>
+              Check local colour coverage on existing report or compare images. Writes checks.json.
+              Exits 1 if a check fails on the SwiftDraw candidate or its image is missing.
+
         references:
           WebKit always (Tools/webkit-render, built on first use). It also decides each SVG's size.
           --resvg                 also score against resvg (on PATH; brew install resvg)
@@ -191,6 +210,7 @@ public struct Options: Equatable, Sendable {
           --resvg-path BIN        (implies --resvg)
 
         common:
+          --jobs N                cap concurrent native renders and scoring tasks (default: active CPU count)
           --scale 2               pixels per point: 1, 2 or 3
           --max 1024              longest side in points
           --font-smoothing        keep WebKit's font smoothing (off by default: text is compared with
@@ -201,6 +221,6 @@ public struct Options: Equatable, Sendable {
           --cache DIR             cache for swiftdrawcli builds and renders (default
                                   ~/Library/Caches/swiftdraw-diff); --no-cache to render everything
 
-        exit status: 0 ok, 1 regressions (compare), 2 error
+        exit status: 0 ok, 1 regressions (compare) or failed checks (check), 2 error
         """
 }

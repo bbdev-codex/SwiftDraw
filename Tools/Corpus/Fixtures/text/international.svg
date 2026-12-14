@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="254" viewBox="0 0 390 254">
+  <title>Fallback and bidirectional text</title>
+  <rect width="390" height="254" rx="14" fill="#f7f8fc"/>
+  <g font-family="Missing Family, Helvetica, sans-serif" font-size="24" fill="#182540">
+    <text x="20" y="34" lang="fr">Crème brûlée · naïve</text>
+    <text x="370" y="74" lang="ar" direction="rtl" unicode-bidi="embed">مرحبا بالعالم</text>
+    <text x="370" y="114" lang="he" direction="rtl" unicode-bidi="embed">שלום עולם</text>
+    <text x="20" y="154" lang="ja">漢字 と カタカナ · かな</text>
+    <text x="20" y="194" lang="hi">नमस्ते दुनिया</text>
+    <text x="20" y="234" font-family="Apple Color Emoji, sans-serif">🌍  🧑🏽‍💻  ☀️</text>
+  </g>
+</svg>

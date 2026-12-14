@@ -15,9 +15,15 @@ struct OptionsTests {
         #expect(o.inputs == [URL(fileURLWithPath: "Samples.bundle")])
         #expect(!o.usesResvg)
         #expect(o.scale == 2)
+        #expect(o.jobs == ProcessInfo.processInfo.activeProcessorCount)
         #expect(o.match == 1)
         #expect(o.tolerance == 0.5)
         #expect(o.useCache)
+    }
+
+    @Test
+    func limitsRendererConcurrency() throws {
+        #expect(try Self.parse(["--jobs", "2", "a.svg"]).jobs == 2)
     }
 
     @Test
@@ -32,6 +38,13 @@ struct OptionsTests {
         #expect(o.resvgPNG == nil)
         #expect(o.tolerance == 1)
         #expect(o.inputs.count == 2)
+    }
+
+    @Test
+    func checksExistingRenders() throws {
+        let options = try Self.parse(["check", "regions.json", "renders"])
+        #expect(options.command == .check)
+        #expect(options.inputs.map(\.lastPathComponent) == ["regions.json", "renders"])
     }
 
     @Test
@@ -86,15 +99,21 @@ struct OptionsTests {
         ["--scale", "1.5", "a.svg"],  // swiftdrawcli takes 1x, 2x or 3x
         ["--scale", "4", "a.svg"],
         ["--match", "0", "a.svg"],
+        ["--jobs", "0", "a.svg"],
+        ["--jobs", "-1", "a.svg"],
+        ["--jobs", "2.5", "a.svg"],
         ["--tolerance", "-1", "a.svg"],
         ["--bogus", "a.svg"],
+        ["check", "regions.json"],
+        ["check", "regions.json", "missing-dir"],
+        ["check", "regions.json", "report", "--resvg"],
         ["--base", "main", "a.svg"],  // --base is for compare
         ["--head", "main", "--swiftdraw-path", "/bin/sd", "a.svg"],
         ["a.svg", "--head"],  // missing value
     ])
     func rejects(_ args: [String]) {
         #expect(throws: Options.Error.self) {
-            try Options.parse(args, fileExists: { !["missing.svg", "help", "score"].contains($0) })
+            try Options.parse(args, fileExists: { !["missing.svg", "missing-dir", "help", "score"].contains($0) })
         }
     }
 

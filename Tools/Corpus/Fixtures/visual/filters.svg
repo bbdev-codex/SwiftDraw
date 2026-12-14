@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="318" height="130" viewBox="0 0 318 130">
+  <title>Colored shadows and compositing with filter results</title>
+  <defs>
+    <filter id="shadow" x="-35%" y="-35%" width="185%" height="185%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="soft"/>
+      <feOffset in="soft" dx="12" dy="11" result="shift"/>
+      <feFlood flood-color="#3c2a86" flood-opacity=".62" result="ink"/>
+      <feComposite in="ink" in2="shift" operator="in" result="shadow"/>
+      <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="ring" x="-25%" y="-25%" width="150%" height="150%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="bigger"/>
+      <feComposite in="bigger" in2="SourceAlpha" operator="out"/>
+    </filter>
+  </defs>
+  <rect x="24" y="22" width="102" height="72" rx="15" fill="#44b998" filter="url(#shadow)"/>
+  <circle cx="231" cy="63" r="36" fill="#a12041" filter="url(#ring)"/>
+</svg>

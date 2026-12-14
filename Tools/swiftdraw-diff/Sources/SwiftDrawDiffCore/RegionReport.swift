@@ -1,0 +1,161 @@
+public import Foundation
+
+/// Measures individual features even when their area is too small to affect an image's overall score.
+/// Operates on a completed report so the same expectations can be applied to every renderer.
+public struct RegionReport: Encodable, Sendable {
+    public let scale: Int
+    public let candidate: String
+    public let results: [Result]
+    let expectations: [String: Fixture]
+
+    public struct Result: Encodable, Sendable {
+        public let renderer: String
+        public let file: String
+        public let error: String?
+        /// The unpadded pixel size for resvg's aspect-ratio fitting, when necessary.
+        public var originalPixels: [Int]? = nil
+        public let measurements: [Measurement]
+        public var passed: Bool { error == nil && measurements.allSatisfy(\.passed) }
+    }
+
+    public struct Measurement: Encodable, Sendable {
+        public let label: String
+        public let coverage: Double
+        public let passed: Bool
+    }
+
+    struct Fixture: Codable, Sendable {
+        let size: [Int]
+        let checks: [Region]
+
+        func validate(file: String, scale: Int) throws {
+            let parts = file.split(separator: "/", omittingEmptySubsequences: false)
+            guard !file.contains("\0"), !parts.contains(where: { $0.isEmpty || $0 == ".." || $0 == "." }),
+                size.count == 2, size.allSatisfy({ (1...(4096 / scale)).contains($0) }),
+                !checks.isEmpty, Set(checks.map(\.label)).count == checks.count
+            else {
+                throw Options.Error("Invalid fixture name, dimensions or checks for '\(file)'")
+            }
+            for region in checks {
+                guard !region.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    region.rect.count == 4, region.rect.allSatisfy({ (0...4096).contains($0) }),
+                    region.rect[2] > 0, region.rect[3] > 0,
+                    region.rect[0] + region.rect[2] <= size[0], region.rect[1] + region.rect[3] <= size[1],
+                    region.rgb != nil, (0...254).contains(region.tolerance),
+                    region.coverage.count == 2, region.coverage[0] >= 0, region.coverage[1] <= 100,
+                    region.coverage[0] <= region.coverage[1], region.coverage != [0, 100]
+                else { throw Options.Error("Invalid check '\(region.label)' for '\(file)'") }
+            }
+        }
+    }
+
+    struct Region: Codable, Sendable {
+        let label: String
+        /// x, y, width, height from the top left in points, before the report's pixel scale.
+        let rect: [Int]
+        let color: String
+        /// Inclusive maximum distance in each 8-bit sRGB channel after compositing over white.
+        let tolerance: Int
+        /// Inclusive minimum and maximum percentage of the region matching the colour.
+        let coverage: [Double]
+
+        var rgb: UInt32? {
+            guard color.count == 7, color.first == "#", color.dropFirst().allSatisfy(\.isHexDigit) else { return nil }
+            return UInt32(color.dropFirst(), radix: 16)
+        }
+
+        func measure(in bitmap: Bitmap, scale: Int) -> Measurement {
+            // validate(file:scale:) and the image dimensions have been checked before scanning.
+            let rgb = rgb!
+            let red = Int(rgb >> 16), green = Int((rgb >> 8) & 255), blue = Int(rgb & 255)
+            let x = rect[0] * scale, y = rect[1] * scale
+            let width = rect[2] * scale, height = rect[3] * scale
+            var count = 0
+            for row in y..<(y + height) {
+                let offset = (row * bitmap.width + x) * 4
+                for i in stride(from: offset, to: offset + width * 4, by: 4) {
+                    if abs(Int(bitmap.pixels[i]) - red) <= tolerance,
+                        abs(Int(bitmap.pixels[i + 1]) - green) <= tolerance,
+                        abs(Int(bitmap.pixels[i + 2]) - blue) <= tolerance
+                    {
+                        count += 1
+                    }
+                }
+            }
+            let percent = Double(count) * 100 / Double(width * height)
+            return Measurement(label: label, coverage: percent, passed: (coverage[0]...coverage[1]).contains(percent))
+        }
+    }
+
+    /// The same fields have the same meaning in scores.json and compare.json.
+    private struct Summary: Decodable {
+        let scale: Int
+        let resvg: String?
+        let results: [Entry]
+        struct Entry: Decodable {
+            let name: String
+        }
+    }
+
+    public init(manifest: Data, directory: URL) throws {
+        let root = directory.standardizedFileURL.resolvingSymlinksInPath()
+        let candidates = ["scores.json", "compare.json"].filter {
+            FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path)
+        }
+        guard candidates.count == 1 else {
+            throw Options.Error("Expected one scores.json or compare.json in the report")
+        }
+        let compare = candidates[0] == "compare.json"
+        let decoder = JSONDecoder()
+        let summary = try decoder.decode(
+            Summary.self,
+            from: Data(contentsOf: root.appendingPathComponent(candidates[0]))
+        )
+        let scale = summary.scale
+        guard (1...3).contains(scale) else { throw Options.Error("Expected a report at scale 1, 2 or 3") }
+        let fixtures = try decoder.decode([String: Fixture].self, from: manifest)
+        guard !fixtures.isEmpty else { throw Options.Error("Empty region manifest") }
+        let files = Set(summary.results.map(\.name))
+        let ordered = fixtures.sorted { $0.key < $1.key }
+        for (name, fixture) in ordered {
+            try fixture.validate(file: name, scale: scale)
+            guard files.contains(name) else { throw Options.Error("Report missing '\(name)'") }
+        }
+
+        var renderers = compare ? ["head", "base", "webkit"] : ["swiftdraw", "webkit"]
+        if summary.resvg != nil { renderers.append("resvg") }
+        self.candidate = renderers[0]
+        self.scale = scale
+        self.expectations = fixtures
+        self.results = renderers.flatMap { renderer in
+            ordered.map { file, fixture in
+                let url = root.appendingPathComponent(renderer).appendingPathComponent("\(file).png")
+                let width = fixture.size[0] * scale, height = fixture.size[1] * scale
+                do {
+                    guard url.resolvingSymlinksInPath().path.hasPrefix(root.path + "/"),
+                        let size = Bitmap.size(of: url)
+                    else { throw Options.Error("Missing or unreadable image") }
+                    // resvg fits the original aspect ratio to a whole-point viewport. A fractional
+                    // point can round two pixels short at 3×. Preserve native dimensions exactly.
+                    let rounding = renderer == "resvg" ? max(1, scale - 1) : 0
+                    guard (width - rounding...width).contains(size.width),
+                        (height - rounding...height).contains(size.height)
+                    else {
+                        throw Options.Error("Expected \(width)×\(height), got \(size.width)×\(size.height)")
+                    }
+                    let decoded = try Bitmap(contentsOf: url)
+                    guard (decoded.width, decoded.height) == size else {
+                        throw Options.Error("Decoded size differs from header")
+                    }
+                    let bitmap = decoded.fitted(width: width, height: height)
+                    let values = fixture.checks.map { $0.measure(in: bitmap, scale: scale) }
+                    var result = Result(renderer: renderer, file: file, error: nil, measurements: values)
+                    if size != (width, height) { result.originalPixels = [size.width, size.height] }
+                    return result
+                } catch {
+                    return Result(renderer: renderer, file: file, error: String(describing: error), measurements: [])
+                }
+            }
+        }
+    }
+}

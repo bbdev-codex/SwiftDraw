@@ -1,0 +1,192 @@
+# SVG corpus for visual review
+
+The [fixtures](Fixtures) are inputs for the developer-only
+[swiftdraw-diff](../swiftdraw-diff) package. Rendering needs a logged-in macOS
+session. The committed SVGs work offline once the tools have been built. No
+browser libraries, network access or fixture downloads are needed by SwiftDraw.
+
+From the repository root, with resvg installed, compare the same inputs on both
+revisions. Pick a new output directory for each run. The renderer replaces its
+entire output directory.
+
+```sh
+swift build --package-path Tools/swiftdraw-diff -c release -j 2
+diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
+"$diff_tool" compare --base 0.31.0 --resvg --scale 2 --jobs 2 --out .build/corpus-2x Tools/Corpus/Fixtures
+```
+
+Keep the PNGs alongside `compare.json` for investigation. Inspect each reference
+in context. For example, the Mermaid graphs must contain **Read**, **Valid?**,
+**Store**, **Retry**, **input**, **Yes** and **No**. Two engines dropping every
+XHTML label can give identical pixels. The draw.io diagram needs two pale blue
+boxes, an arrow and two lines of text in each box. The Graphviz diagram uses
+ordinary SVG text, where system font metrics and anchor handling can differ.
+
+## Fixture provenance
+
+* [generate-diagrams.py](generate-diagrams.py) contains the original source
+  graphs and SHA-256 pins for each exporter. The three versions of
+  [Mermaid](https://github.com/mermaid-js/mermaid) render one graph using HTML
+  labels. [draw.io 32.8.3](https://github.com/jgraph/drawio/tree/v32.8.3)
+  exports the gateway diagram through its browser API. [Viz.js](https://viz-js.com/)
+  3.32.0 runs Graphviz 16.1.3 on the scheduler DOT graph.
+  [Excalidraw](https://github.com/excalidraw/excalidraw) 0.17.6 draws the
+  seeded sketch. These are original drawings. The generator normalizes line
+  endings, removes trailing whitespace and unused network font declarations
+  in the sketch and assigns a deterministic draw.io selector. See the
+  [Mermaid](Notices/Mermaid-MIT.txt) and [Excalidraw](Notices/Excalidraw-MIT.txt)
+  notices. The exporters themselves are not bundled.
+* [Shields](https://github.com/badges/shields) generated four README badges
+  using its static API, distributed here under the [MIT license](Notices/Shields-MIT.txt).
+  The original requests were [flat](https://img.shields.io/badge/docs-stable-1769aa),
+  [flat-square](https://img.shields.io/badge/coverage-98%25-26823D?style=flat-square),
+  [plastic](https://img.shields.io/badge/test-verified-blue?style=plastic)
+  and [for-the-badge](https://img.shields.io/badge/platform-iOS-6343a8?style=for-the-badge).
+  The repository preserves the resulting bytes in case the service changes.
+* [The clock icon](Fixtures/icons/figma-clock.svg) is an unchanged Figma export
+  by [Bitcoin Design contributors](https://github.com/BitcoinDesign/Bitcoin-Icons/tree/bd5a9b0334073d4bb8899effeb06bcc400127700)
+  from [svg/outline/clock.svg](https://github.com/BitcoinDesign/Bitcoin-Icons/blob/bd5a9b0334073d4bb8899effeb06bcc400127700/svg/outline/clock.svg),
+  under its [MIT license](Notices/Bitcoin-Icons-MIT.txt).
+
+Regenerating diagrams is optional and requires a network connection, Python 3,
+curl and Chrome. Run `python3 Tools/Corpus/generate-diagrams.py`. Set `CHROME`
+to an alternate executable if needed. Downloads are checked before execution
+in a fresh headless profile with page network access blocked. The committed
+exports use Chrome 159 on macOS. Browser and font versions affect geometry,
+so inspect any regenerated files before committing them.
+
+## Checking labels and other small features
+
+After rendering, run the separate region checks even if the comparison found
+regressions. Repeat with `--scale 1` and `--scale 3` in separate output folders
+to catch rounding and sampling differences.
+
+```sh
+"$diff_tool" check Tools/Corpus/regions.json .build/corpus-2x
+```
+
+`check` reads the report PNGs without starting any renderer or changing the
+existing scores. `checks.json` records the expected regions, observed coverage
+and pass/fail state for every image, including the base revision and reference
+engines when present. Exit 0 means all candidate checks passed. Exit 1 indicates
+a candidate failure, including missing images and incorrect dimensions. Exit 2
+indicates an invalid manifest, incompatible report or other tool error.
+
+[regions.json](regions.json) maps relative image names without `.svg` to
+the expected size in points and an array of checks. Each rectangle is
+`[x, y, width, height]` in points, measured from the top left. At the report's
+pixel scale, the percentage of pixels within `tolerance` of the specified
+`#RRGGBB` color in **each** sRGB channel must fall inside the inclusive
+`coverage` range. Images are composited onto white, exactly as for the pixel
+diff. Candidate dimensions must match exactly. The resvg CLI can round a
+fractional size one pixel short, or two pixels short at 3×. The tool records
+the original pixel size in that case and pads with white. To bound decoding,
+the tool accepts images up to 4096 pixels per side.
+
+Use narrow regions isolated from other marks. The edge-label checks avoid
+the line through the middle, and the arrowhead checks sample the wing beyond
+the shaft. Coverage upper bounds reject blank backgrounds incorrectly filled
+with the expected text color. These are visibility and position checks.
+They cannot tell if labels are spelled correctly or whether type shaping and
+kerning are exact. Review the images when a renderer disagrees.
+
+## Additional offline inputs
+
+[Reader.md](Reader.md) is a short original Markdown document that links to
+the same images using ordinary, reference-style and HTML image syntax.
+The art in `publication`, `text` and `visual` is original to this corpus and
+covered by the repository license. Two SVGs embed resources from SwiftDraw
+0.31.0 with the following provenance.
+
+* [embedded-font.svg](Fixtures/text/embedded-font.svg) embeds the unchanged
+  [Silkscreen WOFF2 fixture](../../SwiftDraw/Tests/Test.bundle/Silkscreen-Regular.woff2)
+  under the [SIL Open Font License](Notices/Silkscreen-OFL.txt) from
+  [the Silkscreen project](https://github.com/google/fonts/blob/main/ofl/silkscreen/OFL.txt).
+  The mint row should use a pixel face and extend farther right than the white row.
+* [raster.svg](Fixtures/visual/raster.svg) reuses the 16×16 pixel PNG in
+  [LayerTree.FilterImageTests.swift](../../SwiftDraw/Tests/LayerTree/LayerTree.FilterImageTests.swift).
+  The first copy stays square, the other stretches to twice its width.
+
+The shape tests include transformed clip paths, group versus fill opacity,
+pattern fills, a multi-stage filter, luminance masking, fragment references,
+CSS inheritance and nested [viewports](https://www.w3.org/TR/SVG2/coords.html#PreserveAspectRatioAttribute).
+Check the two right-aligned labels, each emoji, each side of the anchor guide,
+the exponent and both limits of the integral separately. The draw.io heading
+checks use the extra ink in bold text to distinguish it from the plain SVG
+fallback. A missing filter shadow can easily be overlooked when inspecting a
+transparent PNG against a dark background, so the Mermaid 12 shadow has its
+own region too.
+
+## External test suites
+
+The optional [fetcher](fetch.py) uses Python 3 and curl. It verifies each
+download against a pinned SHA-256 and writes new inputs under the ignored
+`.build` directory. It never updates or runs any third-party code. Keep
+`.build/corpus-downloads` to reproduce the same files without network access,
+for example with `python3 Tools/Corpus/fetch.py --offline --output .build/offline`.
+The output path must be new.
+
+```sh
+python3 Tools/Corpus/fetch.py
+suites=.build/corpus-inputs
+"$diff_tool" --resvg --jobs 1 --scale 2 --out .build/field-2x "$suites/field"
+"$diff_tool" check Tools/Corpus/field-regions.json .build/field-2x
+"$diff_tool" --resvg --jobs 1 --scale 2 --out .build/w3c-2x "$suites/w3c/svg"
+"$diff_tool" check Tools/Corpus/w3c-regions.json .build/w3c-2x
+"$diff_tool" --resvg --resvg-png sibling --jobs 1 --scale 2 --out .build/resvg-2x "$suites/resvg/tests"
+"$diff_tool" check Tools/Corpus/resvg-regions.json .build/resvg-2x
+```
+
+The same commands accept `compare --base 0.31.0` after the executable name
+to score two revisions. To repeat only the 12 resvg cases with explicit
+checks, change `resvg/tests` to `resvg/selected`. Older builds may request
+activation of downloadable macOS fonts in `text-fonts-01-t`. The comparison
+uses the system’s existing fonts. Count a blocked render as a failure.
+
+* [resvg 0.51.0](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests)
+  contributes 1,820 regression inputs. The download includes its MIT and
+  Apache licenses, font licenses, resources and reference PNGs. These PNGs
+  capture resvg's output. Use `--resvg-png sibling` with `--resvg` to fall back
+  to the CLI for text, size mismatches and missing PNGs. The JSON reports
+  identify the reference used. Installed font differences affect comparisons.
+* The [W3C SVG 1.1 second edition test suite](https://www.w3.org/Graphics/SVG/Test/Overview.html)
+  supplies 41 static cases selected from the
+  [August 2011 archive](https://www.w3.org/Graphics/SVG/Test/20110816/archives/W3C_SVG_11_TestSuite.tar.gz).
+  The original SVGs, PNGs, linked resources and copyright notice remain
+  unmodified. Each test includes its own expected behavior. Use
+  `w3c/png` for visual inspection. Some reference images use external raster
+  files or SVG fonts that a renderer in image mode can omit. For example,
+  the W3C image for `struct-symbol-01-b` includes a photograph even when
+  WebKit's image rendering omits it. Its region checks cover the four colored
+  quadrants generated by the symbol. This selection cannot certify conformance.
+* The field set includes an Inkscape
+  [architecture diagram](https://github.com/lowRISC/ibex/blob/9e035cd6f950fd7481bffec9ddc61727295c1fdf/doc/03_reference/images/blockdiagram.svg)
+  from lowRISC's Ibex (Apache 2.0) and two linked Markdown chapters from
+  *Dive into Deep Learning* by Zhang, Lipton, Li and Smola (CC BY-SA 4.0).
+  [Calculus](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_preliminaries/calculus.md)
+  illustrates polygons inscribed in circles.
+  [Sequences](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
+  includes a model with outlined labels, subscripts and small arrowheads.
+  The script preserves relative paths and both projects' licenses.
+
+## Large and malformed inputs
+
+[stress.py](stress.py) generates about 72 MiB of deterministic inputs in a
+new directory. With `--check` it exercises the current fork's local CLI, one
+file at a time, at 960×540 pixels. A crash, a 30-second timeout, an incorrect
+output size, an unexpected acceptance or a rejected valid file fails the run.
+
+```sh
+swift build -c release -j 2 --product swiftdrawcli
+python3 Tools/Corpus/stress.py .build/corpus-stress --check .build/release/swiftdrawcli
+"$diff_tool" --resvg --jobs 1 --scale 1 --out .build/stress-1x .build/corpus-stress/render
+```
+
+Only the `render` subdirectory is suitable for visual comparison. It includes
+2,160 icon instances, 2,496 interior markers, 120,000 waveform segments, a
+5,184-cell styled heat map, 72 masked tiles and ten linked gradients.
+The `over-limit` cases exceed the fork's default document budget with 108,000
+elements or more than 65 MiB of metadata. The `malformed` cases test truncated
+input, mismatched tags and an unescaped ampersand. These five inputs must
+produce the CLI's error exit code (70) without an image. Applications using
+stricter resource limits may reject additional workloads.

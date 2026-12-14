@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="130" viewBox="0 0 330 130">
+  <title>Integral of a squared variable from zero to one</title>
+  <rect width="330" height="130" rx="12" fill="#f7f5f1"/>
+  <g font-family="Times New Roman, serif" fill="#16273c">
+    <text x="31" y="85" font-size="70">∫</text>
+    <text x="61" y="37" font-size="21">1</text>
+    <text x="49" y="109" font-size="21">0</text>
+    <text x="93" y="80" font-size="42" font-style="italic">x<tspan dy="-20" font-size="23">2</tspan></text>
+    <text x="144" y="80" font-size="42" font-style="italic">dx</text>
+    <text x="205" y="80" font-size="42">=</text>
+    <g font-size="32" text-anchor="middle">
+      <text x="274" y="56">1</text>
+      <text x="274" y="97">3</text>
+    </g>
+  </g>
+  <path d="M250 66h48" stroke="#16273c" stroke-width="2"/>
+</svg>
