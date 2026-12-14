@@ -45,6 +45,45 @@ struct LayerTreePathMeasureTests {
         #expect(measure.length == 50)
     }
 
+    // SwiftDraw fork change. Charge generated lines before flattening curves for text.
+    @Test
+    func curveSubdivisionsShareTheDocumentBudget() throws {
+        let curve = path(
+            .move(to: Point(0, 0)),
+            .cubic(to: Point(1000, 0), control1: Point(0, 1000), control2: Point(1000, 1000))
+        )
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 80
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 80)) {
+            _ = try SVGExecution.run(limits: limits) { LayerTree.Path.Measure(curve) }
+        }
+        let measured = try SVGExecution.run(limits: limits) { LayerTree.Path.Measure(curve, purpose: .lengthOnly) }
+        #expect(measured.lines.isEmpty)
+        #expect(measured.length.isApproximately(2000, tolerance: 0.01))
+        #expect(measured.upperBound == 3000)
+        #expect(measured.subpaths == 1)
+    }
+
+    @Test
+    func curveLengthBoundsAvoidFlatteningForOrdinaryDashes() throws {
+        let curve = path(
+            .move(to: Point(0, 0)),
+            .cubic(to: Point(1000, 0), control1: Point(0, 1000), control2: Point(1000, 1000)),
+            .close,
+            .move(to: Point(800, 0)),
+            .line(to: Point(700, 0))
+        )
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 5
+        let measured = try SVGExecution.run(limits: limits) { LayerTree.Path.Measure(curve, purpose: .upperBound) }
+        #expect(measured.upperBound == 4100)
+        #expect(measured.subpaths == 2)
+        #expect(measured.lines.isEmpty)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 5)) {
+            _ = try SVGExecution.run(limits: limits) { LayerTree.Path.Measure(curve, purpose: .lengthOnly) }
+        }
+    }
+
     @Test
     func moveDoesNotAddLength() {
         let measure = LayerTree.Path.Measure(

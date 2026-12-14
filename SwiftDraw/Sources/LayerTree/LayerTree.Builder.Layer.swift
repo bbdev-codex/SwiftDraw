@@ -39,10 +39,11 @@ extension LayerTree.Builder {
     func makeShapeContents(
         from shape: LayerTree.Shape,
         with state: State,
-        boundingBox: LayerTree.Rect? = nil
+        boundingBox: LayerTree.Rect? = nil,
+        pathLength: DOM.Float? = nil
     ) -> LayerTree.Layer.Contents {
         let bounds = boundingBox ?? shape.bounds
-        var stroke = makeStrokeAttributes(with: state, bounds: bounds)
+        var stroke = makeStrokeAttributes(with: state, bounds: bounds, shape: shape, pathLength: pathLength)
         var fill = makeFillAttributes(with: state, bounds: bounds)
         stroke.boundingBox = boundingBox
         fill.boundingBox = boundingBox

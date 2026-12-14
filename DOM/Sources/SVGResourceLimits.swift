@@ -19,6 +19,7 @@ public struct SVGResourceLimits: Hashable, Sendable {
     public var maxSelectorDepth = 32
     /// Longest side of the root viewport in user units. This is independent of the raster resolution.
     public var maxDimension = 16_777_216
+    /// Parsed geometry, extra segments flattened for text on paths and estimated native dash components.
     public var maxPathSegments = 1_000_000
     public var maxReferences = 20_000
     public var maxReferenceDepth = 16

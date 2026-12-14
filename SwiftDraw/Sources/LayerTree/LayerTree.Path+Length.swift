@@ -28,6 +28,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+import SwiftDrawDOM
+
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Android)
@@ -57,42 +59,79 @@ extension LayerTree.Path {
         private(set) var lines: [Line] = []
         private(set) var length: Float = 0
 
+        // SwiftDraw fork change. Text needs the flattened geometry, stroke calibration needs
+        // only its length, and ordinary dashing needs only a conservative cost estimate.
+        enum Purpose {
+            case positions
+            case lengthOnly
+            case upperBound
+        }
+
+        private(set) var subpaths = 0
+        private(set) var upperBound: Double = 0
+
         /// - Parameter flatness: the longest line a curve is split into, in user units
-        init(_ path: LayerTree.Path, flatness: Float = 1) {
+        init(_ path: LayerTree.Path, flatness: Float = 1, purpose: Purpose = .positions) {
+            guard flatness > 0, flatness.isFinite, SVGResourceBudget.spend(path.segments.count) else { return }
             var current = Point(0, 0)
             var subpathStart = Point(0, 0)
+            let retainingLines = purpose == .positions
 
-            for segment in path.segments {
+            for (index, segment) in path.segments.enumerated() {
+                if index.isMultiple(of: 1024), Task.isCancelled { return }
                 switch segment {
                 case .move(let p):
+                    subpaths += 1
                     current = p
                     subpathStart = p
                 case .line(let p):
-                    append(from: current, to: p)
+                    let distance = current.distance(to: p)
+                    upperBound += Double(distance)
+                    append(from: current, to: p, distance: distance, retainingLines: retainingLines)
                     current = p
                 case let .cubic(p, cp1, cp2):
                     let hull = current.distance(to: cp1) + cp1.distance(to: cp2) + cp2.distance(to: p)
-                    let count = Int(min(max((hull / flatness).rounded(.up), 1), 1024))
+                    upperBound += Double(hull)
+                    if purpose == .upperBound {
+                        length += hull
+                        current = p
+                        continue
+                    }
+                    guard hull.isFinite else { return }
+                    // A minimum subdivision count keeps tiny curves accurate when scaled up.
+                    let minimum: Float = retainingLines ? 1 : 16
+                    let count = Int(min(max((hull / flatness).rounded(.up), minimum), 1024))
+                    guard SVGResourceBudget.spend(count),
+                        !retainingLines || SVGResourceBudget.consume(.pathSegments, count - 1)
+                    else { return }
                     var previous = current
                     for i in 1...count {
                         let t = Float(i) / Float(count)
                         let next = i == count ? p : Self.point(on: current, cp1, cp2, p, at: t)
-                        append(from: previous, to: next)
+                        append(
+                            from: previous,
+                            to: next,
+                            distance: previous.distance(to: next),
+                            retainingLines: retainingLines
+                        )
                         previous = next
                     }
                     current = p
                 case .close:
-                    append(from: current, to: subpathStart)
+                    let distance = current.distance(to: subpathStart)
+                    upperBound += Double(distance)
+                    append(from: current, to: subpathStart, distance: distance, retainingLines: retainingLines)
                     current = subpathStart
                 }
             }
         }
 
-        private mutating func append(from start: Point, to end: Point) {
-            let d = start.distance(to: end)
-            guard d > 0, d.isFinite else { return }
-            lines.append(Line(start: start, end: end, offset: length, length: d))
-            length += d
+        private mutating func append(from start: Point, to end: Point, distance: Float, retainingLines: Bool) {
+            guard distance > 0, distance.isFinite else { return }
+            if retainingLines {
+                lines.append(Line(start: start, end: end, offset: length, length: distance))
+            }
+            length += distance
         }
 
         /// The point at a distance along the path and the angle of its direction there, in radians

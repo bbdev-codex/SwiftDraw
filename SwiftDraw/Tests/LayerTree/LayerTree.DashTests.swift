@@ -66,6 +66,99 @@ struct LayerTreeDashTests {
         #expect(d[0].phase == 1)
     }
 
+    // SwiftDraw fork change. Only the geometry declaring pathLength calibrates its dash lengths.
+    @Test(
+        arguments: [
+            (#"<path d="M0 0H80"/>"#, 80),
+            (#"<path d="M0 0H40 M70 10H90"/>"#, 60),
+            (#"<line x2="30" y2="40"/>"#, 50),
+            (#"<rect width="30" height="10"/>"#, 80),
+            (#"<polyline points="0,0 0,30 40,30"/>"#, 70),
+            (#"<polygon points="0,0 0,30 40,30"/>"#, 120),
+            (#"<circle r="10"/>"#, 20 * Float.pi),
+            (#"<ellipse rx="10" ry="10"/>"#, 20 * Float.pi),
+            (#"<ellipse rx="8" ry="4"/>"#, 38.754),
+            (#"<path d="M0 0C0 40 40 40 40 0"/>"#, 80),
+        ] as [(String, Float)]
+    )
+    func scalesAbsoluteDashLengths(_ shape: String, _ length: Float) throws {
+        let geometry = shape.replacingOccurrences(of: "/>", with: #" pathLength="10"/>"#)
+        let d = try dashes(
+            """
+            <g fill="none" stroke="green" stroke-dasharray="3 2" stroke-dashoffset="-1" transform="scale(2)">
+              \(geometry)
+            </g>
+            """
+        )
+        let dash = try #require(d.first)
+        #expect(dash.lengths.count == 2)
+        #expect(dash.lengths[0].isApproximately(0.3 * length, tolerance: 0.01))
+        #expect(dash.lengths[1].isApproximately(0.2 * length, tolerance: 0.01))
+        #expect(dash.phase.isApproximately(-0.1 * length, tolerance: 0.01))
+    }
+
+    @Test
+    func calibratedGeometryKeepsPercentagesAndInheritedEmUnits() throws {
+        let d = try dashes(
+            """
+            <g stroke="black" stroke-dasharray="1em 10% 2" font-size="8" stroke-dashoffset="5%" pathLength="12">
+              <line x2="40" pathLength="20" font-size="20"/>
+              <line x2="40"/>
+            </g>
+            """
+        )
+        #expect(d.map(\.lengths) == [[16, 10, 4, 16, 10, 4], [8, 10, 2, 8, 10, 2]])
+        #expect(d.map(\.phase) == [5, 5])
+    }
+
+    @Test
+    func referencedShapeKeepsItsOwnPathLength() throws {
+        let d = try dashes(
+            """
+            <defs><line id="bar" x2="40" pathLength="10"/></defs>
+            <use href="#bar" stroke="black" stroke-dasharray="2 1"/>
+            """
+        )
+        #expect(d.first?.lengths == [8, 4])
+    }
+
+    @Test(arguments: ["-1", "2px", "5%", "1e999", "NaN", "2 3"])
+    func invalidPathLengthKeepsTheUnscaledDash(_ value: String) throws {
+        let d = try dashes(
+            #"<line x2="80" pathLength="\#(value)" stroke="red" stroke-dasharray="3 2"/>"#
+        )
+        #expect(d.first?.lengths == [3, 2])
+    }
+
+    @Test
+    func zeroPathLengthPreservesZeroDashesAndSaturatesPositiveLengths() throws {
+        let d = try dashes(
+            #"<line x2="80" pathLength="0" stroke="red" stroke-dasharray="0 2" stroke-linecap="round"/>"#
+        )
+        let dash = try #require(d.first)
+        #expect(dash.phase == 0)
+        #expect(dash.lengths[0] == 0)
+        #expect(dash.lengths[1].isFinite)
+        #expect(dash.lengths[1] > 80)
+    }
+
+    @Test(
+        arguments: [
+            (#"stroke-dasharray="0.000001 0.000001""#),
+            (#"stroke-dasharray="1 1" pathLength="1e20""#),
+            (#"stroke-dasharray="1e-30 1e-30" pathLength="1e30""#),
+        ]
+    )
+    func excessiveDashRepetitionFailsBeforeNativeDrawing(_ attributes: String) throws {
+        var limits = SVG.Limits.untrusted
+        limits.maxPathSegments = 200
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 200)) {
+            _ = try SVGExecution.run(limits: limits) {
+                try commandStream(#"<line x2="80" stroke="red" \#(attributes)/>"#)
+            }
+        }
+    }
+
     @Test
     func oddListRepeats() throws {
         let d = try dashes(#"<path d="M0 0 L50 50" stroke="black" stroke-dasharray="5,3,2"/>"#)

@@ -374,7 +374,7 @@ extension LayerTree {
             let isVisible = state.visibility == .visible
             if let shape = Builder.makeShape(from: element) {
                 guard isVisible else { return nil }
-                let contents = makeShapeContents(from: shape, with: state)
+                let contents = makeShapeContents(from: shape, with: state, pathLength: element.pathLength)
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
                 guard isVisible else { return nil }
@@ -574,7 +574,12 @@ extension LayerTree.Builder {
 
     /// `bounds` is the bounding box of the geometry being stroked; when it has no width or height a
     /// paint server with objectBoundingBox units gives way to its fallback colour (SVG 2 §8.10).
-    func makeStrokeAttributes(with state: State, bounds: LayerTree.Rect? = nil) -> LayerTree.StrokeAttributes {
+    func makeStrokeAttributes(
+        with state: State,
+        bounds: LayerTree.Rect? = nil,
+        shape: LayerTree.Shape? = nil,
+        pathLength: DOM.Float? = nil
+    ) -> LayerTree.StrokeAttributes {
         let stroke: LayerTree.StrokeAttributes.Stroke
 
         if state.strokeWidth > 0.0 {
@@ -606,14 +611,20 @@ extension LayerTree.Builder {
             stroke = .color(.none)
         }
 
+        let dashes: (lengths: [LayerTree.Float], offset: LayerTree.Float)
+        if case .color(.none) = stroke {
+            dashes = ([], 0)
+        } else {
+            dashes = makeDashPattern(with: state, shape: shape, pathLength: pathLength)
+        }
         return LayerTree.StrokeAttributes(
             color: stroke,
             width: state.strokeWidth,
             cap: state.strokeLineCap,
             join: state.strokeLineJoin,
             miterLimit: state.strokeLineMiterLimit,
-            dashArray: makeDashArray(with: state),
-            dashOffset: makeDashOffset(with: state),
+            dashArray: dashes.lengths,
+            dashOffset: dashes.offset,
             opacity: state.strokeOpacity
         )
     }
@@ -649,24 +660,50 @@ extension LayerTree.Builder {
         }
     }
 
-    func makeDashOffset(with state: State) -> LayerTree.Float {
-        let offset = makeDashLength(state.strokeDashOffset, fontSize: state.fontSize)
-        return offset.isFinite ? offset : 0
-    }
-
-    /// SVG 1.1 §11.4: odd-length lists repeat to even length; a zero sum renders solid.
-    func makeDashArray(with state: State) -> [LayerTree.Float] {
+    // SwiftDraw fork change. Calibrate absolute lengths in local coordinates (SVG 2 §9.6.1).
+    // Percentages stay relative to the viewport and a zero author length scales only nonzero values.
+    private func makeDashPattern(
+        with state: State,
+        shape: LayerTree.Shape?,
+        pathLength: DOM.Float?
+    ) -> (lengths: [LayerTree.Float], offset: LayerTree.Float) {
         guard !state.strokeDashArray.isEmpty, SVGResourceBudget.spend(state.strokeDashArray.count * 4) else {
-            return []
+            return ([], 0)
         }
-        var lengths = state.strokeDashArray.map { makeDashLength($0, fontSize: state.fontSize) }
-        guard !lengths.isEmpty, lengths.allSatisfy({ $0 >= 0 && $0.isFinite }), lengths.reduce(0, +) > 0 else {
-            return []
+        let measure = shape.map {
+            LayerTree.Path.Measure($0.path, purpose: pathLength == nil ? .upperBound : .lengthOnly)
+        }
+        let measured = measure?.length ?? 0
+        let scale = pathLength.map { measured > 0 ? Double(measured) / Double($0) : 1 } ?? 1
+        func calibrated(_ length: DOM.DashLength) -> LayerTree.Float {
+            let value = makeDashLength(length, fontSize: state.fontSize)
+            if case .percentage = length { return value }
+            guard scale != 1, value != 0 else { return value }
+            // A native dash must be finite. An infinite component extends beyond the entire path.
+            let absolute = abs(Double(value)) * scale
+            let finite = absolute.isFinite ? absolute : Double(measured) * 2 + 1
+            let result = max(Float.leastNormalMagnitude, min(Float(finite), Float.greatestFiniteMagnitude))
+            return value < 0 ? -result : result
+        }
+
+        // SVG 1.1 §11.4: odd-length lists repeat to even length and a zero sum renders solid.
+        var lengths = state.strokeDashArray.map(calibrated)
+        guard lengths.allSatisfy({ $0 >= 0 && $0.isFinite }), lengths.contains(where: { $0 > 0 }) else {
+            return ([], 0)
         }
         if lengths.count % 2 == 1 {
             lengths += lengths
         }
-        return lengths
+
+        // Very small dashes or a large authored length can produce unbounded native geometry.
+        // Account for the upper bound in Double, before any path is handed to a renderer.
+        let period = lengths.reduce(0.0) { $0 + Double($1) }
+        let restarts = max(0, (measure?.subpaths ?? 0) - 1)
+        let periods = ((measure?.upperBound ?? 0) / period).rounded(.up) + Double(restarts)
+        let components = periods * Double(lengths.count)
+        guard SVGResourceBudget.consume(.pathSegments, Int(exactly: components) ?? Int.max) else { return ([], 0) }
+        let offset = calibrated(state.strokeDashOffset)
+        return (lengths, offset.isFinite ? offset : 0)
     }
 
     /// SVG 1.1 §11.2: a paint server that resolves wins; otherwise the fallback colour (`none` paints nothing).

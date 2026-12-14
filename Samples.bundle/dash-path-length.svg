@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="124" viewBox="0 0 200 124">
+  <title>Equal calibrated dashes on a line and a rectangle</title>
+  <g fill="none" stroke="#017766" stroke-width="6" stroke-dasharray="3 2" stroke-dashoffset="1">
+    <path d="M20 14H180" pathLength="16"/>
+    <rect x="20" y="34" width="160" height="40" pathLength="40"/>
+  </g>
+  <path d="M20 102H180" pathLength="0" stroke="#903452" stroke-width="8" stroke-dasharray="4 2"/>
+</svg>
