@@ -130,6 +130,16 @@ public extension SVG {
             set { policy.maxFilterWork = newValue }
         }
 
+        /// How far a checked draw may reduce a filter's intermediate resolution to stay
+        /// inside the work and surface limits. At one (the default) it may omit optional
+        /// vector oversampling. A factor of four permits one sample per four destination
+        /// pixels on each axis. Values below one act as one. Existing size caps still apply.
+        /// The destination, unfiltered artwork and resource ceilings are unchanged.
+        public var maxFilterDownsamplingFactor: Int {
+            get { policy.maxFilterDownsamplingFactor }
+            set { policy.maxFilterDownsamplingFactor = newValue }
+        }
+
         /// Work units for parsing, expansion and drawing. Units are implementation-dependent, independent of CPU speed.
         public var maxWork: Int {
             get { policy.maxWork }

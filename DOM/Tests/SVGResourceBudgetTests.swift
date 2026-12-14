@@ -49,6 +49,31 @@ struct SVGResourceBudgetTests {
     }
 
     @Test
+    func resolutionEstimatesRespectTheTightestScopeWithoutReservingAnything() throws {
+        var limits = SVGResourceLimits.default
+        limits.maxFilterWork = 500
+        limits.maxSurfacePixels = 100
+        try SVGResourceBudget.run(configuration: limits) {
+            #expect(SVGResourceBudget.consume(.filterWork, 200))
+            let held = try #require(SVGResourceBudget.SurfaceReservation(pixels: 40))
+            defer { withExtendedLifetime(held) {} }
+            var inner = limits
+            inner.maxSurfacePixels = 44
+            try SVGResourceBudget.run(configuration: inner) {
+                #expect(SVGResourceBudget.remaining(.filterWork) == 300)
+                #expect(SVGResourceBudget.remaining(.surfacePixels) == 44)
+                let drawing = try #require(SVGResourceBudget.SurfaceReservation(pixels: 44))
+                withExtendedLifetime(drawing) {
+                    #expect(SVGResourceBudget.remaining(.surfacePixels) == 0)
+                }
+                #expect(SVGResourceBudget.consume(.filterWork, 300))
+            }
+            #expect(SVGResourceBudget.remaining(.surfacePixels) == 60)
+            #expect(SVGResourceBudget.remaining(.filterWork) == 0)
+        }
+    }
+
+    @Test
     func independentConcurrentLoads() async throws {
         try await withThrowingTaskGroup(of: Void.self) { group in
             for i in 1...50 {

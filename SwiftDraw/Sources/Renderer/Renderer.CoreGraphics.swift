@@ -1517,21 +1517,35 @@ struct CGFilterLayer {
         let rect = deviceRect.integral
         guard rect.width >= 1, rect.height >= 1, maxPixels > 0 else { return nil }
 
-        let scale = makeScale(size: rect.size, maxPixels: maxPixels, oversample: oversample)
-        guard scale.isFinite, scale > 0,
-            let width = Int(exactly: (rect.width * scale).rounded(.up)), width > 0,
-            let height = Int(exactly: (rect.height * scale).rounded(.up)), height > 0
-        else { return nil }
+        let ideal = makeScale(size: rect.size, maxPixels: maxPixels, oversample: oversample)
+        guard ideal.isFinite, ideal > 0 else { return nil }
+        let scale: CGFloat
+        let width: Int
+        let height: Int
         var reservation: SVGExecution.SurfaceReservation?
         if SVGExecution.current != nil, let filter {
-            reservation = filter.reserveResources(
-                width: width,
-                height: height,
-                toDevice: toDevice,
-                scale: scale,
-                isBlurChain: isBlurChain
-            )
+            // SwiftDraw fork change. Decide the filter resolution before allocating
+            // or charging any pixels. The rest of the page keeps its original CTM.
+            guard
+                let storage = filter.storage(
+                    size: rect.size,
+                    scale: ideal,
+                    toDevice: toDevice,
+                    isBlurChain: isBlurChain
+                )
+            else { return nil }
+            scale = storage.scale
+            width = storage.width
+            height = storage.height
+            reservation = storage.resources.reserve()
             guard reservation != nil else { return nil }
+        } else {
+            guard let w = Int(exactly: (rect.width * ideal).rounded(.up)), w > 0,
+                let h = Int(exactly: (rect.height * ideal).rounded(.up)), h > 0
+            else { return nil }
+            scale = ideal
+            width = w
+            height = h
         }
         guard let offscreen = CGContext.makeFilterLayer(width: width, height: height, colorSpace: colorSpace) else {
             return nil

@@ -47,6 +47,12 @@ func renderPage(from url: URL) throws -> Data {
 }
 ```
 
+If a page has large, expensive filter effects, you can opt into a lower sampling
+resolution for those effects with `policy.maxFilterDownsamplingFactor = 4`.
+The renderer first tries its usual resolution. Only the offscreen buffers can shrink,
+and only when needed to stay within the existing filter work and memory limits.
+The [resource policy](ResourceLimits.md) describes the tradeoff and failure cases.
+
 The data and string equivalents are `SVG(parsing: data, limits: .untrusted)`
 and `SVG(parsingXML: text, limits: .untrusted)`. Use the data API for SVGZ.
 The optional default viewport gives percentages a reference and supplies

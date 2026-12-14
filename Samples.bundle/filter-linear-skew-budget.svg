@@ -1,0 +1,18 @@
+<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <title>Blurred harbor lights</title>
+  <defs>
+    <filter id="lights" filterUnits="userSpaceOnUse" x="-20" y="-20" width="200" height="200">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2" color-interpolation-filters="sRGB" result="near"/>
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2" color-interpolation-filters="linearRGB"/>
+      <feOffset dx="8" dy="72" result="far"/>
+      <feMerge>
+        <feMergeNode in="near"/>
+        <feMergeNode in="far"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g transform="skewX(30) translate(-18 0)" filter="url(#lights)">
+    <rect x="26" y="28" width="36" height="44" rx="6" fill="#ee331e"/>
+    <rect x="62" y="28" width="36" height="44" rx="6" fill="#1537ec"/>
+  </g>
+</svg>

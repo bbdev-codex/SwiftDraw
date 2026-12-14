@@ -168,6 +168,22 @@ Offscreen masks and filters use the largest scale that fits their pixel and side
 after rounding both dimensions up. A very thin region still needs at least one pixel
 on each axis. The checked draw charges these rounded dimensions before allocation.
 
+Checked filter draws estimate the cost of the normal offscreen resolution before
+allocating it. If a PDF's optional antialiasing sample grid is too expensive, the
+renderer tries one sample per page unit. By default it goes no lower for this reason.
+An application can set `limits.maxFilterDownsamplingFactor = 4` to let the renderer
+sample a filter at down to one quarter resolution along each axis. This can soften
+fine textures. It changes neither the page bounds nor how paths outside the filter
+are drawn. Independent pixel and side caps still apply even at the default factor.
+
+The estimate accounts for preceding work, any enclosing resource scopes, live surfaces,
+shear padding and potential mixed-colour planes. The filter graph identifies blur
+outputs used solely for alpha. A bounded search chooses a scale using rounded buffer
+dimensions, without charging candidate sizes. The actual passes and live reservations
+remain subject to every limit. For example, after one filter uses most of the total
+work, a later one can still fail even at the smallest permitted resolution. Handle
+`SVG.LimitError` in the same way as for any other checked draw.
+
 An `feTile` result reserves the same destination space regardless of repetition count.
 An integral tile uses row copies at four work units per output pixel. A fractional tile
 uses eight units for interpolation. A skewed or rotated tile uses up to sixteen to check

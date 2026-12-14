@@ -62,6 +62,13 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
 These choices follow [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/).
 See [Resource limits](ResourceLimits.md) for scratch storage, weighted work and cancellation.
 
+The `filter-linear-skew-budget.svg` example keeps the upper lights in sRGB
+and offsets the lower lights after a linear-light blur. Checking both pairs and
+the clear band between them detects a lost branch or a transform error. At
+400 × 400 points a PDF can fit the untrusted work allowance by dropping its
+optional filter oversample. The page dimensions and the blur coordinates stay
+unchanged. For larger effects see the sampling policy in [Resource limits](ResourceLimits.md).
+
 ## Reproducing the checks
 
 The offline samples include `filter-linear-blur.svg`, `filter-chart-shadow.svg`,

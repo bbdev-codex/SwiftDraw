@@ -247,7 +247,11 @@ extension LayerTree.FilterLayer {
 
     // An upper bound of the bitmaps alive at once while evaluating, SourceGraphic included,
     // so renderers can keep the total within their pixel budget.
-    var peakBitmapCount: Int {
+    var peakBitmapCount: Int { bitmapRequirements.peak }
+
+    // SwiftDraw fork change. Load the graph once when comparing several possible
+    // raster sizes, including which blur outputs may need colour planes.
+    var bitmapRequirements: (peak: Int, needsColor: [Bool]) {
         let lastUse = lastUses
         var peak = 1
         for (index, primitive) in primitives.enumerated() {
@@ -271,7 +275,7 @@ extension LayerTree.FilterLayer {
             }
             peak = max(peak, alive)
         }
-        return peak
+        return (peak, lastUse.needsColor)
     }
 
     // SwiftDraw fork change. Walk the graph backwards to find both the last reader of each

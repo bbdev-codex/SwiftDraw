@@ -39,6 +39,8 @@ package struct SVGResourceLimits: Hashable, Sendable {
     package var maxSurfacePixels = 64 * 1024 * 1024
     /// Upper bound on pixel operations in filters, weighted by the primitive's cost.
     package var maxFilterWork = 512 * 1024 * 1024
+    /// Optional linear shrink factor for filter buffers under resource pressure.
+    package var maxFilterDownsamplingFactor = 1
     /// Work units for parsing, expansion and drawing. Units are implementation-dependent, independent of CPU speed.
     package var maxWork = 32_000_000
 
@@ -200,6 +202,22 @@ package final class SVGResourceBudget: Sendable {
 
     package static func consume(_ resource: Resource, _ amount: Int) -> Bool {
         account(resource, amount, committing: true)
+    }
+
+    /// A non-binding estimate for choosing the resolution of optional intermediate buffers.
+    /// The subsequent reservation is authoritative, including any concurrent changes.
+    package static func remaining(_ resource: Resource) -> Int {
+        var remaining = Int.max
+        var scope = current
+        while let budget = scope {
+            let limit = max(0, budget.limits.limit(for: resource))
+            let available = budget.state.withLock { state in
+                state.failure == nil ? limit - state.used[resource, default: 0] : 0
+            }
+            remaining = min(remaining, available)
+            scope = budget.parent
+        }
+        return remaining
     }
 
     /// A size check before a file allocation must include bytes already parsed in enclosing
