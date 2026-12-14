@@ -69,6 +69,7 @@ public enum AsyncSVGPhase: Sendable {
 }
 
 /// A view that asynchronously loads and displays a remote SVG.
+/// Remote documents are parsed off the main actor using `SVG.Limits.untrusted`.
 public struct AsyncSVGView<Content>: View where Content: View {
 
     private let request: URLRequest?
@@ -250,16 +251,72 @@ public struct AsyncSVGView<Content>: View where Content: View {
 
 enum AsyncSVGLoader {
 
+    // SwiftDraw fork change. The package enables NonisolatedNonsendingByDefault.
+    // Keep the transfer and synchronous parser off the main actor, in the
+    // requesting task so cancellation and diagnostics continue to apply.
+    @concurrent
     static func load(
         from request: URLRequest,
         options: SVG.Options,
-        session: URLSession = .shared
+        session: URLSession = .shared,
+        limits: SVG.Limits = .untrusted
     ) async throws -> SVG {
         try Task.checkCancellation()
-        let (data, response) = try await session.data(for: request)
-        try validate(response)
+        let data: Data
+        do {
+            if #available(iOS 15, macOS 12, tvOS 15, watchOS 8, *) {
+                data = try await receive(request, session: session, limit: max(0, limits.maxInputBytes))
+            } else {
+                // Older URLSession implementations buffer the complete response.
+                // Keep the caller's session, including its protocol classes and delegate.
+                let (body, response) = try await session.data(for: request)
+                try validate(response)
+                data = body
+            }
+        } catch {
+            // URLSession may surface a cancelled task as URLError.cancelled.
+            try Task.checkCancellation()
+            throw error
+        }
         try Task.checkCancellation()
-        return try SVG(parsing: data, options: options)
+        return try SVG(parsing: data, options: options, limits: limits)
+    }
+
+    @available(iOS 15, macOS 12, tvOS 15, watchOS 8, *)
+    private static func receive(_ request: URLRequest, session: URLSession, limit: Int) async throws -> Data {
+        let (bytes, response) = try await session.bytes(for: request)
+        let transfer = bytes.task
+        do {
+            try validate(response)
+            let tooLarge = SVG.LimitError(resource: .inputBytes, limit: limit)
+            guard response.expectedContentLength <= Int64(limit) else { throw tooLarge }
+            return try await withTaskCancellationHandler {
+                // The advertised length can be unknown or wrong. Check the actual
+                // bytes and grow the input in chunks independent of that header.
+                let blockSize = 16 * 1024
+                var block = [UInt8]()
+                block.reserveCapacity(min(blockSize, limit))
+                var data = Data()
+                var remaining = limit
+                for try await byte in bytes {
+                    guard remaining > 0 else { throw tooLarge }
+                    remaining -= 1
+                    block.append(byte)
+                    if block.count == blockSize {
+                        try Task.checkCancellation()
+                        data.append(contentsOf: block)
+                        block.removeAll(keepingCapacity: true)
+                    }
+                }
+                data.append(contentsOf: block)
+                return data
+            } onCancel: {
+                transfer.cancel()
+            }
+        } catch {
+            transfer.cancel()
+            throw error
+        }
     }
 
     static func validate(_ response: URLResponse) throws {

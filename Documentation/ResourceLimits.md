@@ -51,6 +51,20 @@ rotated edges retain the extra margin. A mask wholly outside the destination hid
 without allocating a surface. When the mask has no common enclosing clip, the renderer uses
 the destination clip.
 
+## Remote SwiftUI images
+
+`AsyncSVGView` parses downloaded data off the main actor with `SVG.Limits.untrusted`. It uses the
+configured URL session, including the session supplied by `asyncSVGURLSession(_:)`. A failed
+limit check reaches the view's failure phase as an `SVG.LimitError`. Changing the request or
+removing the view cancels outstanding work.
+
+On iOS 15, macOS 12, tvOS 15, watchOS 8, visionOS and later, SwiftDraw rejects a declared
+response size above the input limit and counts the bytes actually delivered. It stops collecting
+the response if a missing or inaccurate header hides an oversized body. URLSession can buffer
+additional bytes internally. On earlier systems, URLSession buffers the entire response before
+SwiftDraw can enforce the input limit. If a hard transfer cap is essential on those systems,
+use a bounded transport and pass the resulting data to the throwing initializer.
+
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.
