@@ -116,7 +116,7 @@ enum Pipeline {
         // Head first: where WebKit could not size a file, SwiftDraw's own size is used for the rest.
         let progress = Progress("Rendering SwiftDraw", total: files.count * (base == nil ? 1 : 2))
         step("Rendering with SwiftDraw \(head.label)")
-        var rendered = await concurrentMap(files) { file -> RenderedFile in
+        var rendered = await concurrentMap(files, limit: options.jobs) { file -> RenderedFile in
             let entry = webkitResults[file.name]
             var size: PointSize?
             if let entry, entry.rendered, let w = entry.layoutWidth, let h = entry.layoutHeight {
@@ -135,7 +135,7 @@ enum Pipeline {
 
         if let base {
             step("Rendering with SwiftDraw \(base.label)")
-            let results = await concurrentMap(rendered) { r -> RenderResult in
+            let results = await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
                 defer { progress.tick() }
                 guard let size = r.size else { return .failed("no size: neither WebKit nor head rendered it") }
                 return await base.render(
@@ -151,7 +151,7 @@ enum Pipeline {
 
         if let resvg {
             step(resvg.cli == nil ? "Reading \(resvg.label)" : "Rendering with \(resvg.label)")
-            let results = await concurrentMap(rendered) { r -> RenderResult in
+            let results = await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
                 guard let size = r.size else { return .failed("no size") }
                 return await resvg.render(
                     r.file,

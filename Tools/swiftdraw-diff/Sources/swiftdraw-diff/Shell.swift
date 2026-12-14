@@ -97,7 +97,7 @@ final class Progress: Sendable {
 /// Maps `items` with at most `limit` running at once, keeping their order.
 func concurrentMap<T: Sendable, R: Sendable>(
     _ items: [T],
-    limit: Int = ProcessInfo.processInfo.activeProcessorCount,
+    limit: Int,
     _ transform: @escaping @Sendable (T) async -> R
 ) async -> [R] {
     await withTaskGroup(of: (Int, R).self) { group in

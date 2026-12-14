@@ -66,7 +66,7 @@ struct Comparer {
             resvg: session.resvg
         )
         let progress = Progress("Scoring", total: rendered.count)
-        let entries = await concurrentMap(rendered) { r -> CompareReport.Entry in
+        let entries = await concurrentMap(rendered, limit: options.jobs) { r -> CompareReport.Entry in
             defer { progress.tick() }
             return entry(r, dirs: dirs)
         }

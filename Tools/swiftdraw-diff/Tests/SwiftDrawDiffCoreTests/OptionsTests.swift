@@ -15,9 +15,15 @@ struct OptionsTests {
         #expect(o.inputs == [URL(fileURLWithPath: "Samples.bundle")])
         #expect(!o.usesResvg)
         #expect(o.scale == 2)
+        #expect(o.jobs == ProcessInfo.processInfo.activeProcessorCount)
         #expect(o.match == 1)
         #expect(o.tolerance == 0.5)
         #expect(o.useCache)
+    }
+
+    @Test
+    func limitsRendererConcurrency() throws {
+        #expect(try Self.parse(["--jobs", "2", "a.svg"]).jobs == 2)
     }
 
     @Test
@@ -86,6 +92,9 @@ struct OptionsTests {
         ["--scale", "1.5", "a.svg"],  // swiftdrawcli takes 1x, 2x or 3x
         ["--scale", "4", "a.svg"],
         ["--match", "0", "a.svg"],
+        ["--jobs", "0", "a.svg"],
+        ["--jobs", "-1", "a.svg"],
+        ["--jobs", "2.5", "a.svg"],
         ["--tolerance", "-1", "a.svg"],
         ["--bogus", "a.svg"],
         ["--base", "main", "a.svg"],  // --base is for compare

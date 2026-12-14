@@ -12,7 +12,7 @@ entire output directory.
 ```sh
 swift build --package-path Tools/swiftdraw-diff -c release -j 2
 diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
-"$diff_tool" compare --base 0.31.0 --resvg --scale 2 --out .build/corpus-2x Tools/Corpus/Fixtures
+"$diff_tool" compare --base 0.31.0 --resvg --scale 2 --jobs 2 --out .build/corpus-2x Tools/Corpus/Fixtures
 ```
 
 Keep the PNGs alongside `compare.json` for investigation. Inspect each reference
