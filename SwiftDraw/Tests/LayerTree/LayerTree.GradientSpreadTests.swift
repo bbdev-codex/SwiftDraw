@@ -333,6 +333,33 @@ struct LayerTreeGradientSpreadTests {
         )
     }
 
+    // SwiftDraw fork change. A finite translated gradient can lie entirely outside
+    // representable period indices in either direction.
+    @Test(arguments: ["1e24", "-1e24"])
+    func distantRepeatUsesAverageWithoutAnUnboundedTransform(_ translation: String) throws {
+        let result = try #require(
+            try drawnLinear(
+                """
+                <defs>
+                  <linearGradient id="g" gradientUnits="userSpaceOnUse" x2="1" spreadMethod="repeat"
+                                  gradientTransform="translate(\(translation) 0)">\(stops)</linearGradient>
+                </defs>
+                <rect width="100" height="10" fill="url(#g)"/>
+                """
+            )
+        )
+        #expect(result.start == .zero)
+        #expect(result.end == LayerTree.Point(1, 0))
+        #expect(result.gradient.stops.count == 2)
+        #expect(result.gradient.stops.first?.color == result.gradient.stops.last?.color)
+        guard case let .rgba(red, _, blue, _, _) = result.gradient.stops.first?.color else {
+            Issue.record("Expected an averaged colour")
+            return
+        }
+        #expect(red.isApproximately(0.5, tolerance: 0.001))
+        #expect(blue.isApproximately(0.5, tolerance: 0.001))
+    }
+
     // MARK: - stop cap
 
     @Test

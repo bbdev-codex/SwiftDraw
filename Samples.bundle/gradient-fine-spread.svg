@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="40" viewBox="0 0 240 40">
+  <!-- Fine periods average to the same colour as the reference swatch below. -->
+  <defs>
+    <linearGradient id="fine" gradientUnits="userSpaceOnUse" x2="0.1" spreadMethod="repeat">
+      <stop stop-color="red"/>
+      <stop offset="1" stop-color="blue"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="20" fill="url(#fine)"/>
+  <rect y="20" width="240" height="20" fill="#800080"/>
+</svg>

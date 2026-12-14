@@ -742,10 +742,9 @@ extension LayerTree {
             var pathEnd = gradient.end
 
             var stops = gradient.gradient
-            if gradient.spread != .pad, let area,
+            if gradient.spread != .pad, let area, pathStart != pathEnd {
                 let periods = Self.spreadPeriods(start: pathStart, end: pathEnd, transform: transforms, covering: area)
-            {
-                if periods.count <= Self.maxSpreadPeriods(stopCount: stops.stops.count) {
+                if let periods, periods.count <= Self.maxSpreadPeriods(stopCount: stops.stops.count) {
                     guard SVGResourceBudget.spend(8 * periods.count * stops.stops.count) else { return [] }
                     let vector = LayerTree.Point(pathEnd.x - pathStart.x, pathEnd.y - pathStart.y)
                     stops = stops.spread(gradient.spread, periods: periods)
@@ -753,7 +752,13 @@ extension LayerTree {
                     pathStart = pathStart.offset(vector, times: LayerTree.Float(periods.lowerBound))
                 } else {
                     logUnsupportedSpread()
+                    guard SVGResourceBudget.spend(8 * stops.stops.count) else { return [] }
                     stops = stops.averaged()
+                    // SwiftDraw fork change. A flat gradient needs no coordinate transform.
+                    // In particular, do not hand unrepresentable periods to Core Graphics.
+                    commands.removeAll()
+                    pathStart = .zero
+                    pathEnd = LayerTree.Point(1, 0)
                 }
             }
 
@@ -847,10 +852,15 @@ extension LayerTree.CommandGenerator {
         guard let lower = offsets.min(), let upper = offsets.max(),
             lower.isFinite, upper.isFinite
         else { return nil }
-        // bounded so the conversion to Int cannot trap; anything this large is averaged anyway
-        let limit: LayerTree.Float = 1_000_000
-        let first = Int(max(-limit, lower.rounded(.down)))
-        let last = Int(min(limit, upper.rounded(.up))) - 1
+        // SwiftDraw fork change. A large finite translation can put both bounds beyond
+        // Int on the same side. Average once adjacent periods are indistinguishable in
+        // the Float coordinates used to position the expanded gradient.
+        let exactLimit = LayerTree.Float(1 << 24)
+        guard lower >= -exactLimit, upper < exactLimit,
+            let first = Int(exactly: lower.rounded(.down)),
+            let end = Int(exactly: upper.rounded(.up))
+        else { return nil }
+        let last = end - 1
         return first...max(first, last)
     }
 
