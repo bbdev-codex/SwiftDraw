@@ -32,6 +32,54 @@ struct SVGLoadingTests {
     }
 
     @Test
+    func checkedSourcesEnforceByteLimitsEvenWhenAlreadyCached() throws {
+        let xml = filtered.replacingOccurrences(of: "<rect ", with: "<title>潮</title><rect ")
+        let count = xml.utf8.count
+        try withFile(xml) { url in
+            let warm = try #require(SVG(fileURL: url))
+            var limits = SVG.Limits.untrusted
+            limits.maxInputBytes = count
+            let file = try SVG(parsingFileAt: url, options: .disableFilters, limits: limits)
+            let string = try SVG(parsingXML: xml, options: .disableFilters, limits: limits)
+            #expect(file == string)
+            #expect(file.title == "潮")
+            #expect(file != warm)
+            #expect(SVGGCache.shared.svg(fileURL: url) == warm)
+            limits.maxInputBytes -= 1
+            let error = SVG.LimitError(resource: .inputBytes, limit: count - 1)
+            #expect(throws: error) { try SVG(parsingFileAt: url, limits: limits) }
+            #expect(throws: error) { try SVG(parsingXML: xml, limits: limits) }
+            limits.maxInputBytes = count
+            limits.maxElements = 1
+            #expect(throws: SVG.LimitError(resource: .elements, limit: 1)) {
+                try SVG(parsingFileAt: url, limits: limits)
+            }
+        }
+    }
+
+    @Test
+    func checkedSourcesForwardViewportAndPerCallDiagnostics() throws {
+        let xml = #"<svg width="50%" height="100%"><unknown/></svg>"#
+        let size = CGSize(width: 180, height: 70)
+        let fromFile = Mutex([SVG.Diagnostic]())
+        let fromString = Mutex([SVG.Diagnostic]())
+        try withFile(xml) { url in
+            let file = try SVG(parsingFileAt: url, defaultViewport: size) { diagnostic in
+                fromFile.withLock { $0.append(diagnostic) }
+            }
+            let string = try SVG(parsingXML: xml, defaultViewport: size) { diagnostic in
+                fromString.withLock { $0.append(diagnostic) }
+            }
+            #expect(file.size == CGSize(width: 90, height: 70))
+            #expect(file == string)
+            #expect(!fromString.copy().isEmpty)
+            #expect(fromString.copy() == fromFile.copy())
+        }
+        let remote = try #require(URL(string: "https://example.invalid/logo.svg"))
+        #expect(throws: CocoaError.self) { try SVG(parsingFileAt: remote) }
+    }
+
+    @Test
     func xmlUsesUTF8BytesAndRespectsCancellation() async throws {
         let xml = #"<svg width="12" height="12"><title>木</title><circle r="3"/></svg>"#
         let cancelled = await Task {

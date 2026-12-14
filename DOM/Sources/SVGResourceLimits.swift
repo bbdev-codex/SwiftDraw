@@ -204,7 +204,7 @@ package final class SVGResourceBudget: Sendable {
 
     /// A size check before a file allocation must include bytes already parsed in enclosing
     /// scopes. Leave the charge to XML parsing, so a file and equivalent Data have the same cost.
-    static func checkInputSize(_ size: Int, appending bytes: Int = 0) throws {
+    package static func checkInputSize(_ size: Int, appending bytes: Int = 0) throws {
         let total = size.addingReportingOverflow(bytes)
         let amount = total.overflow ? -1 : total.partialValue
         guard current != nil else {

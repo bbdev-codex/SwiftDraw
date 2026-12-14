@@ -36,6 +36,47 @@ public extension SVG {
         case invalidDocument(line: Int?, column: Int?)
     }
 
+    /// Reads a local regular file under the supplied input limit. Checked loads bypass the
+    /// shared file cache so that each caller's limits and diagnostics are always applied.
+    init(
+        parsingFileAt url: URL,
+        options: Options = .default,
+        defaultViewport: CGSize? = nil,
+        limits: Limits = .default,
+        diagnostics: (@Sendable (Diagnostic) -> Void)? = nil
+    ) throws {
+        let data = try SVGExecution.run(limits: limits) {
+            try SVGLocalFile.contents(of: url)
+        }
+        try self.init(
+            parsing: data,
+            options: options,
+            defaultViewport: defaultViewport,
+            limits: limits,
+            diagnostics: diagnostics
+        )
+    }
+
+    /// Check the UTF-8 length before allocating the XML input buffer.
+    init(
+        parsingXML xml: String,
+        options: Options = .default,
+        defaultViewport: CGSize? = nil,
+        limits: Limits = .default,
+        diagnostics: (@Sendable (Diagnostic) -> Void)? = nil
+    ) throws {
+        try SVGExecution.run(limits: limits) {
+            try SVGExecution.checkInputSize(xml.utf8.count)
+        }
+        try self.init(
+            parsing: Data(xml.utf8),
+            options: options,
+            defaultViewport: defaultViewport,
+            limits: limits,
+            diagnostics: diagnostics
+        )
+    }
+
     /// Decodes SVG without consulting a shared cache. Percentages use the supplied viewport, if any.
     /// A viewport also supplies missing dimensions when there is no intrinsic size or viewBox.
     /// Pass diagnostics to observe recoverable issues locally, overriding the global Log handler during this load.
