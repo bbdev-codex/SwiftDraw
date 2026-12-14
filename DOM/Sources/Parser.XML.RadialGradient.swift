@@ -59,6 +59,13 @@ extension XMLParser {
         let node = DOM.RadialGradient(id: try nodeAtt.parseString("id"))
         // SwiftDraw fork change. Recover malformed coordinates without inheriting the template's values.
         node.r = try nodeAtt.gradientCoordinate("r", initial: 0.5, percentages: &node.percentageAttributes)
+        // A numeric negative r is a paint error (SVG 2 §14.2.3). Keep the template available for overrides.
+        if let radius = node.r, radius < 0 {
+            guard options.contains(.skipInvalidElements) || options.contains(.skipInvalidAttributes) else {
+                throw Error.invalidAttribute(name: "r", value: radius)
+            }
+            LogSink.diagnostics?(.warning("A radial gradient with a negative radius cannot supply paint."))
+        }
         node.cx = try nodeAtt.gradientCoordinate("cx", initial: 0.5, percentages: &node.percentageAttributes)
         node.cy = try nodeAtt.gradientCoordinate("cy", initial: 0.5, percentages: &node.percentageAttributes)
         let fr = try nodeAtt.gradientCoordinate("fr", initial: 0, percentages: &node.percentageAttributes)

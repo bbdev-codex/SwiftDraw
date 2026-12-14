@@ -801,26 +801,21 @@ extension LayerTree.Builder {
         case color(LayerTree.Color)
     }
 
-    /// nil when the url does not name a gradient, or the gradient has no stops.
+    /// nil for a missing gradient, an invalid radius or a gradient without stops.
     func makeGradientPaint(for gradientId: URL) -> GradientPaint? {
         guard let id = gradientId.fragmentID else { return nil }
         if let element = definitions.linearGradients[id] {
-            if let color = makeSolidColor(for: .linear(element)) {
-                return .color(color)
-            }
+            let stops = makeGradientStops(for: makeGradientChain(from: .linear(element)))
+            if let color = singleStopColor(stops) { return .color(color) }
             return makeGradient(for: element).map(GradientPaint.linear)
         } else if let element = definitions.radialGradients[id] {
-            if let color = makeSolidColor(for: .radial(element)) {
-                return .color(color)
-            }
-            return makeGradient(for: element).map(GradientPaint.radial)
+            return makeRadialPaint(for: element)
         }
         return nil
     }
 
     // SVG 1.1 §13.2.4: a gradient with a single stop paints the colour of that stop.
-    func makeSolidColor(for element: GradientElement) -> LayerTree.Color? {
-        let stops = makeGradientStops(for: makeGradientChain(from: element))
+    private func singleStopColor(_ stops: [LayerTree.Gradient.Stop]) -> LayerTree.Color? {
         guard stops.count == 1, let stop = stops.first else { return nil }
         return stop.color.withMultiplyingAlpha(stop.opacity)
     }
@@ -1107,11 +1102,16 @@ extension LayerTree.Builder {
     }
 
     func makeGradient(for element: DOM.RadialGradient) -> LayerTree.RadialGradient? {
+        guard case .radial(let gradient) = makeRadialPaint(for: element) else { return nil }
+        return gradient
+    }
+
+    // SwiftDraw fork change. Validate the effective radius after template resolution and before the
+    // single-stop shortcut. A corrected or linear gradient can still use an invalid template's stops.
+    private func makeRadialPaint(for element: DOM.RadialGradient) -> GradientPaint? {
         let chain = makeGradientChain(from: .radial(element))
         let stops = makeGradientStops(for: chain)
-        guard stops.count > 1 else {
-            return nil
-        }
+        guard !stops.isEmpty else { return nil }
 
         let units = Self.createUnits(from: chain.lazy.compactMap(\.units).first)
         // as in WebKit, percentages resolve in the viewport the referenced gradient is defined in,
@@ -1124,6 +1124,10 @@ extension LayerTree.Builder {
         )
 
         // SVG 1.1 §13.2.3: cx, cy, r default to 50%; fx, fy to cx, cy; fr (SVG 2) to 0%
+        let endRadius = geometry.length("r", \.r) ?? geometry.diagonal(0.5)
+        guard endRadius.isFinite, endRadius >= 0 else { return nil }
+        if let color = singleStopColor(stops) { return .color(color) }
+
         let cx = geometry.x("cx", \.cx) ?? geometry.width(0.5)
         let cy = geometry.y("cy", \.cy) ?? geometry.height(0.5)
         var gradient = LayerTree.RadialGradient(
@@ -1131,12 +1135,12 @@ extension LayerTree.Builder {
             center: LayerTree.Point(geometry.x("fx", \.fx) ?? cx, geometry.y("fy", \.fy) ?? cy),
             radius: geometry.length("fr", \.fr) ?? geometry.diagonal(0),
             endCenter: LayerTree.Point(cx, cy),
-            endRadius: geometry.length("r", \.r) ?? geometry.diagonal(0.5)
+            endRadius: endRadius
         )
         gradient.units = units
         gradient.transform = makeGradientTransform(for: chain, viewport: geometry.viewport)
         gradient.gradient.interpolation = Self.createInterpolation(from: element.colorInterpolation)
-        return gradient
+        return .radial(gradient)
     }
 
     /// The gradientTransform of a chain, from the first gradient that has one, around that gradient's `transform-origin`.

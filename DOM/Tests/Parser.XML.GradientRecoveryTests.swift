@@ -71,4 +71,15 @@ struct ParserXMLGradientRecoveryTests {
             return name == "x2" && value as? String == "invalid"
         }
     }
+
+    @Test
+    func strictParsingRejectsNegativeEndRadius() {
+        let element = XML.Element(name: "radialGradient", attributes: ["id": "local", "r": "-30%"])
+        #expect {
+            try XMLParser().parseRadialGradient(element)
+        } throws: { error in
+            guard case let XMLParser.Error.invalidAttribute(name, _) = error else { return false }
+            return name == "r"
+        }
+    }
 }
