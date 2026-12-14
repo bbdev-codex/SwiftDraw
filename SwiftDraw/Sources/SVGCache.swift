@@ -68,8 +68,16 @@ public final class SVGGCache: Sendable {
     }
 
     func setSVG(_ svg: SVG, for fileURL: URL, source: Source?) {
-        let cost = svg.commands.estimatedCost + (source?.data.count ?? 0)
-        cache.setObject(Entry(svg, source: source), forKey: fileURL as NSURL, cost: cost)
+        let snapshot = (source?.data.count ?? 0).addingReportingOverflow(fileURL.absoluteString.utf8.count)
+        let cost = svg.retainedByteCost.addingReportingOverflow(snapshot.partialValue)
+        let limit = cache.totalCostLimit
+        // NSCache's limit is advisory. A single oversize document must not displace
+        // every other entry or leave a stale caller-managed value at the same URL.
+        guard !snapshot.overflow, !cost.overflow, limit == 0 || cost.partialValue <= limit else {
+            cache.removeObject(forKey: fileURL as NSURL)
+            return
+        }
+        cache.setObject(Entry(svg, source: source), forKey: fileURL as NSURL, cost: cost.partialValue)
     }
 
     private final class Entry: NSObject {
