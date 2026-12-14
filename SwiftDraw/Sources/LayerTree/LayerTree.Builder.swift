@@ -54,8 +54,10 @@ extension LayerTree {
             var switchDepth = 0
             var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
             var total = 0
+            var hasBackdropBlends = false
         }
         private let active = Active()
+        var hasBackdropBlends: Bool { active.hasBackdropBlends }
         // Document boundaries isolate reference names but cannot reset the native call-stack budget.
         let ancestorDepth: Int
         // References dropped because they are recursive, found once per document.
@@ -358,7 +360,10 @@ extension LayerTree {
             }
             l.opacity = state.opacity
             // Blending and isolation apply once to the entire painted element. Neither is inherited.
-            if let mode = attributes.mixBlendMode, mode != .blend(.normal) { l.blend = .mix(mode) }
+            if let mode = attributes.mixBlendMode, mode != .blend(.normal) {
+                l.blend = .mix(mode)
+                if mode.needsBackdrop { active.hasBackdropBlends = true }
+            }
             l.isolated = attributes.isolation == true
             var contents = l
             if let last = filters.last {
@@ -1676,5 +1681,15 @@ private extension LayerTree.Size {
     /// √(w² + h²) / √2, the reference for lengths that are neither horizontal nor vertical (SVG 1.1 §7.10).
     var normalizedDiagonal: LayerTree.Float {
         ((width * width + height * height) / 2).squareRoot()
+    }
+}
+
+// SwiftDraw fork change. These functions require a precisely clamped result before group opacity.
+extension DOM.MixBlendMode {
+    var needsBackdrop: Bool {
+        switch self {
+        case .blend(.colorDodge), .blend(.colorBurn), .plusLighter: return true
+        default: return false
+        }
     }
 }

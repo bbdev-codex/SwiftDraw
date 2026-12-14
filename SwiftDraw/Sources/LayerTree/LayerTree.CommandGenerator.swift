@@ -42,6 +42,8 @@ extension LayerTree {
         let scale: LayerTree.Float
         let options: SVG.Options
 
+        // SwiftDraw fork change. Additional bounded compositions used by the Apple backend.
+        var backdropFilters: [ObjectIdentifier: FilterLayer] = [:]
         private var hasLoggedFilterWarning = false
         private var hasLoggedGradientWarning = false
         private var hasLoggedSpreadWarning = false
@@ -218,7 +220,9 @@ extension LayerTree {
                 hasMask: hasMask,
                 hasFilters: hasFilters,
                 colorConverter: colorConverter,
-                filterLayer: hasFilters ? makeFilterLayer(for: layer, colorConverter: colorConverter) : nil
+                filterLayer: hasFilters
+                    ? makeFilterLayer(for: layer, colorConverter: colorConverter)
+                    : (backdropFilters.isEmpty ? nil : backdropFilters[ObjectIdentifier(layer)])
             )
         }
 

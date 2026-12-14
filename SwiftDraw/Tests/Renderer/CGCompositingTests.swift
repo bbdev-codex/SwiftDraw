@@ -130,6 +130,66 @@ struct CGCompositingTests {
         try expectColor(pixel(normal, 16, 20, pdf: pdf), [0, 160, 255, 255])
     }
 
+    @Test(arguments: [false, true])
+    func artisticBlendClampsBeforeApplyingCoverage(pdf: Bool) throws {
+        // In all three cases the colors below are obtained by first blending straight
+        // channels, then applying source coverage to that result (Compositing 1 §10).
+        for (mode, paint, expected) in [
+            ("color-dodge", "white", [0, 160, 112, 255]),
+            ("color-burn", "black", [0, 96, 48, 255]),
+            ("plus-lighter", "#c86432", [50, 153, 77, 255]),
+        ] {
+            for alpha in ["opacity='.25'", "fill-opacity='.25'"] {
+                let svg = try painting(
+                    """
+                    <rect width="60" height="40" fill="#008040"/>
+                    <g transform="translate(10 0)">
+                        <rect width="30" height="40" style="mix-blend-mode:\(mode)" fill="\(paint)" \(alpha)/>
+                    </g>
+                    <rect x="50" width="10" height="40" fill="red"/>
+                    """
+                )
+                try expectColor(pixel(svg, 5, 12, pdf: pdf), [0, 128, 64, 255], tolerance: 2)
+                try expectColor(pixel(svg, 25, 12, pdf: pdf), expected, tolerance: 2)
+                try expectColor(pixel(svg, 55, 12, pdf: pdf), [255, 0, 0, 255])
+                // Retain later shapes as vector paint after the bounded composition.
+                let end = try #require(svg.commands.lastIndex { if case .popFilterLayer = $0 { true } else { false } })
+                #expect(svg.commands.dropFirst(end + 1).contains { if case .fill = $0 { true } else { false } })
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func colorDodgeUsesOnlyItsOwnIsolatedBackdrop(pdf: Bool) throws {
+        let svg = try painting(
+            """
+            <g style="isolation:isolate" transform="translate(5 0)">
+                <rect width="15" height="40" fill="#008040"/>
+                <rect width="30" height="40" fill="white" fill-opacity=".25" style="mix-blend-mode:color-dodge"/>
+            </g>
+            """
+        )
+        try expectColor(pixel(svg, 10, 12, pdf: pdf), [0, 160, 112, 255], tolerance: 2)
+        try expectColor(pixel(svg, 26, 12, pdf: pdf), [255, 208, 64, 255], tolerance: 2)
+    }
+
+    @Test
+    func manyArtisticBlendsRespectTheNestingAllowance() throws {
+        var policy = SVG.Limits.untrusted
+        policy.maxRecursiveDepth = 2
+        let row = "<rect width='10' height='10' fill='white' style='mix-blend-mode:color-dodge'/>"
+        let xml = "<svg width='60' height='40'>\(backdrop)\(String(repeating: row, count: 6))</svg>"
+        #expect(throws: SVG.LimitError(resource: .recursiveDepth, limit: 2)) {
+            _ = try SVG(parsing: Data(xml.utf8), limits: policy)
+        }
+        let open = "<g style='mix-blend-mode:color-burn'>" + backdrop
+        let body = String(repeating: open, count: 6) + row + String(repeating: "</g>", count: 6)
+        let nested = "<svg width='60' height='40'>\(body)</svg>"
+        #expect(throws: SVG.LimitError(resource: .recursiveDepth, limit: 2)) {
+            _ = try SVG(parsing: Data(nested.utf8), limits: policy)
+        }
+    }
+
     @Test
     func manyTransparencyGroupsSurviveVectorReplay() throws {
         let cells = (0..<60).map { x in

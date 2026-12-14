@@ -1,0 +1,21 @@
+<svg viewBox="0 0 330 120" width="330" height="120" xmlns="http://www.w3.org/2000/svg">
+  <title>Coverage in artistic blends</title>
+  <desc>Three bands lighten or darken progressively across a solid field. Vertical ticks stay sharp on top.</desc>
+  <defs>
+    <linearGradient id="light">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="dark">
+      <stop stop-opacity="0"/>
+      <stop offset="1"/>
+    </linearGradient>
+  </defs>
+  <rect width="330" height="120" fill="#075d86"/>
+  <g transform="translate(15,12)">
+    <rect width="300" height="24" fill="url(#light)" style="mix-blend-mode:color-dodge"/>
+    <rect y="36" width="300" height="24" fill="url(#dark)" style="mix-blend-mode:color-burn"/>
+    <rect y="72" width="300" height="24" fill="url(#light)" style="mix-blend-mode:plus-lighter"/>
+  </g>
+  <path stroke="#c7cee0" fill="none" d="M90 4v16m75-16v16m75-16v16M90 100v16m75-16v16m75-16v16"/>
+</svg>
