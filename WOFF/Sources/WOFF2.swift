@@ -61,9 +61,27 @@ struct WOFF2 {
     /// - Parameter data: The WOFF2 file data
     /// - Throws: WOFF2Error if parsing or decompression fails
     init(data: Data) throws {
+        try self.init(data: data, budget: FontExpansionBudget())
+    }
+
+    init(data: Data, budget: FontExpansionBudget) throws {
+        // SwiftDraw fork change. WOFF2 §3.1 defines totalSfntSize as a hint only. Bound the
+        // actual transformed stream from its directory, then bound the reconstructed sfnt separately.
+        let data = data.startIndex == 0 ? data : Data(data)
         let parsedHeader = try Self.parseHeader(from: data)
-        let tableDirectory = try Self.parseTableDirectory(from: data, header: parsedHeader)
-        let decompressedData = try Self.decompressBrotli(data: data, header: parsedHeader)
+        guard (1...4095).contains(parsedHeader.numTables), Int(exactly: parsedHeader.length) == data.count else {
+            throw WOFF2Error.invalidHeader
+        }
+        let (tableDirectory, offset) = try Self.parseTableDirectory(from: data, header: parsedHeader)
+        let size = tableDirectory.reduce(UInt64(0)) { $0 + UInt64($1.decompressedSize) }
+        guard size > 0 else { throw WOFF2Error.invalidTableDirectory }
+        try budget.require(Int(clamping: size))
+        let decompressedData = try Self.decompressBrotli(
+            data: data,
+            offset: offset,
+            compressedLength: parsedHeader.totalCompressedSize,
+            expectedSize: Int(size)
+        )
 
         self.header = Header(
             flavor: parsedHeader.flavor,
@@ -86,7 +104,8 @@ struct WOFF2 {
             flavor: parsedHeader.flavor,
             tables: tables,
             tableDirectory: tableDirectory,
-            decompressedData: decompressedData
+            decompressedData: decompressedData,
+            budget: budget
         )
     }
 
@@ -139,7 +158,10 @@ struct WOFF2 {
 
     // MARK: - Table Directory Parsing
 
-    private static func parseTableDirectory(from data: Data, header: WOFF2Header) throws -> [TableDirectoryEntry] {
+    private static func parseTableDirectory(
+        from data: Data,
+        header: WOFF2Header
+    ) throws -> ([TableDirectoryEntry], Int) {
         var offset = 48  // After header
         var entries: [TableDirectoryEntry] = []
 
@@ -200,63 +222,26 @@ struct WOFF2 {
             )
         }
 
-        return entries
+        return (entries, offset)
     }
 
     // MARK: - Brotli Decompression
 
-    private static func decompressBrotli(data: Data, header: WOFF2Header) throws -> Data {
-        // Find where compressed data starts
-        var compressedDataOffset = 48  // After header
-
-        // Skip table directory to find compressed data
-        var tempOffset = compressedDataOffset
-        for _ in 0..<header.numTables {
-            guard tempOffset < data.count else {
-                throw WOFF2Error.invalidFormat
-            }
-
-            let flags = data[tempOffset]
-            tempOffset += 1
-
-            let tagBits = (flags & 0x3F)
-            if tagBits == 63 {
-                tempOffset += 4  // Custom tag
-            }
-
-            // Skip origLength (UIntBase128)
-            _ = try data.readUIntBase128(at: &tempOffset)
-
-            // Skip transformLength based on WOFF2 spec rules:
-            // - For glyf (10) and loca (11): transformLength present when transform version is 0 or 1
-            // - For other tables: transformLength present when transform version is non-zero
-            let transformVersion = (flags >> 6) & 0x03
-
-            if tagBits == 10 || tagBits == 11 {  // glyf or loca
-                if transformVersion == 0 || transformVersion == 1 {
-                    _ = try data.readUIntBase128(at: &tempOffset)
-                }
-            } else {
-                if transformVersion != 0 {
-                    _ = try data.readUIntBase128(at: &tempOffset)
-                }
-            }
-        }
-
-        compressedDataOffset = tempOffset
-        let compressedLength = Int(header.totalCompressedSize)
-
-        guard compressedDataOffset + compressedLength <= data.count else {
+    private static func decompressBrotli(
+        data: Data,
+        offset: Int,
+        compressedLength: UInt32,
+        expectedSize: Int
+    ) throws -> Data {
+        guard let length = Int(exactly: compressedLength), length > 0, length <= data.count - offset else {
             throw WOFF2Error.invalidCompressedData
         }
-
-        let compressedData = data.subdata(in: compressedDataOffset..<(compressedDataOffset + compressedLength))
-
-        do {
-            return try compressedData.decompressBrotli(decompressedSize: Int(header.totalSfntSize))
-        } catch {
-            throw WOFF2Error.decompressionFailed
-        }
+        let compressed = data.subdata(in: offset..<(offset + length))
+        // Probe one byte past the specified size so a truncated stream cannot masquerade as a complete one.
+        guard let decoded = try? compressed.decompressBrotli(decompressedSize: expectedSize + 1),
+            decoded.count == expectedSize
+        else { throw WOFF2Error.decompressionFailed }
+        return decoded
     }
 
     // MARK: - Build sfnt File
@@ -265,7 +250,8 @@ struct WOFF2 {
         flavor: UInt32,
         tables: [Table],
         tableDirectory: [TableDirectoryEntry],
-        decompressedData: Data
+        decompressedData: Data,
+        budget: FontExpansionBudget
     ) throws -> Data {
         let numTables = UInt16(tables.count)
 
@@ -308,24 +294,35 @@ struct WOFF2 {
         var reconstructedGlyf: Data?
         var reconstructedLoca: Data?
 
-        // If glyf is transformed, reconstruct it
+        var baseSize = headerSize + tableDirectorySize
+        for (index, table) in tables.enumerated() {
+            if glyfTransformed && (index == glyfIndex || index == locaIndex) { continue }
+            baseSize += (Int(table.decompressedSize) + 3) & ~3
+        }
+        try budget.require(baseSize)
+
+        // If glyf is transformed, reconstruct it jointly with its loca table.
         if glyfTransformed, let gi = glyfIndex {
-            // Find glyf offset in decompressed data
-            var glyfOffset = 0
-            for i in 0..<gi {
-                glyfOffset += Int(tables[i].decompressedSize)
+            guard let li = locaIndex, tables[li].transformLength == 0 else {
+                throw WOFF2Error.invalidTableDirectory
             }
+            let glyfOffset = tables.prefix(gi).reduce(0) { $0 + Int($1.decompressedSize) }
             let glyfSize = Int(tables[gi].decompressedSize)
+            guard glyfSize <= decompressedData.count - glyfOffset else { throw WOFF2Error.invalidCompressedData }
             let glyfData = decompressedData.subdata(in: glyfOffset..<(glyfOffset + glyfSize))
 
-            let result = try GlyfTransform.reconstruct(from: glyfData)
+            let result = try GlyfTransform.reconstruct(from: glyfData, budget: budget, baseSize: baseSize)
             reconstructedGlyf = result.glyf
             reconstructedLoca = result.loca
         }
 
         // Process each table
         for (index, table) in tables.enumerated() {
+            try Task.checkCancellation()
             let tableSize = Int(table.decompressedSize)
+            guard tableSize <= decompressedData.count - decompressedOffset else {
+                throw WOFF2Error.invalidCompressedData
+            }
             var tableData: Data
 
             if index == glyfIndex, let glyf = reconstructedGlyf {
@@ -349,7 +346,8 @@ struct WOFF2 {
         }
 
         // Build sfnt data
-        var sfntData = Data()
+        try budget.require(Int(currentOffset))
+        var sfntData = Data(capacity: Int(currentOffset))
 
         // Write sfnt header (12 bytes)
         sfntData.appendUInt32(flavor)
@@ -849,8 +847,8 @@ private extension Data {
             let byte = self[offset]
             offset += 1
 
-            // If last iteration and high bit is set, overflow
-            if i == 4 && (byte & 0x80) != 0 {
+            // WOFF2 §2.1.1 forbids leading zeroes, overflow and overlong integers.
+            if (i == 0 && byte == 0x80) || result > (UInt32.max >> 7) || (i == 4 && (byte & 0x80) != 0) {
                 throw WOFF2Error.invalidFormat
             }
 

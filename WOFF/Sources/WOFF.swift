@@ -67,8 +67,28 @@ struct WOFF {
     /// - Parameter data: The WOFF file data
     /// - Throws: WOFFError if parsing or decompression fails
     init(data: Data) throws {
+        try self.init(data: data, budget: FontExpansionBudget())
+    }
+
+    init(data: Data, budget: FontExpansionBudget) throws {
+        // SwiftDraw fork change. Validate directory sizes before allocating any decompression buffers.
+        let data = data.startIndex == 0 ? data : Data(data)
         let parsedHeader = try Self.parseHeader(from: data)
+        guard (1...4095).contains(parsedHeader.numTables), Int(exactly: parsedHeader.length) == data.count else {
+            throw WOFFError.invalidHeader
+        }
         let tableDirectory = try Self.parseTableDirectory(from: data, numTables: parsedHeader.numTables)
+        let directoryEnd = UInt64(44 + tableDirectory.count * 20)
+        var totalSize = UInt64(12 + tableDirectory.count * 16)
+        for table in tableDirectory {
+            guard table.compLength <= table.origLength,
+                UInt64(table.offset) >= directoryEnd,
+                UInt64(table.offset) + UInt64(table.compLength) <= UInt64(data.count)
+            else { throw WOFFError.invalidTableDirectory }
+            totalSize += (UInt64(table.origLength) + 3) & ~3
+        }
+        guard totalSize == UInt64(parsedHeader.totalSfntSize) else { throw WOFFError.invalidTableDirectory }
+        try budget.require(Int(clamping: totalSize))
         let decompressedData = try Self.decompressTables(
             from: data,
             tables: tableDirectory,
@@ -184,6 +204,7 @@ struct WOFF {
         var tableDataMap: [(entry: TableDirectoryEntry, data: Data)] = []
 
         for table in tables {
+            try Task.checkCancellation()
             let tableOffset = Int(table.offset)
             let compLength = Int(table.compLength)
             let origLength = Int(table.origLength)
@@ -289,7 +310,8 @@ struct WOFF {
         // Skip 2-byte zlib header (CMF + FLG) and 4-byte Adler-32 trailer
         let rawDeflate = data.dropFirst(2).dropLast(4)
 
-        var decompressedData = Data(count: decompressedSize)
+        // One extra byte distinguishes a complete table from a decoder that filled a short buffer.
+        var decompressedData = Data(count: decompressedSize + 1)
         var actualSize = 0
 
         rawDeflate.withUnsafeBytes { srcBuffer in
@@ -301,7 +323,7 @@ struct WOFF {
                 }
                 actualSize = compression_decode_buffer(
                     dstPtr,
-                    decompressedSize,
+                    decompressedSize + 1,
                     srcPtr,
                     rawDeflate.count,
                     nil,
@@ -310,7 +332,7 @@ struct WOFF {
             }
         }
 
-        guard actualSize > 0 else {
+        guard actualSize > 0, actualSize == decompressedSize else {
             throw WOFFError.decompressionFailed
         }
 

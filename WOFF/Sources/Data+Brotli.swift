@@ -40,6 +40,10 @@ extension Data {
     /// - Returns: The decompressed data.
     /// - Throws: `BrotliError.decompressionFailed` if decompression fails.
     func decompressBrotli(decompressedSize: Int) throws(BrotliError) -> Data {
+        // SwiftDraw fork change. The extra byte is used to detect truncated decoder output.
+        guard (1...(FontExpansionBudget.maximumBytes + 1)).contains(decompressedSize) else {
+            throw .decompressionFailed
+        }
         if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) {
             return try _decompressBrotliSpan(decompressedSize: decompressedSize)
         } else {
