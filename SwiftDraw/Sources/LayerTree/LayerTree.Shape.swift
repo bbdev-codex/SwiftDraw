@@ -80,6 +80,46 @@ extension LayerTree.Shape {
             return path
         }
     }
+
+    /// SwiftDraw fork change. Distances along a basic shape use the canonical initial point
+    /// and direction from SVG 2 §10, even when its filled outline has another starting point.
+    var equivalentPath: LayerTree.Path {
+        switch self {
+        case .rect(let rect, let radii):
+            let path = LayerTree.Path()
+            let rx = min(radii.width, rect.width / 2)
+            let ry = min(radii.height, rect.height / 2)
+            if rx > 0, ry > 0 {
+                let corner = LayerTree.Size(rx, ry)
+                path.move(to: .init(rect.minX + rx, rect.minY))
+                path.line(to: .init(rect.maxX - rx, rect.minY))
+                path.arc(to: .init(rect.maxX, rect.minY + ry), radii: corner)
+                path.line(to: .init(rect.maxX, rect.maxY - ry))
+                path.arc(to: .init(rect.maxX - rx, rect.maxY), radii: corner)
+                path.line(to: .init(rect.minX + rx, rect.maxY))
+                path.arc(to: .init(rect.minX, rect.maxY - ry), radii: corner)
+                path.line(to: .init(rect.minX, rect.minY + ry))
+                path.arc(to: .init(rect.minX + rx, rect.minY), radii: corner)
+            } else {
+                path.move(to: .init(rect.minX, rect.minY))
+                path.line(to: .init(rect.maxX, rect.minY))
+                path.line(to: .init(rect.maxX, rect.maxY))
+                path.line(to: .init(rect.minX, rect.maxY))
+            }
+            path.close()
+            return path
+        case .ellipse(let rect):
+            let radii = LayerTree.Size(rect.width / 2, rect.height / 2)
+            let path = LayerTree.Path()
+            path.move(to: .init(rect.maxX, rect.midY))
+            path.arc(to: .init(rect.minX, rect.midY), radii: radii)
+            path.arc(to: .init(rect.maxX, rect.midY), radii: radii)
+            path.close()
+            return path
+        default:
+            return path
+        }
+    }
 }
 
 extension LayerTree.Path {

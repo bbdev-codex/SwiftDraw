@@ -213,6 +213,65 @@ struct LayerTreeTextPathTests {
     }
 
     @Test
+    func rectangleStartsAtTheTopLeftAndRunsClockwise() throws {
+        let path = try #require(
+            try geometry(
+                """
+                <defs><rect id="r" x="5" y="10" width="80" height="40" /></defs>
+                <text><textPath href="#r">label</textPath></text>
+                """
+            )
+        )
+        let measured = LayerTree.Path.Measure(path)
+        #expect(measured.position(at: 0)?.point == Point(5, 10))
+        #expect(measured.position(at: 80)?.point == Point(85, 10))
+        #expect(measured.position(at: 120)?.point == Point(85, 50))
+    }
+
+    @Test
+    func roundedRectangleStartsAfterTheCornerRadius() throws {
+        let path = try #require(
+            try geometry(
+                """
+                <defs><rect id="r" x="5" y="10" width="80" height="40" rx="8" ry="4" /></defs>
+                <text><textPath href="#r">label</textPath></text>
+                """
+            )
+        )
+        let measured = LayerTree.Path.Measure(path)
+        #expect(measured.position(at: 0)?.point == Point(13, 10))
+        #expect(measured.position(at: 64)?.point == Point(77, 10))
+        #expect(measured.position(at: 72)?.point.y ?? 0 > 10)
+    }
+
+    @Test(arguments: ["<circle id='c' cx='50' cy='50' r='25'/>", "<ellipse id='c' cx='50' cy='50' rx='25' ry='10'/>"])
+    func circularShapesStartAtThreeOClockAndRunClockwise(_ shape: String) throws {
+        let path = try #require(
+            try geometry(
+                """
+                <defs>\(shape)</defs>
+                <text><textPath href="#c">label</textPath></text>
+                """
+            )
+        )
+        let measured = LayerTree.Path.Measure(path)
+        #expect(measured.position(at: 0)?.point == Point(75, 50))
+        #expect(measured.position(at: 5)?.point.y ?? 0 > 50)
+    }
+
+    @Test
+    func externalPathFragmentsDoNotAliasLocalShapes() throws {
+        #expect(
+            try geometry(
+                """
+                <defs><path id="p" d="M 0 0 L 10 0"/></defs>
+                <text><textPath href="other.svg#p">a</textPath></text>
+                """
+            ) == nil
+        )
+    }
+
+    @Test
     func pathAttributeIsPreferredToHref() throws {
         let path = try #require(
             try geometry(

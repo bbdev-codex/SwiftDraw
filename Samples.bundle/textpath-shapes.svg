@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="440" height="236" viewBox="0 0 440 236" font-family="Helvetica" font-size="17">
+  <title>Canonical starting points of SVG basic shapes</title>
+  <rect width="440" height="236" rx="8" fill="#f5f6fa"/>
+  <g stroke="#afbfcb" fill="none">
+    <rect id="box" x="24" y="43" width="154" height="144"/>
+    <ellipse id="orbit" cx="316" cy="115" rx="77" ry="68"/>
+  </g>
+  <g fill="#2d3d5c">
+    <text><textPath xlink:href="#box" startOffset="8">Top edge</textPath></text>
+    <text><textPath xlink:href="#box" startOffset="162">Right edge</textPath></text>
+    <text><textPath xlink:href="#orbit" startOffset="0">Clockwise</textPath></text>
+    <text><textPath xlink:href="#orbit" startOffset="50%">Orbit</textPath></text>
+  </g>
+</svg>
