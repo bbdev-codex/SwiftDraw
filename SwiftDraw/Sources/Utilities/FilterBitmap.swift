@@ -124,6 +124,7 @@ extension LayerTree.FilterLayer {
                 result = evaluate(
                     primitive,
                     at: index,
+                    needsColor: lastUse.needsColor[index],
                     width: width,
                     height: height,
                     environment: environment,
@@ -147,6 +148,7 @@ extension LayerTree.FilterLayer {
     private func evaluate(
         _ primitive: Primitive,
         at index: Int,
+        needsColor: Bool,
         width: Int,
         height: Int,
         environment: Environment,
@@ -157,7 +159,7 @@ extension LayerTree.FilterLayer {
         switch primitive.effect {
         case let .gaussianBlur(stdDeviation: x, stdDeviationY: y):
             result = input(0)
-            environment.gaussianBlur(&result, stdDeviation: x, stdDeviationY: y, linear: isLinear)
+            environment.gaussianBlur(&result, stdDeviation: x, stdDeviationY: y, linear: isLinear && needsColor)
         case let .offset(dx: dx, dy: dy):
             let vector = environment.transform.vector(dx, dy)
             result = FilterBitmap.offset(input(0), dx: vector.x, dy: vector.y)
@@ -259,16 +261,36 @@ extension LayerTree.FilterLayer {
         return peak
     }
 
-    // the index of the last primitive reading each result (-1 when unread), and SourceAlpha
+    // SwiftDraw fork change. Walk the graph backwards to find both the last reader of each
+    // result and whether any reader uses RGB. A drop shadow only uses the blurred alpha,
+    // even for a multicoloured SourceGraphic. It can stay on the accelerated byte path.
     private var lastUses: LastUses {
-        var uses = LastUses(primitives: [Int](repeating: -1, count: primitives.count))
-        for (index, primitive) in primitives.enumerated() {
-            for input in primitive.inputs {
+        var uses = LastUses(
+            primitives: [Int](repeating: -1, count: primitives.count),
+            needsColor: [Bool](repeating: false, count: primitives.count)
+        )
+        if let last = primitives.indices.last { uses.needsColor[last] = true }
+        for index in primitives.indices.reversed() {
+            let primitive = primitives[index]
+            for (position, input) in primitive.inputs.enumerated() {
                 switch input {
                 case .primitive(let other):
-                    uses.primitives[other] = index
+                    if uses.primitives[other] == -1 { uses.primitives[other] = index }
+                    guard !uses.needsColor[other] else { continue }
+                    switch primitive.effect {
+                    case .lighting:
+                        break
+                    case .composite(.in), .composite(.out):
+                        uses.needsColor[other] = position == 0 && uses.needsColor[index]
+                    case .gaussianBlur, .offset, .tile, .componentTransfer:
+                        uses.needsColor[other] = uses.needsColor[index]
+                    default:
+                        // Be conservative for effects such as a colour matrix, which may
+                        // derive their output alpha from the input colour channels.
+                        uses.needsColor[other] = true
+                    }
                 case .sourceAlpha:
-                    uses.sourceAlpha = index
+                    if uses.sourceAlpha == -1 { uses.sourceAlpha = index }
                 case .sourceGraphic, .transparent:
                     break
                 }
@@ -279,6 +301,7 @@ extension LayerTree.FilterLayer {
 
     private struct LastUses {
         var primitives: [Int]
+        var needsColor: [Bool]
         var sourceAlpha = -1
 
         subscript(index: Int) -> Int {
