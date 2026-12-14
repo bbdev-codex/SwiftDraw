@@ -586,6 +586,9 @@ extension LayerTree {
             let new = provider.createImage(from: image)
             guard new != nil || SVGResourceBudget.spend(0) else { return nil }
             images[key] = .some(new)
+            // A syntactically valid data URL can still contain an unreadable bitmap.
+            // Report the omission once per unique payload, after caching the failed probe.
+            if new == nil { LogSink.missingContent("Could not decode embedded image pixels.") }
             return new
         }
 

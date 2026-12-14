@@ -1,0 +1,135 @@
+# Using the maintained SwiftDraw fork
+
+The Swift package exports the `SwiftDraw` library and the `swiftdrawcli`
+executable. An application needs only the library product. The root package
+has no remote package dependencies. The visual comparison executables are
+in separate developer packages. Only reference tooling uses WebKit.
+
+Use the repository URL `https://github.com/bbdev-codex/SwiftDraw.git` and
+pin the full commit ID you have tested. The upstream `0.31.0` tag denotes
+the unmodified release. The fork preserves that tag and the original history.
+
+## Loading in an application
+
+For a trusted bundle asset, use `SVG(named: "logo.svg")` or
+`SVG(fileURL: file, options: .default)`. For user files use the throwing
+initializers and set resource limits. Keep file access and document
+selection in the application. The library reads regular local files and
+doesn't fetch network URLs for you. For an HTTPS image, apply your own
+request, redirect, file size and cancellation policies before passing
+the downloaded bytes to the library.
+
+```swift
+import CoreGraphics
+import Foundation
+import SwiftDraw
+
+enum ArtworkError: Error {
+    case missingContent
+}
+
+func renderPage(from url: URL) throws -> Data {
+    let counts = SVG.DiagnosticCounts()
+    var policy = SVG.Limits.untrusted
+    policy.maxInputBytes = 8 * 1024 * 1024
+    let size = CGSize(width: 640, height: 360)
+    let svg = try SVG(
+        parsingFileAt: url,
+        options: .default,
+        defaultViewport: size,
+        limits: policy,
+        diagnostics: counts.record
+    )
+    guard counts[.missingContent] == 0 else { throw ArtworkError.missingContent }
+    let scale = min(size.width / svg.size.width, size.height / svg.size.height)
+    let page = CGSize(width: svg.size.width * scale, height: svg.size.height * scale)
+    return try svg.pdfData(size: page, limits: policy, maxBytes: 8 * 1024 * 1024)
+}
+```
+
+The data and string equivalents are `SVG(parsing: data, limits: .untrusted)`
+and `SVG(parsingXML: text, limits: .untrusted)`. Use the data API for SVGZ.
+The optional default viewport gives percentages a reference and supplies
+missing intrinsic dimensions. It does not request a raster of that size.
+To preserve natural sizing where possible, omit it on the first attempt and
+retry only for `SVG.ParseError.unresolvedSize`. Invalid viewports and malformed
+documents have separate errors. An inaccessible file can throw a Cocoa error.
+A user cancellation throws `CancellationError`. A policy failure reports
+`SVG.LimitError.resource` and its `limit`.
+
+A nonthrowing file or bundle load checks the file's bytes, options and
+viewport on each automatic cache hit. URLs with new contents cannot reuse
+an obsolete snapshot. Changing an option can replace the entry. The throwing
+APIs always apply the caller’s policy and diagnostics independently.
+See [cache costs](RetainedCost.md) for accounting and manual eviction.
+
+## Reviewing recovered content
+
+SVG recovery can produce a usable drawing after skipping an element.
+`SVG.Diagnostic` distinguishes unsupported markup, invalid elements, known
+missing content, information, warnings and other errors. An element diagnostic
+includes a name and optional source line and column. Messages and tag names can
+contain private document data. Record `code` and `level` when collecting metrics.
+The thread-safe `DiagnosticCounts` above stores only six counters. Supply a
+separate one for each operation. A per-load callback overrides the global
+log sink in that invocation.
+
+Missing content is an explicit signal to consider an authored fallback.
+For example, a missing label can change the meaning of a diagram. An empty
+count cannot guarantee every SVG feature was honored. Scripts and animation
+are outside the static renderer. Embedded HTML support is deliberately
+[limited to a label subset](ForeignObject.md). Font selection depends on
+installed and embedded fonts. Inspect [text layout](SVGText.md) and
+[filter behavior](FilterRendering.md) before setting a fidelity policy.
+The root title and description are available as `title` and
+`accessibilityDescription`. Prefer an author's surrounding alternative text
+when it supplies better context.
+
+## Drawing an image
+
+Use the checked drawing API for a bitmap destination. Allocate a bounded
+context first. If you change its coordinate system, retain the original
+transform so patterns use the same phase as other paint. For a freshly
+created, bottom-up Core Graphics bitmap, the following draws a fitted image.
+
+```swift
+import CoreGraphics
+import SwiftDraw
+
+func paint(_ svg: SVG, into context: CGContext, size: CGSize) throws {
+    let original = context.ctm
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.translateBy(x: 0, y: size.height)
+    context.scaleBy(x: 1, y: -1)
+    let factor = min(size.width / svg.size.width, size.height / svg.size.height)
+    let target = CGRect(x: 0, y: 0, width: svg.size.width * factor, height: svg.size.height * factor)
+    try context.draw(svg, in: target, baseCTM: original, limits: .untrusted)
+}
+```
+
+Use one destination per concurrent job. Discard a destination if drawing
+throws. Prefer the checked PDF export for vector reuse because some drawing
+callbacks run while the PDF is finalized. Raster images, some masks,
+filter effects and color glyphs can require pixel data inside a PDF.
+Check [the resource policy](ResourceLimits.md) for per-operation budgets.
+An application also needs to bound deferred work and retained images.
+
+## Maintaining the fork
+
+1. Keep the original zlib notices. Mark changes in altered files. Keep the
+   original author and the upstream commit ancestry when incorporating updates.
+2. Fetch tags from `https://github.com/swhitty/SwiftDraw.git` under a separate
+   upstream remote. Compare changes against the last integrated upstream
+   commit. Merge in an isolated checkout and check the licensing of new fixtures.
+3. Run `swift test -j 2` and `swift build -c release -j 2`. Run strict Swift
+   formatting and lint checks on changed Swift sources. For rendering changes
+   add a minimal sample, a semantic assertion and a test that would fail on
+   the previous implementation.
+4. Run the [offline corpus](../Tools/Corpus/README.md) and the complete sample
+   bundle at multiple scales. Check both direct drawing and PDF playback.
+   Review any new missing ink, failed element checks, blank images, or
+   increased memory and time. Keep [before-and-after evidence](../Tools/Corpus/Review).
+5. Publish the validated fork revision and update a client's package
+   manifest and lockfile together. Verify that a clean application checkout
+   can resolve the revision without a local path override.

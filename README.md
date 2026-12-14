@@ -3,7 +3,12 @@
 This is an altered distribution of [Simon Whitty’s SwiftDraw](https://github.com/swhitty/SwiftDraw)
 based on [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0). It retains the original
 [license](LICENSE.txt), attribution and history. Changes include checked resource limits, content-aware file
-loading, viewport and diagnostic APIs, and improvements to native text rendering.
+loading, viewport and diagnostic APIs, checked PDF output, and improvements to text,
+filters, gradients, clipping, markers and embedded labels.
+
+See [loading and rendering in this fork](Documentation/NativeRendering.md),
+[resource limits](Documentation/ResourceLimits.md), [corpus results](Tools/Corpus/RESULTS.md)
+and [before-and-after examples](Tools/Corpus/Review).
 
 The badges and installation examples in the original guide below refer to upstream.
 
