@@ -186,6 +186,26 @@ struct CGProvider: RendererTypeProvider {
         case .copy: return .copy
         case .sourceIn: return .sourceIn
         case .destinationIn: return .destinationIn
+        case .mix(.plusLighter): return .plusLighter
+        case .mix(.blend(let mode)):
+            switch mode {
+            case .normal: return .normal
+            case .multiply: return .multiply
+            case .screen: return .screen
+            case .overlay: return .overlay
+            case .darken: return .darken
+            case .lighten: return .lighten
+            case .colorDodge: return .colorDodge
+            case .colorBurn: return .colorBurn
+            case .hardLight: return .hardLight
+            case .softLight: return .softLight
+            case .difference: return .difference
+            case .exclusion: return .exclusion
+            case .hue: return .hue
+            case .saturation: return .saturation
+            case .color: return .color
+            case .luminosity: return .luminosity
+            }
         }
     }
     func createTransform(from transform: LayerTree.Transform.Matrix) -> CGAffineTransform {

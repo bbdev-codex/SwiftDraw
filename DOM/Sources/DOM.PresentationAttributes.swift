@@ -37,7 +37,25 @@ package extension DOM {
     // element.attributes --> .element() --> .class() ---> .id() ---> element.style ---> layerTree.state
     // (parsed documents: element.attributes --> matched rules --> element.style --> !important rules --> !important style)
 
+    /// CSS Compositing and Blending. The blend functions are shared with feBlend.
+    enum MixBlendMode: Hashable {
+        case blend(Filter.BlendMode)
+        case plusLighter
+
+        init?(css: String) {
+            switch css.lowercased() {
+            case "plus-lighter": self = .plusLighter
+            case "initial", "unset": self = .blend(.normal)
+            case let token:
+                guard let mode = Filter.BlendMode(rawValue: token) else { return nil }
+                self = .blend(mode)
+            }
+        }
+    }
+
     struct PresentationAttributes {
+        package var mixBlendMode: MixBlendMode?
+        package var isolation: Bool?
         /// CSS background of the outer SVG viewport. This property is not inherited.
         package var backgroundColor: DOM.Color?
         package var opacity: DOM.Float?
@@ -200,6 +218,8 @@ extension DOM.PresentationAttributes {
     func applyingAttributes(_ att: Self) -> Self {
         var merged = DOM.PresentationAttributes()
 
+        merged.mixBlendMode = att.mixBlendMode ?? mixBlendMode
+        merged.isolation = att.isolation ?? isolation
         merged.backgroundColor = att.backgroundColor ?? backgroundColor
         merged.opacity = att.opacity ?? opacity
         merged.display = att.display ?? display

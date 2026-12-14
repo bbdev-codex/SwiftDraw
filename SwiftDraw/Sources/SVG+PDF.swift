@@ -89,6 +89,9 @@ private final class BoundedPDFOutput {
         return try state.withLock { state in
             if state.overflow { throw SVG.PDFError.byteLimitExceeded(maxBytes) }
             guard !state.bytes.isEmpty else { throw SVG.PDFError.cannotCreateContext }
+            #if os(macOS) && canImport(AppKit) && canImport(zlib)
+            try QuartzPDFGroups.preserveRGB(in: &state.bytes)
+            #endif
             return state.bytes
         }
     }

@@ -34,6 +34,8 @@ extension LayerTree {
         var `class`: String? = nil
         var contents: [Contents] = []
         var opacity: Float = 1.0
+        var blend: BlendMode = .normal
+        var isolated = false
         var transform: [Transform] = []
         var clip: [ClipShape] = []
         var clipRule: FillRule?
@@ -90,7 +92,7 @@ extension LayerTree {
             guard contents.count == 1,
                 let first = contents.first,
                 `class` == nil,
-                opacity == 1.0,
+                opacity == 1.0, blend == .normal, !isolated,
                 transform == [],
                 clip == [],
                 mask == nil,
@@ -105,6 +107,8 @@ extension LayerTree {
         func hash(into hasher: inout Hasher) {
             `class`.hash(into: &hasher)
             opacity.hash(into: &hasher)
+            blend.hash(into: &hasher)
+            isolated.hash(into: &hasher)
             transform.hash(into: &hasher)
             clip.hash(into: &hasher)
             clipUnits.hash(into: &hasher)
@@ -120,6 +124,7 @@ extension LayerTree {
 
         static func == (lhs: Layer, rhs: Layer) -> Bool {
             return lhs.class == rhs.class && lhs.contents == rhs.contents && lhs.opacity == rhs.opacity
+                && lhs.blend == rhs.blend && lhs.isolated == rhs.isolated
                 && lhs.transform == rhs.transform && lhs.clip == rhs.clip && lhs.clipRule == rhs.clipRule
                 && lhs.clipUnits == rhs.clipUnits && lhs.mask == rhs.mask && lhs.maskIsClip == rhs.maskIsClip
                 && lhs.maskType == rhs.maskType && lhs.filters == rhs.filters && lhs.filterRegion == rhs.filterRegion

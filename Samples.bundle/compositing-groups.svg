@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100">
+  <title>Multiply with backdrop, isolation and group opacity</title>
+  <style>.ink { mix-blend-mode: multiply; fill: #28a3cb }</style>
+  <rect x="6" y="6" width="228" height="88" rx="9" fill="#f8bc45"/>
+  <circle class="ink" cx="44" cy="50" r="30"/>
+  <g style="isolation:isolate">
+    <circle class="ink" cx="120" cy="50" r="30"/>
+  </g>
+  <g class="ink" opacity=".6">
+    <circle cx="186" cy="50" r="26"/>
+    <circle cx="203" cy="50" r="26" fill="#bc487b"/>
+  </g>
+</svg>

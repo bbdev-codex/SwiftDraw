@@ -113,6 +113,11 @@ struct CGTextProvider: RendererTypeProvider {
             return ".sourceIn"
         case .destinationIn:
             return ".destinationIn"
+        case .mix(.plusLighter):
+            return ".plusLighter"
+        case .mix(.blend(let mode)):
+            // Swift case names match CGBlendMode, including multi-word CSS names.
+            return ".\(mode)"
         }
     }
 

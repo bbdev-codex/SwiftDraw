@@ -357,6 +357,9 @@ extension LayerTree {
                 apply(clip, to: l)
             }
             l.opacity = state.opacity
+            // Blending and isolation apply once to the entire painted element. Neither is inherited.
+            if let mode = attributes.mixBlendMode, mode != .blend(.normal) { l.blend = .mix(mode) }
+            l.isolated = attributes.isolation == true
             var contents = l
             if let last = filters.last {
                 l.filters = last.primitives

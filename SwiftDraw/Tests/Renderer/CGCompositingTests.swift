@@ -80,5 +80,103 @@ struct CGCompositingTests {
             try expectColor(pixel(svg, 3, 3), expected)
         }
     }
+
+    private let backdrop = "<rect width='60' height='40' fill='#ffc000'/>"
+    private let sky = "<rect width='40' height='40' fill='#00a0ff'/>"
+
+    private func painting(_ body: String) throws -> SVG {
+        let xml = "<svg width='60' height='40'>\(backdrop)\(body)</svg>"
+        return try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+    }
+
+    @Test(arguments: [false, true])
+    func blendsOnlyAfterPaintingTheWholeGroup(pdf: Bool) throws {
+        let svg = try painting(
+            """
+            <g style="mix-blend-mode:multiply" opacity="0.5">
+              \(sky)
+              <rect x="20" width="20" height="40" fill="#ff00ff"/>
+            </g>
+            <rect x="50" width="10" height="40" fill="#00a0ff"/>
+            """
+        )
+        try expectColor(pixel(svg, 10, 20, pdf: pdf), [128, 156, 0, 255], tolerance: 2)
+        try expectColor(pixel(svg, 30, 20, pdf: pdf), [255, 96, 0, 255])
+        try expectColor(pixel(svg, 45, 20, pdf: pdf), [255, 192, 0, 255])
+        try expectColor(pixel(svg, 55, 20, pdf: pdf), [0, 160, 255, 255])
+    }
+
+    @Test(arguments: [false, true])
+    func isolationAndExplicitNormalAreRespected(pdf: Bool) throws {
+        for (wrapper, expected) in [
+            ("", [0, 120, 0, 255]),
+            ("transform='translate(1 1)'", [0, 120, 0, 255]),
+            ("style='isolation:isolate'", [0, 160, 255, 255]),
+        ] {
+            let svg = try painting(
+                """
+                <style>.mixed { mix-blend-mode: multiply !important }</style>
+                <g \(wrapper)><g class="mixed" style="mix-blend-mode:normal">\(sky)</g></g>
+                """
+            )
+            try expectColor(pixel(svg, 10, 20, pdf: pdf), expected)
+        }
+        let normal = try painting(
+            """
+            <g mix-blend-mode="multiply">\(sky)</g>
+            <g style="mix-blend-mode:multiply;mix-blend-mode:normal">\(sky)</g>
+            """
+        )
+        try expectColor(pixel(normal, 16, 20, pdf: pdf), [0, 160, 255, 255])
+    }
+
+    @Test
+    func manyTransparencyGroupsSurviveVectorReplay() throws {
+        let cells = (0..<60).map { x in
+            "<g opacity='.5'><rect x='\(x)' width='1' height='40' fill='blue'/></g>"
+        }
+        let svg = try painting(cells.joined())
+        for x in [0, 24, 59] {
+            try expectColor(pixel(svg, x, 13, pdf: true), [128, 96, 128, 255], tolerance: 2)
+        }
+        #if os(macOS) && canImport(AppKit) && canImport(zlib)
+        let original = try svg.pdfData(limits: .untrusted)
+        var secondPass = original
+        try QuartzPDFGroups.preserveRGB(in: &secondPass)
+        #expect(secondPass == original)
+        #endif
+    }
+
+    #if os(macOS) && canImport(AppKit) && canImport(zlib)
+    @Test
+    func pdfNormalizerLeavesUnrecognizedStructuresAlone() throws {
+        let token = "/Group << /S /Transparency /CS 10 0 R /I true /K false >>"
+        for suffix in ["", "999999999999", "7"] {
+            let original = Data("%PDF-1.3\nxref\n0 9999999999\n\(token)\nstartxref\n\(suffix)\n%%EOF".utf8)
+            var candidate = original
+            try QuartzPDFGroups.preserveRGB(in: &candidate)
+            #expect(candidate == original)
+        }
+    }
+    #endif
+
+    @Test
+    func blendingObeysSurfaceLimitsAndSwiftCodeGeneration() throws {
+        let group = "<g style='mix-blend-mode:color-burn'>\(sky)</g>"
+        let xml = "<svg width='60' height='40'>\(backdrop)\(group)</svg>"
+        let code = try CGTextRenderer.render(data: Data(xml.utf8), options: .default, api: .uiKit, precision: 2)
+        let blend = try #require(code.range(of: "ctx.setBlendMode(.colorBurn)"))
+        let begin = try #require(code.range(of: "ctx.beginTransparencyLayer("))
+        let end = try #require(code.range(of: "ctx.endTransparencyLayer()"))
+        #expect(blend.lowerBound < begin.lowerBound)
+        #expect(begin.upperBound < end.lowerBound)
+
+        let svg = try painting(group)
+        var policy = SVG.Limits.untrusted
+        policy.maxSurfacePixels = 0
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 0)) {
+            _ = try svg.pdfData(limits: policy)
+        }
+    }
 }
 #endif

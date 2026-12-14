@@ -107,12 +107,22 @@ extension LayerTree {
 
             stack.append(.endLayer(layer, state))
 
-            if state.hasOpacity || state.hasTransform || state.hasClip || state.hasMask {
+            if state.hasCompositingGroup || state.hasTransform || state.hasClip || state.hasMask {
                 commands.append(.pushState)
             }
 
             commands.append(contentsOf: renderCommands(forTransforms: layer.transform))
-            commands.append(contentsOf: renderCommands(forOpacity: layer.opacity))
+            // SwiftDraw fork change. One transparency layer composites the whole group
+            // with its backdrop. Inside it Core Graphics resets opacity and blend to normal.
+            if state.hasCompositingGroup {
+                if layer.blend != .normal {
+                    commands.append(.setBlend(mode: provider.createBlendMode(from: layer.blend)))
+                }
+                if layer.opacity < 1 {
+                    commands.append(.setAlpha(provider.createFloat(from: layer.opacity)))
+                }
+                commands.append(.pushTransparencyLayer)
+            }
             commands.append(contentsOf: renderCommands(forClip: layer.clip, using: layer.clipRule))
 
             if state.hasMask {
@@ -159,11 +169,11 @@ extension LayerTree {
                 commands.append(.popTransparencyLayer)
             }
 
-            if state.hasOpacity {
+            if state.hasCompositingGroup {
                 commands.append(.popTransparencyLayer)
             }
 
-            if state.hasOpacity || state.hasTransform || state.hasClip || state.hasMask {
+            if state.hasCompositingGroup || state.hasTransform || state.hasClip || state.hasMask {
                 commands.append(.popState)
             }
         }
@@ -175,7 +185,7 @@ extension LayerTree {
         }
 
         struct CommandState {
-            var hasOpacity: Bool
+            var hasCompositingGroup: Bool
             var hasTransform: Bool
             var hasClip: Bool
             var hasContents: Bool
@@ -201,7 +211,7 @@ extension LayerTree {
             }
 
             return CommandState(
-                hasOpacity: layer.opacity < 1.0,
+                hasCompositingGroup: layer.opacity < 1.0 || layer.blend != .normal || layer.isolated,
                 hasTransform: !layer.transform.isEmpty,
                 hasClip: !layer.clip.isEmpty,
                 hasContents: hasContents,

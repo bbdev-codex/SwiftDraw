@@ -127,7 +127,8 @@ extension LayerTree {
         var right: LayerTree.Float
     }
 
-    enum BlendMode {
+    enum BlendMode: Hashable {
+        case mix(DOM.MixBlendMode)
         case normal
         case copy
         case sourceIn /* R = S*Da */

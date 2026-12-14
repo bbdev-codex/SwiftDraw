@@ -402,6 +402,14 @@ extension XMLParser {
         // Resolve the solid-color shorthand and longhand together in authored order.
         for declaration in declarations {
             switch declaration.name {
+            case "mix-blend-mode":
+                if let mode = DOM.MixBlendMode(css: declaration.value) { result.mixBlendMode = mode }
+            case "isolation":
+                switch declaration.value.lowercased() {
+                case "isolate": result.isolation = true
+                case "auto", "initial", "unset": result.isolation = false
+                default: break
+                }
             case "background", "background-color":
                 if let color = try? parseFill(declaration.value).getColor() {
                     result.backgroundColor = color
