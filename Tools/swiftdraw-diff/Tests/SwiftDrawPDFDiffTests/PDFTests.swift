@@ -2,6 +2,7 @@
 
 import CoreGraphics
 import Foundation
+import SwiftDraw
 import SwiftDrawDiffCore
 import Testing
 @testable import swiftdraw_pdf_diff
@@ -70,6 +71,58 @@ struct PDFTests {
         #expect(throws: Options.Error.self) {
             try Raster(size: PointSize(width: 2401, height: 1)) { _ in }
         }
+    }
+
+    @Test(arguments: [true, false])
+    func roundedAutomaticSizesStayInsideTheAreaLimit(landscape: Bool) throws {
+        let w = landscape ? 1050 : 1000
+        let h = landscape ? 1000 : 1050
+        let xml = #"<svg width="\#(w)" height="\#(h)"><rect width="10" height="9"/></svg>"#
+        let drawing = try NativeDrawing(data: Data(xml.utf8), scale: 3)
+        #expect(drawing.pixels.width == (landscape ? 2099 : 1998))
+        #expect(drawing.pixels.height == (landscape ? 1998 : 2099))
+        #expect(drawing.pixels.width * drawing.pixels.height <= 4_194_304)
+    }
+
+    @Test
+    func explicitSamplingDimensionsCannotBeResizedToFit() throws {
+        let viewport = PointSize(width: 1024, height: 706)
+        let drawing = try NativeDrawing(data: svg, scale: 3, viewport: viewport)
+        #expect(drawing.pixels == PointSize(width: 3072, height: 2118))
+        #expect(throws: Options.Error.self) { try drawing.direct() }
+    }
+
+    @Test
+    func microscopicArtworkKeepsItsSizeAndCanBeMagnified() throws {
+        let data = Data(
+            """
+            <svg width="0.0000002" height="0.0000001" viewBox="0 0 80 40">
+              <rect width="40" height="20" fill="red"/>
+              <rect x="40" y="20" width="40" height="20" fill="blue"/>
+            </svg>
+            """.utf8
+        )
+        let automatic = try NativeDrawing(data: data, scale: 3)
+        #expect(automatic.pixels == PointSize(width: 1, height: 1))
+        let viewport = PointSize(width: 160, height: 80)
+        let drawing = try NativeDrawing(data: data, scale: 1, viewport: viewport)
+        #expect(abs(drawing.svg.size.width - 2e-7) < 1e-13)
+        #expect(abs(drawing.svg.size.height - 1e-7) < 1e-13)
+        #expect(abs(drawing.pageSize.width - 32) < 0.000001)
+        #expect(abs(drawing.pageSize.height - 16) < 0.000001)
+        for image in [try drawing.direct(), try drawing.replay(drawing.export())] {
+            let red = (20 * 160 + 20) * 4
+            let blue = (60 * 160 + 140) * 4
+            #expect(image.rgba[red..<(red + 4)] == [255, 0, 0, 255])
+            #expect(image.rgba[blue..<(blue + 4)] == [0, 0, 255, 255])
+            #expect(image.rgba[(20 * 160 + 140) * 4 + 3] == 0)
+        }
+    }
+
+    @Test
+    func refusesAnUnrepresentablePageAspectRatio() {
+        let data = Data(#"<svg width="12000" height="0.000000001"><rect width="1" height="1"/></svg>"#.utf8)
+        #expect(throws: Options.Error.self) { try NativeDrawing(data: data, scale: 2) }
     }
 
     @Test
