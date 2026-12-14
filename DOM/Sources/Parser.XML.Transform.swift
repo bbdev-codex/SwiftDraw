@@ -42,6 +42,8 @@ package extension XMLParser {
         var transforms = [DOM.Transform]()
 
         while let transform = try parseTransform(&scanner) {
+            // SwiftDraw fork change. Avoid building an unbounded array from a single transform attribute.
+            try SVGResourceBudget.charge(.work, 32)
             transforms.append(transform)
         }
 

@@ -70,6 +70,8 @@ package extension XMLParser {
                 guard !segments.isEmpty else { throw Error.invalid }
                 break
             }
+            // SwiftDraw fork change. Keep a single document-wide count, including paths in definitions.
+            try SVGResourceBudget.charge(.pathSegments, 1)
             lastCommand = cmd
             segments.append(segment)
         } while !scanner.isAtEnd
@@ -87,6 +89,9 @@ package extension XMLParser {
             return .line
         case .some(.moveRelative):
             return .lineRelative
+        case .some(.close), .some(.closeAlias):
+            // Closepath has no arguments and cannot be repeated implicitly. Always advance or stop.
+            return nil
         default:
             return lastCommand
         }

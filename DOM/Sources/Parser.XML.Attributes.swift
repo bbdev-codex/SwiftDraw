@@ -110,6 +110,8 @@ extension XMLParser {
             while !scanner.isEOF {
                 let vx = try scanner.scanFloat()
                 scanner.scanStringIfPossible(",")
+                // SwiftDraw fork change. Stop long lists before growing the destination further.
+                try SVGResourceBudget.charge(.work, 8)
                 array.append(vx)
             }
 
@@ -175,6 +177,7 @@ extension XMLParser {
                 _ = try? scanner.scanCharacter(matchingAny: delimeter)
                 guard let y = try? scanner.scanCoordinate() else { break }
                 _ = try? scanner.scanCharacter(matchingAny: delimeter)
+                try SVGResourceBudget.charge(.pathSegments, 1)
                 points.append(DOM.Point(x, y))
             }
 

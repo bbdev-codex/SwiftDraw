@@ -34,13 +34,18 @@ import Foundation
 extension XMLParser {
 
     func findStyleElements(within element: XML.Element) -> [XML.Element] {
-        return element.children.reduce(into: [XML.Element]()) {
-            if $1.name == "style" {
-                $0.append($1)
+        // SwiftDraw fork change. Use iterative traversal and check work limits on the way down.
+        var stack = Array(element.children.reversed())
+        var result = [XML.Element]()
+        while let child = stack.popLast() {
+            guard SVGResourceBudget.spend() else { return [] }
+            if child.name == "style" {
+                result.append(child)
             } else {
-                $0.append(contentsOf: findStyleElements(within: $1))
+                stack.append(contentsOf: child.children.reversed())
             }
         }
+        return result
     }
 
     func parseStyleSheetElements(within element: XML.Element) -> [DOM.StyleSheet] {
@@ -132,6 +137,7 @@ extension XMLParser {
         let blocks = Self.parseCSSBlocks(text)
 
         for (prelude, declarations) in blocks.rules {
+            try SVGResourceBudget.check()
             guard let selectors = DOM.StyleSheet.ComplexSelector.parseList(prelude) else { continue }
             let important = declarations.filter(\.important)
             let attributes = parsePresentationAttributes(
@@ -141,6 +147,8 @@ extension XMLParser {
                 important.isEmpty ? DOM.PresentationAttributes() : parsePresentationAttributes(important)
 
             for selector in selectors {
+                // Each selector keeps its own copy of the parsed presentation attributes.
+                try SVGResourceBudget.charge(.work, 512)
                 sheet.rules.append(
                     DOM.StyleSheet.Rule(
                         selector: selector,
@@ -228,34 +236,27 @@ extension XMLParser {
         rules: [(prelude: String, declarations: [CSSDeclaration])],
         fontFaces: [Result<[String: String], any Swift.Error>]
     ) {
-        let chars = Array(removeCSSComments(from: text))
-        var i = 0
+        // Scan slices of the original string. Turning a base64 @font-face into an array of Characters
+        // before the font budget is checked would multiply its working set.
+        guard SVGResourceBudget.spend(1 + text.utf8.count / 8) else { return ([], []) }
+        let css = removeCSSComments(from: text)
+        var rest = css[...]
         var rules = [(prelude: String, declarations: [CSSDeclaration])]()
         var fontFaces = [Result<[String: String], any Swift.Error>]()
 
-        // Reads up to (not including) the first top-level character in `stops`, skipping strings, (), [].
+        // Reads up to (not including) the first top-level character in stops, skipping strings, (), [].
         func scanPrelude(stops: Set<Character>) -> String {
-            var result = ""
+            let start = rest.startIndex
             var depth = 0
             var quote: Character?
-            while i < chars.count {
-                let c = chars[i]
-                if let q = quote {
-                    if c == "\\", i + 1 < chars.count {
-                        result.append(c)
-                        result.append(chars[i + 1])
-                        i += 2
-                        continue
-                    } else if c == q || c.isNewline {
-                        // an unescaped newline ends a string (CSS Syntax §4.3.5, bad-string)
-                        quote = nil
-                    }
-                } else if c == "\\", i + 1 < chars.count {
-                    // an escaped character is never a delimiter
-                    result.append(c)
-                    result.append(chars[i + 1])
-                    i += 2
+            while let c = rest.first {
+                if c == "\\" {
+                    // An escaped character is never a delimiter.
+                    rest = rest.dropFirst(2)
                     continue
+                } else if let q = quote {
+                    // An unescaped newline ends a string (CSS Syntax §4.3.5, bad-string).
+                    if c == q || c.isNewline { quote = nil }
                 } else if c == "\"" || c == "'" {
                     quote = c
                 } else if c == "(" || c == "[" {
@@ -263,70 +264,62 @@ extension XMLParser {
                 } else if c == ")" || c == "]" {
                     depth = max(0, depth - 1)
                 } else if (depth == 0 || c == "{") && stops.contains(c) {
-                    // a block always starts at `{`, even after an unclosed `(` or `[`
-                    return result
+                    // A block always starts at '{', even after an unclosed '(' or '['.
+                    break
                 }
-                result.append(c)
-                i += 1
+                rest = rest.dropFirst()
             }
-            return result
+            return String(css[start..<rest.startIndex])
         }
 
-        // Reads a {} block whose opening brace is at i; returns its inner text.
+        // Reads a {} block, preserving its inner text and skipping the braces.
         func scanBlock() -> String {
-            i += 1
-            var result = ""
+            rest = rest.dropFirst()
+            let start = rest.startIndex
             var depth = 1
             var quote: Character?
-            while i < chars.count {
-                let c = chars[i]
-                i += 1
-                if let q = quote {
-                    if c == "\\", i < chars.count {
-                        result.append(c)
-                        result.append(chars[i])
-                        i += 1
-                        continue
-                    } else if c == q || c.isNewline {
-                        quote = nil
-                    }
-                } else if c == "\\", i < chars.count {
-                    result.append(c)
-                    result.append(chars[i])
-                    i += 1
+            while let c = rest.first {
+                if c == "\\" {
+                    rest = rest.dropFirst(2)
                     continue
+                } else if let q = quote {
+                    if c == q || c.isNewline { quote = nil }
                 } else if c == "\"" || c == "'" {
                     quote = c
                 } else if c == "{" {
                     depth += 1
                 } else if c == "}" {
                     depth -= 1
-                    if depth == 0 { return result }
+                    if depth == 0 {
+                        let end = rest.startIndex
+                        rest = rest.dropFirst()
+                        return String(css[start..<end])
+                    }
                 }
-                result.append(c)
+                rest = rest.dropFirst()
             }
-            return result
+            return String(css[start...])
         }
 
-        while i < chars.count {
-            let c = chars[i]
+        while let c = rest.first {
             if c.isWhitespace || c == "}" || c == ";" {
-                i += 1
+                rest = rest.dropFirst()
                 continue
             }
-            // HTML comment markers are allowed at the top level of a sheet
-            if chars[i...].starts(with: "<!--") {
-                i += 4
+            // HTML comment markers are allowed at the top level of a sheet.
+            if rest.hasPrefix("<!--") {
+                rest = rest.dropFirst(4)
                 continue
             }
-            if chars[i...].starts(with: "-->") {
-                i += 3
+            if rest.hasPrefix("-->") {
+                rest = rest.dropFirst(3)
                 continue
             }
+            guard SVGResourceBudget.spend(128) else { return ([], []) }
             if c == "@" {
                 let prelude = scanPrelude(stops: ["{", ";"])
-                guard i < chars.count, chars[i] == "{" else {
-                    i += 1
+                guard rest.first == "{" else {
+                    rest = rest.dropFirst()
                     continue
                 }
                 let block = scanBlock()
@@ -338,7 +331,7 @@ extension XMLParser {
             }
 
             let prelude = scanPrelude(stops: ["{"])
-            guard i < chars.count else { break }
+            guard !rest.isEmpty else { break }
             let block = scanBlock()
             rules.append((prelude.trimmingCharacters(in: .whitespacesAndNewlines), parseCSSDeclarations(block)))
         }

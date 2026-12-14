@@ -164,6 +164,8 @@ package extension DOM.StyleSheet.ComplexSelector {
     }
 
     static func parse(_ text: String) -> Self? {
+        // SwiftDraw fork change. Account for the selector scanner's Character storage before allocation.
+        guard SVGResourceBudget.spend(32 + 4 * text.utf8.count) else { return nil }
         var s = SelectorScanner(text)
         var compounds = [Compound]()
         var combinators = [Combinator]()
@@ -182,7 +184,10 @@ package extension DOM.StyleSheet.ComplexSelector {
                     return nil
                 }
             }
-            guard let compound = s.scanCompound() else { return nil }
+            guard SVGResourceBudget.allows(.selectorDepth, compounds.count + 1),
+                compounds.count < 32,
+                let compound = s.scanCompound()
+            else { return nil }
             compounds.append(compound)
         }
 
@@ -212,6 +217,7 @@ package extension DOM.StyleSheet.ComplexSelector {
             } else if ch == ")" || ch == "]" {
                 depth = max(0, depth - 1)
             } else if ch == separator && depth == 0 {
+                guard SVGResourceBudget.spend(64) else { return [] }
                 parts.append(current)
                 current = ""
                 continue
@@ -496,7 +502,7 @@ package extension DOM.StyleSheet {
         package var isEmpty: Bool { selectors.isEmpty }
 
         package func match(_ element: XML.Element) -> Matched? {
-            guard !selectors.isEmpty else { return nil }
+            guard !selectors.isEmpty, SVGResourceBudget.spend() else { return nil }
 
             var candidates = universal
             candidates += byType[element.name] ?? []
@@ -507,6 +513,7 @@ package extension DOM.StyleSheet {
                 candidates += byClass[name] ?? []
             }
 
+            guard SVGResourceBudget.spend(candidates.count) else { return nil }
             let matching = Set(candidates)
                 .filter { matches(rule: $0, at: selectors[$0].compounds.count - 1, element) }
                 .sorted { l, r in
@@ -515,6 +522,7 @@ package extension DOM.StyleSheet {
 
             var result = Matched()
             for index in matching {
+                guard SVGResourceBudget.spend(8) else { return nil }
                 result.attributes = result.attributes.applyingAttributes(attributes[index])
                 result.importantAttributes = result.importantAttributes.applyingAttributes(importantAttributes[index])
             }
@@ -524,6 +532,8 @@ package extension DOM.StyleSheet {
         private func matches(rule: Int, at i: Int, _ element: XML.Element) -> Bool {
             let selector = selectors[rule]
             let isLast = i == selector.compounds.count - 1
+            // Intermediate matches retain memo entries. Charge the additional memory and traversal work.
+            guard SVGResourceBudget.spend(isLast ? 2 : 24) else { return false }
             let key = MemoKey(rule: rule, compound: i, kind: .element, element: ObjectIdentifier(element))
             evaluations += 1
             if !isLast, let known = memo[key] { return known }
@@ -563,6 +573,7 @@ package extension DOM.StyleSheet {
             var current = element
             var result = false
             while let candidate = next(current) {
+                guard SVGResourceBudget.spend(24) else { return false }
                 evaluations += 1
                 let key = MemoKey(rule: rule, compound: i, kind: kind, element: ObjectIdentifier(current))
                 if let known = memo[key] {
@@ -596,13 +607,17 @@ package extension DOM.StyleSheet {
         private func classes(of element: XML.Element) -> Set<String> {
             let id = ObjectIdentifier(element)
             if let cached = classTokens[id] { return cached }
-            let tokens = Set((element.attributes["class"] ?? "").split(whereSeparator: \.isWhitespace).map(String.init))
+            let names = element.attributes["class"] ?? ""
+            guard SVGResourceBudget.spend(names.utf8.count * 4) else { return [] }
+            let tokens = Set(names.split(whereSeparator: \.isWhitespace).map(String.init))
             classTokens[id] = tokens
             return tokens
         }
 
         private func matches(_ c: ComplexSelector.Compound, _ e: XML.Element) -> Bool {
             if let name = c.element, name != e.name { return false }
+            guard SVGResourceBudget.spend(c.ids.count + c.classes.count + c.attributes.count + c.pseudoClasses.count)
+            else { return false }
             if !c.ids.isEmpty {
                 guard let id = e.attributes["id"], c.ids.allSatisfy({ $0 == id }) else { return false }
             }
@@ -619,6 +634,7 @@ package extension DOM.StyleSheet {
             guard var actual = e.attributes[a.name] else { return false }
             guard let op = a.match else { return true }
             var expected = a.value
+            guard SVGResourceBudget.spend(1 + (actual.utf8.count + expected.utf8.count) / 8) else { return false }
             if a.caseInsensitive {
                 actual = actual.lowercased()
                 expected = expected.lowercased()
@@ -627,6 +643,7 @@ package extension DOM.StyleSheet {
             case .equals:
                 return actual == expected
             case .includes:
+                guard SVGResourceBudget.spend(actual.utf8.count * 4) else { return false }
                 return !expected.isEmpty && actual.split(whereSeparator: \.isWhitespace).contains(Substring(expected))
             case .dashMatch:
                 return actual == expected || actual.hasPrefix(expected + "-")

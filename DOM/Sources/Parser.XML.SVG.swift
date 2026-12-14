@@ -105,6 +105,13 @@ package extension XMLParser {
             guard DOM.Length(exactly: h.rounded(.towardZero)) != nil else {
                 throw Error.invalidAttribute(name: "height", value: heightRaw ?? "\(h)")
             }
+            // SwiftDraw fork change. Constrain the resolved viewport, including a side inferred from the viewBox.
+            guard let side = Int(exactly: max(w, h).rounded(.up)),
+                SVGResourceBudget.allows(.dimension, side)
+            else {
+                try SVGResourceBudget.check()
+                throw Error.invalid
+            }
 
             svg = DOM.SVG(width: w, height: h)
             svg.x = try att.parseCoordinate("x")
@@ -159,7 +166,7 @@ package extension XMLParser {
         ]
         var stack: [(element: XML.Element, reached: Bool)] = root.children.reversed().map { ($0, true) }
         while let (element, reached) = stack.popLast() {
-            try Task.checkCancellation()
+            try SVGResourceBudget.check()
             let isWalked = walked.contains(element.name)
             let isGraphics = Self.graphicsElementNames.contains(element.name)
             let reachesChildren: Bool

@@ -13,7 +13,7 @@ public struct SVGResourceLimits: Hashable, Sendable {
     public var maxElements = 100_000
     /// Includes wrappers from foreign namespaces. The root has depth one.
     public var maxDepth = 512
-    /// Nested SVG viewports, symbols and text spans use recursive parsers, unlike ordinary groups.
+    /// Nested viewports, switches, symbols and text spans use recursive processing, unlike ordinary groups.
     public var maxRecursiveDepth = 16
     /// Compound selectors in a chain that is matched from right to left.
     public var maxSelectorDepth = 32
@@ -159,6 +159,11 @@ package final class SVGResourceBudget: Sendable {
     /// Account for work in a nonthrowing callback. Return immediately on false. The caller of run will get the error.
     package static func spend(_ units: Int = 1) -> Bool {
         consume(.work, units)
+    }
+
+    /// The throwing counterpart to consume, for parser functions which can propagate errors directly.
+    package static func charge(_ resource: Resource, _ amount: Int) throws {
+        if !consume(resource, amount) { try check() }
     }
 
     package static func consume(_ resource: Resource, _ amount: Int) -> Bool {

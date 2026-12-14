@@ -179,7 +179,8 @@ extension XMLParser {
             .map { ($0, parent: nil, fontSize: fontSize) }
 
         while let (element, parent, inheritedFontSize) = stack.popLast() {
-            try Task.checkCancellation()
+            // SwiftDraw fork change. A tolerant attribute parser may already have exceeded a budget.
+            try SVGResourceBudget.check()
             lengthContext.fontSize = inheritedFontSize
 
             // not routed through skippingInvalid(_:_:): nested <svg> recurses through here and

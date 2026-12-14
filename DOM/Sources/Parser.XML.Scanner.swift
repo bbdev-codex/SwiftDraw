@@ -254,7 +254,8 @@ package extension XMLParser {
 
         package mutating func scanFloat() throws -> Float {
             scanner.currentIndex = currentIndex
-            guard let val = scanner.scanFloat() else {
+            // SwiftDraw fork change. Overflowed coordinates cannot be used by a native renderer.
+            guard let val = scanner.scanFloat(), val.isFinite else {
                 throw Error.invalid
             }
             currentIndex = scanner.currentIndex
@@ -263,7 +264,7 @@ package extension XMLParser {
 
         package mutating func scanDouble() throws -> Double {
             scanner.currentIndex = currentIndex
-            guard let val = scanner.scanDoubleCompatibly() else {
+            guard let val = scanner.scanDoubleCompatibly(), DOM.Float(val).isFinite else {
                 throw Error.invalid
             }
             currentIndex = scanner.currentIndex
@@ -452,7 +453,7 @@ package extension Scanner {
     }
 
     func scanCoordinate() throws -> DOM.Coordinate {
-        guard let val = scanDoubleCompatibly() else { throw XMLParser.Error.invalid }
+        guard let val = scanDoubleCompatibly(), DOM.Coordinate(val).isFinite else { throw XMLParser.Error.invalid }
         return DOM.Coordinate(val)
     }
 

@@ -55,7 +55,7 @@ package extension XML {
         // SwiftDraw fork change. Count XML before namespace filtering and before creating DOM nodes.
         private var nesting = 0
         private var recursiveDepth = 0
-        private let recursiveElements: Set<String> = ["svg", "symbol", "tspan", "textPath"]
+        private let recursiveElements: Set<String> = ["svg", "symbol", "switch", "tspan", "textPath"]
         private var aborted = false
 
         private init(data: Data) {
