@@ -6,47 +6,47 @@ import Synchronization
 
 /// Per-load and per-draw ceilings. A value of zero disables that resource. A negative value is treated as zero.
 /// Host applications should also bound their own file reads and output bitmaps.
-public struct SVGResourceLimits: Hashable, Sendable {
-    public var maxInputBytes = 64 * 1024 * 1024
+package struct SVGResourceLimits: Hashable, Sendable {
+    package var maxInputBytes = 64 * 1024 * 1024
     /// Combined UTF-8 size of the decoded element names, attributes and character data.
-    public var maxXMLBytes = 64 * 1024 * 1024
-    public var maxElements = 100_000
+    package var maxXMLBytes = 64 * 1024 * 1024
+    package var maxElements = 100_000
     /// Includes wrappers from foreign namespaces. The root has depth one.
-    public var maxDepth = 512
+    package var maxDepth = 512
     /// Nested viewports, switches, symbols and text spans use recursive processing, unlike ordinary groups.
-    public var maxRecursiveDepth = 16
+    package var maxRecursiveDepth = 16
     /// Compound selectors in a chain that is matched from right to left.
-    public var maxSelectorDepth = 32
+    package var maxSelectorDepth = 32
     /// Longest side of the root viewport in user units. This is independent of the raster resolution.
-    public var maxDimension = 16_777_216
-    public var maxPathSegments = 1_000_000
-    public var maxReferences = 20_000
-    public var maxReferenceDepth = 16
-    public var maxLayers = 200_000
-    public var maxCommands = 1_000_000
+    package var maxDimension = 16_777_216
+    package var maxPathSegments = 1_000_000
+    package var maxReferences = 20_000
+    package var maxReferenceDepth = 16
+    package var maxLayers = 200_000
+    package var maxCommands = 1_000_000
     /// Base64-decoded bytes accumulated across embedded images and fonts.
-    public var maxEmbeddedBytes = 48 * 1024 * 1024
+    package var maxEmbeddedBytes = 48 * 1024 * 1024
     /// Aggregate first-frame pixel count of the embedded raster images submitted for decoding.
-    public var maxImagePixels = 32 * 1024 * 1024
+    package var maxImagePixels = 32 * 1024 * 1024
     /// Estimated aggregate image bytes, accounting for channel depth and row alignment before decoding.
-    public var maxDecodedImageBytes = 128 * 1024 * 1024
+    package var maxDecodedImageBytes = 128 * 1024 * 1024
     /// Aggregate uncompressed font bytes, checked before expanding WOFF or WOFF2 data.
-    public var maxFontBytes = 32 * 1024 * 1024
+    package var maxFontBytes = 32 * 1024 * 1024
     /// Maximum pixel count of the SVG output area intersected with the caller's clip.
-    public var maxOutputPixels = 128 * 1024 * 1024
+    package var maxOutputPixels = 128 * 1024 * 1024
     /// Pixel budget for intermediate drawing surfaces. Filter accounting includes concurrent primitive buffers.
-    public var maxSurfacePixels = 64 * 1024 * 1024
+    package var maxSurfacePixels = 64 * 1024 * 1024
     /// Upper bound on pixel operations in filters, weighted by the primitive's cost.
-    public var maxFilterWork = 512 * 1024 * 1024
+    package var maxFilterWork = 512 * 1024 * 1024
     /// Work units for parsing, expansion and drawing. Units are implementation-dependent, independent of CPU speed.
-    public var maxWork = 32_000_000
+    package var maxWork = 32_000_000
 
-    public init() {}
+    package init() {}
 
-    public static let `default` = Self()
+    package static let `default` = Self()
 
     /// Smaller, opt-in ceilings for viewers and other applications displaying images supplied by third parties.
-    public static let untrusted: Self = {
+    package static let untrusted: Self = {
         var limits = Self()
         limits.maxInputBytes = 32 * 1024 * 1024
         limits.maxXMLBytes = 32 * 1024 * 1024
@@ -70,18 +70,18 @@ public struct SVGResourceLimits: Hashable, Sendable {
 }
 
 /// The first limit exceeded during a checked operation, without any source data in the error.
-public struct SVGResourceLimitError: Error, Equatable, Sendable {
-    public enum Resource: String, Hashable, Sendable {
+package struct SVGResourceLimitError: Error, Equatable, Sendable {
+    package enum Resource: String, Hashable, Sendable {
         case inputBytes, xmlBytes, elements, depth, recursiveDepth, selectorDepth, dimension, pathSegments
         case references, referenceDepth
         case layers, commands, embeddedBytes, imagePixels, imageBytes, fontBytes, outputPixels, surfacePixels
         case filterWork, work
     }
 
-    public let resource: Resource
-    public let limit: Int
+    package let resource: Resource
+    package let limit: Int
 
-    public init(resource: Resource, limit: Int) {
+    package init(resource: Resource, limit: Int) {
         self.resource = resource
         self.limit = limit
     }
@@ -136,7 +136,10 @@ package final class SVGResourceBudget: Sendable {
         self.parent = parent
     }
 
-    package static func run<Result>(limits: SVGResourceLimits, _ body: () throws -> Result) throws -> Result {
+    package static func run<Result>(
+        configuration limits: SVGResourceLimits,
+        _ body: () throws -> Result
+    ) throws -> Result {
         let budget = SVGResourceBudget(limits: limits, parent: current)
         return try $current.withValue(budget) {
             try check()

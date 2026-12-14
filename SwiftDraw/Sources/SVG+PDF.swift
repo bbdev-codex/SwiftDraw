@@ -3,7 +3,7 @@
 #if canImport(CoreGraphics)
 import CoreGraphics
 public import Foundation
-public import SwiftDrawDOM
+import SwiftDrawDOM
 
 public extension SVG {
     enum PDFError: Error, Equatable, Sendable {

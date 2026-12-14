@@ -6,7 +6,7 @@ import Testing
 
 struct SVGXMLLimitsTests {
     private func parse(_ xml: String, limits: SVGResourceLimits = .untrusted) throws -> XML.Element {
-        try SVGResourceBudget.run(limits: limits) {
+        try SVGResourceBudget.run(configuration: limits) {
             try XML.SAXParser.parse(data: Data(xml.utf8))
         }
     }

@@ -117,10 +117,10 @@ struct ColorGlyphTests {
 
     @Test
     func chargesResourceBudgetBeforeRasterization() {
-        var limits = SVGResourceLimits()
+        var limits = SVG.Limits()
         limits.maxSurfacePixels = 16
-        #expect(throws: SVGResourceLimitError(resource: .surfacePixels, limit: 16)) {
-            try SVGResourceBudget.run(limits: limits) { try draw("😀", face: "AppleColorEmoji") }
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 16)) {
+            try SVGExecution.run(limits: limits) { try draw("😀", face: "AppleColorEmoji") }
         }
     }
 }

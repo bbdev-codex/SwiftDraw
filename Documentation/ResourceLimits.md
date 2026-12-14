@@ -1,0 +1,104 @@
+# Loading and drawing third-party SVGs
+
+On Apple platforms, use the throwing APIs when rendering files supplied by readers or remote services.
+They expose a resource limit as `SVG.LimitError`, malformed input as `SVG.ParseError` and task cancellation
+as `CancellationError`. A recoverable SVG feature error may still result in a successful document.
+Use the initializer's `diagnostics` callback to collect those issues.
+
+```swift
+import CoreGraphics
+import Foundation
+import SwiftDraw
+
+func drawIcon(_ data: Data, into context: CGContext) throws {
+    var limits = SVG.Limits.untrusted
+    limits.maxInputBytes = 2 * 1024 * 1024
+    limits.maxOutputPixels = 512 * 512
+    let target = CGRect(x: 0, y: 0, width: 128, height: 128)
+    let svg = try SVG(parsing: data, defaultViewport: target.size, limits: limits)
+    try context.draw(svg, in: target, limits: limits)
+}
+```
+
+The caller controls the initial data buffer and destination. Read at most the permitted bytes from the
+source, check the destination dimensions before creating its bitmap, and limit concurrent operations.
+For example, a 128-point square at 3× occupies 147,456 device pixels. A checked draw measures the
+intersection with the caller's clip after applying the context's transform. It restores graphics state
+and the caller's path even on failure. Discard a partially painted bitmap if the operation throws.
+
+For vector output use `try svg.pdfData(size: pageSize, limits: limits, maxBytes: byteLimit)`.
+This checks page dimensions, rendering resources and the bytes accumulated in the PDF data consumer.
+An oversized stream throws `SVG.PDFError.byteLimitExceeded`. No partial data is returned.
+
+## Presets
+
+`SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.
+Both are value types. Change a copy to fit the caller's display and memory budget. A negative value
+acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi pixel is 1,048,576 pixels.
+
+| Property | Default | Untrusted | What counts |
+| --- | ---: | ---: | --- |
+| `maxInputBytes` | 64 MiB | 32 MiB | XML source data before parsing |
+| `maxXMLBytes` | 64 MiB | 32 MiB | UTF-8 bytes of element and attribute names, values, character data and CDATA |
+| `maxElements` | 100,000 | 24,000 | XML elements, including foreign namespaces |
+| `maxDepth` | 512 | 96 | XML nesting, counting the root as one |
+| `maxRecursiveDepth` | 16 | 16 | Recursive structures such as nested SVG viewports and text spans |
+| `maxSelectorDepth` | 32 | 32 | Compound selectors in a CSS chain |
+| `maxDimension` | 16,777,216 | 1,048,576 | Longest viewport or PDF page side, in user units |
+| `maxPathSegments` | 1,000,000 | 250,000 | Parsed geometry segments |
+| `maxReferences` | 20,000 | 8,000 | Reference expansions |
+| `maxReferenceDepth` | 16 | 16 | Reference nesting |
+| `maxLayers` | 200,000 | 40,000 | Layer tree construction |
+| `maxCommands` | 1,000,000 | 250,000 | Generated or executed drawing commands |
+| `maxEmbeddedBytes` | 48 MiB | 16 MiB | Decoded payloads of embedded resources |
+| `maxImagePixels` | 32 Mi pixels | 12 Mi pixels | First-frame raster pixels and rendered color glyphs |
+| `maxDecodedImageBytes` | 128 MiB | 48 MiB | Decoded raster storage including channel depth and row alignment |
+| `maxFontBytes` | 32 MiB | 8 MiB | Uncompressed font data |
+| `maxOutputPixels` | 128 Mi pixels | 24 Mi pixels | Clipped device-space output area |
+| `maxSurfacePixels` | 64 Mi pixels | 16 Mi pixels | Concurrent offscreen surfaces and scratch storage in RGBA8 pixel equivalents |
+| `maxFilterWork` | 512 Mi | 64 Mi | Pixel operations weighted by filter type and parameters |
+| `maxWork` | 32,000,000 | 8,000,000 | Implementation-dependent parsing, expansion and drawing work units |
+
+Depth, recursive depth, CSS selector depth, reference count and reference depth cannot be increased
+above their default ceilings. These protect the stack and limit recursive expansion. A limit error
+identifies the `resource` and effective `limit` without including document text.
+
+Each top-level checked parse or draw gets a new budget. Nested operations also charge enclosing
+budgets. A failed operation preserves the first exceeded limit even if a tolerant parser or callback
+otherwise ignores it. Sibling effects reuse released surface capacity. Filter work accumulates for
+the entire draw, so repeatedly evaluating a small filter can exhaust the work limit.
+
+## Resource handling
+
+- XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG
+  `PUBLIC` and `SYSTEM` declarations are accepted with external entity resolution disabled.
+- Embedded resources are read from data URLs. SVG image and font references do not authorize
+  file reads or network requests. Loading the outer document is a separate caller responsibility.
+- Base64 payload length is checked before decoding. For raster data, both file signatures and ImageIO
+  types must agree with the supported type. SwiftDraw recognizes PNG, JPEG, GIF, WebP and AVIF when
+  available on the platform. An omitted MIME type can be inferred from a recognized raster signature.
+  The first frame is used. Its dimensions, bit depth and row storage are checked before requesting pixels.
+- Embedded fonts are cached per document. WOFF and WOFF2 decoding checks the expanded table stream
+  and reconstructed font before growing buffers. A separate 64 MiB per-font ceiling applies to compressed
+  fonts even when `maxFontBytes` is higher. The [WOFF2 header](https://www.w3.org/TR/WOFF2/#woff20Header)
+  gives a size estimate, so the decoder also accounts for actual reconstruction.
+- Filter charges include source graphics, active intermediate results and temporary storage. Turbulence
+  uses the octave count and convolution uses the kernel size. Mask and opacity surfaces stay charged
+  through compositing. Pattern checks cover tile size and repetition count. When parsing text,
+  the color glyph renderer charges each distinct rasterized glyph against the surface budget.
+
+## Operational limits
+
+Cancellation is cooperative. Parsing, expansion, drawing and long pixel loops poll the current Swift
+task. Individual Foundation, ImageIO, Core Text, Core Graphics and Accelerate calls can finish before
+cancellation is observed. Budgets apply to a single operation. They do not cap process memory, platform
+decoder scratch buffers, caller caches, or the combined cost of concurrent jobs. Isolate each destination
+context to one drawing operation at a time and apply an independent cache policy.
+
+Legacy bitmap exports check the final backing scale, a 32,768-pixel side limit and an area limit of
+64 Mi pixels on macOS, 24 Mi pixels on UIKit platforms, and 4 Mi pixels on watchOS. Oversized PNG
+and JPEG exports throw. Nonthrowing rasterization returns an empty image. Use checked drawing for
+per-document policy, cancellation reporting and explicit control over the allocation.
+
+Run the boundary and API regression tests with
+`swift test -j 2 --filter 'SVG.*LimitsTests|SVGResourceBudgetTests|SVGCheckedDrawingTests'`.
