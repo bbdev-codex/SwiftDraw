@@ -61,6 +61,7 @@ public extension SVG {
             set { policy.maxDimension = newValue }
         }
 
+        /// Parsed geometry, extra segments flattened for text on paths and estimated native dash components.
         public var maxPathSegments: Int {
             get { policy.maxPathSegments }
             set { policy.maxPathSegments = newValue }

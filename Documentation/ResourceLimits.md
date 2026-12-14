@@ -48,7 +48,7 @@ acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi 
 | `maxRecursiveDepth` | 16 | 16 | Recursive structures such as nested SVG viewports and text spans |
 | `maxSelectorDepth` | 32 | 32 | Compound selectors in a CSS chain |
 | `maxDimension` | 16,777,216 | 1,048,576 | Longest viewport or PDF page side, in user units |
-| `maxPathSegments` | 1,000,000 | 250,000 | Parsed geometry segments |
+| `maxPathSegments` | 1,000,000 | 250,000 | Parsed segments, extra text-path subdivisions and estimated native dash components |
 | `maxReferences` | 20,000 | 8,000 | Reference expansions |
 | `maxReferenceDepth` | 16 | 16 | Reference nesting |
 | `maxLayers` | 200,000 | 40,000 | Layer tree construction |
@@ -70,6 +70,12 @@ Each top-level checked parse or draw gets a new budget. Nested operations also c
 budgets. A failed operation preserves the first exceeded limit even if a tolerant parser or callback
 otherwise ignores it. Sibling effects reuse released surface capacity. Filter work accumulates for
 the entire draw, so repeatedly evaluating a small filter can exhaust the work limit.
+
+A short SVG can still exceed `maxPathSegments`. For example, a large `pathLength`
+or a very short `stroke-dasharray` can create many thousands of dashes on one
+line. SwiftDraw accounts for each component of the repeated pattern before
+drawing, using the control polygon length as an upper bound for curves and
+allowing the pattern to restart on each subpath.
 
 ## Resource handling
 
