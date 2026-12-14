@@ -1,9 +1,8 @@
-import Foundation
-import SwiftDrawDiffCore
+package import Foundation
 
 /// Print every check failure for the candidate and a summary for each renderer.
 /// Reference failures inform visual review without changing the candidate's exit status.
-func checkRegions(manifest: URL, directory: URL) throws -> Int32 {
+package func checkRegions(manifest: URL, directory: URL) throws -> Int32 {
     let report = try RegionReport(manifest: Data(contentsOf: manifest), directory: directory)
     let output = directory.appendingPathComponent("checks.json")
     try JSONEncoder.report.encode(report).write(to: output, options: .atomic)

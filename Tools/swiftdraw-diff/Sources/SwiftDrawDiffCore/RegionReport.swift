@@ -87,7 +87,20 @@ public struct RegionReport: Encodable, Sendable {
         }
     }
 
-    /// The same fields have the same meaning in scores.json and compare.json.
+    /// Use the same validated point dimensions in a native replay and its semantic checks.
+    package static func sizes(manifest: Data, scale: Int) throws -> [String: PointSize] {
+        try validated(manifest, scale: scale).mapValues { PointSize(width: $0.size[0], height: $0.size[1]) }
+    }
+
+    private static func validated(_ data: Data, scale: Int) throws -> [String: Fixture] {
+        guard (1...3).contains(scale) else { throw Options.Error("Expected a report at scale 1, 2 or 3") }
+        let fixtures = try JSONDecoder().decode([String: Fixture].self, from: data)
+        guard !fixtures.isEmpty else { throw Options.Error("Empty region manifest") }
+        for (file, fixture) in fixtures { try fixture.validate(file: file, scale: scale) }
+        return fixtures
+    }
+
+    /// Common fields from scores.json, compare.json and pdf-scores.json.
     private struct Summary: Decodable {
         let scale: Int
         let resvg: String?
@@ -99,31 +112,32 @@ public struct RegionReport: Encodable, Sendable {
 
     public init(manifest: Data, directory: URL) throws {
         let root = directory.standardizedFileURL.resolvingSymlinksInPath()
-        let candidates = ["scores.json", "compare.json"].filter {
+        let candidates = ["scores.json", "compare.json", "pdf-scores.json"].filter {
             FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path)
         }
         guard candidates.count == 1 else {
-            throw Options.Error("Expected one scores.json or compare.json in the report")
+            throw Options.Error("Expected exactly one of scores.json, compare.json and pdf-scores.json")
         }
-        let compare = candidates[0] == "compare.json"
         let decoder = JSONDecoder()
         let summary = try decoder.decode(
             Summary.self,
             from: Data(contentsOf: root.appendingPathComponent(candidates[0]))
         )
         let scale = summary.scale
-        guard (1...3).contains(scale) else { throw Options.Error("Expected a report at scale 1, 2 or 3") }
-        let fixtures = try decoder.decode([String: Fixture].self, from: manifest)
-        guard !fixtures.isEmpty else { throw Options.Error("Empty region manifest") }
+        let fixtures = try Self.validated(manifest, scale: scale)
         let files = Set(summary.results.map(\.name))
         let ordered = fixtures.sorted { $0.key < $1.key }
-        for (name, fixture) in ordered {
-            try fixture.validate(file: name, scale: scale)
+        for (name, _) in ordered {
             guard files.contains(name) else { throw Options.Error("Report missing '\(name)'") }
         }
 
-        var renderers = compare ? ["head", "base", "webkit"] : ["swiftdraw", "webkit"]
-        if summary.resvg != nil { renderers.append("resvg") }
+        var renderers: [String]
+        switch candidates[0] {
+        case "pdf-scores.json": renderers = ["pdf", "direct"]
+        case "compare.json": renderers = ["head", "base", "webkit"]
+        default: renderers = ["swiftdraw", "webkit"]
+        }
+        if summary.resvg != nil, candidates[0] != "pdf-scores.json" { renderers.append("resvg") }
         self.candidate = renderers[0]
         self.scale = scale
         self.expectations = fixtures
