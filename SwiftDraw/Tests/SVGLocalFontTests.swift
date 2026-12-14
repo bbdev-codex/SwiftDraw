@@ -18,6 +18,16 @@ struct SVGLocalFontTests {
     }
 
     @Test
+    func localFontUsesDocumentMetrics() {
+        // The CLI's compatibility target used to select the UI cascade for these installed faces.
+        let expected = CTFontCreateWithName("Helvetica" as CFString, 18, nil)
+        let actual = CGProvider.createCTFont(for: [.name("Helvetica")], size: 18)
+        for label in ["敏捷的棕色狐狸跳过懒狗", "いろはにほへと", "🌍 Earth · 地球", "مرحبا بالعالم"] {
+            #expect(abs(label.toWidth(font: expected) - label.toWidth(font: actual)) < 0.01)
+        }
+    }
+
+    @Test
     func unknownAndOptionalFamiliesUseInstalledFallbacks() throws {
         let svg = try #require(
             SVG(

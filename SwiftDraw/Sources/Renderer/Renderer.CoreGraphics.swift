@@ -294,7 +294,25 @@ struct CGProvider: RendererTypeProvider {
     }
 
     private static func localFont(named name: String, size: CGFloat) -> CTFont {
-        CTFontCreateWithNameAndOptions(name as CFString, size, nil, localFontOptions)
+        let match = CTFontCreateWithNameAndOptions(name as CFString, size, nil, localFontOptions)
+        return documentFont(match)
+    }
+
+    private static func localFont(descriptor: CTFontDescriptor, size: CGFloat) -> CTFont {
+        let match = CTFontCreateWithFontDescriptorAndOptions(descriptor, size, nil, localFontOptions)
+        return documentFont(match)
+    }
+
+    // On macOS, a process linked against an older SDK can get UI tracking and a different fallback
+    // cascade when .preventAutoDownload is used. Retain the exact local graphics font and descriptor
+    // (including any variations) without doing a second name lookup or activating another face.
+    private static func documentFont(_ match: CTFont) -> CTFont {
+        #if os(macOS)
+        let graphicsFont = CTFontCopyGraphicsFont(match, nil)
+        return CTFontCreateWithGraphicsFont(graphicsFont, CTFontGetSize(match), nil, CTFontCopyFontDescriptor(match))
+        #else
+        return match
+        #endif
     }
 
     private static func createCTFont(
@@ -427,7 +445,7 @@ struct CGProvider: RendererTypeProvider {
     /// semibold one). Within `fontLookup`.
     private static func createCTFont(family: String, size: CGFloat, weight: Int, isItalic: Bool) -> CTFont? {
         if let descriptor = matchFace(family: family, weight: weight, isItalic: isItalic) {
-            return CTFontCreateWithFontDescriptorAndOptions(descriptor, size, nil, localFontOptions)
+            return localFont(descriptor: descriptor, size: size)
         }
         return createCTFontByTraits(family: family, size: size, weight: weight, isItalic: isItalic)
     }
@@ -484,7 +502,7 @@ struct CGProvider: RendererTypeProvider {
                 kCTFontTraitsAttribute: traits,
             ] as CFDictionary
         )
-        let font = CTFontCreateWithFontDescriptorAndOptions(descriptor, size, nil, localFontOptions)
+        let font = localFont(descriptor: descriptor, size: size)
         // CoreText falls back to another family when this one is not installed
         guard CTFontCopyFamilyName(font) as String == family else { return nil }
         return font
