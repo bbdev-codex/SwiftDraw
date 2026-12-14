@@ -11,6 +11,7 @@ extension LayerTree.Builder {
     final class LabelLayout {
         let builder: LayerTree.Builder
         var fonts = [FontKey: Font]()
+        var colorGlyphs = ColorGlyphCache()
         var textBoxes = [ObjectIdentifier: TextBox]()
         var remainingLines = 4096
         var remainingGlyphs = 65536

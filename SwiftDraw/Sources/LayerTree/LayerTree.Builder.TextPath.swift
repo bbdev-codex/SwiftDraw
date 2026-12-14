@@ -157,6 +157,7 @@ extension LayerTree.Builder {
         var offset = 0
         var continuation: LayerTree.Point?
         var pathY: LayerTree.Float = 0
+        var images = ColorGlyphCache()
         let layer = LayerTree.Layer()
         for section in text.sections {
             guard SVGResourceBudget.spend() else { return nil }
@@ -198,7 +199,13 @@ extension LayerTree.Builder {
             case .inline:
                 pathY = 0
                 let chunks = makeTextChunks(input, with: sectionState)
-                if let contents = makeTextContents(from: part, chunks: chunks, with: sectionState, isClip: isClip) {
+                if let contents = makeTextContents(
+                    from: part,
+                    chunks: chunks,
+                    with: sectionState,
+                    isClip: isClip,
+                    images: &images
+                ) {
                     layer.appendContents(contents)
                 }
             case .path(let path):
@@ -226,7 +233,16 @@ extension LayerTree.Builder {
                 let chunks = makeTextChunks(input, with: sectionState, onPath: true, initialY: pathY)
                 pathY = chunks.last?.finalY ?? pathY
                 for chunk in chunks {
-                    guard drawProjectedText(chunk, on: path, along: baseline, into: layer, isClip: isClip) else {
+                    guard
+                        drawProjectedText(
+                            chunk,
+                            on: path,
+                            along: baseline,
+                            into: layer,
+                            isClip: isClip,
+                            images: &images
+                        )
+                    else {
                         return nil
                     }
                 }
@@ -241,6 +257,7 @@ extension LayerTree.Builder {
         _ chunks: [TextChunk],
         for text: DOM.Text,
         isClip: Bool,
+        images: inout ColorGlyphCache,
         textBounds: () -> LayerTree.Rect?
     ) -> LayerTree.Layer.Contents? {
         let layer = LayerTree.Layer()
@@ -254,6 +271,7 @@ extension LayerTree.Builder {
                     along: .vertical,
                     into: layer,
                     isClip: isClip,
+                    images: &images,
                     bounds: bounds
                 )
             else { return nil }
@@ -304,13 +322,12 @@ extension LayerTree.Builder {
     }
 
     /// Alternating CJK, Latin and emoji commonly revisit the same fallback faces.
-    /// Retain the outline counter and color images for each face within this run.
+    /// Retain the outline counter for each face within this run.
     private final class ProjectedFace {
         let font: CTFont
         var writer: GlyphOutlineWriter
         #if canImport(ImageIO)
         let usesColorGlyphs: Bool
-        var images = [CGGlyph: LayerTree.Image]()
         #endif
 
         init(named name: String, in cascade: CGProvider.SyntheticFont) {
@@ -331,6 +348,7 @@ extension LayerTree.Builder {
         along baseline: TextBaseline,
         into layer: LayerTree.Layer,
         isClip: Bool,
+        images: inout ColorGlyphCache,
         bounds: LayerTree.Rect? = nil
     ) -> Bool {
         let shift = chunk.shift
@@ -412,7 +430,7 @@ extension LayerTree.Builder {
                         if let image = try makeColorGlyphLayer(
                             for: placed,
                             face: face.font,
-                            images: &face.images
+                            images: &images
                         ) {
                             image.transform = [.matrix(m)]
                             ink.appendContents(.layer(image))
