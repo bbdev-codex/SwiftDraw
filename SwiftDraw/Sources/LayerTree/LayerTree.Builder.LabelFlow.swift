@@ -16,7 +16,7 @@ extension LayerTree.Builder.LabelLayout {
         var items = [Item]()
         private var paragraph = Paragraph()
 
-        mutating func collect(_ children: [DOM.Label.Node], style: Style) throws {
+        mutating func collect(_ children: [DOM.Label.Node], style: Style, width: Float) throws {
             for child in children {
                 try SVGResourceBudget.check()
                 switch child {
@@ -26,12 +26,57 @@ extension LayerTree.Builder.LabelLayout {
                     paragraph.lineBreak(style: style)
                 case .element(let element):
                     if element.display == .inline {
-                        try collect(element.children, style: style.inheriting(element))
+                        try inline(element, style: style, width: width)
                     } else {
                         flush()
                         items.append(.block(element, style))
                     }
                 }
+            }
+        }
+
+        private mutating func inline(_ element: DOM.Label, style: Style, width: Float) throws {
+            var inherited = try style.inheriting(element)
+            let controls = Self.directionalControls(element, direction: inherited.direction)
+            let padding = try Insets(element.padding, style: inherited, width: width)
+            let margin = try Insets(element.margin, style: inherited, width: width)
+            if element.background != nil {
+                inherited.backgroundTop = padding.top
+                inherited.backgroundBottom = padding.bottom
+            }
+            let rtl = inherited.direction == .rtl
+            if controls != nil || padding.width > 0 || margin.width > 0 {
+                paragraph.flushSpace()
+            }
+            if let controls { paragraph.control(controls.open, style: style) }
+            paragraph.space(rtl ? margin.right : margin.left, style: style)
+            paragraph.space(rtl ? padding.right : padding.left, style: inherited)
+            try collect(element.children, style: inherited, width: width)
+            paragraph.space(rtl ? padding.left : padding.right, style: inherited)
+            paragraph.space(rtl ? margin.left : margin.right, style: style)
+            if let controls { paragraph.control(controls.close, style: style) }
+        }
+
+        /// CSS Writing Modes §2.2 expresses inline embeddings and isolates as Unicode controls.
+        /// Let the same Core Text paragraph shape both sides of an inline direction change.
+        private static func directionalControls(
+            _ element: DOM.Label,
+            direction: DOM.Label.Direction
+        ) -> (open: String, close: String)? {
+            guard element.unicodeBidi != .normal else { return nil }
+            for child in element.children {
+                if case .element(let inner) = child, inner.display != .inline { return nil }
+            }
+            let rtl = direction == .rtl
+            switch element.unicodeBidi {
+            case .normal: return nil
+            case .embed: return (rtl ? "\u{202B}" : "\u{202A}", "\u{202C}")
+            case .override: return (rtl ? "\u{202E}" : "\u{202D}", "\u{202C}")
+            case .isolateOverride: return (rtl ? "\u{2068}\u{202E}" : "\u{2068}\u{202D}", "\u{202C}\u{2069}")
+            case .isolate:
+                if direction == .auto { return ("\u{2068}", "\u{2069}") }
+                return (rtl ? "\u{2067}" : "\u{2066}", "\u{2069}")
+            case .plaintext: return ("\u{2068}", "\u{2069}")
             }
         }
 
@@ -47,13 +92,46 @@ extension LayerTree.Builder.LabelLayout {
         struct Run {
             var text: String
             var style: Style
+            var spacer: Float?
         }
         var runs = [Run]()
-        private var pendingSpace = false
+        private var pendingSpace: Style?
         private var atLineStart = true
 
+        mutating func flushSpace() {
+            if let style = pendingSpace {
+                runs.append(.init(text: " ", style: style))
+                pendingSpace = nil
+            }
+        }
+
+        private mutating func flushSpace(into buffer: inout String) {
+            guard pendingSpace != nil else { return }
+            // A space carried across markup belongs to the font and color where it originated.
+            // Otherwise a smaller following subscript changes the spacing of the parent text.
+            if buffer.isEmpty {
+                flushSpace()
+            } else {
+                buffer.append(" ")
+                pendingSpace = nil
+            }
+        }
+
+        mutating func space(_ width: Float, style: Style) {
+            guard width > 0 else { return }
+            runs.append(.init(text: "\u{FFFC}", style: style, spacer: width))
+            atLineStart = false
+        }
+
+        mutating func control(_ value: String, style: Style) {
+            var marker = style
+            marker.visible = false
+            marker.spacing = 0
+            runs.append(.init(text: value, style: marker))
+        }
+
         mutating func lineBreak(style: Style) {
-            pendingSpace = false
+            pendingSpace = nil
             atLineStart = true
             runs.append(.init(text: "\n", style: style))
         }
@@ -67,7 +145,7 @@ extension LayerTree.Builder.LabelLayout {
             var buffer = ""
             for scalar in text.unicodeScalars {
                 if (scalar.value == 10 || scalar.value == 13) && (preserve || style.whiteSpace == .preLine) {
-                    pendingSpace = false
+                    pendingSpace = nil
                     atLineStart = true
                     buffer.append("\n")
                     continue
@@ -75,16 +153,14 @@ extension LayerTree.Builder.LabelLayout {
                 switch scalar.value {
                 case 9, 10, 12, 13, 32:
                     if preserve {
-                        if pendingSpace { buffer.append(" ") }
-                        pendingSpace = false
+                        flushSpace(into: &buffer)
                         buffer.unicodeScalars.append(scalar)
                         atLineStart = false
-                    } else {
-                        pendingSpace = !atLineStart
+                    } else if !atLineStart && pendingSpace == nil {
+                        pendingSpace = style
                     }
                 default:
-                    if pendingSpace { buffer.append(" ") }
-                    pendingSpace = false
+                    flushSpace(into: &buffer)
                     atLineStart = false
                     buffer.unicodeScalars.append(scalar)
                 }

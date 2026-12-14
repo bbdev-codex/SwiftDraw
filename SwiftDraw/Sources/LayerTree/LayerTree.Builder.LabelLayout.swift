@@ -52,6 +52,8 @@ extension LayerTree.Builder {
             var strike = false
             var rise: Float = 0
             var background: DOM.Color?
+            var backgroundTop: Float = 0
+            var backgroundBottom: Float = 0
             var opacity: Float = 1
 
             func inheriting(_ label: DOM.Label) throws -> Style {
@@ -83,8 +85,9 @@ extension LayerTree.Builder {
                     style.opacity *= label.opacity
                     if let background = label.background { style.background = background }
                     switch label.vertical {
-                    case .superscript: style.rise += size / 3
-                    case .sub: style.rise -= size / 5
+                    // HTML script offsets use the parent's em plus a CSS pixel of separation.
+                    case .superscript: style.rise += size / 3 + 1
+                    case .sub: style.rise -= size / 5 + 1
                     default: break
                     }
                 }
@@ -234,7 +237,7 @@ extension LayerTree.Builder.LabelLayout {
         )
 
         var flow = Flow()
-        try flow.collect(label.children, style: style)
+        try flow.collect(label.children, style: style, width: proposed.width)
         flow.flush()
         var children = [Box]()
         for item in flow.items {

@@ -66,6 +66,7 @@ extension LayerTree.Builder.LabelLayout {
     struct RunStyle {
         let style: Style
         let font: Font
+        let spacer: Float?
     }
 
     struct TextBox {
@@ -92,16 +93,21 @@ extension LayerTree.Builder.LabelLayout {
         /// font contributes a zero-width strut even for an empty line created by a break.
         mutating func include(_ style: Style, font: Font) throws {
             guard style.size > 0 else { return }
-            let height: Float
+            let specifiedHeight: Float
             switch style.lineHeight {
             case .normal:
-                height = font.normalHeight
+                specifiedHeight = font.normalHeight
             case .multiplier(let scale):
-                height = style.size * scale
+                specifiedHeight = style.size * scale
             case .length(let length):
-                height = try style.length(length, basis: style.size)
+                specifiedHeight = try style.length(length, basis: style.size)
             }
-            guard height.isFinite, height <= 1_048_576 else { throw LabelIssue("invalid label line height") }
+            guard specifiedHeight.isFinite, specifiedHeight <= 1_048_576 else {
+                throw LabelIssue("invalid label line height")
+            }
+            // Resolve CSS layout units before accumulating rows so fractional heights such as
+            // 1.6 × 16px do not drift across pixel boundaries in a multiline label.
+            let height = (specifiedHeight * 64).rounded(.down) / 64
             let baseline = (height + font.ascent - font.descent) / 2 + style.rise
             above = hasMetrics ? max(above, baseline) : baseline
             below = hasMetrics ? max(below, height - baseline) : height - baseline
@@ -122,10 +128,12 @@ extension LayerTree.Builder.LabelLayout {
                 .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
                 Self.styleKey: NSNumber(value: formats.count),
             ]
-            if run.style.spacing != 0 {
+            if let spacer = run.spacer {
+                attributes[.init(kCTRunDelegateAttributeName as String)] = try Self.spacer(width: spacer)
+            } else if run.style.spacing != 0 {
                 attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
             }
-            formats.append(RunStyle(style: run.style, font: face))
+            formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer))
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
         let typesetter = CTTypesetterCreateWithAttributedString(text)
@@ -135,6 +143,24 @@ extension LayerTree.Builder.LabelLayout {
         textBoxes[ObjectIdentifier(layer)] = TextBox(style: style, width: measuredWidth, lines: lines)
         let height = lines.reduce(Float.zero) { $0 + $1.above + $1.below }
         return Box(layer: layer, width: measuredWidth, height: height)
+    }
+
+    /// Inline padding and margins consume horizontal space during line breaking without painting
+    /// text or increasing the line height. The delegate owns its width until Core Text releases it.
+    private static func spacer(width: Float) throws -> CTRunDelegate {
+        var callbacks = CTRunDelegateCallbacks(
+            version: kCTRunDelegateCurrentVersion,
+            dealloc: { Unmanaged<NSNumber>.fromOpaque($0).release() },
+            getAscent: { _ in 0 },
+            getDescent: { _ in 0 },
+            getWidth: { CGFloat(Unmanaged<NSNumber>.fromOpaque($0).takeUnretainedValue().doubleValue) }
+        )
+        let value = Unmanaged.passRetained(NSNumber(value: width))
+        guard let delegate = CTRunDelegateCreate(&callbacks, value.toOpaque()) else {
+            value.release()
+            throw LabelIssue("could not allocate inline label spacing")
+        }
+        return delegate
     }
 
     /// Snap the line baseline in the local CSS viewport, after fractional flex positioning and
@@ -150,8 +176,8 @@ extension LayerTree.Builder.LabelLayout {
         var y = top
         for line in text.lines {
             let x = text.style.horizontalOffset(text.width - line.width, rtl: line.rtl)
-            let baseline = (y + line.above).rounded() - top
             for run in line.runs {
+                let baseline = (y + line.above - run.format.style.rise).rounded() - top
                 try draw(run, at: .init(x, baseline), into: layer)
             }
             y += line.above + line.below
@@ -265,15 +291,16 @@ extension LayerTree.Builder.LabelLayout {
         var positions = [CGPoint](repeating: .zero, count: count)
         CTRunGetGlyphs(run.shaped, .init(), &glyphs)
         CTRunGetPositions(run.shaped, .init(), &positions)
-        let y = baseline.y - style.rise
+        let y = baseline.y
         let x = baseline.x + Float(positions[0].x)
-        let width = Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
+        let width = run.format.spacer ?? Float(CTRunGetTypographicBounds(run.shaped, .init(), nil, nil, nil))
         if let background = style.background {
-            let ascent = run.format.font.ascent
-            let height = ascent + run.format.font.descent
+            let ascent = run.format.font.ascent + style.backgroundTop
+            let height = ascent + run.format.font.descent + style.backgroundBottom
             let rect = LayerTree.Rect(x: x, y: y - ascent, width: width, height: height)
             layer.appendContents(rectangle(rect, color: background, style: style))
         }
+        guard run.format.spacer == nil else { return }
         var attributes = run.format.font.attributes
         attributes.color = LayerTree.Color.create(from: style.color, current: .keyword(.black)).withAlpha(style.opacity)
         let glyphRun = LayerTree.GlyphRun(

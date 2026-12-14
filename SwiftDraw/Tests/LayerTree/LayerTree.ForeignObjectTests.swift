@@ -196,6 +196,40 @@ struct ForeignObjectTests {
     }
 
     @Test
+    func inlinePaddingMovesTextAndFollowingRunsWithoutAddingGlyphs() throws {
+        let basic = try label("HH", style: "font-size:14px")
+        let padded = try label(
+            "<span style='background:#fefce8;padding:3px 6px;margin:0 2px'>H</span>H",
+            style: "font-size:14px"
+        )
+        let expected = glyphPositions(in: basic)
+        let actual = glyphPositions(in: padded)
+        try #require(expected.count == 2 && actual.count == 2)
+        #expect((actual[0].x - expected[0].x).isApproximately(8, tolerance: 0.001))
+        #expect((actual[1].x - expected[1].x).isApproximately(16, tolerance: 0.001))
+        #expect(actual[0].y.isApproximately(expected[0].y, tolerance: 0.001))
+    }
+
+    @Test
+    func subscriptAndSuperscriptShiftFromTheParentFontSize() throws {
+        let tree = try label("H<sub>H</sub>H<sup>H</sup>", style: "font-size:15px;line-height:2")
+        let actual = glyphPositions(in: tree)
+        try #require(actual.count == 4)
+        #expect((actual[1].y - actual[0].y).isApproximately(4, tolerance: 0.001))
+        #expect((actual[3].y - actual[2].y).isApproximately(-6, tolerance: 0.001))
+        #expect(actual[0].y.isApproximately(actual[2].y, tolerance: 0.001))
+    }
+
+    @Test
+    func collapsedSpaceKeepsTheParentFontBeforeASmallerSpan() throws {
+        let plain = try label("H H", style: "font-size:20px")
+        let mixed = try label("H  <span style='font-size:10px'>H</span>", style: "font-size:20px")
+        let expected = try #require(glyphPositions(in: plain).last)
+        let actual = try #require(glyphPositions(in: mixed).last)
+        #expect(actual.x.isApproximately(expected.x, tolerance: 0.001))
+    }
+
+    @Test
     func preformattedLineBreaksAndBlankLines() throws {
         let tree = try label("A\n\nB<br/>C", style: "white-space:pre;line-height:1.5;font-size:14px")
         let positions = glyphPositions(in: tree)
@@ -237,6 +271,16 @@ struct ForeignObjectTests {
         let tree = try label("A😀B", style: "font-size:16px")
         #expect(countImages(in: tree) >= 1)
         #expect(runs(in: tree).flatMap(\.glyphs).count == 2)
+    }
+
+    @Test(arguments: [
+        "<bdo dir='rtl'>abc</bdo>",
+        "<span style='unicode-bidi:bidi-override;direction:rtl'>abc</span>",
+    ])
+    func inlineDirectionOverrideDoesNotLeakToAdjacentText(_ content: String) throws {
+        let reversed = try label("X\(content)Y", style: "font-size:16px")
+        let expected = try label("XcbaY", style: "font-size:16px")
+        #expect(runs(in: reversed).flatMap(\.glyphs) == runs(in: expected).flatMap(\.glyphs))
     }
 
     @Test(arguments: ["display='none' width='100'", "width='0'", "width='100' opacity='0'"])

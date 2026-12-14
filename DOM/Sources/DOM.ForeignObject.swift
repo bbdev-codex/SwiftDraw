@@ -50,6 +50,12 @@ package extension DOM {
             case ltr, rtl, auto
         }
 
+        package enum UnicodeBidi: String {
+            case normal, embed, isolate, plaintext
+            case override = "bidi-override"
+            case isolateOverride = "isolate-override"
+        }
+
         package enum LineHeight {
             case normal
             case multiplier(Float)
@@ -76,6 +82,7 @@ package extension DOM {
         package var breakWords: Bool?
         package var align: Alignment?
         package var direction: Direction?
+        package var unicodeBidi = UnicodeBidi.normal
         package var visible: Bool?
         package var underline: Bool?
         package var strike: Bool?
