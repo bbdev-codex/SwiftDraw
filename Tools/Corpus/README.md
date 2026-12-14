@@ -92,6 +92,23 @@ black gives `#0f2d44` in the gap between the shapes. Repeat at 1× and
 20 checks passed with direct drawing at every resolution. PDF replay
 passed only the four checks outside the overlays.
 
+### Gradient templates and invalid radii
+
+The [11 checks](gradient-recovery-regions.json) distinguish three linear
+ramps and three radial fills. In the first drawing only the left ramp
+inherits both endpoint coordinates. The middle ramp resets both and the
+right ramp resets just one. In the second drawing, the left rectangle
+takes its green fallback, the middle corrects the template radius and
+the right uses the last stop. See the [reference differences](RESULTS.md#gradient-templates-and-invalid-radii).
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out ".build/pdf-recovery-${scale}x" \
+    --regions Tools/Corpus/gradient-recovery-regions.json \
+    Samples.bundle/gradient-coordinate-recovery.svg Samples.bundle/gradient-radius-recovery.svg
+done
+```
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source

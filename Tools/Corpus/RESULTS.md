@@ -271,3 +271,39 @@ a 1792 × 1792 mask on a 512 × 512 page of `smile.svg` in an early build.
 Reading the clip in device space reduced the largest mask to 898 × 898 at
 the same sampling rate. The page shrank from 3,289,844 to 1,023,089 bytes.
 Both corrected pages scored below 1% on both backgrounds at 2×.
+
+### Gradient templates and invalid radii
+
+The [two new samples](README.md#gradient-templates-and-invalid-radii)
+and two [resvg test cases](https://github.com/linebender/resvg/tree/v0.51.0/crates/resvg/tests/tests/paint-servers)
+account for all four changed images in a 30-file comparison at 2×. The
+other 26 images had no changed pixels. Each column gives the percentage
+of differing ink pixels before and after the two fixes, measured against
+WebKit 22625.2.8.11.9 and the resvg 0.51.0 CLI.
+
+| SVG | WebKit at 0.31.0 | WebKit at 4bfa22c | resvg at 0.31.0 | resvg at 4bfa22c |
+|---|---:|---:|---:|---:|
+| [Gradient coordinates](../../Samples.bundle/gradient-coordinate-recovery.svg) | 66.64% | 0.00% | 66.64% | 8.12% |
+| [Invalid coordinates via href](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/paint-servers/linearGradient/invalid-coordinates-via-href.svg) | 90.96% | 0.00% | 90.96% | 68.34% |
+| [Radial fallback](../../Samples.bundle/gradient-radius-recovery.svg) | 32.89% | 33.32% | 11.27% | 31.91% |
+| [Negative radius](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/paint-servers/radialGradient/negative-r.svg) | 70.49% | 90.96% | 87.38% | 90.96% |
+
+A missing coordinate can come from the referenced gradient under
+[SVG 2 §14.1.1](https://www.w3.org/TR/SVG2/pservers.html). An explicitly
+malformed coordinate takes its initial value under
+[§4.2](https://www.w3.org/TR/SVG2/types.html). WebKit follows that
+distinction in both cases. resvg inherits the malformed coordinates
+from the template, which accounts for the remaining disagreement.
+
+A negative numeric radius parses as a length. [SVG 2 §14.2.3](https://www.w3.org/TR/SVG2/pservers.html)
+defines this radius as an error. SwiftDraw resolves the template chain
+first, then treats a remaining negative radius as an unusable paint
+server. It uses the authored fallback or leaves the area unpainted.
+WebKit paints the first stop and resvg paints the last. Both negative
+cases therefore scored worse against both engines. A corrected radius
+on the referencing gradient still works, and zero keeps the last stop.
+
+SwiftDraw 0.31.0 passed 5 of the [11 checks](gradient-recovery-regions.json),
+WebKit passed 10, resvg passed 7 and `4bfa22c` passed all 11. At `f92222e`
+both direct drawing and PDF replay passed all 11 at 1×, 2× and 3×. Both
+samples scored zero on white and black at all three scales.
