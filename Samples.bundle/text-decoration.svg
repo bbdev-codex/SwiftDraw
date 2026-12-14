@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="364" height="220" font-family="Helvetica" font-size="22">
+  <title>Text decorations and nested paint</title>
+  <rect width="364" height="220" rx="8" fill="#f5f6fa"/>
+  <defs><path id="trail" d="M32 184 Q182 224 332 184"/></defs>
+  <g fill="#263b5b">
+    <text x="20" y="39" text-decoration="underline">Review <tspan fill="#823047">changes</tspan></text>
+    <text x="20" y="82" text-decoration="overline">Part <tspan fill="#226447" text-decoration="underline">two</tspan></text>
+    <text x="20" y="123"><tspan text-decoration="line-through">Draft</tspan> Published</text>
+    <text x="20" y="160" text-decoration="underline" rotate="-5 0 5 0">Sync</text>
+    <text text-decoration="underline"><textPath xlink:href="#trail">Around the corner</textPath></text>
+  </g>
+</svg>

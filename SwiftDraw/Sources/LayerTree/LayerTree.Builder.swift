@@ -1365,6 +1365,8 @@ extension LayerTree.Builder {
         var fontWeight: Int
         var fontStyle: DOM.FontStyle
         var textAnchor: DOM.TextAnchor
+        var decorationLines: DOM.TextDecoration = []
+        var decorationPaints = [State]()
         var direction: DOM.TextDirection = .ltr
 
         /// SVG 2 §11.8.2. Resolve the inherited logical anchor after each element's direction has cascaded.
@@ -1434,12 +1436,20 @@ extension LayerTree.Builder {
     func createState(for element: DOM.GraphicsElement, inheriting existing: State) -> State {
         var state = createReferencedState(for: element, inheriting: existing)
         // recursive references to patterns and markers are dropped (see makeInvalidReferences)
-        guard !invalidReferences.isEmpty else { return state }
-        if isInvalid(element, .fill) { state.fill = .color(.none) }
-        if isInvalid(element, .stroke) { state.stroke = .color(.none) }
-        if isInvalid(element, .markerStart) { state.markerStart = nil }
-        if isInvalid(element, .markerMid) { state.markerMid = nil }
-        if isInvalid(element, .markerEnd) { state.markerEnd = nil }
+        if !invalidReferences.isEmpty {
+            if isInvalid(element, .fill) { state.fill = .color(.none) }
+            if isInvalid(element, .stroke) { state.stroke = .color(.none) }
+            if isInvalid(element, .markerStart) { state.markerStart = nil }
+            if isInvalid(element, .markerMid) { state.markerMid = nil }
+            if isInvalid(element, .markerEnd) { state.markerEnd = nil }
+        }
+        // Capture paint only after invalid references have been excluded. A declaration on
+        // an enclosing group gets its paint from the first text element in that subtree.
+        if !state.decorationLines.isEmpty,
+            element is DOM.Text || element is DOM.TextSpan || element is DOM.TextPath
+        {
+            state.captureDecorationPaint()
+        }
         return state
     }
 
@@ -1490,6 +1500,8 @@ extension LayerTree.Builder {
         state.fontWeight = attributes.fontWeight?.resolved(inheriting: existing.fontWeight) ?? existing.fontWeight
         state.fontStyle = attributes.fontStyle ?? existing.fontStyle
         state.textAnchor = attributes.textAnchor ?? existing.textAnchor
+        state.decorationLines = existing.decorationLines.union(attributes.textDecoration ?? [])
+        state.decorationPaints = existing.decorationPaints
         state.direction = attributes.direction ?? existing.direction
         state.textBaseline = attributes.dominantBaseline.flatMap { $0 == .inherit ? nil : $0 } ?? existing.textBaseline
         switch attributes.alignmentBaseline {

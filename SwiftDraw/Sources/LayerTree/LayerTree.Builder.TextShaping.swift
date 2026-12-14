@@ -157,6 +157,19 @@ extension LayerTree.Builder {
     }
 
     #if canImport(CoreText)
+    /// Local Helvetica, Times and Courier need additional headroom in web documents.
+    /// Embedded fonts already carry the metrics selected by the author.
+    static func browserAscent(of face: CTFont, attributes: LayerTree.TextAttributes) -> LayerTree.Float {
+        let ascent = LayerTree.Float(CTFontGetAscent(face))
+        switch attributes.font.first {
+        case .truetype, .synthesized: return ascent
+        default:
+            let family = CTFontCopyFamilyName(face) as String
+            guard family == "Helvetica" || family == "Times" || family == "Courier" else { return ascent }
+            return ascent + (0.15 * (ascent + LayerTree.Float(CTFontGetDescent(face)))).rounded()
+        }
+    }
+
     /// Shapes `text` in the font of `attributes`: its glyphs in line order, in runs of one face each.
     /// The only place text is shaped; `makeAdvance` and `makeYOffset` are the only other places that
     /// ask CoreText for widths and metrics.

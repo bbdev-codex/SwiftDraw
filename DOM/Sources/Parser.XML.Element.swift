@@ -409,9 +409,15 @@ extension XMLParser {
         _ declarations: [CSSDeclaration],
         includingLineHeight: Bool = false
     ) -> [CSSDeclaration] {
-        guard declarations.contains(where: { $0.name == "marker" || $0.name == "font" }) else { return declarations }
+        guard
+            declarations.contains(where: {
+                $0.name == "marker" || $0.name == "font" || $0.name == "text-decoration"
+            })
+        else { return declarations }
         return declarations.flatMap { d -> [CSSDeclaration] in
             switch d.name {
+            case "text-decoration":
+                return [CSSDeclaration(name: "text-decoration-line", value: d.value, important: d.important)]
             case "marker":
                 return ["marker-start", "marker-mid", "marker-end"].map {
                     CSSDeclaration(name: $0, value: d.value, important: d.important)
@@ -531,6 +537,10 @@ extension XMLParser {
         el.fontWeight = lenient { try att.parseString("font-weight") as String? }.flatMap(DOM.FontWeight.init)
         el.fontStyle = lenient { try att.parseString("font-style") as String? }.flatMap(DOM.FontStyle.init)
         el.textAnchor = lenient { try att.parseRaw("text-anchor") }
+        let textDecoration =
+            lenient { try att.parseString("text-decoration-line") as String? }
+            ?? lenient { try att.parseString("text-decoration") as String? }
+        el.textDecoration = textDecoration.flatMap(DOM.TextDecoration.init(css:))
         el.direction = lenient { try att.parseRaw("direction") }
         el.dominantBaseline = lenient { try att.parseString("dominant-baseline") as String? }
             .flatMap { DOM.TextBaseline(css: XMLParser.Attributes.removingImportant(from: $0)) }

@@ -25,22 +25,9 @@ extension LayerTree.Builder.LabelLayout {
         init(attributes: LayerTree.TextAttributes) {
             self.attributes = attributes
             self.face = CGProvider.createCTFont(for: attributes)
-            let ascent = Float(CTFontGetAscent(face))
-            let descent = Float(CTFontGetDescent(face))
-            // Web-compatible line metrics for the three classic Apple families. Locally installed
-            // faces have a smaller ascent than the corresponding document fonts on other systems.
-            let family = CTFontCopyFamilyName(face) as String
-            let adjustment: Float
-            switch attributes.font.first {
-            case .truetype, .synthesized: adjustment = 0
-            default:
-                let legacy = family == "Helvetica" || family == "Times" || family == "Courier"
-                adjustment = legacy ? (0.15 * (ascent + descent)).rounded() : 0
-            }
-            self.ascent = ascent + adjustment
-            self.descent = descent
-            self.normalHeight =
-                (ascent + adjustment).rounded() + descent.rounded() + Float(CTFontGetLeading(face)).rounded()
+            self.ascent = LayerTree.Builder.browserAscent(of: face, attributes: attributes)
+            self.descent = Float(CTFontGetDescent(face))
+            self.normalHeight = self.ascent.rounded() + self.descent.rounded() + Float(CTFontGetLeading(face)).rounded()
         }
     }
 

@@ -33,6 +33,41 @@ import Foundation
 
 package extension DOM {
 
+    /// SwiftDraw fork change. An explicit empty set resets the same element's cascade.
+    struct TextDecoration: OptionSet, Sendable {
+        package let rawValue: UInt8
+        package init(rawValue: UInt8) { self.rawValue = rawValue }
+        package static let underline = Self(rawValue: 1)
+        package static let overline = Self(rawValue: 2)
+        package static let lineThrough = Self(rawValue: 4)
+
+        init?(css: String) {
+            let value = XMLParser.Attributes.removingImportant(from: css)
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if value == "none" {
+                self = []
+                return
+            }
+            var lines = Self()
+            var tokens = value[...]
+            while let start = tokens.firstIndex(where: { !$0.isWhitespace }) {
+                let end = tokens[start...].firstIndex(where: \.isWhitespace) ?? tokens.endIndex
+                let line: Self
+                switch tokens[start..<end] {
+                case "underline": line = .underline
+                case "overline": line = .overline
+                case "line-through": line = .lineThrough
+                case "solid", "blink": line = []
+                default: return nil
+                }
+                if !line.isEmpty, !lines.insert(line).inserted { return nil }
+                tokens = tokens[end...]
+            }
+            guard !lines.isEmpty else { return nil }
+            self = lines
+        }
+    }
+
     final class Text: GraphicsElement {
         package var x: Coordinate?
         package var y: Coordinate?
