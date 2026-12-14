@@ -65,6 +65,22 @@ struct CGTransformingPattern: Hashable {
         self.transform = transform
     }
 
+    // SwiftDraw fork change. Count partial tiles on each axis in pattern space. A tile reaching far
+    // outside the clip on one axis can still repeat thousands of times along the other.
+    func repeatCount(in clip: CGRect) -> Int {
+        guard !clip.isEmpty else { return 0 }
+        let visible = clip.applying(transform.inverted())
+        let firstColumn = floor((visible.minX - bounds.minX) / bounds.width)
+        let pastColumn = ceil((visible.maxX - bounds.minX) / bounds.width)
+        let firstRow = floor((visible.minY - bounds.minY) / bounds.height)
+        let pastRow = ceil((visible.maxY - bounds.minY) / bounds.height)
+        guard let columns = Int(exactly: pastColumn - firstColumn), columns > 0,
+            let rows = Int(exactly: pastRow - firstRow), rows > 0,
+            columns <= Int.max / rows
+        else { return -1 }
+        return columns * rows
+    }
+
     func draw(_ ctx: CGContext) {
         // with .noDistortion, CoreGraphics draws a cell whose size in device pixels is fractional
         // without clipping it to the tile, so its contents would spill into the next tile
@@ -803,20 +819,20 @@ struct CGRenderer: Renderer {
         }
 
         let budget = SVGExecution.current
+        let transform = pattern.transform.concatenating(ctx.userSpaceToDeviceSpaceTransform)
+        let bounds = pattern.bounds.applying(transform).integral
+        let repeats = pattern.repeatCount(in: ctx.boundingBoxOfClipPath)
         var reservation: SVGExecution.SurfaceReservation?
         if budget != nil {
             // Check both large tile surfaces and tiny tiles repeated over a large area. A pattern's
             // callback can be invoked by Core Graphics later, so it retains its document's budget.
-            let device = ctx.userSpaceToDeviceSpaceTransform
-            let transform = pattern.transform.concatenating(device)
-            let bounds = pattern.bounds.applying(transform).integral
             reservation = SVGExecution.SurfaceReservation(pixels: SVGExecution.pixelCount(bounds.size))
-            guard reservation != nil else { return }
-            let clip = ctx.boundingBoxOfClipPath.applying(device)
-            let determinant = abs(transform.a * transform.d - transform.b * transform.c)
-            let area = pattern.bounds.width * pattern.bounds.height * determinant
-            let repeats = clip.isEmpty ? 0 : (clip.width * clip.height / area).rounded(.up)
-            guard SVGExecution.spend(Int(exactly: repeats) ?? -1) else { return }
+            guard reservation != nil, SVGExecution.spend(repeats) else { return }
+        } else if repeats < 0 || repeats > SVG.Limits.default.maxWork || !SVG.canRasterize(size: bounds.size, scale: 1)
+        {
+            // A legacy raster export cannot report a limit error. Skip invalid pattern paint.
+            ctx.setFillColor(gray: 0, alpha: 0)
+            return
         }
 
         guard let patternSpace = CGColorSpace(patternBaseSpace: nil),
