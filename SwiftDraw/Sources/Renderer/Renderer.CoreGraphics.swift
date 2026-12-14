@@ -234,11 +234,14 @@ struct CGProvider: RendererTypeProvider {
             case .line(let p):
                 cgPath.addLine(to: createPoint(from: p))
             case .cubic(let p, let cp1, let cp2):
-                cgPath.addCurve(
-                    to: createPoint(from: p),
-                    control1: createPoint(from: cp1),
-                    control2: createPoint(from: cp2)
-                )
+                // SwiftDraw fork change. Avoid unstable stroke outlines at nearly stationary endpoints.
+                guard
+                    cgPath.addSVGCubic(
+                        to: createPoint(from: p),
+                        control1: createPoint(from: cp1),
+                        control2: createPoint(from: cp2)
+                    )
+                else { return CGMutablePath() }
             case .close:
                 cgPath.closeSubpath()
             }

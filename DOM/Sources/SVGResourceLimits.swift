@@ -19,7 +19,7 @@ package struct SVGResourceLimits: Hashable, Sendable {
     package var maxSelectorDepth = 32
     /// Longest side of the root viewport in user units. This is independent of the raster resolution.
     package var maxDimension = 16_777_216
-    /// Parsed geometry, extra segments flattened for text on paths and estimated native dash components.
+    /// Parsed geometry, extra curve subdivisions for text and stroking, and estimated dash components.
     package var maxPathSegments = 1_000_000
     package var maxReferences = 20_000
     package var maxReferenceDepth = 16
