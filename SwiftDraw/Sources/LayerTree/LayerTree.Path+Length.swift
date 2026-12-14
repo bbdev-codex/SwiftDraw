@@ -57,7 +57,10 @@ extension LayerTree.Path {
         }
 
         private(set) var lines: [Line] = []
-        private(set) var length: Float = 0
+        // SwiftDraw fork change. The full path can exceed Float even when its
+        // endpoints and each calibrated dash length fit into native coordinates.
+        private(set) var measuredLength: Double = 0
+        var length: Float { Float(measuredLength) }
 
         // SwiftDraw fork change. Text needs the flattened geometry, stroke calibration needs
         // only its length, and ordinary dashing needs only a conservative cost estimate.
@@ -87,13 +90,13 @@ extension LayerTree.Path {
                 case .line(let p):
                     let distance = current.distance(to: p)
                     upperBound += distance
-                    append(from: current, to: p, distance: Float(distance), retainingLines: retainingLines)
+                    append(from: current, to: p, distance: distance, retainingLines: retainingLines)
                     current = p
                 case let .cubic(p, cp1, cp2):
                     let hull = current.distance(to: cp1) + cp1.distance(to: cp2) + cp2.distance(to: p)
                     upperBound += hull
                     if purpose == .upperBound {
-                        length += Float(hull)
+                        measuredLength += hull
                         current = p
                         continue
                     }
@@ -111,7 +114,7 @@ extension LayerTree.Path {
                         append(
                             from: previous,
                             to: next,
-                            distance: Float(previous.distance(to: next)),
+                            distance: previous.distance(to: next),
                             retainingLines: retainingLines
                         )
                         previous = next
@@ -120,24 +123,24 @@ extension LayerTree.Path {
                 case .close:
                     let distance = current.distance(to: subpathStart)
                     upperBound += distance
-                    append(from: current, to: subpathStart, distance: Float(distance), retainingLines: retainingLines)
+                    append(from: current, to: subpathStart, distance: distance, retainingLines: retainingLines)
                     current = subpathStart
                 }
             }
         }
 
-        private mutating func append(from start: Point, to end: Point, distance: Float, retainingLines: Bool) {
+        private mutating func append(from start: Point, to end: Point, distance: Double, retainingLines: Bool) {
             guard distance > 0, distance.isFinite else { return }
-            if retainingLines {
-                lines.append(Line(start: start, end: end, offset: length, length: distance))
+            if retainingLines, length.isFinite, Float(distance).isFinite {
+                lines.append(Line(start: start, end: end, offset: length, length: Float(distance)))
             }
-            length += distance
+            measuredLength += distance
         }
 
         /// The point at a distance along the path and the angle of its direction there, in radians
         /// clockwise from the x-axis (y down). nil when the distance is off either end of the path.
         func position(at distance: Float) -> (point: Point, angle: Float)? {
-            guard distance >= 0, distance <= length, !lines.isEmpty else { return nil }
+            guard length.isFinite, distance >= 0, distance <= length, !lines.isEmpty else { return nil }
 
             // the first line that reaches the distance
             var low = 0
@@ -203,7 +206,7 @@ extension LayerTree.Shape {
             ry = Double(rect.height) / 2
         case .line, .polygon, .path:
             let measure = LayerTree.Path.Measure(path, purpose: calibrated ? .lengthOnly : .upperBound)
-            return (Double(measure.length), measure.upperBound, measure.subpaths)
+            return (measure.measuredLength, measure.upperBound, measure.subpaths)
         }
 
         // The enclosing rectangle bounds every rounded perimeter. Use this bound
