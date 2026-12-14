@@ -36,8 +36,13 @@ package extension DOM.GraphicsElement {
     /// whose preferred languages are `languages` (BCP 47 tags, most preferred first).
     /// An element that fails is not rendered, and is passed over by a `<switch>`.
     func passesConditions(languages: [String]) -> Bool {
-        // no extensions are supported: any requiredExtensions, even empty, is false (SVG 2, resvg)
-        guard requiredExtensions == nil else { return false }
+        if let requiredExtensions {
+            // Only a foreignObject with a native label can satisfy an XHTML requirement.
+            let extensions = requiredExtensions.split(whereSeparator: \.isWhitespace)
+            guard self is DOM.ForeignObject, !extensions.isEmpty,
+                extensions.allSatisfy({ $0 == DOM.ForeignObject.xhtml })
+            else { return false }
+        }
         guard let systemLanguage else { return true }
         return DOM.matchesSystemLanguage(systemLanguage, languages: languages)
     }

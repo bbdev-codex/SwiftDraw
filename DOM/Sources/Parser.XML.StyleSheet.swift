@@ -53,7 +53,7 @@ extension XMLParser {
 
         for e in findStyleElements(within: element) {
             do {
-                try sheets.append(parseStyleSheetElement(e.innerText, element: e))
+                try sheets.append(parseStyleSheetElement(e.innerText, element: e, forLabels: element.containsLabels))
             } catch {
                 Self.logParsingError(for: error, filename: filename, parsing: e)
             }
@@ -131,7 +131,11 @@ extension XMLParser {
 
     // CSS Syntax Level 3 error recovery: a malformed rule or declaration is dropped on its own,
     // the rest of the sheet is kept.
-    func parseStyleSheetElement(_ text: String?, element: XML.Element? = nil) throws -> DOM.StyleSheet {
+    func parseStyleSheetElement(
+        _ text: String?,
+        element: XML.Element? = nil,
+        forLabels: Bool = false
+    ) throws -> DOM.StyleSheet {
         var sheet = DOM.StyleSheet()
         guard let text else { return sheet }
         let blocks = Self.parseCSSBlocks(text)
@@ -146,16 +150,17 @@ extension XMLParser {
             let importantAttributes =
                 important.isEmpty ? DOM.PresentationAttributes() : parsePresentationAttributes(important)
 
+            let labelDeclarations = forLabels ? Self.labelDeclarations(declarations) : []
             for selector in selectors {
                 // Each selector keeps its own copy of the parsed presentation attributes.
                 try SVGResourceBudget.charge(.work, 512)
-                sheet.rules.append(
-                    DOM.StyleSheet.Rule(
-                        selector: selector,
-                        attributes: attributes,
-                        importantAttributes: importantAttributes
-                    )
+                var rule = DOM.StyleSheet.Rule(
+                    selector: selector,
+                    attributes: attributes,
+                    importantAttributes: importantAttributes
                 )
+                rule.labelDeclarations = labelDeclarations
+                sheet.rules.append(rule)
                 if let simple = selector.simple {
                     sheet.attributes[simple] = (sheet.attributes[simple] ?? DOM.PresentationAttributes())
                         .applyingAttributes(attributes)

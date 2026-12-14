@@ -269,6 +269,8 @@ extension DOM.GraphicsElement {
             return "text"
         case is DOM.Image:
             return "image"
+        case is DOM.ForeignObject:
+            return "foreignObject"
         case is DOM.Group:
             return "g"
         case is DOM.Anchor:

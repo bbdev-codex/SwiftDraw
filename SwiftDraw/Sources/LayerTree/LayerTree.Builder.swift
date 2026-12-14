@@ -388,7 +388,11 @@ extension LayerTree {
             } else if let sw = element as? DOM.Switch {
                 // SVG 2 §5.8.2: only the first direct child whose conditions evaluate to true is rendered,
                 // even if it then draws nothing (such as `display="none"`)
-                guard let e = sw.childElements.first(where: { $0.passesConditions(languages: languages) }) else {
+                guard
+                    let e = sw.childElements.first(where: {
+                        !($0 is DOM.ForeignObject) && $0.passesConditions(languages: languages)
+                    })
+                else {
                     return .layer(Layer())
                 }
                 // A switch can also be reached through a reference, outside its XML ancestor chain.

@@ -51,6 +51,47 @@ package extension XML {
         /// Nesting depth inside an element from a foreign namespace (`<inkscape:foo>`); its whole subtree is dropped.
         private var foreignDepth = 0
         private var elements: [Element]
+        private var label: LabelInput?
+
+        private final class LabelInput {
+            let root: Element
+            let startDepth: Int
+            var remainingElements = 1024
+            var remainingBytes = 65536
+
+            init(root: Element, depth: Int) {
+                self.root = root
+                self.startDepth = depth
+                root.labelChildren = []
+            }
+
+            func acceptsChild(namespaceURI: String?, depth: Int, attributes: [String: String]) -> Bool {
+                guard root.labelError == nil else { return false }
+                guard namespaceURI == DOM.ForeignObject.xhtml else {
+                    root.labelError = "non-XHTML child"
+                    return false
+                }
+                guard depth - startDepth <= 32, remainingElements > 0 else {
+                    root.labelError = "label exceeds the nesting or element limit"
+                    return false
+                }
+                remainingElements -= 1
+                for (key, value) in attributes where !accepts(key) || !accepts(value) {
+                    return false
+                }
+                return true
+            }
+
+            func accepts(_ text: String) -> Bool {
+                guard root.labelError == nil else { return false }
+                remainingBytes -= text.utf8.count
+                guard remainingBytes >= 0 else {
+                    root.labelError = "label exceeds the text and attributes limit"
+                    return false
+                }
+                return true
+            }
+        }
 
         // SwiftDraw fork change. Count XML before namespace filtering and before creating DOM nodes.
         private var nesting = 0
@@ -142,8 +183,27 @@ package extension XML {
                 SVGResourceBudget.allows(.depth, nesting), nesting <= 512,
                 SVGResourceBudget.allows(.recursiveDepth, recursiveDepth), recursiveDepth <= 16
             else { return abort() }
-            guard foreignDepth == 0, isValidNamespaceURI(namespaceURI) else {
+            guard foreignDepth == 0 else {
                 foreignDepth += 1
+                return
+            }
+
+            if let label {
+                guard label.acceptsChild(namespaceURI: namespaceURI, depth: elements.count, attributes: attributeDict)
+                else {
+                    foreignDepth = 1
+                    return
+                }
+                guard let parent = elements.last else { return abort() }
+                let child = Element(name: elementName, attributes: attributeDict)
+                child.labelChildren = []
+                parent.labelChildren?.append(child)
+                parent.nodes.append(.element(child))
+                elements.append(child)
+                return
+            }
+            guard isValidNamespaceURI(namespaceURI) else {
+                foreignDepth = 1
                 return
             }
 
@@ -155,6 +215,10 @@ package extension XML {
 
             if rootNode == nil {
                 rootNode = element
+            }
+            if elementName == "foreignObject" {
+                rootNode?.containsLabels = true
+                label = LabelInput(root: element, depth: elements.count)
             }
         }
 
@@ -171,10 +235,11 @@ package extension XML {
                 foreignDepth -= 1
                 return
             }
-            guard isValidNamespaceURI(namespaceURI), elements.last?.name == elementName else {
+            guard elements.last?.name == elementName else {
                 return abort()
             }
 
+            if elements.last === label?.root { label = nil }
             elements.removeLast()
         }
 
@@ -183,6 +248,7 @@ package extension XML {
                 return abort()
             }
             guard foreignDepth == 0, let element = elements.last else { return }
+            if let label, !label.accepts(string) { return }
             element.appendText(string)
         }
 

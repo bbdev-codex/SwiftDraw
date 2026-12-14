@@ -38,7 +38,10 @@ extension XMLParser {
     /// or a system font keyword. The parts it leaves out are reset to their initial values. Only the
     /// longhands SwiftDraw draws are returned (`font-variant`, `font-stretch` and `line-height` are
     /// checked but dropped). nil when the value is invalid, so the declaration is ignored.
-    static func parseFontShorthand(_ value: String) -> [(name: String, value: String)]? {
+    static func parseFontShorthand(
+        _ value: String,
+        includingLineHeight: Bool = false
+    ) -> [(name: String, value: String)]? {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         let lowercased = text.lowercased()
 
@@ -87,25 +90,34 @@ extension XMLParser {
         let sizeParts = sizeToken.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         let size = sizeParts[0]
         guard DOM.FontSize(size) != nil else { return nil }
+        var lineHeight = "normal"
         if sizeParts.count == 2 {
             // `12px/1.5` or `12px/ 1.5`
             if sizeParts[1].isEmpty {
-                guard tokens.peek() != nil else { return nil }
+                guard let next = tokens.peek() else { return nil }
+                lineHeight = next
                 tokens.advance()
+            } else {
+                lineHeight = sizeParts[1]
             }
         } else if let slash = tokens.peek(), slash.hasPrefix("/") {
             // `12px /1.5` or `12px / 1.5`
             tokens.advance()
             if slash == "/" {
-                guard tokens.peek() != nil else { return nil }
+                guard let next = tokens.peek() else { return nil }
+                lineHeight = next
                 tokens.advance()
+            } else {
+                lineHeight = String(slash.dropFirst())
             }
         }
 
         let family = tokens.remainder.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !family.isEmpty else { return nil }
 
-        return longhands(style: style ?? "normal", weight: weight ?? "normal", size: size, family: family)
+        var result = longhands(style: style ?? "normal", weight: weight ?? "normal", size: size, family: family)
+        if includingLineHeight { result.append(("line-height", lineHeight)) }
+        return result
     }
 
     private static func longhands(
