@@ -203,6 +203,13 @@ extension LayerTree.FilterLayer {
                 // Standard inputs already cover the filter region.
                 result = input(0)
             }
+        case .lighting(let lighting):
+            result = input(0).lit(
+                by: lighting,
+                color: environment.color(lighting.color),
+                transform: environment.transform,
+                linear: isLinear
+            )
         case .convolveMatrix(let matrix):
             // the kernel stays on the pixel axes, facing user space's x and y (it is not rotated)
             result = FilterBitmap.convolve(

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="96" viewBox="0 0 240 96">
+  <defs>
+    <radialGradient id="surface">
+      <stop offset=".4" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="diffuse" color-interpolation-filters="sRGB">
+      <feDiffuseLighting surfaceScale="7" lighting-color="#70aada">
+        <feDistantLight azimuth="225" elevation="50"/>
+      </feDiffuseLighting>
+    </filter>
+    <filter id="spot" color-interpolation-filters="sRGB">
+      <feDiffuseLighting surfaceScale="4" lighting-color="#fe9929">
+        <feSpotLight x="126" y="28" z="32" pointsAtX="118" pointsAtY="48"/>
+      </feDiffuseLighting>
+    </filter>
+    <filter id="specular" color-interpolation-filters="sRGB">
+      <feSpecularLighting surfaceScale="5" lighting-color="#51d7b0" specularExponent="8">
+        <fePointLight x="218" y="24" z="22"/>
+      </feSpecularLighting>
+    </filter>
+  </defs>
+  <rect width="240" height="96" fill="#18212c"/>
+  <g fill="url(#surface)">
+    <circle cx="40" cy="48" r="30" filter="url(#diffuse)"/>
+    <circle cx="120" cy="48" r="30" filter="url(#spot)"/>
+    <circle cx="200" cy="48" r="30" filter="url(#specular)"/>
+  </g>
+</svg>

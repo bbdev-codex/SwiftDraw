@@ -77,6 +77,7 @@ extension XMLParser {
             color: try? nodeAtt.parseColor("color"),
             floodColor: parseFloodColor(nodeAtt),
             floodOpacity: parseClampedFraction(nodeAtt, "flood-opacity") ?? 1,
+            lightingColor: parseLightingColor(nodeAtt),
             isPixelated: parseImageRendering(e) ?? false
         )
         node.primitives = try parsePrimitives(e.children[...], context: context, skippingPrelude: true)
@@ -152,6 +153,7 @@ extension XMLParser {
         // the <filter>'s flood-color and flood-opacity, for `inherit`
         var floodColor: DOM.Color = .keyword(.black)
         var floodOpacity: DOM.Float = 1
+        var lightingColor: DOM.Color = .keyword(.white)
         // the <filter>'s image-rendering, inherited by <feImage>
         var isPixelated = false
     }
@@ -172,6 +174,15 @@ extension XMLParser {
             primitive.effect = .flood(color: resolveCurrentColor(att, context: context), opacity: opacity)
         case .flood, .turbulence:
             break
+        case .lighting(var lighting):
+            primitive.inputs = [Self.parseFilterInput(e.attributes["in"])]
+            if (try? att.parseString("lighting-color"))?.trimmingCharacters(in: .whitespaces) == "inherit" {
+                lighting.color = context.lightingColor
+            }
+            if lighting.color == .currentColor {
+                lighting.color = resolveCurrentColor(att, context: context)
+            }
+            primitive.effect = .lighting(lighting)
         case .image(var image):
             image.isPixelated = parseImageRendering(e) ?? context.isPixelated
             primitive.effect = .image(image)
@@ -311,6 +322,8 @@ extension XMLParser {
         // SwiftDraw fork change. The standard input machinery resolves this primitive's source.
         case "feTile":
             return .tile
+        case "feDiffuseLighting", "feSpecularLighting":
+            return .lighting(try parseLighting(e))
         case "feConvolveMatrix":
             return .convolveMatrix(try parseConvolveMatrix(e))
         case "feImage":

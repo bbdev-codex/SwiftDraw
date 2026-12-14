@@ -97,6 +97,9 @@ package extension DOM {
             // SwiftDraw fork change. Filter Effects 1 §9.20 repeats an input's subregion.
             case tile
 
+            // SwiftDraw fork change. Lighting uses the input alpha as a height map.
+            case lighting(Lighting)
+
             // Filter Effects 1 §9.9 feConvolveMatrix
             case convolveMatrix(ConvolveMatrix)
 

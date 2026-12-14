@@ -1460,6 +1460,17 @@ private extension LayerTree.FilterLayer {
                 // oversample per device pixel
                 width += CGFloat(matrix.orderX) * 2
                 height += CGFloat(matrix.orderY) * 2
+            case .lighting(let lighting):
+                // A one-pixel border for the native Sobel kernel, including the bilinear
+                // sample footprint when units explicitly set the probe distances.
+                width += 1
+                height += 1
+                if let unit = lighting.kernelUnitLength {
+                    let x = CGSize(width: CGFloat(unit.x), height: 0).applying(toDevice)
+                    let y = CGSize(width: 0, height: CGFloat(unit.y)).applying(toDevice)
+                    width += abs(x.width) + abs(y.width)
+                    height += abs(x.height) + abs(y.height)
+                }
             case .flood, .composite, .merge, .blend, .colorMatrix, .componentTransfer, .turbulence, .image, .tile:
                 break
             }

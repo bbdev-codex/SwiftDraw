@@ -82,6 +82,12 @@ tiles repeat through row copies. Fractional and transformed tiles sample the inp
 destination pixel in user space. A clipped draw can retain the offscreen source tile as well as
 the visible output, with the full intermediate rectangle charged to the surface limit.
 
+Diffuse and specular lighting read the input alpha in a fixed 3×3 neighbourhood, without a
+separate height or normal buffer. Native pixel spacing costs sixteen work units per output
+pixel. An explicit kernel distance costs forty-eight because each of the eight neighbouring
+positions may require four alpha samples for bilinear interpolation. Large distances never
+enlarge the kernel.
+
 ## Resource handling
 
 - XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG
