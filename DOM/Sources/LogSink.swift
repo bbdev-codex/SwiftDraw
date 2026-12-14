@@ -33,7 +33,7 @@ import Foundation
 
 /// Nonfatal issues in a single SVG load. A handler can decline artwork with omitted content.
 /// Messages can contain source data. Use the case alone when logging untrusted input.
-public enum SVGDiagnostic: Equatable, Sendable {
+package enum SVGDiagnostic: Equatable, Sendable {
     case information(String)
     case warning(String)
     case error(String)

@@ -2,10 +2,32 @@
 
 #if canImport(CoreGraphics)
 public import Foundation
-public import SwiftDrawDOM
+import SwiftDrawDOM
 
 public extension SVG {
-    typealias Diagnostic = SVGDiagnostic
+    /// A nonfatal issue reported during a single load. Messages may include source text.
+    /// Use only the case when logging untrusted input.
+    enum Diagnostic: Equatable, Sendable {
+        case information(String)
+        case warning(String)
+        case error(String)
+        case missingContent(String)
+        case unsupportedElement(name: String, line: Int?, column: Int?)
+        case invalidElement(name: String, line: Int?, column: Int?)
+
+        init(_ issue: SVGDiagnostic) {
+            switch issue {
+            case .information(let message): self = .information(message)
+            case .warning(let message): self = .warning(message)
+            case .error(let message): self = .error(message)
+            case .missingContent(let message): self = .missingContent(message)
+            case .unsupportedElement(let name, let line, let column):
+                self = .unsupportedElement(name: name, line: line, column: column)
+            case .invalidElement(let name, let line, let column):
+                self = .invalidElement(name: name, line: line, column: column)
+            }
+        }
+    }
 
     /// Decode failures without any source text. Checked loads can also throw LimitError or CancellationError.
     enum ParseError: Error, Equatable, Sendable {
@@ -24,7 +46,13 @@ public extension SVG {
         limits: Limits = .default,
         diagnostics: (@Sendable (Diagnostic) -> Void)? = nil
     ) throws {
-        self = try LogSink.$diagnostics.withValue(diagnostics ?? LogSink.diagnostics) {
+        let handler: (@Sendable (SVGDiagnostic) -> Void)?
+        if let diagnostics {
+            handler = { diagnostics(Diagnostic($0)) }
+        } else {
+            handler = LogSink.diagnostics
+        }
+        self = try LogSink.$diagnostics.withValue(handler) {
             try SVGExecution.run(limits: limits) {
                 let viewport = try defaultViewport.map { size in
                     let w = DOM.Coordinate(size.width)
