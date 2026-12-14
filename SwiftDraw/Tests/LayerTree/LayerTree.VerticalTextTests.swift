@@ -50,7 +50,8 @@ struct LayerTreeVerticalTextTests {
         )
         let element = try #require(svg.childElements.first as? DOM.Text)
         let builder = Builder(svg: svg)
-        return (builder, element, builder.createState(for: element, inheriting: .init()))
+        let root = builder.createState(for: svg, inheriting: .init())
+        return (builder, element, builder.createState(for: element, inheriting: root))
     }
 
     @Test(arguments: ["tb", "tb-rl", "vertical-rl", "vertical-lr"])
@@ -65,6 +66,38 @@ struct LayerTreeVerticalTextTests {
     }
 
     #if canImport(CoreText)
+    @Test
+    func orientationChangesChargeOnlyDistinctSingleScalarShapesInAStyle() throws {
+        let (builder, text, state) = try layout(
+            #"<text writing-mode="vertical-rl">A本A本A本A本</text>"#
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 512
+        let shaped = try SVGExecution.run(limits: limits) { builder.makeShapedCharacters(for: items) }
+        try #require(shaped.count == 8)
+        #expect(Array(shaped.prefix(2)) == Array(shaped.suffix(2)))
+        #expect(shaped[0].glyphs.first?.uprightOrigin == nil)
+        #expect(shaped[1].glyphs.first?.uprightOrigin != nil)
+        limits.maxWork = 511
+        #expect(throws: SVG.LimitError(resource: .work, limit: 511)) {
+            _ = try SVGExecution.run(limits: limits) { builder.makeShapedCharacters(for: items) }
+        }
+    }
+
+    @Test
+    func positionedSingleScalarsRespectFontSizeChanges() throws {
+        let (builder, text, state) = try layout(
+            #"<text x="20 40 60">H<tspan font-size="40">H</tspan>H</text>"#
+        )
+        let items = builder.makeTextCharacters(for: text, with: state)
+        let shaped = builder.makeShapedCharacters(for: items)
+        try #require(shaped.count == 3)
+        #expect(items.map(\.state.fontSize) == [20, 40, 20])
+        #expect(shaped[0] == shaped[2])
+        #expect(shaped[1].advance.isApproximately(2 * shaped[0].advance, tolerance: 0.001))
+    }
+
     @Test(arguments: ["Hi", "אב", "بب"])
     func forcedUprightPreservesLogicalOrderAndIsolatedHorizontalForms(_ letters: String) throws {
         let (builder, text, state) = try layout(

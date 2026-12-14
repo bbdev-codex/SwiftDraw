@@ -249,6 +249,26 @@ extension LayerTree.Builder {
         }
     }
 
+    /// Alternating CJK, Latin and emoji commonly revisit the same fallback faces.
+    /// Retain the outline counter and color images for each face within this run.
+    private final class ProjectedFace {
+        let font: CTFont
+        var writer: GlyphOutlineWriter
+        #if canImport(ImageIO)
+        let usesColorGlyphs: Bool
+        var images = [CGGlyph: LayerTree.Image]()
+        #endif
+
+        init(named name: String, in cascade: CGProvider.SyntheticFont) {
+            let face = cascade.face(named: name)
+            self.font = face
+            self.writer = GlyphOutlineWriter(face: face, synthesis: cascade.synthesis(for: face))
+            #if canImport(ImageIO)
+            self.usesColorGlyphs = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
+            #endif
+        }
+    }
+
     /// Reuse straight text's shaping, span positions, spacing and fitting. Only the final
     /// projection of each cluster and its baseline varies with the line's geometry.
     private func drawProjectedText(
@@ -279,13 +299,8 @@ extension LayerTree.Builder {
             }
             let decorations = decorationGeometry(for: run, isClip: isClip)
             let ink = decorations.isEmpty ? layer : LayerTree.Layer()
-            #if canImport(ImageIO)
-            var colorImages = [String: [CGGlyph: LayerTree.Image]]()
-            #endif
             var decoratedMidpoint: LayerTree.Float?
-            var activeName: String?
-            var face = font.font
-            var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+            var faces = [String: ProjectedFace]()
             var outlines = CGMutablePath()
 
             func flush() {
@@ -305,10 +320,13 @@ extension LayerTree.Builder {
                     }
                     decoratedMidpoint = midpoint
                 }
-                if activeName != glyph.fontName {
-                    activeName = glyph.fontName
-                    face = font.face(named: glyph.fontName)
-                    writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+                let face: ProjectedFace
+                if let cached = faces[glyph.fontName] {
+                    face = cached
+                } else {
+                    face = ProjectedFace(named: glyph.fontName, in: font)
+                    if faces.count == 16 { faces.removeAll(keepingCapacity: true) }
+                    faces[glyph.fontName] = face
                 }
                 if let origin = glyph.uprightOrigin {
                     let upright = LayerTree.Transform.Matrix(
@@ -322,7 +340,7 @@ extension LayerTree.Builder {
                     m = upright.concatenated(m)
                 }
                 #if canImport(ImageIO)
-                if run.usesColorFont, CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs) {
+                if run.usesColorFont, face.usesColorGlyphs {
                     flush()
                     let placed = LayerTree.GlyphRun(
                         attributes: attributes,
@@ -333,8 +351,8 @@ extension LayerTree.Builder {
                     do {
                         if let image = try makeColorGlyphLayer(
                             for: placed,
-                            face: face,
-                            images: &colorImages[glyph.fontName, default: [:]]
+                            face: face.font,
+                            images: &face.images
                         ) {
                             image.transform = [.matrix(m)]
                             ink.appendContents(.layer(image))
@@ -354,7 +372,7 @@ extension LayerTree.Builder {
                     tx: CGFloat(m.tx),
                     ty: CGFloat(m.ty)
                 )
-                guard writer.append(glyph.glyph, transform: transform, to: outlines) else { return false }
+                guard face.writer.append(glyph.glyph, transform: transform, to: outlines) else { return false }
             }
             flush()
             if !decorations.isEmpty {

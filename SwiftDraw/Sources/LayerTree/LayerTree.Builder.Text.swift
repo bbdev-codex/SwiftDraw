@@ -311,12 +311,14 @@ extension LayerTree.Builder {
         if isDrawn.contains(false) {
             let drawnIndices = characters.indices.filter { isDrawn[$0] }
             let shapes = makeShapedCharacters(for: drawnIndices.map { characters[$0] }, onPath: onPath)
+            guard shapes.count == drawnIndices.count else { return [] }
             shaped = Array(repeating: ShapedCharacter(advance: 0, glyphs: []), count: characters.count)
             for (index, shape) in zip(drawnIndices, shapes) {
                 shaped[index] = shape
             }
         } else {
             shaped = makeShapedCharacters(for: characters, onPath: onPath)
+            guard shaped.count == characters.count else { return [] }
         }
 
         var chunks = [TextChunk]()
@@ -529,12 +531,35 @@ extension LayerTree.Builder {
         var groupFont: (LayerTree.TextAttributes, Bool)?
         var groupFlow = GlyphFlow.horizontal
         let vertical = characters.first.map { $0.style.state.writingMode != .horizontal } ?? false
+        var singleStyle: TextRunStyle?
+        var singles = [UInt32: ShapedCharacter]()
 
-        func shape() {
-            guard let (font, ligatures) = groupFont else { return }
-            let characters = group.map(\.character)
+        func shape() -> Bool {
+            guard let (font, ligatures) = groupFont else { return true }
+            defer { group.removeAll(keepingCapacity: true) }
+            // Alternating orientations and absolute positions can force a separate
+            // line per character. Only reuse single scalars under the exact same
+            // style in this operation. Character equality folds canonical variants.
+            var key: UInt32?
+            if characters.count > 1, group.count == 1, let item = group.first,
+                item.character.unicodeScalars.count == 1, let scalar = item.character.unicodeScalars.first
+            {
+                if singleStyle !== item.style {
+                    singleStyle = item.style
+                    singles.removeAll(keepingCapacity: true)
+                }
+                if let hit = singles[scalar.value] {
+                    result.append(hit)
+                    return true
+                }
+                key = scalar.value
+            }
+            // Line setup and font resolution have a fixed cost beyond the
+            // variable charge for UTF-8 bytes and generated outline segments.
+            guard SVGResourceBudget.spend(256) else { return false }
+            let groupCharacters = group.map(\.character)
             let runs = Self.makeShapedText(
-                String(characters),
+                String(groupCharacters),
                 with: font,
                 ligatures: ligatures && groupFlow != .uprightHorizontal,
                 kerning: !onPath && !vertical,
@@ -543,23 +568,31 @@ extension LayerTree.Builder {
             // Upright horizontal scripts use logical LTR order even under an
             // inherited RTL direction. Their cursive characters are isolated.
             let visual = groupFlow == .horizontal && (onPath || vertical)
-            var clusters = Self.makeShapedCharacters(runs, for: characters, visualOrder: visual)
+            var clusters = Self.makeShapedCharacters(runs, for: groupCharacters, visualOrder: visual)
             #if canImport(CoreText)
             if groupFlow == .uprightHorizontal {
                 Self.orientHorizontalClustersUpright(&clusters, with: font)
             }
             #endif
+            if let key, singles.count < 64, let cluster = clusters.first, cluster.glyphs.count <= 4 {
+                singles[key] = cluster
+            }
             result.append(contentsOf: clusters)
-            group = []
+            return true
         }
 
-        for character in characters {
+        for (index, character) in characters.enumerated() {
+            if index.isMultiple(of: 1024), Task.isCancelled { return [] }
             let flow =
                 vertical
                 ? GlyphFlow(character.character, orientation: character.style.state.textOrientation) : .horizontal
             let isolated = flow == .uprightHorizontal && Self.isCursive(character.character)
             let continues = character.x == nil && character.y == nil && !isolated && groupFlow == flow
-            if continues, group.last?.style === character.style {
+            if group.last?.style === character.style {
+                if !continues {
+                    guard shape() else { return [] }
+                    groupFlow = flow
+                }
                 group.append(character)
                 continue
             }
@@ -572,13 +605,13 @@ extension LayerTree.Builder {
             if continues, let current = groupFont, current.0 == key.0, current.1 == key.1 {
                 group.append(character)
             } else {
-                shape()
+                guard shape() else { return [] }
                 groupFont = key
                 groupFlow = flow
-                group = [character]
+                group.append(character)
             }
         }
-        shape()
+        guard shape() else { return [] }
         return result
     }
 
