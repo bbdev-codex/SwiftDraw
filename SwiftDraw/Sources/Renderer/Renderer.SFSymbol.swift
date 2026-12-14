@@ -419,6 +419,11 @@ extension SFSymbolRenderer {
 
         let isSFSymbolLayer = containsAcceptedName(layer.class)
         guard isSFSymbolLayer || layer.opacity > 0 else { return [] }
+        // SwiftDraw fork change. Symbol export traverses shared marker layers directly,
+        // without the normal drawing command generator's per-placement accounting.
+        guard SVGExecution.allows(.depth, source.count + 1),
+            SVGExecution.spend(1 + layer.contents.count + layer.transform.count)
+        else { return [] }
         if layer.mask != nil && layer.maskIsClip {
             // a clip drawn as a mask (text, mixed clip-rules, nested clip-path): keep the content unclipped
             LogSink.warning("clip-path unsupported in SF Symbols, drawn unclipped.")
@@ -433,9 +438,11 @@ extension SFSymbolRenderer {
         let symbolClass = isSFSymbolLayer ? layer.class : nil
 
         for (index, c) in makeUnorderedContents(of: layer).enumerated() {
+            guard SVGExecution.spend(source.count + 1) else { return [] }
             let source = source + [index]
             switch c {
             case let .shape(shape, stroke, fill):
+                guard SVGExecution.spend(shape.geometryWork) else { return [] }
 
                 if isVisible(fill), isVisible(stroke) {
                     paths += makeFillAndStrokePaths(
@@ -502,6 +509,7 @@ extension SFSymbolRenderer {
     static func makeUnorderedContents(of layer: LayerTree.Layer) -> [LayerTree.Layer.Contents] {
         layer.contents.flatMap { contents -> [LayerTree.Layer.Contents] in
             guard case let .layer(group) = contents, group.isPaintOrdered else { return [contents] }
+            guard SVGExecution.spend(group.contents.count) else { return [] }
             var merged: (shape: LayerTree.Shape, stroke: LayerTree.StrokeAttributes, fill: LayerTree.FillAttributes)?
             for case let .shape(shape, stroke, fill) in group.contents {
                 if var m = merged {
@@ -535,16 +543,16 @@ extension SFSymbolRenderer {
         ctm: LayerTree.Transform.Matrix
     ) -> [SymbolPath] {
         #if canImport(CoreGraphics)
+        // SwiftDraw fork change. A user-space clip is shared by every path in the group.
+        guard !paths.isEmpty, !clipShapes.isEmpty else { return paths }
+        guard SVGExecution.spend(paths.count),
+            let clip = SymbolClip(shapes: clipShapes, rule: clipRule, units: clipUnits, ctm: ctm)
+        else { return [] }
         var result = [SymbolPath]()
         result.reserveCapacity(paths.count)
         for symbolPath in paths {
-            if let clipped = intersect(
-                path: symbolPath.path,
-                with: clipShapes,
-                clipRule: clipRule,
-                clipUnits: clipUnits,
-                clipCTM: ctm
-            ) {
+            guard SVGExecution.spend(symbolPath.path.segments.count) else { return [] }
+            if let clipped = clip.intersect(symbolPath.path) {
                 result.append(SymbolPath(class: symbolPath.class, path: clipped, source: symbolPath.source))
             }
         }
@@ -578,6 +586,7 @@ extension SFSymbolRenderer {
         if strokeMode == .merged, let merged = mergeOutlines(for: shape.path, rule: fill.rule, stroke: stroke) {
             return [SymbolPath(class: symbolClass, path: merged.applying(matrix: ctm), source: source)]
         }
+        guard SVGExecution.spend(0) else { return [] }
         #endif
         var paths = [
             SymbolPath(class: symbolClass, path: makeSymbolFill(shape.path, rule: fill.rule, ctm: ctm), source: source)
@@ -602,6 +611,8 @@ extension SFSymbolRenderer {
         rule: LayerTree.FillRule,
         ctm: LayerTree.Transform.Matrix
     ) -> LayerTree.Path {
+        // The transformed copy is retained for every placement, even for a shared marker.
+        guard SVGExecution.consume(.pathSegments, path.segments.count) else { return .init() }
         let path = path.applying(matrix: ctm)
         return rule == .evenodd ? path.makeNonZero() : path
     }

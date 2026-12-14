@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+import SwiftDrawDOM
+
 extension LayerTree.Path {
 
     func makeNonZero() -> LayerTree.Path {
@@ -67,13 +69,18 @@ private extension LayerTree.Path {
         var nodes = [SubPathNode]()
 
         for p in subpaths {
+            // SwiftDraw fork change. Even-odd symbol contours can scan the existing
+            // siblings twice, then recursively insert or reparent an entire subtree.
+            guard SVGExecution.allows(.recursiveDepth, 1),
+                SVGExecution.spend(p.segments.count + 2 * nodes.count)
+            else { return [] }
             var node = SubPathNode(p)
             if let idx = nodes.firstIndex(where: { $0.containsNode(node) }) {
-                nodes[idx].append(node)
+                guard nodes[idx].append(node) else { return [] }
             } else {
                 if let idx = nodes.firstIndex(where: { node.containsNode($0) }) {
                     // existing node is inside new node
-                    node.append(nodes[idx])
+                    guard node.append(nodes[idx]) else { return [] }
                     nodes[idx] = node
                 } else {
                     nodes.append(node)
@@ -92,35 +99,49 @@ private struct SubPathNode {
     let path: LayerTree.Path
     #if canImport(CoreGraphics)
     let cgPath: CGPath
+    let bounds: CGRect
+    #else
+    let bounds: LayerTree.Rect
     #endif
 
-    let bounds: LayerTree.Rect
     let direction: LayerTree.Path.Direction
     var children: [SubPathNode] = []
+    private var height = 1
 
     init(_ path: LayerTree.Path) {
         self.path = path
-        self.bounds = path.bounds
         self.direction = path.segments.direction
 
         #if canImport(CoreGraphics)
         self.cgPath = CGProvider().createPath(from: .path(path))
+        self.bounds = cgPath.boundingBox
+        #else
+        self.bounds = path.bounds
         #endif
     }
 
-    mutating func append(_ node: SubPathNode) {
+    mutating func append(_ node: SubPathNode, depth: Int = 1) -> Bool {
+        // A larger contour can enclose an already deep tree. Check the resulting
+        // height even when insertion itself needs no recursive descent.
+        guard SVGExecution.allows(.recursiveDepth, depth + node.height),
+            SVGExecution.spend(1 + 2 * children.count)
+        else { return false }
         if let idx = children.firstIndex(where: { $0.containsNode(node) }) {
-            children[idx].append(node)
+            guard children[idx].append(node, depth: depth + 1) else { return false }
+            height = max(height, 1 + children[idx].height)
         } else {
             if let idx = children.firstIndex(where: { node.containsNode($0) }) {
                 // existing node is inside new node
                 var node = node
-                node.append(children[idx])
+                guard node.append(children[idx], depth: depth + 1) else { return false }
                 children[idx] = node
+                height = max(height, 1 + node.height)
             } else {
                 children.append(node)
+                height = max(height, 1 + node.height)
             }
         }
+        return true
     }
 
     func windPaths() -> [LayerTree.Path] {
@@ -130,7 +151,13 @@ private struct SubPathNode {
     func containsNode(_ node: SubPathNode) -> Bool {
         #if canImport(CoreGraphics)
         let provider = CGProvider()
-        for point in node.path.segments.compactMap(\.location) {
+        // Leave touching edges to the original point-in-path test.
+        guard bounds.maxX >= node.bounds.minX, node.bounds.maxX >= bounds.minX,
+            bounds.maxY >= node.bounds.minY, node.bounds.maxY >= bounds.minY
+        else { return false }
+        for segment in node.path.segments {
+            guard let point = segment.location else { continue }
+            guard SVGExecution.spend(path.segments.count) else { return false }
             if cgPath.contains(provider.createPoint(from: point)) {
                 return true
             }

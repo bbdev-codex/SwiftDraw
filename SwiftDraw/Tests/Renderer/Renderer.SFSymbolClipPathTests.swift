@@ -145,7 +145,130 @@ struct RendererSFSymbolClipPathTests {
         #expect(paths.isEmpty)
     }
 
+    // SwiftDraw fork change. A group reuses one union while preserving the source
+    // and class of every clipped path, including when the contours coincide.
+    @Test
+    func userSpaceClipSharesTheUnionWithinOneGroup() throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        let member = LayerTree.ClipShape(
+            shape: .rect(within: .init(x: 8, y: 0, width: 12, height: 80), radii: .zero),
+            transform: .identity
+        )
+        let members = Array(repeating: member, count: 24)
+        let paths = (0..<8).map { index in
+            let rect = LayerTree.Rect(x: 0, y: Float(index * 10), width: 30, height: 8)
+            return SFSymbolRenderer.SymbolPath(
+                class: "row-\(index)",
+                path: .makeRect(within: rect, radii: .zero),
+                source: [index]
+            )
+        }
+        func clipped(_ paths: [SFSymbolRenderer.SymbolPath]) -> [SFSymbolRenderer.SymbolPath] {
+            SFSymbolRenderer.applyClip(
+                to: paths,
+                clipShapes: members,
+                clipRule: .evenodd,
+                clipUnits: .userSpaceOnUse,
+                ctm: .identity
+            )
+        }
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 2_500
+        let result = try SVGExecution.run(limits: limits) { clipped(paths) }
+        #expect(result.map(\.source) == paths.map(\.source))
+        #expect(result.map(\.class) == paths.map(\.class))
+        for (index, item) in result.enumerated() {
+            let expected = LayerTree.Rect(x: 8, y: Float(index * 10), width: 12, height: 8)
+            expectBounds(item.path.bounds, equal: expected, tolerance: 0.01)
+        }
+        #expect(throws: SVG.LimitError(resource: .work, limit: limits.maxWork)) {
+            try SVGExecution.run(limits: limits) {
+                for path in paths { _ = clipped([path]) }
+            }
+        }
+    }
+
+    @Test
+    func boundingBoxClipStillDependsOnEachPath() throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        let member = LayerTree.ClipShape(
+            shape: .rect(within: .init(x: 0.25, y: 0.25, width: 0.5, height: 0.5), radii: .zero),
+            transform: .identity
+        )
+        let boxes: [LayerTree.Rect] = [
+            .init(x: 10, y: 10, width: 40, height: 20),
+            .init(x: 90, y: 40, width: 80, height: 40),
+        ]
+        let result = try SVGExecution.run(limits: .untrusted) {
+            SFSymbolRenderer.applyClip(
+                to: boxes.map { .init(class: nil, path: .makeRect(within: $0, radii: .zero)) },
+                clipShapes: [member],
+                clipRule: nil,
+                clipUnits: .objectBoundingBox,
+                ctm: .identity
+            )
+        }
+        try #require(result.count == 2)
+        expectBounds(result[0].path.bounds, equal: .init(x: 20, y: 15, width: 20, height: 10), tolerance: 0.01)
+        expectBounds(result[1].path.bounds, equal: .init(x: 110, y: 50, width: 40, height: 20), tolerance: 0.01)
+    }
+
+    @Test
+    func disjointClipsSkipBooleanWorkAndGeneratedSegments() throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        let path = LayerTree.Path.makeRect(within: .init(x: 0, y: 0, width: 40, height: 20), radii: .zero)
+        func clipped(at x: Float) -> [SFSymbolRenderer.SymbolPath] {
+            let clip = LayerTree.Shape.rect(within: .init(x: x, y: 5, width: 15, height: 10), radii: .zero)
+            return SFSymbolRenderer.applyClip(
+                to: [.init(class: nil, path: path)],
+                clipShapes: [.init(shape: clip, transform: .identity)],
+                clipRule: nil,
+                clipUnits: .userSpaceOnUse,
+                ctm: .identity
+            )
+        }
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 30
+        limits.maxPathSegments = 1
+        let outside = try SVGExecution.run(limits: limits) { clipped(at: 50) }
+        #expect(outside.isEmpty)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 30)) {
+            try SVGExecution.run(limits: limits) { clipped(at: 5) }
+        }
+        limits.maxWork = 100
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 1)) {
+            try SVGExecution.run(limits: limits) { clipped(at: 5) }
+        }
+    }
+
     // MARK: - Full pipeline smoke (renders to SF Symbol template)
+
+    @Test
+    func strokeUnionsAndExpansionRespectTheOperationLimits() throws {
+        guard #available(macOS 13.0, iOS 16.0, tvOS 16.0, watchOS 9.0, *) else { return }
+        let data = (0..<16).map { "M\($0 * 12) 0h10v10h-10Z" }.joined()
+        let svg = try DOM.SVG.parse(
+            """
+            <svg width="200" height="30" xmlns="http://www.w3.org/2000/svg">
+              <path fill="red" stroke="blue" d="\(data)"/>
+            </svg>
+            """
+        )
+        let layer = LayerTree.Builder(svg: svg).makeLayer()
+        let full = try SVGExecution.run(limits: .untrusted) { SFSymbolRenderer.getSymbolPaths(for: layer) }
+        try #require(full.count == 1)
+        #expect(full[0].path.subpaths.count == 16)
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 600
+        #expect(throws: SVG.LimitError(resource: .work, limit: 600)) {
+            try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: layer) }
+        }
+        limits.maxWork = SVG.Limits.untrusted.maxWork
+        limits.maxPathSegments = 1
+        #expect(throws: SVG.LimitError(resource: .pathSegments, limit: 1)) {
+            try SVGExecution.run(limits: limits) { SFSymbolRenderer.getSymbolPaths(for: layer) }
+        }
+    }
 
     @Test func fullPipelineClipCircleEmitsThreeWeightVariants() throws {
         let url = try Bundle.test.url(forResource: "clip-circle.svg")
