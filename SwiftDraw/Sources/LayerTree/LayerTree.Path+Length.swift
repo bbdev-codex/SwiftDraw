@@ -86,21 +86,21 @@ extension LayerTree.Path {
                     subpathStart = p
                 case .line(let p):
                     let distance = current.distance(to: p)
-                    upperBound += Double(distance)
-                    append(from: current, to: p, distance: distance, retainingLines: retainingLines)
+                    upperBound += distance
+                    append(from: current, to: p, distance: Float(distance), retainingLines: retainingLines)
                     current = p
                 case let .cubic(p, cp1, cp2):
                     let hull = current.distance(to: cp1) + cp1.distance(to: cp2) + cp2.distance(to: p)
-                    upperBound += Double(hull)
+                    upperBound += hull
                     if purpose == .upperBound {
-                        length += hull
+                        length += Float(hull)
                         current = p
                         continue
                     }
                     guard hull.isFinite else { return }
                     // A minimum subdivision count keeps tiny curves accurate when scaled up.
-                    let minimum: Float = retainingLines ? 1 : 16
-                    let count = Int(min(max((hull / flatness).rounded(.up), minimum), 1024))
+                    let minimum: Double = retainingLines ? 1 : 16
+                    let count = Int(min(max((hull / Double(flatness)).rounded(.up), minimum), 1024))
                     guard SVGResourceBudget.spend(count),
                         !retainingLines || SVGResourceBudget.consume(.pathSegments, count - 1)
                     else { return }
@@ -111,7 +111,7 @@ extension LayerTree.Path {
                         append(
                             from: previous,
                             to: next,
-                            distance: previous.distance(to: next),
+                            distance: Float(previous.distance(to: next)),
                             retainingLines: retainingLines
                         )
                         previous = next
@@ -119,8 +119,8 @@ extension LayerTree.Path {
                     current = p
                 case .close:
                     let distance = current.distance(to: subpathStart)
-                    upperBound += Double(distance)
-                    append(from: current, to: subpathStart, distance: distance, retainingLines: retainingLines)
+                    upperBound += distance
+                    append(from: current, to: subpathStart, distance: Float(distance), retainingLines: retainingLines)
                     current = subpathStart
                 }
             }
@@ -175,9 +175,47 @@ extension LayerTree.Path {
 }
 
 private extension LayerTree.Point {
-    func distance(to other: LayerTree.Point) -> LayerTree.Float {
-        let dx = other.x - x
-        let dy = other.y - y
+    // SwiftDraw fork change. A Float square can underflow a short segment to zero
+    // or overflow a long one. Every finite Float difference and square fits in Double.
+    func distance(to other: LayerTree.Point) -> Double {
+        let dx = Double(other.x) - Double(x)
+        let dy = Double(other.y) - Double(y)
         return (dx * dx + dy * dy).squareRoot()
+    }
+}
+
+extension LayerTree.Shape {
+    // SwiftDraw fork change. Native rectangles and ellipses are defined by their
+    // dimensions. Forming x + width in Float can erase a small but visible shape
+    // before the transform translates it back into the viewport.
+    func dashMeasurement(calibrated: Bool) -> (length: Double, upperBound: Double, subpaths: Int) {
+        let frame: LayerTree.Rect
+        let rx: Double
+        let ry: Double
+        switch self {
+        case .rect(let rect, let radii):
+            frame = rect
+            rx = min(Double(radii.width), Double(rect.width) / 2)
+            ry = min(Double(radii.height), Double(rect.height) / 2)
+        case .ellipse(let rect):
+            frame = rect
+            rx = Double(rect.width) / 2
+            ry = Double(rect.height) / 2
+        case .line, .polygon, .path:
+            let measure = LayerTree.Path.Measure(path, purpose: calibrated ? .lengthOnly : .upperBound)
+            return (Double(measure.length), measure.upperBound, measure.subpaths)
+        }
+
+        // The enclosing rectangle bounds every rounded perimeter. Use this bound
+        // for the resource charge, even when pathLength needs a closer estimate.
+        let perimeter = 2 * (Double(frame.width) + Double(frame.height))
+        guard calibrated, rx > 0, ry > 0, perimeter.isFinite else { return (perimeter, perimeter, 1) }
+        // The four corners form one ellipse. Ramanujan's second approximation
+        // avoids sampling the curves and depends only on the ratio of the axes.
+        let ratio = (rx - ry) / (rx + ry)
+        let h = ratio * ratio
+        let arc = Double.pi * (rx + ry) * (1 + 3 * h / (10 + (4 - 3 * h).squareRoot()))
+        let straight = perimeter - 4 * (rx + ry)
+        return (straight + arc, perimeter, 1)
     }
 }
