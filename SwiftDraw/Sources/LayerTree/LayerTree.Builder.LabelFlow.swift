@@ -95,17 +95,7 @@ extension LayerTree.Builder.LabelLayout {
             for child in element.children {
                 if case .element(let inner) = child, inner.display != .inline { return nil }
             }
-            let rtl = direction == .rtl
-            switch element.unicodeBidi {
-            case .normal: return nil
-            case .embed: return (rtl ? "\u{202B}" : "\u{202A}", "\u{202C}")
-            case .override: return (rtl ? "\u{202E}" : "\u{202D}", "\u{202C}")
-            case .isolateOverride: return (rtl ? "\u{2068}\u{202E}" : "\u{2068}\u{202D}", "\u{202C}\u{2069}")
-            case .isolate:
-                if direction == .auto { return ("\u{2068}", "\u{2069}") }
-                return (rtl ? "\u{2067}" : "\u{2066}", "\u{2069}")
-            case .plaintext: return ("\u{2068}", "\u{2069}")
-            }
+            return element.unicodeBidi.controls(rtl: direction == .rtl, automatic: direction == .auto)
         }
 
         mutating func flush() {

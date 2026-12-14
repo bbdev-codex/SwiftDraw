@@ -203,20 +203,13 @@ extension LayerTree.Builder.LabelLayout {
     }
 
     private static func paragraphStyle(direction: DOM.Label.Direction) -> CTParagraphStyle {
-        var writing: CTWritingDirection
+        let writing: CTWritingDirection
         switch direction {
         case .rtl: writing = .rightToLeft
         case .ltr: writing = .leftToRight
         case .auto: writing = .natural
         }
-        return withUnsafePointer(to: &writing) { pointer in
-            var setting = CTParagraphStyleSetting(
-                spec: .baseWritingDirection,
-                valueSize: MemoryLayout<CTWritingDirection>.size,
-                value: pointer
-            )
-            return CTParagraphStyleCreate(&setting, 1)
-        }
+        return LayerTree.Builder.textParagraphStyle(writing)
     }
 
     /// Indices throughout are UTF-16 offsets supplied by Core Text. Hard breaks are excluded from

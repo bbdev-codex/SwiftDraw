@@ -316,15 +316,29 @@ extension LayerTree.Builder {
             verticalForms: verticalForms,
             language: attributes.language
         )
+        let metrics = verticalForms ? synthesizedVerticalMetrics(font: font.font, attributes: attributes) : nil
+        return shapedRuns(line, verticalForms: verticalForms, metrics: metrics) { _ in font }
+    }
+
+    /// Read the native runs from a single-font line or an attributed paragraph.
+    /// The optional index map excludes synthetic Unicode direction controls.
+    static func shapedRuns(
+        _ line: CTLine,
+        verticalForms: Bool = false,
+        metrics: VerticalMetrics? = nil,
+        sourceIndices: [Int] = [],
+        fontForRun: (NSDictionary) -> CGProvider.SyntheticFont
+    ) -> [ShapedRun] {
         let glyphRuns = CTLineGetGlyphRuns(line)
         var runs = [ShapedRun]()
-        let metrics = verticalForms ? synthesizedVerticalMetrics(font: font.font, attributes: attributes) : nil
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
         var verticalPen = CGFloat(0)
         for runIndex in 0..<CFArrayGetCount(glyphRuns) {
             let run = unsafeBitCast(CFArrayGetValueAtIndex(glyphRuns, runIndex), to: CTRun.self)
-            let face = text.resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font.font)
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            let font = fontForRun(attributes)
+            let face = "".resolveRunFont(attributes: attributes, fallback: font.font)
             let boldOffset = font.synthesis(for: face).contains(.bold) ? String.syntheticBoldOffset(for: face) : 0
             let usesColorFont = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
             let count = CTRunGetGlyphCount(run)
@@ -340,6 +354,11 @@ extension LayerTree.Builder {
             CTRunGetStringIndices(run, all, &indices)
             var glyphs = [ShapedGlyph]()
             for i in 0..<count {
+                var index = indices[i]
+                if !sourceIndices.isEmpty {
+                    guard sourceIndices.indices.contains(index), sourceIndices[index] >= 0 else { continue }
+                    index = sourceIndices[index]
+                }
                 let position = positions[i]
                 let origin: LayerTree.Point? =
                     verticalForms
@@ -351,7 +370,7 @@ extension LayerTree.Builder {
                         x: LayerTree.Float((verticalForms ? verticalPen : position.x) + boldAdvance),
                         y: verticalForms ? 0 : LayerTree.Float(position.y),
                         advance: LayerTree.Float(advances[i].width + boldOffset),
-                        index: indices[i],
+                        index: index,
                         usesColorFont: usesColorFont,
                         uprightOrigin: origin
                     )
