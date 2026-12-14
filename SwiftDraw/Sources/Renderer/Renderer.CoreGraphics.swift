@@ -677,6 +677,10 @@ struct CGRenderer: Renderer {
     // With a cache, a filter layer drawn before in the same device space is composited from it
     // and its commands skipped. Cache keys are command indices, so these must be the cache's commands.
     func perform(_ commands: [RendererCommand<CGTypes>]) {
+        if SVGExecution.current != nil {
+            performChecked(commands)
+            return
+        }
         guard filters != nil else {
             for command in commands { perform(command) }
             return
@@ -694,6 +698,52 @@ struct CGRenderer: Renderer {
             }
             perform(commands[index])
             index += 1
+        }
+    }
+
+    // SwiftDraw fork change. A cancelled or budget-limited draw can stop within nested state saves,
+    // transparency groups or filters. Unwind only the boundaries that were actually opened.
+    private enum DrawingScope {
+        case state
+        case transparency(SVGExecution.SurfaceReservation)
+        case filter
+    }
+
+    private func performChecked(_ commands: [RendererCommand<CGTypes>]) {
+        guard SVGExecution.consume(.commands, commands.count) else { return }
+        var scopes = [DrawingScope]()
+        defer {
+            while let scope = scopes.popLast() {
+                switch scope {
+                case .state: popState()
+                case .transparency: popTransparencyLayer()
+                case .filter: popFilterLayer()
+                }
+            }
+        }
+        for command in commands {
+            guard SVGExecution.spend() else { return }
+            switch command {
+            case .pushState:
+                scopes.append(.state)
+            case .pushTransparencyLayer:
+                let clip = ctx.boundingBoxOfClipPath
+                let size = clip.isEmpty ? .zero : clip.applying(ctx.userSpaceToDeviceSpaceTransform).integral.size
+                guard let hold = SVGExecution.SurfaceReservation(pixels: SVGExecution.pixelCount(size)) else {
+                    return
+                }
+                scopes.append(.transparency(hold))
+            case .pushFilterLayer:
+                scopes.append(.filter)
+            case .popState, .popTransparencyLayer, .popFilterLayer:
+                guard !scopes.isEmpty else { return }
+                perform(command)
+                scopes.removeLast()
+                continue
+            default:
+                break
+            }
+            perform(command)
         }
     }
 
@@ -960,6 +1010,9 @@ struct CGRenderer: Renderer {
     func popFilterLayer() {
         guard let layer = filterLayers.entries.popLast() else { return }
         let parent = ctx
+        // The parent state is always restored, including cancellation during filter evaluation.
+        defer { parent.restoreGState() }
+        guard SVGExecution.current == nil || SVGExecution.spend() else { return }
 
         if let offscreen = layer.offscreen {
             if let filter = layer.filter {
@@ -995,8 +1048,6 @@ struct CGRenderer: Renderer {
             }
         }
 
-        // removes the region clip set by pushFilterLayer
-        parent.restoreGState()
     }
 
     // composites the filter layer's result from the cache, as pushFilterLayer…popFilterLayer would; false on a miss
