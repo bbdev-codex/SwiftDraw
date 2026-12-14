@@ -346,3 +346,21 @@ also cover the clear hole, disjoint mask and protruding marks.
 The direct comparison of eight mask samples against 0.31.0 at 2× showed
 no changed pixels. WebKit and resvg passed all 21 checks over white. The
 remaining 12 use a black background and require native PNGs with alpha.
+
+### Text paint, blending and the viewport
+
+At `f92222e` the [51 checks](replay-regions.json) passed in both native
+drawing paths at 1×, 2× and 3×. They include gradients across text runs,
+the clipped word, patterned outlines, blend strength at three positions,
+group isolation and opacity, the translucent margins and white cross
+on the viewport sample. The two text samples use Helvetica and Times
+on macOS. Review glyph shapes separately when the installed fonts vary.
+
+Across all five samples the largest 1× differences occurred on
+[the blend bands](../../Samples.bundle/blend-coverage.svg), at 0.031%
+on white and 0.031% on black. Both scores were zero on all five at
+2× and 3×. Expanding to the eight mask and two gradient recovery
+samples brings the total to 15 images with 95 checks on nine of them.
+The largest difference at 1× was 0.8405% over black on
+[mask.svg](../../Samples.bundle/mask.svg). Every score at 2× and 3×
+remained zero under the normal channel threshold.

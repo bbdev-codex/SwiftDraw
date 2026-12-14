@@ -139,6 +139,38 @@ sed -n '1,16p;$p' .build/corpus-stress/render/masks.svg > .build/row.svg
 /usr/bin/time -l "$pdf_tool" --out .build/pdf-grid --scale 1 .build/corpus-stress/render/masks.svg
 ```
 
+### Text paint, blending and the viewport
+
+[The 51 replay checks](replay-regions.json) cover five samples in both native
+drawing paths. Run them separately from the [gradient overlay](#gradient-opacity-and-pdf-replay)
+so each manifest retains its own report.
+
+```sh
+for scale in 1 2 3; do
+  "$pdf_tool" --scale "$scale" --out ".build/pdf-replay-${scale}x" \
+    --regions Tools/Corpus/replay-regions.json \
+    Samples.bundle/blend-coverage.svg Samples.bundle/compositing-groups.svg \
+    Samples.bundle/text-paint-runs.svg Samples.bundle/text-paint-servers.svg \
+    Samples.bundle/viewport-background.svg
+done
+```
+
+* The color dodge, color burn and plus lighter bands have probes at 25%,
+  50% and 75% coverage. At each position the first band interpolates from
+  the navy backing to white and the second from navy to black. In the last
+  band, add the coverage to each normalized navy component and cap it at 1.
+  The ticks above and below the bands must remain visible.
+* The first teal circle multiplies with the amber backdrop. The isolated
+  one keeps its own color. Where the last two circles overlap, only the
+  top circle should contribute to the group before its opacity is applied.
+* The first gradient spans several text runs, including italic and rotated
+  letters. The text checks also cover pattern fills and strokes, paint
+  order, dashed outlines, a clipped word and a missing paint server with
+  a green fallback. Inspect letter shapes separately when fonts vary.
+* The teal background extends through both margins beside the square viewBox.
+  Its half opacity is measured over white and black. The two white strokes
+  must meet over the orange center and remain visible over black.
+
 ## Fixture provenance
 
 * [generate-diagrams.py](generate-diagrams.py) contains the original source
