@@ -29,6 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Poll cancellation within kernel and pixel loops.
 import SwiftDrawDOM
 
 // MARK: - feConvolveMatrix
@@ -61,6 +62,7 @@ extension FilterBitmap {
         // the taps with a weight, as offsets from the pixel
         var taps = [(dx: Int, dy: Int, weight: Float)]()
         for row in 0..<matrix.orderY {
+            guard !Task.isCancelled else { return result }
             for column in 0..<matrix.orderX {
                 let weight = matrix.kernelMatrix[
                     (matrix.orderY - row - 1) * matrix.orderX + (matrix.orderX - column - 1)
@@ -84,6 +86,7 @@ extension FilterBitmap {
             guard let raw = src.baseAddress else { return }
             var i = 0
             while i < count {
+                if i.isMultiple(of: 65536), Task.isCancelled { return }
                 var p = load(
                     raw.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self),
                     linear: linear,
@@ -103,6 +106,7 @@ extension FilterBitmap {
             }
         }
 
+        guard !Task.isCancelled else { return result }
         let divisor = matrix.divisor
         let bias = matrix.bias
         let edgeMode = matrix.edgeMode
@@ -117,8 +121,10 @@ extension FilterBitmap {
                         guard let out = dst.baseAddress else { return }
                         var y = 0
                         while y < height {
+                            guard !Task.isCancelled else { return }
                             var x = 0
                             while x < width {
+                                if x.isMultiple(of: 32), Task.isCancelled { return }
                                 var r: Float = 0, g: Float = 0, b: Float = 0, a: Float = 0
                                 var t = 0
                                 while t < tapCount {

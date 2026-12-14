@@ -29,6 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Poll cancellation within large bitmap operations.
 import Foundation
 import SwiftDrawDOM
 
@@ -90,6 +91,7 @@ extension LayerTree.FilterLayer {
         var sourceAlpha: FilterBitmap?
 
         for (index, primitive) in primitives.enumerated() {
+            guard SVGResourceBudget.spend() else { return source }
             func input(_ n: Int) -> FilterBitmap {
                 guard n < primitive.inputs.count else { return FilterBitmap(width: width, height: height) }
                 switch primitive.inputs[n] {
@@ -207,6 +209,7 @@ extension LayerTree.FilterLayer {
                 environment.image(index).flatMap { $0.width == width && $0.height == height ? $0 : nil }
                 ?? FilterBitmap(width: width, height: height)
         }
+        guard !Task.isCancelled else { return result }
         result.clip(to: primitive.subregion, transform: environment.transform)
         return result
     }
@@ -283,10 +286,14 @@ extension LayerTree.FilterLayer.Environment {
         if shear.isTransposed {
             bitmap = bitmap.transposed()
         }
+        guard !Task.isCancelled else { return }
         let width = bitmap.width
         blur(&bitmap, shear.across, 0)
+        guard !Task.isCancelled else { return }
         bitmap = bitmap.shearingRows(by: shear.slope)
+        guard !Task.isCancelled else { return }
         blur(&bitmap, 0, shear.along)
+        guard !Task.isCancelled else { return }
         bitmap = bitmap.unshearingRows(by: shear.slope, width: width)
         if shear.isTransposed {
             bitmap = bitmap.transposed()
@@ -374,6 +381,7 @@ extension FilterBitmap {
         pixels.withUnsafeBytes { src in
             result.pixels.withUnsafeMutableBytes { dst in
                 for y in 0..<height {
+                    guard !Task.isCancelled else { return }
                     for x in 0..<width {
                         let s = (y * width + x) * 4
                         let d = (x * height + y) * 4
@@ -410,6 +418,7 @@ extension FilterBitmap {
         pixels.withUnsafeBytes { src in
             result.pixels.withUnsafeMutableBytes { dst in
                 for y in 0..<height {
+                    guard !Task.isCancelled else { return }
                     let offset = shift(y)
                     let whole = Int(offset.rounded(.down))
                     // 8-bit fixed point weight of the source pixel before
@@ -448,6 +457,7 @@ extension FilterBitmap {
                 let count = src.count
                 var i = 3
                 while i < count {
+                    if (i - 3).isMultiple(of: 65536), Task.isCancelled { return }
                     d[i] = s[i]
                     i += 4
                 }
@@ -468,6 +478,7 @@ extension FilterBitmap {
         result.pixels.withUnsafeMutableBufferPointer { dst in
             var i = 0
             while i < dst.count {
+                if i.isMultiple(of: 65536), Task.isCancelled { return }
                 dst[i] = pixel[0]
                 dst[i + 1] = pixel[1]
                 dst[i + 2] = pixel[2]
@@ -536,6 +547,7 @@ extension FilterBitmap {
                     var y = Swift.max(0, sy)
                     let yEnd = Swift.min(height, height + sy)
                     while y < yEnd {
+                        guard !Task.isCancelled else { return }
                         memcpy(
                             dstBase + y * rowBytes + xStart * 4,
                             srcBase + (y - sy) * rowBytes + (xStart - sx) * 4,
@@ -549,6 +561,7 @@ extension FilterBitmap {
                 // while loops and raw pointers: ranges and buffer subscripts are slow in unoptimized builds
                 var y = 0
                 while y < height {
+                    guard !Task.isCancelled else { return }
                     defer { y += 1 }
                     let y1 = y - sy
                     let y0 = y1 - 1
@@ -637,6 +650,7 @@ extension FilterBitmap {
     static func merge(_ inputs: [FilterBitmap], width: Int, height: Int, linear: Bool) -> FilterBitmap {
         guard var result = inputs.first else { return FilterBitmap(width: width, height: height) }
         for input in inputs.dropFirst() {
+            guard !Task.isCancelled else { return result }
             result = combine(input, result, linear: linear, .over)
         }
         return result
@@ -708,6 +722,7 @@ extension FilterBitmap {
             guard let raw = src.baseAddress else { return }
             var i = 0
             while i < count {
+                if i.isMultiple(of: 65536), Task.isCancelled { return }
                 let p = load(
                     raw.loadUnaligned(fromByteOffset: i * 4, as: UInt32.self),
                     linear: linear,
@@ -722,6 +737,7 @@ extension FilterBitmap {
             }
         }
 
+        guard !Task.isCancelled else { return source }
         let isDilate = op == .dilate
         let longest = Swift.max(width + 2 * rx, height + 2 * ry)
         let scratch = UnsafeMutablePointer<Float>.allocate(capacity: longest * 3)
@@ -729,6 +745,7 @@ extension FilterBitmap {
         if rx > 0 {
             var y = 0
             while y < height {
+                guard !Task.isCancelled else { return source }
                 var channel = 0
                 while channel < 4 {
                     extremes(
@@ -747,6 +764,7 @@ extension FilterBitmap {
         if ry > 0 {
             var x = 0
             while x < width * 4 {
+                guard !Task.isCancelled else { return source }
                 extremes(values + x, stride: width * 4, count: height, radius: ry, isMax: isDilate, scratch: scratch)
                 x += 1
             }
@@ -757,6 +775,7 @@ extension FilterBitmap {
             guard let out = dst.baseAddress else { return }
             var i = 0
             while i < count {
+                if i.isMultiple(of: 65536), Task.isCancelled { return }
                 let p = FilterPixel(r: values[i * 4], g: values[i * 4 + 1], b: values[i * 4 + 2], a: values[i * 4 + 3])
                 let value = quantize(p, linear: linear, encoding: encoding)
                 if value != 0 {
@@ -850,6 +869,7 @@ extension FilterBitmap {
                 guard let base = dst.baseAddress else { return }
                 var y = 0
                 while y < height {
+                    guard !Task.isCancelled else { return }
                     let row = base + y * w * 4
                     if y < minY || y >= maxY {
                         row.update(repeating: 0, count: w * 4)
@@ -872,6 +892,7 @@ extension FilterBitmap {
         let h = height
         pixels.withUnsafeMutableBufferPointer { dst in
             for y in 0..<h {
+                guard !Task.isCancelled else { return }
                 for x in 0..<w {
                     let p = inverse.transform(point: LayerTree.Point(Float(x) + 0.5, Float(y) + 0.5))
                     guard p.x < rect.minX || p.x >= rect.maxX || p.y < rect.minY || p.y >= rect.maxY else { continue }
@@ -950,6 +971,7 @@ extension FilterBitmap {
                     var value = quantize(apply(op, .zero, .zero), linear: linear, encoding: encoding)
                     var i = 0
                     while i < count {
+                        if i.isMultiple(of: 65536), Task.isCancelled { return }
                         let pixelA = rawA.loadUnaligned(fromByteOffset: i, as: UInt32.self)
                         let pixelB = rawB.loadUnaligned(fromByteOffset: i, as: UInt32.self)
                         if pixelA != keyA || pixelB != keyB {
@@ -1067,6 +1089,7 @@ extension FilterBitmap {
                 var value = quantize(apply(op, .zero), linear: linear, encoding: encoding)
                 var i = 0
                 while i < count {
+                    if i.isMultiple(of: 65536), Task.isCancelled { return }
                     let pixel = raw.loadUnaligned(fromByteOffset: i, as: UInt32.self)
                     if pixel != key {
                         key = pixel

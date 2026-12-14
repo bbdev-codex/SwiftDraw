@@ -40,19 +40,19 @@ public extension UIImage {
 
     convenience init?(svgNamed name: String, in bundle: Bundle = .main, options: SVG.Options = .default) {
         guard let image = SVG(named: name, in: bundle, options: options) else { return nil }
-        self.init(image)
+        self.init(validating: image)
     }
 
     @objc(initWithSVGData:)
     convenience init?(svgData: Data) {
         guard let image = SVG(data: svgData) else { return nil }
-        self.init(image)
+        self.init(validating: image)
     }
 
     @objc(initWithContentsOfSVGFile:)
     convenience init?(contentsOfSVGFile path: String) {
         guard let image = SVG(fileURL: URL(fileURLWithPath: path)) else { return nil }
-        self.init(image)
+        self.init(validating: image)
     }
 
     @objc(svgNamed:)
@@ -67,7 +67,18 @@ public extension UIImage {
 
     convenience init(_ image: SVG) {
         let image = image.rasterize()
-        self.init(cgImage: image.cgImage!, scale: image.scale, orientation: image.imageOrientation)
+        guard let bitmap = image.cgImage else {
+            self.init()
+            return
+        }
+        self.init(cgImage: bitmap, scale: image.scale, orientation: image.imageOrientation)
+    }
+
+    // SwiftDraw fork change. Failable initializers propagate an out-of-budget rasterization.
+    private convenience init?(validating image: SVG) {
+        let image = image.rasterize()
+        guard let bitmap = image.cgImage else { return nil }
+        self.init(cgImage: bitmap, scale: image.scale, orientation: image.imageOrientation)
     }
 }
 
@@ -77,7 +88,9 @@ public extension SVG {
     func rasterize(scale: CGFloat = 0) -> UIImage {
         let (bounds, pixelsWide, pixelsHigh) = SVG.makeBounds(size: size, scale: 1)
         let actualScale = scale <= 0 ? SVG.defaultScale : scale
-        UIGraphicsBeginImageContextWithOptions(CGSize(width: pixelsWide, height: pixelsHigh), false, actualScale)
+        let imageSize = CGSize(width: pixelsWide, height: pixelsHigh)
+        guard scale.isFinite, Self.canRasterize(size: imageSize, scale: actualScale) else { return UIImage() }
+        UIGraphicsBeginImageContextWithOptions(imageSize, false, actualScale)
         defer { UIGraphicsEndImageContext() }
 
         if let context = UIGraphicsGetCurrentContext() {
@@ -104,11 +117,14 @@ public extension SVG {
     // .standard draws into an sRGB bitmap; .automatic lets the device pick (extended sRGB on wide-colour screens).
     private func rasterize(scale: CGFloat, range: UIGraphicsImageRendererFormat.Range) -> UIImage {
         let (bounds, pixelsWide, pixelsHigh) = SVG.makeBounds(size: size, scale: 1)
+        let imageSize = CGSize(width: pixelsWide, height: pixelsHigh)
+        let actualScale = scale <= 0 ? SVG.defaultScale : scale
+        guard scale.isFinite, Self.canRasterize(size: imageSize, scale: actualScale) else { return UIImage() }
         let f = UIGraphicsImageRendererFormat.preferred()
         f.preferredRange = range
-        f.scale = scale <= 0 ? SVG.defaultScale : scale
+        f.scale = actualScale
         f.opaque = false
-        let r = UIGraphicsImageRenderer(size: CGSize(width: pixelsWide, height: pixelsHigh), format: f)
+        let r = UIGraphicsImageRenderer(size: imageSize, format: f)
         return r.image {
             $0.draw(self, in: bounds)
         }
@@ -121,7 +137,7 @@ public extension SVG {
 
     func pngData(scale: CGFloat = 0) throws -> Data {
         let image = exportImage(scale: scale)
-        guard let data = image.pngData() else {
+        guard image.cgImage != nil, let data = image.pngData() else {
             throw Error("Failed to create png data")
         }
         return data
@@ -129,7 +145,7 @@ public extension SVG {
 
     func jpegData(scale: CGFloat = 0, compressionQuality quality: CGFloat = 1) throws -> Data {
         let image = exportImage(scale: scale)
-        guard let data = image.jpegData(compressionQuality: quality) else {
+        guard image.cgImage != nil, let data = image.jpegData(compressionQuality: quality) else {
             throw Error("Failed to create jpeg data")
         }
         return data

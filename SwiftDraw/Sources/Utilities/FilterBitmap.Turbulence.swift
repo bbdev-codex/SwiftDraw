@@ -29,6 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+// SwiftDraw fork change. Poll cancellation while generating noise.
 import SwiftDrawDOM
 
 // MARK: - feTurbulence
@@ -74,6 +75,7 @@ extension FilterBitmap {
             noise.withTables { tables in
                 var y = 0
                 while y < height {
+                    guard !Task.isCancelled else { return }
                     var x = 0
                     while x < width {
                         var sum = PerlinNoise.turbulence(

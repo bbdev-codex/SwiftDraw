@@ -84,17 +84,25 @@ extension CGContext {
 
     // A DeviceGray bitmap covering deviceRect, filled black, with its CTM mapping device space onto it.
     // Rendered at up to oversample pixels per device pixel, scaled down to stay within maxPixels.
-    static func makeLuminanceMask(deviceRect: CGRect, oversample: CGFloat, maxPixels: Int) -> CGContext? {
+    static func makeLuminanceMask(
+        deviceRect: CGRect,
+        oversample: CGFloat,
+        maxPixels: Int,
+        reserving: (Int) -> Bool = { _ in true }
+    ) -> CGContext? {
         guard !deviceRect.isNull, !deviceRect.isInfinite,
             deviceRect.minX.isFinite, deviceRect.minY.isFinite,
             deviceRect.width >= 1, deviceRect.height >= 1,
             deviceRect.width.isFinite, deviceRect.height.isFinite
         else { return nil }
 
-        let pixels = deviceRect.width * deviceRect.height
-        let scale = min(oversample, (CGFloat(maxPixels) / pixels).squareRoot())
-        let width = max(1, Int((deviceRect.width * scale).rounded(.up)))
-        let height = max(1, Int((deviceRect.height * scale).rounded(.up)))
+        // SwiftDraw fork change. Bound a long, thin mask's side lengths as well as its area.
+        let scale = CGFilterLayer.makeScale(size: deviceRect.size, maxPixels: maxPixels, oversample: oversample)
+        guard maxPixels > 0, scale.isFinite, scale > 0,
+            let width = Int(exactly: (deviceRect.width * scale).rounded(.up)), width > 0,
+            let height = Int(exactly: (deviceRect.height * scale).rounded(.up)), height > 0,
+            width <= Int.max / height, reserving(width * height)
+        else { return nil }
         guard
             let ctx = CGContext(
                 data: nil,

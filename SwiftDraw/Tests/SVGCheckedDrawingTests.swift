@@ -59,6 +59,99 @@ struct SVGCheckedDrawingTests {
         try ctx.draw(adjacent, limits: limits)
     }
 
+    private func filtered(_ primitives: String, repeatCount: Int = 1) throws -> SVG {
+        let defs = """
+            <defs>
+              <filter id="f" x="0" y="0" width="16" height="16" filterUnits="userSpaceOnUse">
+                \(primitives)
+              </filter>
+            </defs>
+            """
+        let group = #"<g filter="url(#f)">\#(rect)</g>"#
+        return try image(defs + String(repeating: group, count: repeatCount))
+    }
+
+    @Test
+    func chargesFilterWorkAcrossSiblingsAndReusesScratch() throws {
+        let ctx = try Self.bitmap()
+        let svg = try filtered(#"<feGaussianBlur stdDeviation="1"/>"#, repeatCount: 2)
+        var limits = SVG.Limits.untrusted
+        limits.maxFilterWork = 2 * 16 * 16 * 6
+        limits.maxSurfacePixels = 2 * 16 * 16
+        try ctx.draw(svg, limits: limits)
+        limits.maxFilterWork -= 1
+        #expect(throws: SVG.LimitError(resource: .filterWork, limit: 3071)) {
+            try ctx.draw(svg, limits: limits)
+        }
+        limits.maxFilterWork += 1
+        limits.maxSurfacePixels -= 1
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 511)) {
+            try ctx.draw(svg, limits: limits)
+        }
+        try ctx.draw(svg, limits: .untrusted)
+    }
+
+    @Test(arguments: [
+        #"<feTurbulence numOctaves="2" baseFrequency="0.2"/>"#,
+        #"<feConvolveMatrix order="3" kernelMatrix="1 1 1 1 1 1 1 1 1"/>"#,
+        #"<feMorphology operator="dilate" radius="2"/>"#,
+    ])
+    func weightsExpensiveFilterOperations(_ primitive: String) throws {
+        let ctx = try Self.bitmap()
+        let svg = try filtered(primitive)
+        var limits = SVG.Limits.untrusted
+        limits.maxFilterWork = 7 * 16 * 16
+        #expect(throws: SVG.LimitError(resource: .filterWork, limit: 1792)) {
+            try ctx.draw(svg, limits: limits)
+        }
+        try ctx.draw(svg, limits: .untrusted)
+    }
+
+    @Test
+    func maskStaysChargedWhileItsClipIsActive() throws {
+        let ctx = try Self.bitmap()
+        let mask = #"<defs><mask id="m"><rect width="16" height="16" fill="white"/></mask></defs>"#
+        let group = #"<g mask="url(#m)"><g opacity="0.5">\#(rect)</g></g>"#
+        let svg = try image(mask + group + group)
+        var limits = SVG.Limits.untrusted
+        // The luminance mask, its transparency group and the nested opacity group overlap.
+        limits.maxSurfacePixels = 3 * 16 * 16
+        try ctx.draw(svg, limits: limits)
+        limits.maxSurfacePixels -= 1
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 767)) {
+            try ctx.draw(svg, limits: limits)
+        }
+    }
+
+    @Test
+    func patternChecksBothTileSizeAndRepeatCount() throws {
+        let ctx = try Self.bitmap()
+        func pattern(side: Double) throws -> SVG {
+            try image(
+                """
+                <defs>
+                  <pattern id="p" width="\(side)" height="\(side)" patternUnits="userSpaceOnUse">
+                    \(rect)
+                  </pattern>
+                </defs>
+                <rect width="16" height="16" fill="url(#p)"/>
+                """
+            )
+        }
+        let large = try pattern(side: 32)
+        let repeated = try pattern(side: 0.25)
+        var limits = SVG.Limits.untrusted
+        limits.maxSurfacePixels = 512
+        limits.maxWork = 512
+        #expect(throws: SVG.LimitError(resource: .surfacePixels, limit: 512)) {
+            try ctx.draw(large, limits: limits)
+        }
+        #expect(throws: SVG.LimitError(resource: .work, limit: 512)) {
+            try ctx.draw(repeated, limits: limits)
+        }
+        try ctx.draw(pattern(side: 4), limits: limits)
+    }
+
     @Test
     func aMidDrawFailurePreservesCallerStateAndPath() throws {
         let ctx = try Self.bitmap()

@@ -699,7 +699,7 @@ struct CGRenderer: Renderer {
     // SwiftDraw fork change. A cancelled or budget-limited draw can stop within nested state saves,
     // transparency groups or filters. Unwind only the boundaries that were actually opened.
     private enum DrawingScope {
-        case state
+        case state(maskCount: Int)
         case transparency(SVGExecution.SurfaceReservation)
         case filter
     }
@@ -707,6 +707,7 @@ struct CGRenderer: Renderer {
     private func performChecked(_ commands: [RendererCommand<CGTypes>]) {
         guard SVGExecution.consume(.commands, commands.count) else { return }
         var scopes = [DrawingScope]()
+        var masks = [SVGExecution.SurfaceReservation]()
         defer {
             while let scope = scopes.popLast() {
                 switch scope {
@@ -715,12 +716,21 @@ struct CGRenderer: Renderer {
                 case .filter: popFilterLayer()
                 }
             }
+            withExtendedLifetime(masks) {}
         }
         for command in commands {
             guard SVGExecution.spend() else { return }
             switch command {
             case .pushState:
-                scopes.append(.state)
+                scopes.append(.state(maskCount: masks.count))
+            case .clipToMask(let contents):
+                // The context can retain the mask in its clip even after the local bitmap goes away.
+                clip(toMask: contents) { count in
+                    guard let hold = SVGExecution.SurfaceReservation(pixels: count) else { return false }
+                    masks.append(hold)
+                    return true
+                }
+                continue
             case .pushTransparencyLayer:
                 let clip = ctx.boundingBoxOfClipPath
                 let size = clip.isEmpty ? .zero : clip.applying(ctx.userSpaceToDeviceSpaceTransform).integral.size
@@ -731,8 +741,9 @@ struct CGRenderer: Renderer {
             case .pushFilterLayer:
                 scopes.append(.filter)
             case .popState, .popTransparencyLayer, .popFilterLayer:
-                guard !scopes.isEmpty else { return }
+                guard let scope = scopes.last else { return }
                 perform(command)
+                if case .state(let count) = scope { masks.removeSubrange(count...) }
                 scopes.removeLast()
                 continue
             default:
@@ -779,18 +790,58 @@ struct CGRenderer: Renderer {
     }
 
     func setFill(pattern: CGTransformingPattern) {
-        let patternSpace = CGColorSpace(patternBaseSpace: nil)!
-        ctx.setFillColorSpace(patternSpace)
-        var alpha: CGFloat = 1.0
+        let matrix = pattern.transform.concatenating(ctx.ctm.concatenating(baseCTM.inverted()))
+        let determinant = matrix.a * matrix.d - matrix.b * matrix.c
+        guard determinant.isFinite, determinant != 0, pattern.bounds.width > 0, pattern.bounds.height > 0,
+            [
+                matrix.a, matrix.b, matrix.c, matrix.d, matrix.tx, matrix.ty,
+                pattern.bounds.minX, pattern.bounds.minY, pattern.bounds.maxX, pattern.bounds.maxY,
+            ].allSatisfy(\.isFinite)
+        else {
+            ctx.setFillColor(gray: 0, alpha: 0)
+            return
+        }
 
-        let cgPattern = CGPattern.make(
-            bounds: pattern.bounds,
-            matrix: pattern.transform.concatenating(ctx.ctm.concatenating(baseCTM.inverted())),
-            step: pattern.bounds.size,
-            tiling: .noDistortion,
-            isColored: true,
-            draw: pattern.draw
-        )
+        let budget = SVGExecution.current
+        var reservation: SVGExecution.SurfaceReservation?
+        if budget != nil {
+            // Check both large tile surfaces and tiny tiles repeated over a large area. A pattern's
+            // callback can be invoked by Core Graphics later, so it retains its document's budget.
+            let device = ctx.userSpaceToDeviceSpaceTransform
+            let transform = pattern.transform.concatenating(device)
+            let bounds = pattern.bounds.applying(transform).integral
+            reservation = SVGExecution.SurfaceReservation(pixels: SVGExecution.pixelCount(bounds.size))
+            guard reservation != nil else { return }
+            let clip = ctx.boundingBoxOfClipPath.applying(device)
+            let determinant = abs(transform.a * transform.d - transform.b * transform.c)
+            let area = pattern.bounds.width * pattern.bounds.height * determinant
+            let repeats = clip.isEmpty ? 0 : (clip.width * clip.height / area).rounded(.up)
+            guard SVGExecution.spend(Int(exactly: repeats) ?? -1) else { return }
+        }
+
+        guard let patternSpace = CGColorSpace(patternBaseSpace: nil),
+            let cgPattern = CGPattern.make(
+                bounds: pattern.bounds,
+                matrix: matrix,
+                step: pattern.bounds.size,
+                tiling: .noDistortion,
+                isColored: true,
+                draw: { [reservation] context in
+                    withExtendedLifetime(reservation) {
+                        if let budget {
+                            SVGExecution.$current.withValue(budget) { pattern.draw(context) }
+                        } else {
+                            pattern.draw(context)
+                        }
+                    }
+                }
+            )
+        else {
+            ctx.setFillColor(gray: 0, alpha: 0)
+            return
+        }
+        var alpha: CGFloat = 1.0
+        ctx.setFillColorSpace(patternSpace)
         ctx.setFillPattern(cgPattern, colorComponents: &alpha)
     }
 
@@ -826,6 +877,10 @@ struct CGRenderer: Renderer {
     // The mask contents are drawn into a greyscale bitmap covering the visible clip in device pixels, starting
     // black (fully masked). Its grey levels become the alpha of the clip. Vector contexts (PDF) get a 2x bitmap.
     func clip(toMask contents: [RendererCommand<CGTypes>]) {
+        clip(toMask: contents) { _ in true }
+    }
+
+    private func clip(toMask contents: [RendererCommand<CGTypes>], reserving: (Int) -> Bool) {
         let visible = ctx.boundingBoxOfClipPath
         guard !visible.isNull, !visible.isEmpty else { return }
         guard !visible.isInfinite else {
@@ -840,7 +895,8 @@ struct CGRenderer: Renderer {
             let mask = CGContext.makeLuminanceMask(
                 deviceRect: deviceRect,
                 oversample: oversample,
-                maxPixels: CGRenderer.maxMaskPixels
+                maxPixels: CGRenderer.maxMaskPixels,
+                reserving: reserving
             )
         else {
             ctx.clip(to: .zero)
@@ -850,6 +906,7 @@ struct CGRenderer: Renderer {
         // the bitmap's default space is its pixel grid: CGPattern matrices are relative to that
         CGRenderer(context: mask, baseCTM: .identity).perform(contents)
 
+        guard SVGExecution.current == nil || SVGExecution.spend() else { return }
         guard let image = mask.makeImage() else {
             ctx.clip(to: .zero)
             return
@@ -969,7 +1026,10 @@ struct CGRenderer: Renderer {
                 deviations: geometry.deviations,
                 maxPixels: geometry.maxPixels,
                 oversample: geometry.oversample,
-                colorSpace: geometry.colorSpace
+                colorSpace: geometry.colorSpace,
+                filter: filter,
+                toDevice: geometry.toDevice,
+                isBlurChain: geometry.isBlurChain
             )
         else {
             // empty clip or region: draw nothing and allocate nothing
@@ -1006,7 +1066,10 @@ struct CGRenderer: Renderer {
         guard let layer = filterLayers.entries.popLast() else { return }
         let parent = ctx
         // The parent state is always restored, including cancellation during filter evaluation.
-        defer { parent.restoreGState() }
+        defer {
+            parent.restoreGState()
+            withExtendedLifetime(layer.reservation) {}
+        }
         guard SVGExecution.current == nil || SVGExecution.spend() else { return }
 
         if let offscreen = layer.offscreen {
@@ -1027,6 +1090,7 @@ struct CGRenderer: Renderer {
                 }
             } else {
                 for deviation in layer.deviations {
+                    guard !Task.isCancelled else { return }
                     offscreen.applyGaussianBlur(
                         CGSize(
                             width: deviation.width * layer.scale,
@@ -1035,6 +1099,7 @@ struct CGRenderer: Renderer {
                     )
                 }
             }
+            guard SVGExecution.current == nil || SVGExecution.spend() else { return }
             if let image = offscreen.makeImage() {
                 Self.composite(image, deviceRect: layer.deviceRect, scale: layer.scale, into: parent)
                 if let filters, let key = layer.cacheKey {
@@ -1176,6 +1241,7 @@ struct CGFilterLayer {
     var cacheKey: CGFilterLayerCache.Key?
     // what each feImage primitive draws, by primitive index
     var images: [Int: [RendererCommand<CGTypes>]] = [:]
+    var reservation: SVGExecution.SurfaceReservation?
 
     // user space to offscreen pixels: x right, y down from the first row in memory
     var pixelTransform: CGAffineTransform {
@@ -1208,6 +1274,7 @@ struct CGFilterLayer {
         context.concatenate(toDevice)
         context.interpolationQuality = isPixelated ? .none : .default
         CGRenderer(context: context, baseCTM: .identity, maxFilterLayerPixels: maxFilterLayerPixels).perform(contents)
+        guard SVGExecution.current == nil || SVGExecution.spend() else { return nil }
 
         let width = context.width
         let height = context.height
@@ -1228,25 +1295,47 @@ struct CGFilterLayer {
         deviations: [CGSize],
         maxPixels: Int,
         oversample: CGFloat,
-        colorSpace: CGColorSpace?
+        colorSpace: CGColorSpace?,
+        filter: LayerTree.FilterLayer? = nil,
+        toDevice: CGAffineTransform = .identity,
+        isBlurChain: Bool = false
     ) -> CGFilterLayer? {
         guard !deviceRect.isNull, !deviceRect.isInfinite,
             deviceRect.minX.isFinite, deviceRect.minY.isFinite,
             deviceRect.width.isFinite, deviceRect.height.isFinite
         else { return nil }
         let rect = deviceRect.integral
-        guard rect.width >= 1, rect.height >= 1 else { return nil }
+        guard rect.width >= 1, rect.height >= 1, maxPixels > 0 else { return nil }
 
         let scale = makeScale(size: rect.size, maxPixels: maxPixels, oversample: oversample)
-        let width = max(1, Int((rect.width * scale).rounded(.up)))
-        let height = max(1, Int((rect.height * scale).rounded(.up)))
+        guard scale.isFinite, scale > 0,
+            let width = Int(exactly: (rect.width * scale).rounded(.up)), width > 0,
+            let height = Int(exactly: (rect.height * scale).rounded(.up)), height > 0
+        else { return nil }
+        var reservation: SVGExecution.SurfaceReservation?
+        if SVGExecution.current != nil, let filter {
+            reservation = filter.reserveResources(
+                width: width,
+                height: height,
+                toDevice: toDevice,
+                scale: scale,
+                isBlurChain: isBlurChain
+            )
+            guard reservation != nil else { return nil }
+        }
         guard let offscreen = CGContext.makeFilterLayer(width: width, height: height, colorSpace: colorSpace) else {
             return nil
         }
 
         offscreen.scaleBy(x: scale, y: scale)
         offscreen.translateBy(x: -rect.minX, y: -rect.minY)
-        return CGFilterLayer(offscreen: offscreen, deviceRect: rect, deviations: deviations, scale: scale)
+        return CGFilterLayer(
+            offscreen: offscreen,
+            deviceRect: rect,
+            deviations: deviations,
+            scale: scale,
+            reservation: reservation
+        )
     }
 
     // largest scale ≤ oversample that keeps the bitmap within maxPixels and each side within maxSide
@@ -1409,6 +1498,7 @@ extension CGContext {
         )
         var background: [UInt8] = [0, 0, 0, 0]
         for pass in 0..<3 {
+            guard !Task.isCancelled else { return }
             let error = vImageBoxConvolve_ARGB8888(
                 &src,
                 &dst,
@@ -1489,6 +1579,7 @@ extension CGContext {
             environment: environment
         )
 
+        guard SVGExecution.spend() else { return }
         result.pixels.withUnsafeBytes { buffer in
             guard let base = buffer.baseAddress else { return }
             for row in 0..<height {
