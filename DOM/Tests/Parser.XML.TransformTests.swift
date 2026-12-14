@@ -122,6 +122,34 @@ struct ParserTransformTests {
     }
 
     @Test
+    func whitespaceAndCommasInTransformLists() throws {
+        let transform = try XMLParser().parseTransform(
+            "  matrix  ( 1 0 0 1 2 3 ) , \n translate ( 5px , 6px ), rotate (90deg),scale (2) skewX (0) skewY (0)  "
+        )
+        #expect(
+            transform == [
+                .matrix(a: 1, b: 0, c: 0, d: 1, e: 2, f: 3),
+                .translate(tx: 5, ty: 6), .rotate(angle: 90), .scale(sx: 2, sy: 2),
+                .skewX(angle: 0), .skewY(angle: 0),
+            ]
+        )
+    }
+
+    @Test
+    func unitsAreParsedOnlyAfterValues() throws {
+        let parser = XMLParser()
+        #expect(try parser.parseTransform("rotate(.25turn)") == [.rotate(angle: 90)])
+        #expect(try parser.parseTransform("rotate(100grad)") == [.rotate(angle: 90)])
+        #expect(try parser.parseTransform("rotate(0rad 1px 2px)") == [.rotatePoint(angle: 0, cx: 1, cy: 2)])
+        for bad in [
+            "translate(5),", ",scale(1)", "rotate(2),,translate(4)", "sde gcale(2)",
+            "transpxlate(1)", "rotate(1px)", "rotate(1e38turn)",
+        ] {
+            #expect(throws: XMLParser.Error.self) { _ = try parser.parseTransform(bad) }
+        }
+    }
+
+    @Test
     func transform() throws {
         #expect(
             try XMLParser().parseTransform("scale(2) translate(4) scale(5, 5) ") == [

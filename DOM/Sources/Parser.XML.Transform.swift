@@ -33,21 +33,20 @@ package extension XMLParser {
 
     func parseTransform(_ data: String) throws -> [DOM.Transform] {
 
-        // CSS transforms may carry units: translate(10px, 10px), rotate(45deg)
-        let unitless =
-            data
-            .replacingOccurrences(of: "px", with: "")
-            .replacingOccurrences(of: "deg", with: "")
-        var scanner = XMLParser.Scanner(text: unitless)
+        // SwiftDraw fork change. SVG 1.1 §7.6 permits whitespace before the opening
+        // parenthesis and commas between transforms. Read units only after their numeric values.
+        var scanner = XMLParser.Scanner(text: data)
+        var comma = false
         var transforms = [DOM.Transform]()
 
         while let transform = try parseTransform(&scanner) {
             // SwiftDraw fork change. Avoid building an unbounded array from a single transform attribute.
             try SVGResourceBudget.charge(.work, 32)
             transforms.append(transform)
+            comma = scanner.scanStringIfPossible(",")
         }
 
-        guard scanner.isEOF else {
+        guard scanner.isEOF, !comma else {
             // expecting EOF
             throw Error.invalid
         }
@@ -73,10 +72,32 @@ package extension XMLParser {
         return nil
     }
 
-    private func parseMatrix(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("matrix(")) == true else {
-            return nil
+    private func coordinate(_ scanner: inout XMLParser.Scanner) throws -> Float {
+        let value = try scanner.scanFloat()
+        scanner.scanStringIfPossible("px")
+        return value
+    }
+
+    private func angle(_ scanner: inout XMLParser.Scanner) throws -> Float {
+        let value = try scanner.scanFloat()
+        let degrees: Float
+        if scanner.scanStringIfPossible("rad") {
+            degrees = value * (180 / .pi)
+        } else if scanner.scanStringIfPossible("turn") {
+            degrees = value * 360
+        } else if scanner.scanStringIfPossible("grad") {
+            degrees = value * 0.9
+        } else {
+            scanner.scanStringIfPossible("deg")
+            degrees = value
         }
+        guard degrees.isFinite else { throw Error.invalid }
+        return degrees
+    }
+
+    private func parseMatrix(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
+        guard scanner.scanStringIfPossible("matrix") else { return nil }
+        try scanner.scanString("(")
 
         let a = try scanner.scanFloat()
         _ = try? scanner.scanString(",")
@@ -86,35 +107,33 @@ package extension XMLParser {
         _ = try? scanner.scanString(",")
         let d = try scanner.scanFloat()
         _ = try? scanner.scanString(",")
-        let e = try scanner.scanFloat()
+        let e = try coordinate(&scanner)
         _ = try? scanner.scanString(",")
-        let f = try scanner.scanFloat()
+        let f = try coordinate(&scanner)
         _ = try scanner.scanString(")")
 
         return .matrix(a: a, b: b, c: c, d: d, e: e, f: f)
     }
 
     private func parseTranslate(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("translate(")) == true else {
-            return nil
-        }
+        guard scanner.scanStringIfPossible("translate") else { return nil }
+        try scanner.scanString("(")
 
-        let tx = try scanner.scanFloat()
+        let tx = try coordinate(&scanner)
         if scanner.scanStringIfPossible(")") {
             return .translate(tx: tx, ty: 0)
         }
 
         scanner.scanStringIfPossible(",")
-        let ty = try scanner.scanFloat()
+        let ty = try coordinate(&scanner)
         try scanner.scanString(")")
 
         return .translate(tx: tx, ty: ty)
     }
 
     private func parseScale(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("scale(")) == true else {
-            return nil
-        }
+        guard scanner.scanStringIfPossible("scale") else { return nil }
+        try scanner.scanString("(")
 
         let sx = try scanner.scanFloat()
         if scanner.scanStringIfPossible(")") {
@@ -129,40 +148,37 @@ package extension XMLParser {
     }
 
     private func parseRotate(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("rotate(")) == true else {
-            return nil
-        }
+        guard scanner.scanStringIfPossible("rotate") else { return nil }
+        try scanner.scanString("(")
 
-        let angle = try scanner.scanFloat()
+        let angle = try angle(&scanner)
         if scanner.scanStringIfPossible(")") {
             return .rotate(angle: angle)
         }
 
         scanner.scanStringIfPossible(",")
-        let cx = try scanner.scanFloat()
+        let cx = try coordinate(&scanner)
         scanner.scanStringIfPossible(",")
-        let cy = try scanner.scanFloat()
+        let cy = try coordinate(&scanner)
         try scanner.scanString(")")
 
         return .rotatePoint(angle: angle, cx: cx, cy: cy)
     }
 
     private func parseSkewX(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("skewX(")) == true else {
-            return nil
-        }
+        guard scanner.scanStringIfPossible("skewX") else { return nil }
+        try scanner.scanString("(")
 
-        let angle = try scanner.scanFloat()
+        let angle = try angle(&scanner)
         _ = try scanner.scanString(")")
         return .skewX(angle: angle)
     }
 
     private func parseSkewY(_ scanner: inout XMLParser.Scanner) throws -> DOM.Transform? {
-        guard (try? scanner.scanString("skewY(")) == true else {
-            return nil
-        }
+        guard scanner.scanStringIfPossible("skewY") else { return nil }
+        try scanner.scanString("(")
 
-        let angle = try scanner.scanFloat()
+        let angle = try angle(&scanner)
         _ = try scanner.scanString(")")
         return .skewY(angle: angle)
     }

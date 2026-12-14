@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="80" viewBox="0 0 140 80">
+  <title>Two rotated arrowheads between guides</title>
+  <path d="M5 40h130" stroke="#adb6c0" stroke-width="2"/>
+  <g transform=" matrix (1 0 0 1 28 40), rotate (90) ">
+    <path d="M-20 12L0 -20L20 12L0 4Z" fill="#2a697d"/>
+  </g>
+  <path d="M-20 12L0 -20L20 12L0 4Z" fill="#b0454a" transform="translate (112 40), rotate ( -90 )"/>
+</svg>
