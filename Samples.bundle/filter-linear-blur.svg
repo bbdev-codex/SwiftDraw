@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="96" viewBox="0 0 160 96">
+  <defs>
+    <filter id="linear" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="5 1"/>
+    </filter>
+    <filter id="encoded" x="-10%" y="-30%" width="120%" height="160%">
+      <feGaussianBlur stdDeviation="5 1" color-interpolation-filters="sRGB"/>
+    </filter>
+    <g id="bands">
+      <rect x="16" width="48" height="32" fill="#084bff"/>
+      <rect x="64" width="32" height="32" fill="#ffea04"/>
+      <rect x="96" width="48" height="32" fill="#c60456" fill-opacity=".65"/>
+    </g>
+  </defs>
+  <use href="#bands" y="8" filter="url(#linear)"/>
+  <use href="#bands" y="56" filter="url(#encoded)"/>
+</svg>

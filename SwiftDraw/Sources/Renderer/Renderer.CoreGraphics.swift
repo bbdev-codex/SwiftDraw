@@ -1048,7 +1048,7 @@ struct CGRenderer: Renderer {
         guard
             var layer = CGFilterLayer.make(
                 deviceRect: deviceRect,
-                deviations: geometry.deviations,
+                blurs: geometry.blurs,
                 maxPixels: geometry.maxPixels,
                 oversample: geometry.oversample,
                 colorSpace: geometry.colorSpace,
@@ -1114,13 +1114,14 @@ struct CGRenderer: Renderer {
                     )
                 }
             } else {
-                for deviation in layer.deviations {
+                for blur in layer.blurs {
                     guard !Task.isCancelled else { return }
                     offscreen.applyGaussianBlur(
                         CGSize(
-                            width: deviation.width * layer.scale,
-                            height: deviation.height * layer.scale
-                        )
+                            width: blur.deviation.width * layer.scale,
+                            height: blur.deviation.height * layer.scale
+                        ),
+                        linear: blur.linear
                     )
                 }
             }
@@ -1191,7 +1192,7 @@ struct FilterLayerGeometry {
     var region: CGRect
     var toDevice: CGAffineTransform
     var isBlurChain: Bool
-    var deviations: [CGSize]
+    var blurs: [CGFilterLayer.Blur]
     var isVector: Bool
     var oversample: CGFloat
     var maxPixels: Int
@@ -1211,7 +1212,12 @@ struct FilterLayerGeometry {
         self.toDevice = toDevice
         // a blur that is not along the device axes (rotation or skew) is sheared by the primitive tree
         self.isBlurChain = filter.isBlurChain && !filter.effects.contains { $0.isSheared(toDevice) }
-        self.deviations = isBlurChain ? filter.effects.compactMap { $0.deviceStdDeviation(toDevice) } : []
+        self.blurs =
+            isBlurChain
+            ? filter.primitives.compactMap { primitive in
+                guard let deviation = primitive.effect.deviceStdDeviation(toDevice) else { return nil }
+                return CGFilterLayer.Blur(deviation: deviation, linear: primitive.colorInterpolation == .linearRGB)
+            } : []
         self.isVector = isVector
         self.oversample = isVector ? 2 : 1
         // the offscreen itself, plus the bitmaps of the primitive tree
@@ -1235,7 +1241,7 @@ struct FilterLayerGeometry {
 
     // blur chains too small to change a pixel (every box size 1) draw straight into the parent
     var isPassThrough: Bool {
-        isBlurChain && !deviations.contains(where: { CGContext.isVisibleBlur($0, scale: oversample) })
+        isBlurChain && !blurs.contains(where: { CGContext.isVisibleBlur($0.deviation, scale: oversample) })
     }
 
     func cacheKey(index: Int) -> CGFilterLayerCache.Key {
@@ -1252,14 +1258,19 @@ struct FilterLayerGeometry {
 }
 
 struct CGFilterLayer {
+    struct Blur {
+        var deviation: CGSize
+        var linear: Bool
+    }
+
     // nil when contents are drawn directly into the parent context
     var offscreen: CGContext?
     var deviceRect: CGRect = .zero
-    var deviations: [CGSize] = []
+    var blurs: [Blur] = []
     // offscreen pixels per device pixel
     var scale: CGFloat = 1
     // a primitive tree to evaluate when popped, with the user space it was resolved in (SD12);
-    // nil for blur chains, blurred in place by deviations
+    // nil for blur chains, blurred in place by each primitive's deviation and interpolation space
     var filter: LayerTree.FilterLayer?
     var toDevice: CGAffineTransform = .identity
     // where the result is kept, when drawing with a cache
@@ -1317,7 +1328,7 @@ struct CGFilterLayer {
     // nil when the device rect is empty or not finite
     static func make(
         deviceRect: CGRect,
-        deviations: [CGSize],
+        blurs: [Blur],
         maxPixels: Int,
         oversample: CGFloat,
         colorSpace: CGColorSpace?,
@@ -1357,7 +1368,7 @@ struct CGFilterLayer {
         return CGFilterLayer(
             offscreen: offscreen,
             deviceRect: rect,
-            deviations: deviations,
+            blurs: blurs,
             scale: scale,
             reservation: reservation
         )
@@ -1479,9 +1490,16 @@ extension CGContext {
 
     // Filter Effects 1 §9.16 / SVG 1.1 §15.17: three successive box blurs approximate the gaussian.
     // Box sizes must be odd for vImage, so an even size d becomes d+1, d-1, d+1 (near-identical variance).
-    func applyGaussianBlur(_ deviation: CGSize) {
+    func applyGaussianBlur(_ deviation: CGSize, linear: Bool = false) {
         guard let data else { return }
-        Self.applyGaussianBlur(deviation, data: data, width: width, height: height, bytesPerRow: bytesPerRow)
+        Self.applyGaussianBlur(
+            deviation,
+            data: data,
+            width: width,
+            height: height,
+            bytesPerRow: bytesPerRow,
+            linear: linear
+        )
     }
 
     static func applyGaussianBlur(
@@ -1489,7 +1507,8 @@ extension CGContext {
         data: UnsafeMutableRawPointer,
         width: Int,
         height: Int,
-        bytesPerRow: Int
+        bytesPerRow: Int,
+        linear: Bool = false
     ) {
         // Each pass treats pixels outside the bitmap as transparent. A box of 2n-1 then covers a whole row
         // (or column) of n from every pixel, so a wider box only divides that sum by more: clamp per axis
@@ -1500,6 +1519,14 @@ extension CGContext {
         let sizesX = requestedX.map { Swift.min($0, 2 * width - 1) }
         let sizesY = requestedY.map { Swift.min($0, 2 * height - 1) }
         guard requestedX.contains(where: { $0 > 1 }) || requestedY.contains(where: { $0 > 1 }) else { return }
+        if linear {
+            let blur = LinearLightBlur(data: data, width: width, height: height, bytesPerRow: bytesPerRow)
+            if blur.needsColorMixing() {
+                blur.apply(horizontal: requestedX, vertical: requestedY)
+                return
+            }
+        }
+        guard !Task.isCancelled else { return }
         var scale: Double = 1
         for (size, requested) in zip(sizesX + sizesY, requestedX + requestedY) where size < requested {
             scale *= Double(size) / Double(requested)
@@ -1543,6 +1570,7 @@ extension CGContext {
         if scale < 1 {
             let bytes = data.assumingMemoryBound(to: UInt8.self)
             for row in 0..<height {
+                guard !Task.isCancelled else { return }
                 let start = row * bytesPerRow
                 for i in start..<(start + width * 4) {
                     bytes[i] = UInt8((Double(bytes[i]) * scale).rounded())
@@ -1573,6 +1601,21 @@ extension CGContext {
             }
         }
 
+        func blur(_ bitmap: inout FilterBitmap, _ x: Float, _ y: Float, linear: Bool) {
+            let w = bitmap.width
+            let h = bitmap.height
+            bitmap.pixels.withUnsafeMutableBytes { buffer in
+                guard let base = buffer.baseAddress else { return }
+                CGContext.applyGaussianBlur(
+                    CGSize(width: CGFloat(x), height: CGFloat(y)),
+                    data: base,
+                    width: w,
+                    height: h,
+                    bytesPerRow: w * 4,
+                    linear: linear
+                )
+            }
+        }
         let environment = LayerTree.FilterLayer.Environment(
             transform: LayerTree.Transform.Matrix(
                 a: Float(transform.a),
@@ -1582,20 +1625,8 @@ extension CGContext {
                 tx: Float(transform.tx),
                 ty: Float(transform.ty)
             ),
-            blur: { bitmap, x, y in
-                let w = bitmap.width
-                let h = bitmap.height
-                bitmap.pixels.withUnsafeMutableBytes { buffer in
-                    guard let base = buffer.baseAddress else { return }
-                    CGContext.applyGaussianBlur(
-                        CGSize(width: CGFloat(x), height: CGFloat(y)),
-                        data: base,
-                        width: w,
-                        height: h,
-                        bytesPerRow: w * 4
-                    )
-                }
-            },
+            blur: { blur(&$0, $1, $2, linear: false) },
+            linearBlur: { blur(&$0, $1, $2, linear: true) },
             color: { CGContext.filterComponents(of: $0, colorSpace: colorSpace) },
             image: image
         )

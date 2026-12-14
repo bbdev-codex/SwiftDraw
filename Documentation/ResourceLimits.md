@@ -71,6 +71,12 @@ budgets. A failed operation preserves the first exceeded limit even if a toleran
 otherwise ignores it. Sibling effects reuse released surface capacity. Filter work accumulates for
 the entire draw, so repeatedly evaluating a small filter can exhaust the work limit.
 
+The renderer reserves six passes per pixel for a Gaussian blur. For linear-light interpolation
+of mixed colours it charges another eighteen passes, one floating-point plane and two scanlines
+before allocating the extra storage. It reuses that plane across colour channels. Single-colour
+fills and alpha-only shadows stay on the accelerated byte path. The blur radius does not multiply
+the scratch allocation or the number of passes.
+
 ## Resource handling
 
 - XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG
