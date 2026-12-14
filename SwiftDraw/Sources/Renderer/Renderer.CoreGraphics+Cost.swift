@@ -102,10 +102,12 @@ private struct RetainedByteEstimate {
                         add(MemoryLayout<CGFloat>.stride, count: color.numberOfComponents)
                     }
                 case .drawLinearGradient(let gradient, _, _), .drawRadialGradient(let gradient, _, _, _, _):
-                    // CGGradient does not expose stop arrays. Estimate a two-stop RGBA gradient.
-                    if objects.insert(ObjectIdentifier(gradient)).inserted {
-                        add(MemoryLayout<CGFloat>.stride, count: 10)
+                    // Four components plus the location for each CGGradient stop. Only gradients
+                    // with varying alpha retain the source stops for vector drawing as well.
+                    if objects.insert(ObjectIdentifier(gradient.original)).inserted {
+                        add(5 * MemoryLayout<CGFloat>.stride, count: gradient.stopCount)
                     }
+                    if let source = gradient.translucent { charge(source.stops) }
                 default:
                     break
                 }

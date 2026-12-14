@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="154" viewBox="0 0 288 154">
+  <title>Constant badge highlights and variable opacity over translucent artwork</title>
+  <defs>
+    <clipPath id="badge"><rect x="8" y="8" width="128" height="40" rx="5"/></clipPath>
+    <linearGradient id="shine" x2="0" y2="1">
+      <stop stop-color="#bbb" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".1"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="#fbd143" stop-opacity="0"/>
+      <stop offset=".35" stop-color="#f48d3f" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#b21d68" stop-opacity=".2"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="55%" cy="50%" r="50%">
+      <stop stop-color="#fcf6ef"/>
+      <stop offset=".55" stop-color="#f3c478" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#c14362" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round"><circle cx="216" cy="103" r="40"/></clipPath>
+  </defs>
+  <g clip-path="url(#badge)">
+    <rect x="8" y="8" width="55" height="40" fill="#555"/>
+    <rect x="63" y="8" width="73" height="40" fill="#1769aa"/>
+    <rect x="8" y="8" width="128" height="40" fill="url(#shine)"/>
+  </g>
+  <rect x="152" y="8" width="128" height="40" rx="5" fill="url(#fade)" fill-opacity=".75"/>
+  <rect x="8" y="60" width="272" height="86" rx="10" fill="#1b527c" opacity=".55"/>
+  <rect x="8" y="60" width="128" height="86" rx="10" fill="url(#fade)"/>
+  <g clip-path="url(#round)">
+    <rect x="152" y="60" width="128" height="86" fill="url(#halo)"/>
+    <rect x="152" y="60" width="128" height="86" fill="url(#shine)" opacity=".5"/>
+  </g>
+</svg>

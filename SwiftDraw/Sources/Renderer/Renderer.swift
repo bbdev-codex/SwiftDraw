@@ -56,6 +56,11 @@ protocol RendererTypeProvider {
     func createRect(from rect: LayerTree.Rect) -> Types.Rect
     func createColor(from color: LayerTree.Color) -> Types.Color
     func createGradient(from gradient: LayerTree.Gradient) -> Types.Gradient
+    // SwiftDraw fork change. Some destinations encode uniform stop alpha as paint opacity.
+    func createGradientPaint(
+        from gradient: LayerTree.Gradient,
+        opacity: LayerTree.Float
+    ) -> (Types.Gradient, Types.Float)
     func createBlendMode(from mode: LayerTree.BlendMode) -> Types.BlendMode
     func createTransform(from transform: LayerTree.Transform.Matrix) -> Types.Transform
     func createPath(from shape: LayerTree.Shape) -> Types.Path
@@ -79,6 +84,13 @@ protocol RendererTypeProvider {
 }
 
 extension RendererTypeProvider {
+    func createGradientPaint(
+        from gradient: LayerTree.Gradient,
+        opacity: LayerTree.Float
+    ) -> (Types.Gradient, Types.Float) {
+        (createGradient(from: gradient), createFloat(from: opacity))
+    }
+
     func imageCacheKey(for image: LayerTree.Image) -> LayerTree.Image { image }
 }
 
