@@ -107,10 +107,21 @@ its paths, clips and dashes, so command generation charges that geometry to
 for reference cycles also charge visits to edges already rejected.
 
 When drawing with limits, SwiftDraw counts each use of native path elements
-and each dash list. Opacity groups charge one work unit per 64 device pixels
-in their clip. Pattern fills charge the same rate for the transformed tile
-in addition to the number of tiles touching the clip. These work charges
-accumulate even when siblings reuse surface capacity.
+and each dash list. It also charges repeated painting against the device-space
+overlap of the drawing bounds and the current clip. Bounds include curve control
+points and the possible reach of stroke joins and caps. Only complete groups of
+pixels incur additional area work.
+
+| Drawing operation | Device pixels per work unit |
+| --- | ---: |
+| Path fill or stroke | 512 |
+| Vector clip or stroked outline clip | 256 |
+| Image draw, gradient or opacity group | 64 |
+| Transformed pattern tile | 64 |
+
+Gradients cover the clip and charge one additional unit per stop. Patterns also
+charge the number of tiles touching the clip. These work charges accumulate even
+when siblings reuse surface capacity.
 
 The renderer reserves six passes per pixel for a Gaussian blur. For linear-light interpolation
 of mixed colours it charges another eighteen passes, one floating-point plane and two scanlines

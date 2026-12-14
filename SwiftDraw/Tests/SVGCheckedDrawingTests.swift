@@ -123,6 +123,94 @@ struct SVGCheckedDrawingTests {
         try ctx.draw(two, limits: .untrusted)
     }
 
+    enum Paint: CaseIterable {
+        case image, linear, radial, fill, stroke, clip, outline
+    }
+
+    @Test(arguments: Paint.allCases)
+    func repeatedPaintIsLimitedByVisibleDeviceArea(_ paint: Paint) throws {
+        typealias Command = RendererCommand<CGTypes>
+        let bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+        let path = CGPath(ellipseIn: bounds, transform: nil)
+        let gradient = CGProvider().createGradient(
+            from: LayerTree.Gradient(stops: [
+                .init(offset: 0, color: LayerTree.Color(0, 0, 0), opacity: 1),
+                .init(offset: 1, color: LayerTree.Color(255, 255, 255), opacity: 1),
+            ])
+        )
+        let operation: Command
+        switch paint {
+        case .image:
+            let source = try Self.bitmap()
+            operation = .draw(image: try #require(source.makeImage()), in: bounds)
+        case .linear:
+            operation = .drawLinearGradient(gradient, from: .zero, to: .init(x: 16, y: 0))
+        case .radial:
+            operation = .drawRadialGradient(
+                gradient,
+                startCenter: .zero,
+                startRadius: 0,
+                endCenter: .zero,
+                endRadius: 16
+            )
+        case .fill: operation = .fill(path, rule: .winding)
+        case .stroke: operation = .stroke(path)
+        case .clip: operation = .setClip(path: path, rule: .winding)
+        case .outline: operation = .clipStrokeOutline(path)
+        }
+        func draw(_ commands: [Command], scale: CGFloat, clip: CGRect) throws {
+            let context = try Self.bitmap()
+            context.scaleBy(x: scale, y: scale)
+            context.clip(to: clip)
+            let initial = context.boundingBoxOfClipPath
+            defer { #expect(context.boundingBoxOfClipPath == initial) }
+            var limits = SVG.Limits.untrusted
+            limits.maxWork = 208
+            try SVGExecution.run(limits: limits) { CGRenderer(context: context).perform(commands) }
+        }
+        let single: [Command] = [.pushState, operation, .popState]
+        let repeated = Array(repeating: single, count: 16).flatMap { $0 }
+        try draw(single, scale: 4, clip: bounds)
+        try draw(repeated, scale: 1, clip: bounds)
+        try draw(repeated, scale: 4, clip: CGRect(x: 4, y: 4, width: 4, height: 4))
+        #expect(throws: SVG.LimitError(resource: .work, limit: 208)) {
+            try draw(repeated, scale: 4, clip: bounds)
+        }
+    }
+
+    @Test
+    func coverageUsesRestoredLineWidthEvenForAHorizontalPath() throws {
+        let path = CGMutablePath()
+        path.move(to: .init(x: 0, y: 8))
+        path.addLine(to: .init(x: 16, y: 8))
+        func stroke(_ width: CGFloat) throws {
+            let context = try Self.bitmap()
+            context.scaleBy(x: 4, y: 4)
+            var limits = SVG.Limits.untrusted
+            limits.maxWork = 10
+            try SVGExecution.run(limits: limits) {
+                CGRenderer(context: context).perform([
+                    .setLine(width: width), .setLineJoin(.bevel), .pushState, .setLine(width: 0.5), .popState,
+                    .stroke(path),
+                ])
+            }
+        }
+        try stroke(0.5)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 10)) { try stroke(16) }
+    }
+
+    @Test
+    func paintBoundsExcludeOffscreenPixelsAndDoNotInflateUnderShear() throws {
+        let ctx = try Self.bitmap()
+        ctx.scaleBy(x: 2, y: 2)
+        #expect(ctx.visiblePaintPixels(in: CGRect(x: 2, y: 3, width: 2, height: 3)) == 24)
+        #expect(ctx.visiblePaintPixels(in: CGRect(x: 40, y: 40, width: 500, height: 500)) == 0)
+        ctx.concatenate(CGAffineTransform(a: 1, b: 0, c: 30, d: 1, tx: 0, ty: 0))
+        let initial = ctx.ctm
+        #expect(ctx.visiblePaintPixels() == 64 * 64)
+        #expect(ctx.ctm == initial)
+    }
+
     private func filtered(_ primitives: String, repeatCount: Int = 1) throws -> SVG {
         let defs = """
             <defs>

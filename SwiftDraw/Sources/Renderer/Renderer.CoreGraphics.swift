@@ -761,7 +761,7 @@ struct CGRenderer: Renderer {
     // SwiftDraw fork change. A cancelled or budget-limited draw can stop within nested state saves,
     // transparency groups or filters. Unwind only the boundaries that were actually opened.
     private enum DrawingScope {
-        case state(maskCount: Int)
+        case state(maskCount: Int, stroke: CGDrawingWork.Stroke)
         case transparency(SVGExecution.SurfaceReservation)
         case filter
     }
@@ -770,9 +770,7 @@ struct CGRenderer: Renderer {
         guard SVGExecution.consume(.commands, commands.count) else { return }
         var scopes = [DrawingScope]()
         var masks = [SVGExecution.SurfaceReservation]()
-        // SwiftDraw fork change. Commands retain immutable paths for this traversal.
-        // Count each object once, but charge every native use of its geometry.
-        var pathSegments = [ObjectIdentifier: Int]()
+        var work = CGDrawingWork()
         defer {
             while let scope = scopes.popLast() {
                 switch scope {
@@ -784,24 +782,10 @@ struct CGRenderer: Renderer {
             withExtendedLifetime(masks) {}
         }
         for command in commands {
-            guard SVGExecution.spend() else { return }
+            guard SVGExecution.spend(), work.charge(command, in: ctx) else { return }
             switch command {
-            case .fill(let path, _), .stroke(let path), .clipStrokeOutline(let path), .setClip(let path, _):
-                let key = ObjectIdentifier(path)
-                let count: Int
-                if let cached = pathSegments[key] {
-                    count = cached
-                } else {
-                    var elements = 0
-                    path.applyWithBlock { _ in elements += 1 }
-                    pathSegments[key] = elements
-                    count = elements
-                }
-                guard SVGExecution.spend(count) else { return }
-            case .setLineDash(_, let lengths):
-                guard lengths.isEmpty || SVGExecution.spend(lengths.count) else { return }
             case .pushState:
-                scopes.append(.state(maskCount: masks.count))
+                scopes.append(.state(maskCount: masks.count, stroke: work.stroke))
             case .clipToMask(let contents):
                 // The context can retain the mask in its clip even after the local bitmap goes away.
                 clip(toMask: contents) { count in
@@ -811,10 +795,8 @@ struct CGRenderer: Renderer {
                 }
                 continue
             case .pushTransparencyLayer:
-                let clip = ctx.boundingBoxOfClipPath
-                let size = clip.isEmpty ? .zero : clip.applying(ctx.userSpaceToDeviceSpaceTransform).integral.size
                 // Sibling groups reuse surface memory but each one composites the full clip.
-                let pixels = SVGExecution.pixelCount(size)
+                let pixels = ctx.visiblePaintPixels()
                 guard let hold = SVGExecution.SurfaceReservation(pixels: pixels),
                     SVGExecution.spend(pixels / 64)
                 else { return }
@@ -824,7 +806,10 @@ struct CGRenderer: Renderer {
             case .popState, .popTransparencyLayer, .popFilterLayer:
                 guard let scope = scopes.last else { return }
                 perform(command)
-                if case .state(let count) = scope { masks.removeSubrange(count...) }
+                if case .state(let count, let stroke) = scope {
+                    masks.removeSubrange(count...)
+                    work.stroke = stroke
+                }
                 scopes.removeLast()
                 continue
             default:
