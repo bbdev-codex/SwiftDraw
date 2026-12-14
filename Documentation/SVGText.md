@@ -10,12 +10,26 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
 
+## Vertical writing
+
+Set `writing-mode="vertical-rl"` or `writing-mode="vertical-lr"` on `text` or an ancestor. [Legacy SVG aliases](https://www.w3.org/TR/css-writing-modes-3/#svg-writing-mode) such as `tb` and `tb-rl` are accepted. Each explicitly placed column uses the same layout in both vertical modes. Authors position additional columns using `x` and `y`. Automatic wrapping and column progression via CSS `inline-size` are outside the current subset.
+
+The [mixed-column example](../Samples.bundle/text-vertical.svg) combines upright and sideways glyphs. Choose one of three [text orientations](https://www.w3.org/TR/css-writing-modes-3/#text-orientation) for a label or span.
+
+- `mixed` uses the [Unicode Vertical_Orientation property](https://www.unicode.org/reports/tr50/) of the first scalar in each grapheme. Japanese corner brackets and kana use [Core Text vertical forms](https://developer.apple.com/documentation/coretext/kctverticalformsattributename). Latin letters advance sideways. Older systems without this Unicode property fall back to script and emoji ranges.
+- `upright` gives horizontal scripts a cell per grapheme in logical order. Accents stay attached to their base and cursive characters take isolated forms. The renderer keeps the original shapes of Latin letters even in fonts that pre-rotate them for native mixed-orientation text.
+- `sideways` turns a horizontally shaped run clockwise. A `tspan` can override its characters' orientation while sharing its enclosing line's writing mode. The old `glyph-orientation-vertical` accepts `auto`, `0` and `90`, including `deg` units for the angles.
+
+The [vertical path sample](../Samples.bundle/text-vertical-path.svg) combines a centered curved label and three columns positioned with `tspan`. Vertical anchoring and `textLength` use the column height. Absolute `y` and relative `dy` move along a vertical text path. Absolute `x` is ignored on the curve and `dx` moves across the baseline. Outside paths, both coordinate lists use physical document axes.
+
 ## Reference differences worth checking
 
 1. In `text/textPath/side=right.svg`, the references paint on the original side. SwiftDraw reverses the traversal and the tangent according to [the SVG 2 side attribute](https://www.w3.org/TR/SVG2/text.html#TextPathAttributes).
 2. In `text/textPath/very-long-text.svg`, the references attach the green text to the end of the rendered run. SwiftDraw resumes at the path endpoint under [SVG 2 text path layout](https://www.w3.org/TR/SVG2/text.html#TextPathLayoutRules).
 3. In [textpath-length.svg](../Samples.bundle/textpath-length.svg), the parent `text` sets the fitted width. Both references ignore that width. SwiftDraw applies [text length resolution](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm) to the path's characters. The [sample region checks](../Tools/Corpus/sample-regions.json) check both ends of each label.
 4. Decoration metrics vary by renderer. In `text-decoration/with-paint-order-on-tspan.svg`, a nested span resets glyph painting. The underline keeps the declaring element's stroke-before-fill order. The resulting green center is visible in SwiftDraw and resvg. WebKit paints the whole underline blue. Other resvg fixtures have different line heights or baseline offsets even where all labels are present.
+5. In `writing-mode/tb-with-alignment.svg` and `lengthAdjust/vertical.svg`, check the endpoints against the requested anchor and fitted length. WebKit can offset a centered or end-anchored column. In `writing-mode/on-tspan.svg` it changes the writing mode within a line.
+6. SwiftDraw uses [vertical font metrics](https://www.w3.org/TR/css-writing-modes-3/#vertical-font-features) when the requested face supplies them. A font without a vertical metrics header uses the primary ascent and descent to space its cells. At a 64-point font size, the local PingFang and Songti faces have 64-point natural vertical advances. In our WebKit comparison the same glyphs advanced by about 90 points. The references also differ on Japanese punctuation placement and on font fallback for Arabic, CJK and emoji.
 
 ## Reproducing the visual review
 
@@ -48,3 +62,26 @@ The [focused report](../Tools/TextMetrics/reviewed.tsv) preserves all 23 origina
 | 24 decorations | 2 · 14.50% | 15 · 4.64% | 2 · 11.40% | 3 · 12.82% |
 
 The number of text images outside both tolerances fell from 110 to 70. The decoration row shows why both references and targeted tests matter. A correctly restored line can increase the score against a renderer that places it elsewhere. At 2× the [combining-mark sample](../Samples.bundle/text-combining.svg) improved from 7.58% to 0.76% against WebKit. Font and shaping differences remain visible against resvg.
+
+### Vertical text comparison
+
+Using the same tools at 2×, the vertical run compares `fe0df3b` and `2bb03d1`. The 32 cases include all SVGs under the external `text/` suite containing `writing-mode` or `orientation`, including horizontal aliases. To reproduce just this subset, run the following after the fetch step above.
+
+```sh
+find "$suite/text" -name '*.svg' -exec grep -lE 'writing-mode|orientation' {} + | while IFS= read -r svg
+do
+  name="${svg#"$suite/text/"}"
+  mkdir -p ".build/vertical-text/$(dirname "$name")"
+  cp "$svg" ".build/vertical-text/$name"
+done
+"$diff_tool" report --swiftdraw-path "$cli" --scale 2 --jobs 1 --resvg --out .build/vertical-report .build/vertical-text
+```
+
+| Set | WebKit before | WebKit after | resvg before | resvg after |
+|---|---:|---:|---:|---:|
+| 32 writing mode and orientation cases | 8 · 31.84% | 20 · 11.22% | 8 · 31.84% | 8 · 25.63% |
+| 398 text images | 171 · 14.85% | 183 · 13.20% | 284 · 7.45% | 284 · 6.95% |
+
+Images outside both tolerances fell from 70 to 58. Two resvg differences increased by more than half a percentage point. In `color-font/writing-mode=tb.svg`, resvg shows missing-glyph boxes and SwiftDraw restores the second pair of emoji in a column. In `direction/rtl-with-vertical-writing-mode.svg`, both references clip the word at opposite edges. SwiftDraw places its end at the requested y coordinate. Japanese punctuation, rotated mixed-script labels and complex text paths still show visible differences.
+
+Run the [sample region checks](../Tools/Corpus/README.md#text-and-label-samples) at 1×, 2× and 3×. On each run SwiftDraw and WebKit passed all 27 checks for the two vertical samples. resvg passed 18, with a missing final column, overlapping labels and missing-glyph boxes. For the vertical path sample, WebKit and SwiftDraw matched at every scale. For the mixed columns, the 2× WebKit difference was 22.75%. The right column differs in the placement of punctuation and the vertical offsets of the surrounding glyphs. Review both the PNGs and the position checks.

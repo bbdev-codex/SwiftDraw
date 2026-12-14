@@ -140,10 +140,11 @@ kerning are exact. Review the images when a renderer disagrees.
 
 ## Text and label samples
 
-Use [sample-regions.json](sample-regions.json) to verify the four
+Use [sample-regions.json](sample-regions.json) to verify the six
 [SwiftDraw samples](../../Samples.bundle) that exercise XHTML labels, color
-glyphs, bidirectional text and fitted labels on paths. When resvg and WebKit disagree on text, the
-comparison's default text verdict follows resvg. These 48 checks independently
+glyphs, bidirectional text, vertical layouts and fitted labels on paths.
+When resvg and WebKit disagree on text, the comparison's default text
+verdict follows resvg. These 75 checks independently
 measure the requested layout on each renderer. They can also be applied to the
 complete `Samples.bundle` report.
 
@@ -154,6 +155,8 @@ for scale in 1 2 3; do
     Samples.bundle/foreign-object-flex.svg \
     Samples.bundle/text-color-glyphs.svg \
     Samples.bundle/text-writing-direction.svg \
+    Samples.bundle/text-vertical.svg \
+    Samples.bundle/text-vertical-path.svg \
     Samples.bundle/textpath-length.svg
   "$diff_tool" check Tools/Corpus/sample-regions.json "$output"
 done
@@ -170,6 +173,14 @@ done
   centered mixed-direction label should have “km” on the left. The two
   left-to-right overrides have distinct anchors. Inspect the letter forms and
   the reading order in addition to the measured positions.
+* The vertical columns mix CJK glyphs, corner brackets, a sideways “Tokyo”,
+  a globe and upright Latin letters. Check all three letters and the gap
+  between “B” and “C” to spot unwanted rotation or overlapping cells.
+  The blank regions around Tokyo and the globe catch rows of missing-glyph
+  boxes that can otherwise pass the two ink-coverage checks.
+* The vertical path label should be centered on the curve. Each entrance
+  below it has two upright characters and a sideways English translation.
+  Check both scripts at all three absolute column positions.
 * Both curved labels specify a length of 250 user units. The first adjusts
   character spacing and glyph width. The second adjusts spacing alone. Check
   the placement of each end, the gap between words and the width of each
