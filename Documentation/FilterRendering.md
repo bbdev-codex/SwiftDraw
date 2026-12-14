@@ -31,6 +31,12 @@ checks both a lit surface and a neighbouring one-eighth-unit stripe.
   follows the element transform, with bilinear interpolation for fractional positions.
   Light coordinates in `objectBoundingBox` use the box origin, dimensions and normalized
   diagonal for the Z axis. The numeric `surfaceScale` controls the height independently.
+- `feMorphology` rounds the transformed radius down to a whole-pixel neighbourhood.
+  A vector layer containing an active erosion or dilation uses the page grid for
+  all its primitives, subject to the usual surface limits. With extra samples,
+  a fractional radius can pick up another row or column and interpolation can
+  reveal paint under an opaque edge. The [edge tests](../SwiftDraw/Tests/Renderer/FilterMorphologyDrawingTests.swift)
+  check all four edges in a direct bitmap and a PDF replayed at page resolution.
 - `feConvolveMatrix` uses pixel spacing by default. A PDF page has no physical pixel
   grid, so the renderer uses one page unit before its internal antialiasing oversample.
   Set `kernelUnitLength` for a distance in user or bounding-box units that follows the

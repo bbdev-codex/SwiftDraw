@@ -1184,7 +1184,7 @@ struct CGRenderer: Renderer {
             return
         }
 
-        // PDF and other vector contexts: filtered groups are rasterized at 2x (2 px per point)
+        // Vector contexts can oversample filtered groups at up to two pixels per point.
         guard
             var layer = CGFilterLayer.make(
                 deviceRect: deviceRect,
@@ -1340,7 +1340,7 @@ struct FilterLayerGeometry {
     // nil when nothing is visible
     var deviceRect: CGRect?
 
-    /// - Parameter isVector: rasterize as for a vector context (PDF, SwiftUI Canvas): at 2x, without a colour space
+    /// - Parameter isVector: rasterize for a vector context (PDF, SwiftUI Canvas) without a colour space.
     init(filter: LayerTree.FilterLayer, parent: CGContext, maxFilterLayerPixels: Int, isVector: Bool) {
         self.region = CGRect(
             x: CGFloat(filter.region.x),
@@ -1359,7 +1359,17 @@ struct FilterLayerGeometry {
                 return CGFilterLayer.Blur(deviation: deviation, linear: primitive.colorInterpolation == .linearRGB)
             } : []
         self.isVector = isVector
-        self.oversample = isVector ? 2 : 1
+        // SwiftDraw fork change. Erosion and dilation take extrema over a whole-pixel
+        // neighbourhood. Oversampling can change the rounded radius, then interpolation
+        // can expose paint under an otherwise opaque edge. Keep the shared primitive
+        // grid at page resolution for layers with an active morphology operation.
+        let usesMorphology =
+            isVector
+            && filter.primitives.contains { primitive in
+                guard case .morphology(_, let x, let y) = primitive.effect else { return false }
+                return x > 0 || y > 0
+            }
+        self.oversample = isVector && !usesMorphology ? 2 : 1
         // the offscreen itself, plus the bitmaps of the primitive tree
         self.maxPixels = isBlurChain ? maxFilterLayerPixels : maxFilterLayerPixels / (filter.peakBitmapCount + 1)
         // Only a bitmap context has a colour space to match: asking a SwiftUI Canvas or other non-bitmap
