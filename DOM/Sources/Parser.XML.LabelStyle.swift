@@ -14,7 +14,8 @@ extension XMLParser {
     private static let labelProperties: Set<String> = [
         "font-family", "font-size", "font-style", "font-weight", "color", "letter-spacing",
         "line-height", "white-space", "word-wrap", "overflow-wrap", "word-break", "direction",
-        "text-align", "text-decoration", "text-decoration-line", "vertical-align", "visibility", "unicode-bidi",
+        "text-align", "text-decoration", "text-decoration-line", "text-shadow", "vertical-align", "visibility",
+        "unicode-bidi",
         "width", "height", "x", "y", "max-width", "max-height", "min-width", "min-height",
         "padding", "padding-left", "padding-top", "padding-right", "padding-bottom",
         "margin", "margin-left", "margin-top", "margin-right", "margin-bottom",
@@ -28,6 +29,33 @@ extension XMLParser {
 }
 
 extension XMLParser.LabelParser {
+    /// Diagnose only winning declarations. A stylesheet can use a complex layout elsewhere,
+    /// then override it for one label, or hide the unsupported subtree altogether.
+    private struct LayoutCheck {
+        var display: String?
+        var positioned = false
+        var transformed = false
+        var verticalWriting = false
+        var backgroundImage = false
+        var textShadow = false
+
+        func finish(_ label: DOM.Label, in object: DOM.ForeignObject) {
+            if let display {
+                guard let mode = DOM.Label.Display(rawValue: display) else {
+                    object.unsupportedReason = "unsupported XHTML layout"
+                    return
+                }
+                label.display = mode
+            }
+            guard label.display != .none else { return }
+            if positioned || transformed || verticalWriting || backgroundImage {
+                object.unsupportedReason = "unsupported XHTML positioning or imagery"
+            } else if textShadow {
+                object.warning = "text shadows are omitted"
+            }
+        }
+    }
+
     func style(
         _ label: DOM.Label,
         from element: XML.Element,
@@ -61,6 +89,7 @@ extension XMLParser.LabelParser {
         if let direction = element.attributes["direction"] {
             label.direction = .init(rawValue: direction)
         }
+        var layout = LayoutCheck()
         for property in declarations where !property.name.hasPrefix("--") {
             guard let value = resolve(property.value, variables: variables) else { continue }
             if value != property.value, try !charge(value.utf8.count) { return }
@@ -72,13 +101,15 @@ extension XMLParser.LabelParser {
                 switch property.name {
                 case "x", "y", "width", "height": geometry(property.name, value)
                 case "overflow": label.clip = XMLParser.labelClips(value)
-                case "background", "background-color": applyBackground(value, to: label)
+                case "background", "background-color", "background-image":
+                    applyBackground(property.name, value: value, to: label, layout: &layout)
                 default: break
                 }
             case .html:
-                apply(property.name, value: value, to: label)
+                apply(property.name, value: value, to: label, layout: &layout)
             }
         }
+        layout.finish(label, in: object)
     }
 
     private func charge(_ amount: Int) throws -> Bool {
@@ -137,7 +168,7 @@ extension XMLParser.LabelParser {
         return true
     }
 
-    private func apply(_ property: String, value: String, to label: DOM.Label) {
+    private func apply(_ property: String, value: String, to label: DOM.Label, layout: inout LayoutCheck) {
         switch property {
         case "font-family":
             if let family = try? XMLParser.ValueParser().parseFontFamily(value), !family.isEmpty {
@@ -156,11 +187,7 @@ extension XMLParser.LabelParser {
         case "unicode-bidi":
             if let bidi = DOM.Label.UnicodeBidi(rawValue: value.lowercased()) { label.unicodeBidi = bidi }
         case "display":
-            if let display = DOM.Label.Display(rawValue: value.lowercased()) {
-                label.display = display
-            } else {
-                object.unsupportedReason = "unsupported XHTML layout"
-            }
+            layout.display = value.lowercased()
         case "vertical-align":
             if let alignment = DOM.Label.Vertical(rawValue: value.lowercased()) { label.vertical = alignment }
         case "visibility":
@@ -179,8 +206,8 @@ extension XMLParser.LabelParser {
             applyInset(property, value: value, to: &label.padding)
         case "overflow":
             label.clip = XMLParser.labelClips(value)
-        case "background", "background-color":
-            applyBackground(value, to: label)
+        case "background", "background-color", "background-image":
+            applyBackground(property, value: value, to: label, layout: &layout)
         case "opacity":
             if let opacity = XMLParser.parseOpacity(value) { label.opacity = opacity }
         case "align-items":
@@ -189,19 +216,32 @@ extension XMLParser.LabelParser {
             label.justifyContent = flexAlignment(value)
         case "flex-direction":
             label.column = value == "column"
-        case "transform" where value != "none", "background-image" where value != "none",
-            "position" where ["absolute", "fixed"].contains(value), "writing-mode" where value != "horizontal-tb":
-            object.unsupportedReason = "unsupported XHTML positioning or imagery"
+        case "transform": layout.transformed = value.lowercased() != "none"
+        case "position": layout.positioned = ["absolute", "fixed"].contains(value.lowercased())
+        case "writing-mode": layout.verticalWriting = value.lowercased() != "horizontal-tb"
+        case "text-shadow": layout.textShadow = value.lowercased() != "none"
         default:
             break
         }
     }
 
-    private func applyBackground(_ value: String, to label: DOM.Label) {
+    private func applyBackground(_ property: String, value: String, to label: DOM.Label, layout: inout LayoutCheck) {
+        if property == "background-image" {
+            layout.backgroundImage = value.lowercased() != "none"
+            return
+        }
+        // The shorthand resets the image. A background-color declaration leaves it intact.
+        if property == "background" {
+            let shorthand = value.lowercased()
+            layout.backgroundImage = ["url(", "gradient(", "image(", "image-set(", "cross-fade("]
+                .contains(where: { shorthand.contains($0) })
+            if shorthand == "none" {
+                label.background = nil
+                return
+            }
+        }
         if let color = try? xml.parseFill(value).getColor() {
             label.background = color
-        } else if value.contains("url(") || value.contains("gradient(") {
-            object.unsupportedReason = "unsupported XHTML background"
         }
     }
 

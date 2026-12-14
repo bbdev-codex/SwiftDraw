@@ -67,6 +67,9 @@ extension LayerTree.Builder {
                 if let slant = label.fontStyle { style.slant = slant }
                 if let color = label.color, color != .currentColor { style.color = color }
                 if let spacing = label.letterSpacing { style.spacing = try style.length(spacing, basis: style.size) }
+                guard style.spacing.isFinite, abs(style.spacing) <= 1_048_576 else {
+                    throw LabelIssue("invalid label letter spacing")
+                }
                 if let lineHeight = label.lineHeight {
                     if case .length(let length) = lineHeight {
                         style.lineHeight = .length(.absolute(try style.length(length, basis: style.size)))

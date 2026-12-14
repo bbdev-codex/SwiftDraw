@@ -436,6 +436,22 @@ struct ForeignObjectTests {
             }
         }
     }
+
+    @Test(arguments: ["2000000", "-2000000", "100000em"])
+    func excessiveInheritedSpacingUsesFallback(_ spacing: String) throws {
+        let tree = try layer(
+            """
+            <switch>
+              <foreignObject width="100" height="40" letter-spacing="\(spacing)">
+                <div xmlns="http://www.w3.org/1999/xhtml">first</div>
+              </foreignObject>
+              <text x="20" y="30">fallback</text>
+            </switch>
+            """
+        )
+        #expect(plainText(in: tree) == "fallback")
+        #expect(runs(in: tree).isEmpty)
+    }
     #endif
 
     @Test(arguments: ["requiredExtensions='unknown'", "systemLanguage='zz-ZZ'"])

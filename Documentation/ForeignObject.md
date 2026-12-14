@@ -44,6 +44,8 @@ The parser stores mixed text and inline elements in source order. XHTML IDs, sty
 
 A `switch` uses the first supported direct child whose conditions match. The XHTML extension URI is recognized for `foreignObject`. Unsupported material can select a later SVG fallback and produces a warning. An intentionally hidden or zero-size supported branch consumes the selection. If there is no applicable fallback, SwiftDraw reports missing content and omits the unsupported label as a whole. On platforms without Core Text and ImageIO, the same fallback rules apply.
 
+The renderer checks the effective CSS declarations after the cascade. Overridden styles and XHTML subtrees hidden with `display:none` do not trigger a fallback. Text shadows are omitted with a warning. If Core Text declines a complex paragraph, the entire label follows the normal fallback path.
+
 This is a diagram label layout engine. It does not implement general web-page layout. Examples of differences include multi-cell table sizing, floats, positioned HTML, grid, full flex sizing, general margin collapse across empty blocks, CSS animations and arbitrary CSS expressions. Unknown decorative CSS properties may be ignored. Fonts and glyph availability depend on the host. A static SVG text branch gives exporters a portable fallback.
 
 Per-label ceilings protect both checked and unchecked calls. Checked operations also charge the enclosing work, layer and image budgets.

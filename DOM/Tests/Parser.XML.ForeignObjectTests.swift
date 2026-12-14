@@ -156,12 +156,64 @@ struct ParserXMLForeignObjectTests {
     }
 
     @Test(arguments: [
+        "display:grid;display:block",
+        "position:absolute;position:static",
+        "transform:scale(2);transform:none",
+        "background:url(ignored);background:#fff",
+        "background-image:url(ignored);background-image:none",
+        "writing-mode:vertical-rl;writing-mode:horizontal-tb",
+    ])
+    func onlyEffectiveLayoutDeclarationsAffectFallback(_ style: String) throws {
+        let label = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml" style="\(style)">Keep</div>
+            """
+        )
+        #expect(label.unsupportedReason == nil)
+        #expect(label.content != nil)
+    }
+
+    @Test
+    func hiddenSubtreesAreIgnoredAfterTheCascade() throws {
+        let svg = try parse(
+            """
+            <style>.hidden { display:none !important }</style>
+            <foreignObject width="200" height="100">
+              <div xmlns="http://www.w3.org/1999/xhtml">Keep<img style="position:absolute;display:none"/>
+                <div class="hidden" style="display:grid;transform:scale(2)"><img src="ignored"/></div>
+              </div>
+            </foreignObject>
+            """
+        )
+        let object = try #require(svg.childElements.first as? DOM.ForeignObject)
+        let root = try #require(object.content)
+        let label = try #require(elements(in: root).first)
+        #expect(elements(in: label).isEmpty)
+        #expect(object.warning == nil)
+    }
+
+    @Test
+    func unsupportedTextShadowsWarnWithoutDroppingText() throws {
+        let label = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml" style="text-shadow:0 1px #fff">Keep</div>
+            """
+        )
+        #expect(label.warning != nil)
+        #expect(label.content != nil)
+    }
+
+    @Test(arguments: [
         "<script>bad()</script>",
         "<img src='file:///not-read.png'/>",
         "<iframe src='https://example.com'/>",
         "<video/>",
         "<div style='background-image:url(external.png)'/>",
+        "<div style='background:image-set(&quot;ignored&quot; 1x)'/>",
         "<span style='display:grid'>text</span>",
+        "<span style='display:none;display:grid'>text</span>",
+        "<span style='background:url(ignored);background-color:#fff'>text</span>",
+        "<span style='position:ABSOLUTE'>text</span>",
     ])
     func rejectsUnsupportedLabels(_ content: String) throws {
         try assertUnsupported(content)

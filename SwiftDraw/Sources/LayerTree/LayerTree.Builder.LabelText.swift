@@ -150,7 +150,11 @@ extension LayerTree.Builder.LabelLayout {
             formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer, box: box))
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
-        let typesetter = CTTypesetterCreateWithAttributedString(text)
+        // The options variant can decline pathological Unicode input. Keep bounded layout
+        // enabled and let the enclosing switch select its SVG branch when shaping is refused.
+        guard let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, nil) else {
+            throw LabelIssue("Core Text declined to shape this label")
+        }
         let lines = try wrap(typesetter, text: text, style: style, formats: formats, width: width)
         let measuredWidth = fit ? (lines.map(\.width).max() ?? 0) : width
         let layer = try newLayer()
@@ -266,6 +270,7 @@ extension LayerTree.Builder.LabelLayout {
                     let range = CFRange(location: start, length: visibleEnd - start)
                     let shaped = CTTypesetterCreateLine(typesetter, range)
                     line.width = Float(CTLineGetTypographicBounds(shaped, nil, nil, nil))
+                    guard line.width.isFinite else { throw LabelIssue("invalid label text width") }
                     let runs = CTLineGetGlyphRuns(shaped)
                     for i in 0..<CFArrayGetCount(runs) {
                         let run = unsafeBitCast(CFArrayGetValueAtIndex(runs, i), to: CTRun.self)

@@ -9,7 +9,19 @@ import Testing
 @testable import SwiftDraw
 
 struct ColorGlyphTests {
-    private func draw(_ string: String, face: String) throws -> LayerTree.Layer? {
+    @Test(arguments: [Float.infinity, -Float.infinity, Float.nan])
+    func rejectsNonfiniteOrigins(_ x: Float) {
+        #expect(throws: LayerTree.Error.self) { try draw("😀", face: "AppleColorEmoji", x: x) }
+    }
+
+    @Test
+    func rejectsOverflowWhenStretchingAColorGlyph() {
+        #expect(throws: LayerTree.Error.self) {
+            try draw("😀", face: "AppleColorEmoji", scaleX: .greatestFiniteMagnitude)
+        }
+    }
+
+    private func draw(_ string: String, face: String, x: Float = 4, scaleX: Float = 1) throws -> LayerTree.Layer? {
         let builder = LayerTree.Builder(svg: DOM.SVG(width: 100, height: 50))
         let font = CGProvider.createCTFont(for: [.postScript(face)], size: 18)
         let text = NSAttributedString(string: string, attributes: [.init(kCTFontAttributeName as String): font])
@@ -30,7 +42,8 @@ struct ColorGlyphTests {
             attributes: attributes,
             fontName: face,
             glyphs: [glyphs[0], glyphs[0]],
-            positions: [.init(4, 24), .init(30, 24)]
+            positions: [.init(x, 24), .init(30, 24)],
+            scaleX: scaleX
         )
         return try builder.makeColorGlyphLayer(for: run, face: font)
     }
