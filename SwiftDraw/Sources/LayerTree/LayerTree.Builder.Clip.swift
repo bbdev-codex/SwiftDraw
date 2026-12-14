@@ -61,7 +61,11 @@ extension LayerTree.Builder {
 
     /// `bounds` is the bounding box of the referencing element, evaluated only for objectBoundingBox units.
     func makeClip(id: String, bounds: () -> LayerTree.Rect?) -> Clip? {
-        guard let clip = svg.defs.clipPaths.first(where: { $0.id == id }) else { return nil }
+        // SwiftDraw fork change. Charge each clip visit, even when many shapes share its geometry.
+        guard let clip = definitions.clipPaths[id],
+            SVGResourceBudget.spend(1 + clip.childElements.count),
+            SVGResourceBudget.allows(.referenceDepth, activeClips.count + 1)
+        else { return nil }
 
         // a clip path that (indirectly) clips itself is ignored; the active set is not counted
         // against the document-wide reference budget, so any number of elements may share a clip.
@@ -416,7 +420,7 @@ extension LayerTree.Builder {
         private(set) var steps = 0
 
         func spend() -> Bool {
-            guard steps < Self.maxSteps else { return false }
+            guard steps < Self.maxSteps, SVGResourceBudget.spend() else { return false }
             steps += 1
             return true
         }

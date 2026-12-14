@@ -250,6 +250,8 @@ extension LayerTree.Builder {
     /// that flow as the font lays them out are kept together as one run of text. Those with spacing
     /// or `dx` / `dy` between them, or rotated, are placed glyph by glyph from the shaping.
     func makeTextChunks(for text: DOM.Text, with state: State) -> [TextChunk] {
+        // SwiftDraw fork change. Shaping allocates character, position and per-run state arrays.
+        guard SVGResourceBudget.spend(64 * text.value.utf8.count) else { return [] }
         let (characters, lengths) = collectTextCharacters(for: text, with: state)
         // a font-size of 0 draws nothing (CoreText would fall back to its default size): such
         // characters keep their index, for the lists and text lengths, but are not laid out

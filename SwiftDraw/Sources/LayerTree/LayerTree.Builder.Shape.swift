@@ -51,8 +51,11 @@ extension LayerTree.Builder {
             let radii = makeRadii(rx: rect.rx, ry: rect.ry, width: rect.width, height: rect.height)
             return .rect(within: makeRect(from: rect), radii: radii)
         } else if let polyline = element as? DOM.Polyline {
+            // SwiftDraw fork change. Bound repeated conversion of referenced point arrays.
+            guard SVGResourceBudget.spend(polyline.points.count * 4) else { return nil }
             return .line(between: polyline.points.map { Point($0.x, $0.y) })
         } else if let polygon = element as? DOM.Polygon {
+            guard SVGResourceBudget.spend(polygon.points.count * 4) else { return nil }
             return .polygon(between: polygon.points.map { Point($0.x, $0.y) })
         } else if let domPath = element as? DOM.Path,
             let path = try? createPath(from: domPath)

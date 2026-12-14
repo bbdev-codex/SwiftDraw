@@ -29,6 +29,8 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
+import SwiftDrawDOM
+
 extension LayerTree {
 
     // Optimize a sequence of commands removing redundant entries
@@ -126,6 +128,8 @@ extension LayerTree {
         }
 
         func optimizeCommands(_ commands: [RendererCommand<T>]) -> [RendererCommand<T>] {
+            // SwiftDraw fork change. Only optimize a complete, bounded command stream.
+            guard SVGResourceBudget.spend(commands.count) else { return [] }
             state = Stack<State>(root: State())
 
             var commands = commands
@@ -142,7 +146,13 @@ extension LayerTree {
 
             if options.contains(.skipRedundantState) {
                 state = Stack(root: State())
-                commands = commands.compactMap { filterStateCommand(for: $0) }
+                var optimized = [RendererCommand<T>]()
+                optimized.reserveCapacity(commands.count)
+                for (index, command) in commands.enumerated() {
+                    if index.isMultiple(of: 256), Task.isCancelled { return [] }
+                    if let filtered = filterStateCommand(for: command) { optimized.append(filtered) }
+                }
+                commands = optimized
             }
 
             return commands
