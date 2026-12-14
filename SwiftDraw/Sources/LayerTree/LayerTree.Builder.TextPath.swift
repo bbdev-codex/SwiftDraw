@@ -162,7 +162,7 @@ extension LayerTree.Builder {
         func style(for section: DOM.Text.Section) -> State {
             switch section {
             case .inline: state
-            case .path(let path): createState(for: path, inheriting: state)
+            case .path(let path): textChildState(for: path, inheriting: state, isClip: isClip)
             }
         }
 
@@ -175,7 +175,8 @@ extension LayerTree.Builder {
             let input = collectTextCharacters(
                 for: DOM.Text(runs: section.runs),
                 with: sectionState,
-                reportMissingReferences: true
+                reportMissingReferences: true,
+                isClip: isClip
             )
             if case .path = section, input.hasVisibleText, SVGResourceBudget.spend(0) {
                 LogSink.missingContent("Missing SVG text path geometry")
@@ -195,7 +196,12 @@ extension LayerTree.Builder {
                 part.textLength = length
                 part.lengthAdjust = path.lengthAdjust
             }
-            let input = collectTextCharacters(for: part, with: sectionState, reportMissingReferences: true) { count in
+            let input = collectTextCharacters(
+                for: part,
+                with: sectionState,
+                reportMissingReferences: true,
+                isClip: isClip
+            ) { count in
                 func slice(_ values: [DOM.Float]) -> [DOM.Float] {
                     Array(values.dropFirst(offset).prefix(count))
                 }

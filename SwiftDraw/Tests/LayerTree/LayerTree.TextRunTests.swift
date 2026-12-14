@@ -129,6 +129,18 @@ struct LayerTreeTextRunTests {
         #expect(drawn[1].point == LayerTree.Point(10 + advance(drawn[0]) + advance(hidden), 20))
     }
 
+    @Test
+    func hiddenParentKeepsOnlyTheVisibleChildAndAllPositionSlots() throws {
+        let drawn = try runs(
+            """
+            <text visibility="hidden" x="10 30 50 70" y="20">A<tspan visibility="visible">B</tspan>\
+            <tspan opacity="0"><tspan visibility="visible">C</tspan></tspan><tspan visibility="visible">D</tspan></text>
+            """
+        )
+        #expect(drawn.map(\.string) == ["B", "D"])
+        #expect(drawn.map(\.point) == [LayerTree.Point(30, 20), LayerTree.Point(70, 20)])
+    }
+
     @Test(
         arguments: [
             (DOM.TextAnchor.start, LayerTree.Float(0)),

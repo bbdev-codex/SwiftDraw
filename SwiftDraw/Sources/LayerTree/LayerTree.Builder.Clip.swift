@@ -50,6 +50,7 @@ extension LayerTree.Builder {
         var shape: LayerTree.Shape?
         var transform: LayerTree.Transform.Matrix
         var rule: LayerTree.FillRule
+        var visibility: DOM.Visibility
         /// A `clip-path` on the member itself (SVG 1.1 §14.3.5): it clips the member before the union.
         var clipID: String?
     }
@@ -176,8 +177,10 @@ extension LayerTree.Builder {
     ) -> [ClipMember] {
         let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
         let visibility = attributes.visibility ?? inherited
-        // SVG 1.1 §14.3.5: children with `display="none"` or hidden `visibility` do not contribute to the clip
-        guard attributes.display != DOM.DisplayMode.none, visibility == .visible else { return [] }
+        guard attributes.display != DOM.DisplayMode.none else { return [] }
+        if visibility != .visible {
+            guard let text = element as? DOM.Text, hasVisibleText(in: text, isClip: true) else { return [] }
+        }
         let transform = createTransforms(from: attributes).toMatrix()
         let rule = attributes.clipRule ?? rule
 
@@ -210,6 +213,7 @@ extension LayerTree.Builder {
                 shape: shape,
                 transform: transform,
                 rule: rule,
+                visibility: visibility,
                 clipID: attributes.clipPath?.fragmentID
             )
         ]
@@ -228,6 +232,7 @@ extension LayerTree.Builder {
             applyMemberClip(of: member, to: l)
         } else if let text = member.element as? DOM.Text {
             var state = createState(for: text, inheriting: State())
+            state.visibility = member.visibility
             // a clip is the fill geometry only, so the text stays text rather than painted outlines
             state.fill = .color(.keyword(.white))
             state.fillOpacity = 1
