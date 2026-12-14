@@ -139,7 +139,7 @@ struct CGCompositingTests {
         for x in [0, 24, 59] {
             try expectColor(pixel(svg, x, 13, pdf: true), [128, 96, 128, 255], tolerance: 2)
         }
-        #if os(macOS) && canImport(AppKit) && canImport(zlib)
+        #if canImport(zlib)
         let original = try svg.pdfData(limits: .untrusted)
         var secondPass = original
         try QuartzPDFGroups.preserveRGB(in: &secondPass)
@@ -147,7 +147,7 @@ struct CGCompositingTests {
         #endif
     }
 
-    #if os(macOS) && canImport(AppKit) && canImport(zlib)
+    #if canImport(zlib)
     @Test
     func pdfNormalizerLeavesUnrecognizedStructuresAlone() throws {
         let token = "/Group << /S /Transparency /CS 10 0 R /I true /K false >>"

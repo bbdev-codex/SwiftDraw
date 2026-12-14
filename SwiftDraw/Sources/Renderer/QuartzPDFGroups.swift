@@ -1,12 +1,12 @@
 // SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
 
-#if os(macOS) && canImport(AppKit) && canImport(zlib)
-import AppKit
+#if canImport(CoreGraphics) && canImport(zlib)
+import CoreGraphics
 import Foundation
 import zlib
 
 /// Quartz inserts the legacy Generic RGB profile into otherwise sRGB transparency groups on
-/// macOS. Its gamut clips saturated colours before the layer is composited. A blue shape can
+/// Apple platforms. Its gamut clips saturated colours before the layer is composited. A blue shape can
 /// become #002bff. Setting an output intent leaves the group profile unchanged.
 ///
 /// Recognize only the classic cross-reference table and isolated form dictionary written by
@@ -14,7 +14,9 @@ import zlib
 /// group whose profile is byte-for-byte the system Generic RGB profile. A different Quartz
 /// encoding, an explicit colour space or a missing profile leaves the corresponding bytes alone.
 enum QuartzPDFGroups {
-    private static let generic = NSColorSpace.genericRGB.iccProfileData
+    // The public C constant kCGColorSpaceGenericRGB has no imported Swift spelling.
+    // Use the registered name to obtain the local profile for comparison only.
+    private static let generic = CGColorSpace(name: "kCGColorSpaceGenericRGB" as CFString)?.copyICCData() as Data?
     private static let marker = Data("/Group << /S /Transparency /CS ".utf8)
     private static let replacement = Data("/Group<</S/Transparency/CS/DeviceRGB/I true/K false>>".utf8)
 
