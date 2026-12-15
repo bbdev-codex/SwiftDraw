@@ -139,5 +139,52 @@ struct LayerTreeSplitFontTests {
         #expect(try rowWidths(image) == [32: 40, 128: 16])
     }
     #endif
+
+    @Test(arguments: ["\u{200C}", "\u{200D}", "\u{FE0E}", "\u{E0100}"])
+    func aDefaultIgnorableAfterTheBaseKeepsItsPrivateFallback(_ scalar: String) throws {
+        let data = try Data(contentsOf: Bundle.test.url(forResource: "SplitA.ttf"))
+        let css = """
+            @font-face {font-family: Other; src:local('Courier'); unicode-range:U+03A9}
+            @font-face {font-family: Stem; src:url(data:font/ttf;base64,\(data.base64EncodedString()))}
+            """
+        for extra in ["", "letter-spacing=\"2\""] {
+            let xml = """
+                <svg xmlns="http://www.w3.org/2000/svg" width="116" height="52" font-size="40">
+                  <style>\(css)</style>
+                  <text font-family="Other, Stem" x="10" y="40" \(extra)>A\(scalar)</text>
+                </svg>
+                """
+            let image = try SVG(parsingXML: xml, limits: .untrusted)
+            let painted = try mask { context in context.draw(image) }
+            let expected = try mask { context in context.fill(CGRect(x: 14, y: 12, width: 8, height: 28)) }
+            #expect(painted == expected, "Attributes \(extra)")
+        }
+    }
+
+    @Test(arguments: [
+        #"<text x="4" y="32">ABCD</text>"#,
+        #"<text x="4" y="32" letter-spacing="2">A<tspan fill="red">BC</tspan>D</text>"#,
+        #"<text x="4" y="32" text-decoration="underline">ABCD</text>"#,
+        ##"<defs><path id="p" d="M4 32 h120"/></defs><text><textPath href="#p">ABCD</textPath></text>"##,
+        #"<foreignObject width="120" height="52"><div xmlns="http://www.w3.org/1999/xhtml">ABCD</div></foreignObject>"#,
+    ])
+    func onlyPotentialMatchesConsumeFontBytes(_ body: String) throws {
+        let data = try Data(contentsOf: Bundle.test.url(forResource: "SplitA.ttf"))
+        var limits = SVG.Limits.untrusted
+        limits.maxFontBytes = 0
+        func render(_ range: String) throws -> SVG {
+            let xml = """
+                <svg width="160" height="64" xmlns="http://www.w3.org/2000/svg" font-family="Latin, Helvetica">
+                  <style>@font-face {font-family: Latin; unicode-range: \(range);
+                    src: url(data:font/ttf;base64,\(data.base64EncodedString()))}</style>
+                  \(body)
+                </svg>
+                """
+            return try SVG(parsingXML: xml, limits: limits)
+        }
+        #expect(throws: SVG.LimitError(resource: .fontBytes, limit: 0)) { try render("U+41") }
+        let other = try render("U+370-3FF")
+        #expect(!other.commands.isEmpty)
+    }
 }
 #endif

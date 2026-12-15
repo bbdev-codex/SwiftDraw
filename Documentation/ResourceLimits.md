@@ -180,6 +180,27 @@ selection pass remembers at most 256 single-scalar hits and misses.
 [The two-subset drawing](../Tools/Corpus/Review/Lengths/README.md#two-subsets-with-the-same-postscript-name)
 shows why the choice of face matters even after shaping.
 
+When a document has range restrictions, each SVG text section or XHTML
+label collects its distinct scalars once, including space for line metrics
+and the single-scalar forms of composed clusters. A disjoint subset can
+be skipped before opening its first source. This inventory spans paint
+boundaries so the same face number identifies the same font when a run
+is later turned, fitted or painted. A range match authorizes a lookup.
+It does not guarantee that the font contains the glyph. Even a font
+that turns out to lack a requested glyph counts against `maxFontBytes`
+once decoded.
+
+Inline XHTML spans can share a cluster across a style boundary. Their
+font cache uses the original family bytes. This keeps distinct CSS
+aliases apart even when the names have canonically equivalent Unicode
+spellings. The [cluster matching rules](https://www.w3.org/TR/css-fonts-4/#cluster-matching)
+allow a precomposed glyph to supply a base and mark. When a font lacks
+a requested variant, the renderer keeps the preferred face for the base
+and lets Core Text process the original sequence for system fallback.
+A joiner after a single non-cursive letter gets an attribute boundary
+to prevent replacement of a supported letter in a private font.
+The source text and UTF-16 offsets stay unchanged.
+
 Sharing the contents of a marker saves storage. Each placement still visits
 its paths, clips and dashes, so command generation charges that geometry to
 `maxWork` each time. Filter bounds count the geometry they traverse. Checks

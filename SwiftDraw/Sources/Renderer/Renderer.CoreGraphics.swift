@@ -766,8 +766,9 @@ struct CGProvider: RendererTypeProvider {
         if faces.contains(where: { $0.coverage != nil })
             || (faces.count > 1 && Set(faces.lazy.map(\.name)).count < faces.count)
         {
-            let fallback = faces.first { $0.coverage == nil }?.font ?? (primary == nil ? font : defaultFace())
-            subsets = FontSubsets(faces: faces, fallback: fallback)
+            let index = faces.firstIndex { $0.coverage == nil }
+            let fallback = index.map { faces[$0].font } ?? (primary == nil ? font : defaultFace())
+            subsets = FontSubsets(faces: faces, fallback: fallback, fallbackIndex: index)
         } else if faces.count > 1 {
             let descriptors = faces.dropFirst().map { CTFontCopyFontDescriptor($0.font) }
             let cascade = CTFontDescriptorCreateWithAttributes(

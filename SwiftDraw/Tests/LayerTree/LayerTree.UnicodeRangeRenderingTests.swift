@@ -231,5 +231,111 @@ struct LayerTreeUnicodeRangeRenderingTests {
             try SVGExecution.run(limits: limits) { subsets.select(in: text) }
         }
     }
+
+    #if canImport(ImageIO)
+    @Test(arguments: [false, true])
+    func aComposedSpellingDoesNotReplaceAnotherLabelFamily(_ reverse: Bool) throws {
+        let names = ["Café", "Cafe\u{0301}"]
+        let css = """
+            @font-face {font-family: '\(names[0])'; src: local('Courier'); unicode-range: U+41}
+            @font-face {font-family: '\(names[1])'; src: local('Helvetica'); unicode-range: U+41}
+            """
+        let order = reverse ? [1, 0] : [0, 1]
+        let runs = try labels(
+            css,
+            text: order.map {
+                "<span style=\"font-family:'\(names[$0])'\">A</span>"
+            }.joined()
+        )
+        let expected = ["Courier", "Helvetica"]
+        #expect(runs.flatMap { run in run.glyphs.map { _ in run.fontName } } == order.map { expected[$0] })
+    }
+
+    private func labels(_ css: String, text: String) throws -> [LayerTree.GlyphRun] {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" font-family="Signal, Helvetica">
+                  <style>\(css)</style>
+                  <foreignObject width="320" height="96">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:32px">\(text)</div>
+                  </foreignObject>
+                </svg>
+                """
+        )
+        func runs(_ layer: LayerTree.Layer) -> [LayerTree.GlyphRun] {
+            layer.contents.flatMap { contents -> [LayerTree.GlyphRun] in
+                switch contents {
+                case .layer(let child): runs(child)
+                case .glyphs(let run): [run]
+                default: []
+                }
+            }
+        }
+        return runs(Builder(svg: svg).makeLayer())
+    }
+
+    @Test
+    func inlineElementsCanShareAnAccentedCluster() throws {
+        let url = source(try resource("Roboto-Regular.ttf"))
+        let css = "@font-face {font-family: Signal; src: \(url); unicode-range: U+00E9}"
+        let reference = try labels(css, text: "e&#x301;B")
+        try #require(reference.map(\.fontName) == ["RobotoRegular", "Helvetica"])
+        let split = try labels(css, text: "e<span>&#x301;</span>B")
+        #expect(split.map(\.fontName) == reference.map(\.fontName))
+        #expect(split.flatMap(\.glyphs) == reference.flatMap(\.glyphs))
+        #expect(split.flatMap(\.positions) == reference.flatMap(\.positions))
+    }
+    #endif
+
+    @Test
+    func fallbackGlyphIdentifiersStayWithTheUnrestrictedPrivateFace() throws {
+        let url = source(try resource("SplitA.ttf"))
+        let (builder, _, state) = try layout(
+            """
+            @font-face {font-family: Other; src: local('Courier'); unicode-range: U+03A9}
+            @font-face {font-family: Stem; src: \(url)}
+            """,
+            family: "Other, Stem"
+        )
+        let attributes = builder.makeTextAttributes(with: state)
+        let runs = Builder.makeShapedText("A\u{FE0E}ΩA\u{E0100}", with: attributes)
+        try #require(faces(runs) == ["SwiftDrawSplit-Regular", "Courier", "SwiftDrawSplit-Regular"])
+        #expect(runs.map(\.fontSlot) == [1, 0, 1])
+        #expect(runs.flatMap(\.glyphs).map(\.index) == [0, 2, 3])
+    }
+
+    @Test
+    func joinControlsInCursiveAndEmojiClustersRemainIntact() {
+        let span = NSAttributedString(string: "س\u{200D}لام 👩‍🚀 👩‍👩‍👧‍👦")
+        #expect(CGProvider.FontSubsets.preservingLetters(in: span).isEqual(to: span))
+    }
+
+    @Test
+    func aVariationSelectorCanFallBackToTheBaseInARestrictedFont() throws {
+        let url = source(try resource("SplitA.ttf"))
+        let (builder, _, state) = try layout(
+            "@font-face {font-family: Signal; src: \(url); unicode-range: U+41}"
+        )
+        let attributes = builder.makeTextAttributes(with: state)
+        let text = "A\u{FE0E}A\u{E0100}A"
+        let runs = Builder.makeShapedText(text, with: attributes)
+        #expect(faces(runs) == Array(repeating: "SwiftDrawSplit-Regular", count: 3))
+        let clusters = Builder.makeShapedCharacters(runs, for: text)
+        #expect(clusters.count == 3)
+        #expect(runs.flatMap(\.glyphs).map(\.index) == [0, 2, 5])
+        #expect(clusters.allSatisfy { $0.advance.isApproximately(12.8, tolerance: 0.001) })
+    }
+
+    @Test
+    func aPlatformEmojiVariationStillUsesTheSystemColorFont() throws {
+        let (builder, _, state) = try layout(
+            "@font-face {font-family: Signal; src:local('Helvetica'); unicode-range: U+2600-27FF}"
+        )
+        let text = "❤️☀️"
+        let runs = Builder.makeShapedText(text, with: builder.makeTextAttributes(with: state))
+        let glyphs = runs.flatMap(\.glyphs)
+        #expect(glyphs.map(\.index) == [0, 2])
+        #expect(glyphs.allSatisfy { $0.usesColorFont && $0.glyph != 0 })
+    }
 }
 #endif

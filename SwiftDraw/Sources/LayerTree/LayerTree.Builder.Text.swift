@@ -226,6 +226,7 @@ extension LayerTree.Builder {
     /// but cannot undo a transparent ancestor. Keep the hidden characters for positioning.
     func textChildState(for element: DOM.GraphicsElement, inheriting parent: State, isClip: Bool) -> State {
         var state = createState(for: element, inheriting: parent)
+        state.fontUsage = parent.fontUsage
         if isClip {
             // A clip uses the text's shape even if the corresponding paint has zero opacity.
             state.fullyTransparent = false
@@ -420,7 +421,10 @@ extension LayerTree.Builder {
             characters[last].controls = controls
             pendingControls = ""
         }
-        collect(text.runs, state: state)
+        var section = state
+        // The work charged above includes the scan of this exact text.
+        if fonts.hasSubsets { section.fontUsage = FontUsage(text.value) }
+        collect(text.runs, state: section)
         finishControls()
         if let length = text.textLength {
             lengths.append(

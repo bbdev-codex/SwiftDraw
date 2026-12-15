@@ -191,7 +191,11 @@ extension LayerTree.Builder {
             start = end
         }
         flush()
-        guard let first = fonts.first, let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(line, nil)
+        guard let first = fonts.first,
+            let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(
+                CGProvider.FontSubsets.preservingLetters(in: line),
+                nil
+            )
         else {
             if chunk.contains(where: { !$0.state.fullyTransparent }) {
                 LogSink.missingContent("Core Text declined to shape an SVG text chunk")

@@ -11,6 +11,7 @@ extension LayerTree.Builder {
     final class LabelLayout {
         let builder: LayerTree.Builder
         var fonts = [FontKey: Font]()
+        private(set) var fontUsage: LayerTree.Builder.FontUsage?
         var colorGlyphs = ColorGlyphCache()
         var textBoxes = [ObjectIdentifier: TextBox]()
         var remainingLines = 4096
@@ -21,6 +22,7 @@ extension LayerTree.Builder {
         }
 
         func layer(for object: DOM.ForeignObject, content: DOM.Label, state: State) throws -> LayerTree.Layer {
+            if builder.fonts.hasSubsets { fontUsage = try usage(in: content) }
             let available = LayerTree.Size(object.width, object.height)
             let style = Style(
                 document: builder.document,
@@ -33,6 +35,26 @@ extension LayerTree.Builder {
             let box = try layout(content, parent: style, available: available, fit: false, root: true)
             try drawText(in: box.layer, offset: 0)
             return box.placed(x: object.x, y: object.y)
+        }
+
+        /// The XHTML parser has already bounded depth, nodes and bytes.
+        /// Preserve inline adjacency for marks that compose across a span.
+        private func usage(in content: DOM.Label) throws -> LayerTree.Builder.FontUsage {
+            var pending = [DOM.Label.Node.element(content)]
+            var text = ""
+            while let node = pending.popLast() {
+                switch node {
+                case .text(let string):
+                    try SVGResourceBudget.charge(.work, 8 * string.utf8.count)
+                    text += string
+                case .element(let element):
+                    try SVGResourceBudget.charge(.work, 1 + element.children.count)
+                    pending.append(contentsOf: element.children.reversed())
+                case .lineBreak:
+                    text += "\n"
+                }
+            }
+            return LayerTree.Builder.FontUsage(text)
         }
 
         struct Style {

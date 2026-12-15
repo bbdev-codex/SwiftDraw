@@ -49,6 +49,7 @@ extension LayerTree.Builder {
         private struct Choice { let font: Font? }
         private let choices = Mutex([Int: Choice]())
         private let fontFaces: FontFaceIndex
+        var hasSubsets: Bool { fontFaces.hasSubsets }
         private let embeddedFonts = Mutex([DOM.FontFace.Source: Result<Font, any Swift.Error>]())
 
         init(styles: [DOM.StyleSheet]) {
@@ -58,7 +59,7 @@ extension LayerTree.Builder {
         #if canImport(CoreText) && canImport(CoreGraphics)
         // A name must keep its exact UTF-8 spelling. Swift String equality
         // would merge canonically equivalent CSS family names.
-        private struct Key: Hashable {
+        struct Key: Hashable {
             enum Family: Hashable {
                 case name(Data)
                 case keyword(DOM.FontFamily.Keyword)
@@ -181,10 +182,11 @@ extension LayerTree.Builder.DocumentFonts {
     func makeFonts(
         with family: DOM.FontFamily,
         weight: Int = 400,
-        style: DOM.FontStyle = .normal
+        style: DOM.FontStyle = .normal,
+        usage: LayerTree.Builder.FontUsage? = nil
     ) -> [Font] {
         var fonts: [Font] = []
-        visitFonts(in: family, weight: weight, style: style, order: .document) { candidate in
+        visitFonts(in: family, weight: weight, style: style, order: .document, usage: usage) { candidate in
             fonts.append(candidate)
             return true
         }
@@ -201,6 +203,7 @@ extension LayerTree.Builder.DocumentFonts {
         weight: Int,
         style: DOM.FontStyle,
         order: Order,
+        usage: LayerTree.Builder.FontUsage? = nil,
         while visit: (Font) -> Bool
     ) {
         let fallback: Font
@@ -223,6 +226,10 @@ extension LayerTree.Builder.DocumentFonts {
                     // CSS Fonts 4 §5.2. The first available font must include U+0020 in
                     // its declared range. It need not contain a space glyph. Do this before
                     // loading any font bytes. A masked alias still hides an installed family.
+                    if let coverage = entry.coverage, let usage, !usage.needs(coverage) {
+                        available = true
+                        continue
+                    }
                     if order == .metrics, !entry.face.unicodeRange.contains(" ") {
                         available = true
                         continue

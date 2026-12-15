@@ -173,8 +173,10 @@ extension String {
             attributes[kCTLigatureAttributeName] = 0
         }
         let attString = CFAttributedStringCreate(nil, self as CFString, attributes as CFDictionary)!
-        if let subsets {
-            return CTLineCreateWithAttributedString(subsets.select(in: attString as NSAttributedString))
+        if subsets != nil || unicodeScalars.contains("\u{200D}") {
+            let span = attString as NSAttributedString
+            let selected = subsets?.select(in: span) ?? span
+            return CTLineCreateWithAttributedString(CGProvider.FontSubsets.preservingLetters(in: selected))
         }
         return CTLineCreateWithAttributedString(attString)
     }

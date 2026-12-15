@@ -982,7 +982,7 @@ extension LayerTree.Builder {
         let families = Self.admitFamilies(state.fontFamily) ? state.fontFamily : []
         return LayerTree.TextAttributes(
             color: fill,
-            font: fontCascade(families, weight: state.fontWeight, style: state.fontStyle),
+            font: fontCascade(families, weight: state.fontWeight, style: state.fontStyle, usage: state.fontUsage),
             size: state.fontSize,
             weight: state.fontWeight,
             isItalic: state.fontStyle != .normal,
@@ -999,9 +999,10 @@ extension LayerTree.Builder {
     func fontCascade(
         _ families: [DOM.FontFamily],
         weight: Int,
-        style: DOM.FontStyle
+        style: DOM.FontStyle,
+        usage: FontUsage?
     ) -> [LayerTree.TextAttributes.Font] {
-        families.flatMap { makeFonts(with: $0, weight: weight, style: style).reversed() }
+        families.flatMap { fonts.makeFonts(with: $0, weight: weight, style: style, usage: usage).reversed() }
     }
 
     // SwiftDraw fork change. Intrinsic dimensions can be the first use of a
@@ -1511,6 +1512,7 @@ extension LayerTree.Builder {
             set { metrics.family = newValue }
         }
         var metrics = DOM.FontMetrics()
+        var fontUsage: FontUsage?
         var fontSize: DOM.Float { metrics.size }
         var textOverflow: TextOverflow = []
         /// The numeric weight, with `bolder` and `lighter` already resolved

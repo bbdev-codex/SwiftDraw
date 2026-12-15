@@ -8,14 +8,9 @@ import SwiftDrawDOM
 extension LayerTree.Builder.LabelLayout {
     typealias LabelIssue = LayerTree.Builder.LabelIssue
 
-    struct FontKey: Hashable {
-        let family: [DOM.FontFamily]
-        let size: Float
-        let weight: Int
-        let style: DOM.FontStyle
-    }
+    typealias FontKey = LayerTree.Builder.DocumentFonts.Key
 
-    struct Font {
+    final class Font {
         let attributes: LayerTree.TextAttributes
         let face: CTFont
         let ascent: Float
@@ -39,10 +34,10 @@ extension LayerTree.Builder.LabelLayout {
         guard style.family.count <= 64, LayerTree.Builder.admitFamilies(style.family) else {
             throw LabelIssue("label exceeds the font limit")
         }
-        let key = FontKey(family: style.family, size: style.size, weight: style.weight, style: style.slant)
+        let key = FontKey(style.metrics)
         if let cached = fonts[key] { return cached }
         guard fonts.count < 256 else { throw LabelIssue("label exceeds the font limit") }
-        let families = builder.fontCascade(style.family, weight: style.weight, style: style.slant)
+        let families = builder.fontCascade(style.family, weight: style.weight, style: style.slant, usage: fontUsage)
         let attributes = LayerTree.TextAttributes(
             color: .black,
             font: families,
@@ -121,6 +116,16 @@ extension LayerTree.Builder.LabelLayout {
         let text = NSMutableAttributedString(string: "")
         let paragraphStyle = Self.paragraphStyle(direction: style.direction)
         var formats = [RunStyle]()
+
+        // A base letter and its mark can belong to separate inline elements.
+        // Select a face for each cluster across adjacent spans of the same font,
+        // while preserving the original style keys, colors and languages.
+        var pending: (font: Font, value: NSMutableAttributedString)?
+        func flush() {
+            guard let group = pending else { return }
+            text.append(group.font.subsets?.select(in: group.value) ?? group.value)
+            pending = nil
+        }
         for run in paragraph.runs {
             let face = try font(for: run.style)
             var attributes: [NSAttributedString.Key: Any] = [
@@ -146,15 +151,27 @@ extension LayerTree.Builder.LabelLayout {
             }
             formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer, box: box))
             let span = NSAttributedString(string: run.text, attributes: attributes)
-            if box == nil, run.spacer == nil, let subsets = face.subsets {
-                text.append(subsets.select(in: span))
+            if box == nil, run.spacer == nil, face.subsets != nil {
+                if let group = pending, group.font === face {
+                    group.value.append(span)
+                } else {
+                    flush()
+                    pending = (face, NSMutableAttributedString(attributedString: span))
+                }
             } else {
+                flush()
                 text.append(span)
             }
         }
+        flush()
         // The options variant can decline pathological Unicode input. Keep bounded layout
         // enabled and let the enclosing switch select its SVG branch when shaping is refused.
-        guard let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(text, nil) else {
+        guard
+            let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(
+                CGProvider.FontSubsets.preservingLetters(in: text),
+                nil
+            )
+        else {
             throw LabelIssue("Core Text declined to shape this label")
         }
         let lines = try wrap(typesetter, text: text, style: style, formats: formats, width: width)

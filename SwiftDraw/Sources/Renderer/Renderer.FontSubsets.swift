@@ -19,6 +19,7 @@ extension CGProvider {
 
         let faces: [Face]
         let fallback: CTFont
+        let fallbackIndex: Int?
 
         /// Two subsets may have identical PostScript names but different glyph indices
         /// and outlines. Keep the selection through layout. This index is local to one
@@ -35,6 +36,38 @@ extension CGProvider {
 
         func synthesis(in attributes: NSDictionary, for font: CTFont) -> LayerTree.FontSynthesis? {
             index(in: attributes, for: font).map { faces[$0].synthesis }
+        }
+
+        /// A join control is meaningful in cursive text and inside emoji or
+        /// multi-scalar combining sequences. After a lone non-joining letter it
+        /// has no glyph requirement of its own. Never drop its UTF-16 position.
+        private static func baseBeforeJoinControl(_ cluster: Character) -> Unicode.Scalar? {
+            let scalars = cluster.unicodeScalars
+            guard scalars.count == 2, let last = scalars.last, last.properties.isJoinControl,
+                let base = scalars.first, base.properties.isAlphabetic, !base.properties.isEmoji,
+                !LayerTree.Builder.isCursive(cluster)
+            else { return nil }
+            return base
+        }
+
+        /// If a private font lacks U+200D, Core Text can replace even the
+        /// preceding supported Latin letter with Helvetica. Give a trailing
+        /// joiner its own attribute boundary without changing the string,
+        /// script, font, direction, or the index of any following glyph.
+        static func preservingLetters(in span: NSAttributedString) -> NSAttributedString {
+            let text = span.string
+            guard text.unicodeScalars.contains("\u{200D}") else { return span }
+            var offset = 0
+            var result: NSMutableAttributedString?
+            let marker = NSAttributedString.Key("SwiftDrawTrailingJoinControl")
+            for cluster in text {
+                offset += cluster.utf16.count
+                guard cluster.unicodeScalars.last == "\u{200D}", baseBeforeJoinControl(cluster) != nil else { continue }
+                guard SVGResourceBudget.spend(64) else { return span }
+                if result == nil { result = NSMutableAttributedString(attributedString: span) }
+                result?.addAttribute(marker, value: true, range: NSRange(location: offset - 1, length: 1))
+            }
+            return result ?? span
         }
 
         func select(in source: NSAttributedString) -> NSAttributedString {
@@ -65,12 +98,12 @@ extension CGProvider {
             var single = [UInt32: Int]()
             for cluster in source.string {
                 let scalars = cluster.unicodeScalars
-                let scalar = scalars.count == 1 ? scalars.first : nil
+                let scalar = scalars.count == 1 ? scalars.first : Self.baseBeforeJoinControl(cluster)
                 let next: Int
                 if let scalar, let cached = single[scalar.value] {
                     next = cached
                 } else {
-                    next = match(cluster) ?? missing
+                    next = match(scalar.map(Character.init) ?? cluster) ?? fallbackIndex ?? missing
                     guard SVGResourceBudget.spend(0) else { return source }
                     if let scalar, single.count < 256 { single[scalar.value] = next }
                 }
@@ -90,13 +123,7 @@ extension CGProvider {
         private func match(_ cluster: Character) -> Int? {
             let scalars = cluster.unicodeScalars
             let count = scalars.count
-            let composed: Unicode.Scalar?
-            if (2...4).contains(count) {
-                let normalized = String(cluster).precomposedStringWithCanonicalMapping.unicodeScalars
-                composed = normalized.count == 1 ? normalized.first : nil
-            } else {
-                composed = nil
-            }
+            let composed = LayerTree.Builder.FontUsage.composedScalar(for: cluster)
             for (index, face) in faces.enumerated() {
                 guard SVGResourceBudget.spend(8 + count * 4) else { return nil }
                 func allows(_ scalar: Unicode.Scalar) -> Bool {
@@ -111,6 +138,13 @@ extension CGProvider {
                 }
                 if direct && scalars.allSatisfy(mapped) { return index }
                 if let equivalent, mapped(equivalent) { return index }
+            }
+
+            // A selector is part of the original text handed to Core Text.
+            // Keep the base's preferred face for a missing variant. This still
+            // allows system substitution for supported text and emoji forms.
+            if count == 2, let base = scalars.first, scalars.last?.properties.isVariationSelector == true {
+                return match(Character(base))
             }
             return nil
         }

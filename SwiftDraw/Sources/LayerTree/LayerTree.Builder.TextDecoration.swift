@@ -51,7 +51,9 @@ extension LayerTree.Builder {
         guard !isClip, run.state.visibility == .visible, !run.state.decorationPaints.isEmpty else { return [] }
         return run.state.decorationPaints.compactMap { source in
             guard source.fontSize.isFinite, source.fontSize > 0 else { return nil }
-            let attributes = makeTextAttributes(with: source)
+            var decorated = source
+            decorated.fontUsage = run.state.fontUsage
+            let attributes = makeTextAttributes(with: decorated)
             let font = CGProvider.createCTFont(for: attributes)
             let ascent = Self.browserAscent(of: font, attributes: attributes)
             return TextDecorationGeometry(state: source, thickness: source.fontSize / 20, ascent: ascent)
