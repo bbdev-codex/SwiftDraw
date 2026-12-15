@@ -204,15 +204,16 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 314 checks across 32 drawings. The CLI adds
+The native sample run uses 366 checks across 35 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
 [mask](mask-regions.json), [pattern](pattern-regions.json),
-[replay](replay-regions.json), [visibility](visibility-regions.json) and
-[composition](compositing-regions.json) expectations before rendering.
-Separate manifests preserve the 249 checks before `9dc19d8` and the 277
-checks from `9dc19d8` through `c156ca7`.
+[replay](replay-regions.json), [visibility](visibility-regions.json),
+[composition](compositing-regions.json) and [viewport](viewport-regions.json)
+expectations before rendering.
+Separate manifests preserve the 249 checks before `9dc19d8`, the 277
+checks from `9dc19d8` through `c156ca7` and the 314 at `a62413b`.
 
 ```sh
 python3 - <<'PY'
@@ -235,7 +236,8 @@ def combine(target, names):
 groups = ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "replay")
 legacy = combine("legacy-sample-regions.json", groups)
 previous = combine("previous-sample-regions.json", (*groups, "visibility"))
-current = combine("all-sample-regions.json", (*groups, "visibility", "compositing"))
+paint = combine("paint-sample-regions.json", (*groups, "visibility", "compositing"))
+current = combine("all-sample-regions.json", (*groups, "visibility", "compositing", "viewport"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -244,7 +246,8 @@ for record in [sample, *sample["checks"]]:
     key = "rect" if "rect" in record else "size"
     assert all(v % 4 == 0 for v in record[key])
     record[key] = [3 * v // 4 for v in record[key]]
-for prefix, checks in [("legacy-", legacy), ("previous-", previous), ("", current)]:
+for prefix, checks in [("legacy-", legacy), ("previous-", previous),
+                       ("paint-", paint), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
@@ -324,6 +327,59 @@ Check `missingContent`, `directTransparent` and `pdfTransparent` in
 `a62413b`. The clear interior regions use both mattes. WebKit and resvg
 save white backgrounds, so their black-matte counts reflect that
 limitation. See the [paired measurements](RESULTS.md#revision-a62413b).
+
+### Checking nested and inactive viewports
+
+The [52 viewport checks](viewport-regions.json) exercise three
+self-contained 240 × 100 drawings.
+
+* [Nested SVGs](../../Samples.bundle/viewport-containers.svg) place
+  one bar each through a switch, pattern, mask and marker. A 12 × 30
+  viewBox maps onto a 24 × 60 viewport. Each rectangle extends past
+  the right and bottom edges. Check that each bar lines up with its
+  swatch and that both overflow areas stay clear.
+* The [instance test](../../Samples.bundle/viewport-instances.svg)
+  shows four blue squares. A `use` supplies a nonzero size to a symbol
+  and an SVG. Zero dimensions on a `use` that points to a regular group
+  have no effect. The lower row tests disabled instances and a switch
+  whose selected branch has no height.
+* The [paint resource test](../../Samples.bundle/viewport-inactive-paint.svg)
+  shows four teal squares. The first three test a new width for an
+  inherited pattern, an active mask and a marker in user units
+  on a zero-width stroke.
+  The clear lower row tests an inherited zero tile width, an empty mask,
+  a marker scaled by the stroke and an uninstantiated symbol.
+
+Use the [paired sample commands](#checking-composition-and-hidden-geometry)
+with builds of `a62413b` and `c94a862`. Replace the region file and
+input list with the following and use `.build/viewports-$revision-`
+for the output prefix.
+
+```sh
+regions=Tools/Corpus/viewport-regions.json
+set -- Samples.bundle/viewport-containers.svg \
+  Samples.bundle/viewport-instances.svg Samples.bundle/viewport-inactive-paint.svg
+```
+
+All deliberately missing links belong to disabled or unused content.
+Check the diagnostic separately from the visible pixels. With `output`
+set to the CLI report directory, run this after each `c94a862` comparison.
+
+```sh
+python3 - "$regions" "$output-pdf/pdf-scores.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+manifest, report = (json.loads(Path(path).read_text()) for path in sys.argv[1:])
+rows = report["results"]
+assert len(rows) == len(manifest)
+assert {row["name"] for row in rows} == set(manifest)
+for row in rows:
+    assert "error" not in row and row["missingContent"] is False, row
+    assert not row["directTransparent"] and not row["pdfTransparent"], row
+PY
+```
 
 ### Checking the filter work limit
 

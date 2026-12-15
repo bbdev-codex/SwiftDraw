@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [composition and hidden geometry](#revision-a62413b),
+See [nested and inactive viewports](#revision-c94a862),
+[composition and hidden geometry](#revision-a62413b),
 [font selection and fitted Ibex results](#revision-c156ca7),
 [the raster verification](#revision-15967f1),
 [the visibility checks](#revision-9dc19d8),
@@ -1055,3 +1056,66 @@ and resvg 0.51.0.
 * All 47 diagnostic, 12 page budget, 12 raster and 19 font controls
   retained their results. All 195 images extracted from the 71
   raster-bearing pages still matched the previous decoded bytes.
+
+## Revision c94a862
+
+[c94a862](https://github.com/bbdev-codex/SwiftDraw/tree/c94a8622478cae95fa14fc007a57ad7cd29f8820)
+passed **52/52** [viewport checks](README.md#checking-nested-and-inactive-viewports),
+up from **41/52** on `a62413b`. The [paired measurements](Replay/viewport-c94a862.tsv)
+use the same three samples for both releases. Each count applies to the
+CLI, direct bitmap and PDF replay at 1×, 2× and 3×.
+
+| Sample | `a62413b` | `c94a862` | What changed |
+|---|---:|---:|---|
+| [Nested SVGs](../../Samples.bundle/viewport-containers.svg) | 20/28 | 28/28 | All four bars now align with their swatches and clip at the viewport edges. |
+| [Paint resources](../../Samples.bundle/viewport-inactive-paint.svg) | 10/12 | 12/12 | An uninstantiated symbol in a switch no longer produces a red square. |
+| [Instance dimensions](../../Samples.bundle/viewport-instances.svg) | 11/12 | 12/12 | The zero-height switch child no longer obscures part of the first blue square. |
+
+The paint and instance samples also lost their false missing-content
+reports. Both versions scored zero difference between direct drawing
+and replay on all three samples, even where both paths missed the same
+checks. At 2× the new nested SVG drawing scored zero against WebKit
+and resvg, down from 87.72% and 88.11% respectively. The paint sample
+went from 19.88% against both to zero.
+
+### Zero-sized instances
+
+All three engines draw the four active blue squares. Only SwiftDraw
+keeps the entire lower row clear. WebKit also paints two red squares
+for the zero-width symbol instance and zero-height SVG instance.
+[SVG 2 on `use`](https://www.w3.org/TR/SVG2/struct.html#UseElement)
+disables rendering in those two cases. The same dimensions on a
+reference to a regular group leave that group visible.
+
+The resvg output adds two more red squares where a nested SVG has
+zero width or zero height. [SVG 1.1 on `svg` dimensions](https://www.w3.org/TR/SVG11/struct.html#SVGElementWidthAttribute)
+explicitly suppresses such elements. [SVG 2 on zero-sized viewports](https://www.w3.org/TR/SVG2/coords.html#ViewBoxAttribute)
+notes the same convention when discussing the viewBox. The final [switch](https://www.w3.org/TR/SVG2/struct.html#SwitchElement)
+selects its first eligible child even when that child paints nothing.
+
+At 2× the difference from WebKit fell from 43.08% to 33.14% and the
+difference from resvg fell from 55.94% to 49.70%. The paired table
+includes all 52 checks and a separate count for the 34 on white.
+Both reference engines save opaque white backgrounds. On white,
+WebKit passed 32/34 and resvg passed 30/34 at all three scales.
+
+### Corpus totals
+
+The [23 groups](Replay/verification-c94a862.tsv) repeat the
+[previous comparison](#revision-a62413b) with 254 samples. The CLI,
+native drawing and replay each reproduced all 2,837 prior PNGs byte
+for byte. The original PDF byte counts, scores, 49 missing-content
+reports and rejections were unchanged. Source and reference hashes
+matched before reuse of 5,672 archived PNGs. The new samples used 18
+fresh offline images from WebKit and resvg.
+
+* The CLI rendered 2,846 of 2,858 inputs and passed **1,953/1,953** checks.
+* With `--filter-downsampling 4`, 2,834 of 2,846 native pairs scored
+  below 1% on both backgrounds, including all 2,158 at 2×. The 2,859
+  attempts include the fitted Ibex drawing. The bitmap and replay each
+  passed **1,912/1,929** checks. The original 3× Ibex request still
+  exceeds the preview limit. All 17 unavailable checks passed on the
+  [separate fitted export](Replay/ibex-auto-fit.tsv).
+* All 47 diagnostic, 12 page budget, 12 raster and 19 font controls
+  retained their earlier results. All 195 images extracted from the
+  71 raster-bearing pages reproduced the earlier decoded bytes.
