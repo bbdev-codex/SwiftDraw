@@ -4,7 +4,7 @@
 import CoreGraphics
 import SwiftDrawDOM
 
-extension LayerTree.CommandGenerator where P == CGProvider {
+enum CGBackdropBlends {
     /// Quartz clamps color dodge and burn after multiplying by coverage. The SVG and PDF formulas
     /// clamp the *straight* blended color first. Even 25% yellow over green can otherwise turn
     /// the whole background bright green. Additive blending has no equivalent PDF operator.
@@ -12,7 +12,8 @@ extension LayerTree.CommandGenerator where P == CGProvider {
     /// Lower these three operations to the existing bounded sRGB filter evaluator. Only paints
     /// up to the affected sibling in the same isolation group participate. Subsequent paint
     /// (in particular labels on top of the artwork) stays vector.
-    func prepareBackdropBlends(in root: LayerTree.Layer) {
+    static func prepare(in root: LayerTree.Layer, size: LayerTree.Size) {
+        let provider = CGProvider()
         let page = CGRect(x: 0, y: 0, width: CGFloat(size.width), height: CGFloat(size.height))
         var pending: [Step] = [.begin(root, page)]
         var output: [Paint] = []
@@ -88,7 +89,7 @@ extension LayerTree.CommandGenerator where P == CGProvider {
         }
     }
 
-    private func composite(_ paints: ArraySlice<Paint>, in viewport: CGRect) -> [LayerTree.Layer.Contents] {
+    private static func composite(_ paints: ArraySlice<Paint>, in viewport: CGRect) -> [LayerTree.Layer.Contents] {
         let region = LayerTree.Rect(
             x: LayerTree.Float(viewport.minX),
             y: LayerTree.Float(viewport.minY),
@@ -123,7 +124,7 @@ extension LayerTree.CommandGenerator where P == CGProvider {
             let group = LayerTree.Layer()
             group.contents = backdrop
             let image = LayerTree.FilterLayer.Image(layer: source, isPixelated: false)
-            backdropFilters[ObjectIdentifier(group)] = LayerTree.FilterLayer(
+            group.backdropFilter = LayerTree.FilterLayer(
                 region: region,
                 primitives: [
                     .init(effect: .image(image), inputs: [], subregion: region, colorInterpolation: .sRGB),
@@ -143,7 +144,7 @@ extension LayerTree.CommandGenerator where P == CGProvider {
 
 private extension LayerTree.Layer {
     var passesBackdrop: Bool {
-        opacity == 1 && !isolated && blend == .normal && filters.isEmpty && mask == nil
+        opacity == 1 && !isolated && blend == .normal && filters.isEmpty && backdropFilter == nil && mask == nil
     }
 
     var backdropMode: DOM.MixBlendMode? {

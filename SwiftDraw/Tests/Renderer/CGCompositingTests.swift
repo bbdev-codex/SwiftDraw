@@ -131,6 +131,48 @@ struct CGCompositingTests {
     }
 
     @Test(arguments: [false, true])
+    func embeddedDocumentBlendsInsideItsImage(pdf: Bool) throws {
+        let xml = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <g style="mix-blend-mode:multiply">\(sky)</g>
+            </svg>
+            """
+        let url = "data:image/svg+xml;base64,\(Data(xml.utf8).base64EncodedString())"
+        for (attributes, expected) in [
+            ("", [0, 160, 255, 255]),
+            ("overflow='visible'", [0, 160, 255, 255]),
+            ("style='mix-blend-mode:multiply'", [0, 120, 0, 255]),
+        ] {
+            let svg = try painting("<image x='5' width='40' height='40' href='\(url)' \(attributes)/>")
+            try expectColor(pixel(svg, 14, 20, pdf: pdf), expected)
+            try expectColor(pixel(svg, 50, 20, pdf: pdf), [255, 192, 0, 255])
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func embeddedDocumentUsesItsOwnBackdropForColorDodge(pdf: Bool) throws {
+        let xml = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="#008040"/>
+              <rect width="20" height="40" style="mix-blend-mode:color-dodge" fill="white" opacity=".25"/>
+            </svg>
+            """
+        let url = "data:image/svg+xml;base64,\(Data(xml.utf8).base64EncodedString())"
+        let filter = """
+            <filter id="f" filterUnits="userSpaceOnUse" x="0" y="0" width="60" height="40">
+              <feImage x="5" y="0" width="40" height="40" href="\(url)"/>
+            </filter>
+            <rect width="60" height="40" filter="url(#f)"/>
+            """
+        for image in ["<image x='5' width='40' height='40' href='\(url)'/>", filter] {
+            let svg = try painting(image)
+            try expectColor(pixel(svg, 14, 20, pdf: pdf), [0, 160, 112, 255], tolerance: 2)
+            try expectColor(pixel(svg, 36, 20, pdf: pdf), [0, 128, 64, 255], tolerance: 2)
+            try expectColor(pixel(svg, 50, 20, pdf: pdf), [255, 192, 0, 255])
+        }
+    }
+
+    @Test(arguments: [false, true])
     func artisticBlendClampsBeforeApplyingCoverage(pdf: Bool) throws {
         // In all three cases the colors below are obtained by first blending straight
         // channels, then applying source coverage to that result (Compositing 1 §10).

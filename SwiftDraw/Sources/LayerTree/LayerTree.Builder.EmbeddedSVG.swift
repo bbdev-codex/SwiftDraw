@@ -52,8 +52,13 @@ extension LayerTree.Builder {
         child.x = nil
         child.y = nil
         child.preserveAspectRatio = .init(align: .none)
-        let root = Self(svg: child, languages: languages, ancestorDepth: depth).makeLayer()
+        let builder = Self(svg: child, languages: languages, ancestorDepth: depth)
+        let root = builder.makeDocumentLayer()
         let placement = LayerTree.Layer()
+        // SVG 2 §3. The image is an independent document. Only the outer image
+        // element can blend the result with its surroundings. Normal painting
+        // produces the same result without an additional transparency group.
+        placement.isolated = builder.hasBlends
         placement.transform = [.translate(tx: x + fit.tx, ty: y + fit.ty), .scale(sx: fit.sx, sy: fit.sy)]
         let childOverflow = DOM.presentationAttributes(for: child, styles: child.styles).overflow ?? .hidden
         if childOverflow == .hidden || childOverflow == .scroll {

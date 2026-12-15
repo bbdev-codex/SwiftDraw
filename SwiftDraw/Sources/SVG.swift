@@ -189,14 +189,13 @@ extension SVG {
         // - LayerTree is converted into RenderCommands
         // - RenderCommands are performed by Renderer (drawn to CGContext)
         let builder = LayerTree.Builder(svg: dom)
-        let layer = builder.makeLayer()
+        let layer = builder.makeDocumentLayer()
         let generator = LayerTree.CommandGenerator(
             provider: CGProvider(),
             size: LayerTree.Size(dom.width, dom.height),
             options: options
         )
 
-        if builder.hasBackdropBlends { generator.prepareBackdropBlends(in: layer) }
         let optimizer = LayerTree.CommandOptimizer<CGTypes>()
         self.commands = optimizer.optimizeCommands(
             generator.renderCommands(for: layer, colorConverter: .default)

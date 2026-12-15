@@ -56,10 +56,11 @@ extension LayerTree {
             var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
             var imagePayloads = [ObjectIdentifier: (mimeType: String, data: Data)?]()
             var total = 0
+            var hasBlends = false
             var hasBackdropBlends = false
         }
         private let active = Active()
-        var hasBackdropBlends: Bool { active.hasBackdropBlends }
+        var hasBlends: Bool { active.hasBlends }
         // Document boundaries isolate reference names but cannot reset the native call-stack budget.
         let ancestorDepth: Int
         var embeddedDocumentDepth: Int { ancestorDepth + active.depth + active.switchDepth + 1 }
@@ -118,6 +119,18 @@ extension LayerTree {
 
         func makeLayer() -> Layer {
             makeLayer(svg: svg, inheriting: State())
+        }
+
+        /// Each embedded document has its own backdrop, even inside a deferred filter image.
+        /// Resolve blends in its viewport before placing it in the surrounding layer tree.
+        func makeDocumentLayer() -> Layer {
+            let root = makeLayer()
+            #if canImport(CoreGraphics)
+            if active.hasBackdropBlends {
+                CGBackdropBlends.prepare(in: root, size: LayerTree.Size(svg.width, svg.height))
+            }
+            #endif
+            return root
         }
 
         /// SVG 1.1 §11.6.2. Skip a wholly hidden leaf before a filter such as feFlood can paint it.
@@ -367,6 +380,7 @@ extension LayerTree {
             // Blending and isolation apply once to the entire painted element. Neither is inherited.
             if let mode = attributes.mixBlendMode, mode != .blend(.normal) {
                 l.blend = .mix(mode)
+                active.hasBlends = true
                 if mode.needsBackdrop { active.hasBackdropBlends = true }
             }
             l.isolated = attributes.isolation == true

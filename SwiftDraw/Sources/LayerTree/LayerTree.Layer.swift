@@ -47,6 +47,9 @@ extension LayerTree {
         /// without masks may draw the content unclipped instead of dropping it.
         var maskIsClip = false
         var filters: [FilterPrimitive] = []
+        // SwiftDraw fork change. A synthetic blend group owns its resolved filter.
+        // It can outlive the child builder and be drawn later by a filter image.
+        var backdropFilter: FilterLayer?
         var filterRegion = FilterRegion()
         /// The elements `<feImage>` primitives of `filters` draw, by primitive index (Filter Effects 1 §9.15),
         /// in the layer's user space
@@ -104,6 +107,7 @@ extension LayerTree {
                 clip == [],
                 mask == nil,
                 filters == [],
+                backdropFilter == nil,
                 filterImages.isEmpty,
                 textBounds == nil
             else { return nil }
@@ -123,6 +127,7 @@ extension LayerTree {
             maskIsClip.hash(into: &hasher)
             maskType.hash(into: &hasher)
             filters.hash(into: &hasher)
+            backdropFilter.hash(into: &hasher)
             filterRegion.hash(into: &hasher)
             filterImages.hash(into: &hasher)
             deferredFilterImages.hash(into: &hasher)
@@ -136,6 +141,7 @@ extension LayerTree {
                 && lhs.transform == rhs.transform && lhs.clip == rhs.clip && lhs.clipRule == rhs.clipRule
                 && lhs.clipUnits == rhs.clipUnits && lhs.mask == rhs.mask && lhs.maskIsClip == rhs.maskIsClip
                 && lhs.maskType == rhs.maskType && lhs.filters == rhs.filters && lhs.filterRegion == rhs.filterRegion
+                && lhs.backdropFilter == rhs.backdropFilter
                 && lhs.filterImages == rhs.filterImages && lhs.deferredFilterImages == rhs.deferredFilterImages
                 && lhs.isPaintOrdered == rhs.isPaintOrdered
                 && lhs.textBounds == rhs.textBounds

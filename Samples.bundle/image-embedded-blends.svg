@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="100" viewBox="0 0 220 100">
+  <title>Local blending inside an SVG image</title>
+  <desc>Each square should match its swatch. Only the middle image multiplies over the yellow field.</desc>
+  <rect width="220" height="100" fill="#ffc000"/>
+  <!-- Blue over transparency inside the first two images. Multiply only the second result into the field. -->
+  <image x="10" y="10" width="60" height="60" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjMDBhMGZmIiBzdHlsZT0ibWl4LWJsZW5kLW1vZGU6bXVsdGlwbHkiLz48L3N2Zz4="/>
+  <image x="80" y="10" width="60" height="60" style="mix-blend-mode:multiply" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjMDBhMGZmIiBzdHlsZT0ibWl4LWJsZW5kLW1vZGU6bXVsdGlwbHkiLz48L3N2Zz4="/>
+  <!-- A quarter-opacity white square dodges the dark green background inside the final image. -->
+  <image x="150" y="10" width="60" height="60" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjMDA4MDQwIi8+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBvcGFjaXR5PSIuMjUiIGZpbGw9IndoaXRlIiBzdHlsZT0ibWl4LWJsZW5kLW1vZGU6Y29sb3ItZG9kZ2UiLz48L3N2Zz4="/>
+  <rect x="10" y="80" width="60" height="10" fill="#00a0ff"/>
+  <rect x="80" y="80" width="60" height="10" fill="#007800"/>
+  <rect x="150" y="80" width="60" height="10" fill="#00a070"/>
+</svg>
