@@ -1,5 +1,8 @@
 # What changed at 2×
 
+For the later 259-sample run see [comparison at two thresholds](Thresholds.md).
+It includes individual scores and links the review flags to the affected shapes and labels.
+
 These are the unmodified PNGs from a direct comparison of [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0)
 and [the fork at 024aff1](https://github.com/bbdev-codex/SwiftDraw/tree/024aff191f410f1f5f31ed6d1d12ee29ef0990c1).
 Every example below was authored for this fork and is included under the [project license](../../../LICENSE.txt).
