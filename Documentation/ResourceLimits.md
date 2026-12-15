@@ -167,6 +167,19 @@ identify the declaration by index. Decoded fonts still count against
 `maxFontBytes`. A resource error interrupts the whole operation, including
 a search that could otherwise continue to the next family.
 
+CSS `unicode-range` lists spend work before collecting or sorting ranges.
+The parser merges overlapping intervals and never expands wildcards into
+individual code points. A declaration shares its interval table across
+the document. A font whose declared range excludes the space character
+cannot supply the normal line height. This check precedes decoding.
+
+When a face has a restricted range or two faces share a PostScript name,
+the renderer charges for the text, each font probe and each new attributed
+span. Adjacent letters assigned to the same face use a single span. Each
+selection pass remembers at most 256 single-scalar hits and misses.
+[The two-subset drawing](../Tools/Corpus/Review/Lengths/README.md#two-subsets-with-the-same-postscript-name)
+shows why the choice of face matters even after shaping.
+
 Sharing the contents of a marker saves storage. Each placement still visits
 its paths, clips and dashes, so command generation charges that geometry to
 `maxWork` each time. Filter bounds count the geometry they traverse. Checks

@@ -1,0 +1,41 @@
+{
+  "font-subsets": {
+    "size": [288, 144],
+    "checks": [
+      {"label": "Path text 1", "rect": [29, 15, 6, 26], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path control 1", "rect": [173, 15, 6, 26], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path text 2", "rect": [45, 35, 22, 6], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path control 2", "rect": [189, 35, 22, 6], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path text 3", "rect": [77, 35, 22, 6], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path control 3", "rect": [221, 35, 22, 6], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path text 4", "rect": [109, 15, 6, 26], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path control 4", "rect": [253, 15, 6, 26], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path gap after A", "rect": [37, 35, 6, 6], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Path space above B", "rect": [45, 17, 6, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced text 1", "rect": [17, 79, 22, 6], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced control 1", "rect": [161, 79, 22, 6], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced text 2", "rect": [57, 59, 6, 26], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced control 2", "rect": [201, 59, 6, 26], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced text 3", "rect": [81, 59, 6, 26], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced control 3", "rect": [225, 59, 6, 26], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced text 4", "rect": [105, 79, 22, 6], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced control 4", "rect": [249, 79, 22, 6], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced gap after A", "rect": [65, 79, 6, 6], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Spaced space above B", "rect": [17, 61, 6, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 1", "rect": [28, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 1", "rect": [172, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 2", "rect": [40, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 2", "rect": [184, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 3", "rect": [52, 123, 16, 6], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 3", "rect": [196, 123, 16, 6], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 4", "rect": [76, 123, 16, 6], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 4", "rect": [220, 123, 16, 6], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 5", "rect": [100, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 5", "rect": [244, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted text 6", "rect": [112, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted control 6", "rect": [256, 103, 4, 26], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted gap after A", "rect": [34, 123, 4, 6], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Fitted space above B", "rect": [52, 105, 4, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

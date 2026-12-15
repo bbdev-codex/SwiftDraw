@@ -326,6 +326,58 @@ in the order specified. Stop measuring as soon as the first usable face
 is found. An embedded font later in the search need not be decoded for
 that measurement.
 
+### Two subsets with the same PostScript name
+
+The [left column](../../../../Samples.bundle/font-subsets.svg) draws
+letters on a path, with extra spacing and fitted to a specified width.
+The right column draws the corresponding rectangles. Both fonts use
+glyph ID 1. One font maps A to a tall stem, the other maps B to a short
+bar. The middle row puts Courier first, through a CSS alias limited to
+C through Z. It cannot supply either A or B.
+
+| SwiftDraw at `cd5d39e` | With range and face selection |
+| --- | --- |
+| ![The top and bottom rows repeat stems. The middle row has ordinary letters.](subsets-before.png) | ![The two columns agree in all three rows.](subsets-after.png) |
+
+At 1×, 2× and 3× the CLI, direct drawing and PDF went from 22/34 to
+34/34 [checks](../../font-subsets-regions.json). The CLI matched
+[WebKit](subsets-webkit.png) byte for byte at each scale.
+[resvg](subsets-resvg.png) drew ordinary letters in all three rows.
+It passed 15 checks at 1× and 14 at both larger scales. The 14 controls
+on the right are independent of font support.
+
+The [range descriptor](https://www.w3.org/TR/css-fonts-4/#unicode-range-desc)
+limits the characters a face may supply. The font's character map can
+narrow the selection further. SwiftDraw marks the chosen face in one
+Core Text paragraph, then keeps that selection when placing individual
+glyphs. A PostScript name cannot identify which of these two private
+fonts owns an outline.
+
+#### Reproduce the fonts and drawing
+
+The [generator](../../font-subsets.py) uses fontTools 4.56.0 and no
+source fonts. All outputs are checked in. From the repository root,
+with that version installed, choose a fresh output directory.
+
+```bash
+(
+    set -eu
+    output="$(mktemp -d)/subsets"
+    python3 -B Tools/Corpus/font-subsets.py "$output"
+    cmp "$output/font-subsets.svg" Samples.bundle/font-subsets.svg
+    cmp "$output/font-subsets-regions.json" Tools/Corpus/font-subsets-regions.json
+    for font in SplitA.ttf SplitB.ttf; do
+        cmp "$output/$font" "SwiftDraw/Tests/Test.bundle/$font"
+    done
+)
+```
+
+The [unit tests](../../../../SwiftDraw/Tests/LayerTree/LayerTree.SplitFontTests.swift)
+compare every pixel of the thresholded ink mask with independent rectangles.
+They reverse declaration order and exercise overlapping ranges, two explicit
+families and ordinary text as well as the three position adjustments.
+Upright text and inline XHTML labels get separate scan-line checks.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines
