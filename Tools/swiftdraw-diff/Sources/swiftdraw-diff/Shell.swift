@@ -10,10 +10,11 @@ struct ToolError: Error, CustomStringConvertible {
 }
 
 struct ProcessOutput {
-    var success: Bool
-    var status: String
+    var termination: TerminationStatus
     var stdout: String
     var stderr: String
+    var success: Bool { termination.isSuccess }
+    var status: String { "\(termination)" }
 
     /// The most useful line of stderr (or stdout) for explaining a failure.
     var reason: String {
@@ -41,8 +42,7 @@ func execute(_ executable: Executable, _ arguments: [String], in directory: URL?
         error: .string(limit: 16 << 20)
     )
     return ProcessOutput(
-        success: result.terminationStatus.isSuccess,
-        status: "\(result.terminationStatus)",
+        termination: result.terminationStatus,
         stdout: result.standardOutput,
         stderr: result.standardError
     )
@@ -99,18 +99,18 @@ final class Progress: Sendable {
 func concurrentMap<T: Sendable, R: Sendable>(
     _ items: [T],
     limit: Int,
-    _ transform: @escaping @Sendable (T) async -> R
-) async -> [R] {
-    await withTaskGroup(of: (Int, R).self) { group in
+    _ transform: @escaping @Sendable (T) async throws -> R
+) async throws -> [R] {
+    try await withThrowingTaskGroup(of: (Int, R).self) { group in
         var results = [R?](repeating: nil, count: items.count)
         var next = 0
         func add() {
             let i = next, item = items[i]
-            group.addTask { (i, await transform(item)) }
+            group.addTask { (i, try await transform(item)) }
             next += 1
         }
         while next < min(limit, items.count) { add() }
-        for await (i, r) in group {
+        for try await (i, r) in group {
             results[i] = r
             if next < items.count { add() }
         }

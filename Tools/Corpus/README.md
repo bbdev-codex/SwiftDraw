@@ -41,6 +41,26 @@ XHTML label can give identical pixels. The draw.io diagram needs two pale blue
 boxes, an arrow and two lines of text in each box. The Graphviz diagram uses
 ordinary SVG text, where system font metrics and anchor handling can differ.
 
+### Renderer failures
+
+Wait for a local CLI build to finish before starting `compare` or `report`.
+Both commands check `--swiftdraw-path`, `--webkit-render-path` and
+`--resvg-path` before replacing a scratch report or creating `--out`.
+Each supplied path must lead to an executable file.
+
+Exit 2 indicates a tool error. A failed launch, a signal, or a renderer
+claiming success without producing an intact PNG stops the run. Each revision
+and requested reference must produce at least one usable image across the
+corpus. A partial output folder may remain for diagnosis. Choose a new
+`--out` for the next run.
+
+An ordinary nonzero SwiftDraw or resvg exit for one SVG still appears in
+the report when other inputs render. Keep a valid control alongside
+deliberately invalid examples. The tool verifies PNG chunk lengths and
+checksums through the end marker. An incomplete cache entry is retried.
+An unusable pre-rendered PNG can fall back to the resvg CLI when requested.
+In a completed comparison, exit 1 identifies regressions.
+
 ## Checking pale fills
 
 Both `compare` and `report` accept `--channel-threshold`. Start with the

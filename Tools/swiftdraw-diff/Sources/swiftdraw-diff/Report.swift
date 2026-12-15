@@ -10,7 +10,24 @@ struct Session {
     var webkit: WebKitRenderer
     var resvg: ResvgRenderer?
 
+    // Check every supplied binary before building tools or replacing a scratch report.
+    static func validateExecutables(_ options: Options) throws {
+        let supplied = [
+            ("--swiftdraw-path", options.swiftdrawPath),
+            ("--webkit-render-path", options.webkitRenderPath),
+            ("--resvg-path", options.resvgPath),
+        ]
+        for (flag, path) in supplied {
+            guard let path else { continue }
+            let file = path.resolvingSymlinksInPath()
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                FileManager.default.isExecutableFile(atPath: file.path)
+            else { throw ToolError("\(flag) requires an executable file at \(path.path)") }
+        }
+    }
+
     static func start(_ options: Options) async throws -> Session {
+        try validateExecutables(options)
         let repo = try await Repo.find()
         let cache = RenderCache(root: options.useCache ? (options.cache ?? RenderCache.defaultRoot) : nil)
         let resvg = try await ResvgRenderer.prepare(options)  // first: fail fast when resvg is missing
@@ -56,10 +73,11 @@ struct Reporter {
         )
 
         let progress = Progress("Scoring", total: rendered.count)
-        let scores = await concurrentMap(rendered, limit: options.jobs) { r -> ScoresReport.Score in
+        let scores = try await concurrentMap(rendered, limit: options.jobs) { r -> ScoresReport.Score in
             defer { progress.tick() }
             return score(r, dirs: dirs)
         }
+        try Pipeline.requireImages(scores.map { ($0.name, $0.errors) }, options: options)
         let report = ScoresReport(
             swiftdraw: head.label,
             engine: session.engine,

@@ -135,13 +135,13 @@ enum Pipeline {
         // Head first: where WebKit could not size a file, SwiftDraw's own size is used for the rest.
         let progress = Progress("Rendering SwiftDraw", total: files.count * (base == nil ? 1 : 2))
         step("Rendering with SwiftDraw \(head.label)")
-        var rendered = await concurrentMap(files, limit: options.jobs) { file -> RenderedFile in
+        var rendered = try await concurrentMap(files, limit: options.jobs) { file -> RenderedFile in
             let entry = webkitResults[file.name]
             var size: PointSize?
             if let entry, entry.rendered, let w = entry.layoutWidth, let h = entry.layoutHeight {
                 size = PointSize(width: Int(w), height: Int(h))
             }
-            let (result, used) = await head.render(
+            let (result, used) = try await head.render(
                 file,
                 size: size,
                 scale: scale,
@@ -154,10 +154,10 @@ enum Pipeline {
 
         if let base {
             step("Rendering with SwiftDraw \(base.label)")
-            let results = await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
+            let results = try await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
                 defer { progress.tick() }
                 guard let size = r.size else { return .failed("no size: neither WebKit nor head rendered it") }
-                return await base.render(
+                return try await base.render(
                     r.file,
                     size: size,
                     scale: scale,
@@ -170,9 +170,9 @@ enum Pipeline {
 
         if let resvg {
             step(resvg.cli == nil ? "Reading \(resvg.label)" : "Rendering with \(resvg.label)")
-            let results = await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
+            let results = try await concurrentMap(rendered, limit: options.jobs) { r -> RenderResult in
                 guard let size = r.size else { return .failed("no size") }
-                return await resvg.render(
+                return try await resvg.render(
                     r.file,
                     pixels: size.pixels(scale: scale),
                     scale: scale,
@@ -184,6 +184,18 @@ enum Pipeline {
         }
         try? FileManager.default.removeItem(at: dirs.scratch)
         return rendered
+    }
+
+    // Check after scoring so unreadable PNGs and size errors count too. An
+    // individual file may deliberately be invalid, even for both revisions.
+    static func requireImages(_ results: [(name: String, errors: [String: String]?)], options: Options) throws {
+        var roles = options.command == .compare ? ["head", "base", "webkit"] : ["swiftdraw", "webkit"]
+        if options.usesResvg { roles.append("resvg") }
+        guard let first = results.first else { throw ToolError("no SVGs to score") }
+        for role in roles where results.allSatisfy({ $0.errors?[role] != nil }) {
+            let reason = first.errors?[role] ?? "unknown failure"
+            throw ToolError("\(role) produced no usable image in \(results.count) files (\(first.name): \(reason))")
+        }
     }
 
     /// The pixel size every image of `r` is compared at.

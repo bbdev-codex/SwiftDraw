@@ -63,11 +63,12 @@ struct Comparer {
             resvg: session.resvg
         )
         let progress = Progress("Scoring", total: rendered.count)
-        let entries = await concurrentMap(rendered, limit: options.jobs) { r -> CompareReport.Entry in
+        let entries = try await concurrentMap(rendered, limit: options.jobs) { r -> CompareReport.Entry in
             defer { progress.tick() }
             return entry(r, dirs: dirs)
         }
 
+        try Pipeline.requireImages(entries.map { ($0.name, $0.errors) }, options: options)
         let report = CompareReport(
             base: base.label,
             head: head.label,

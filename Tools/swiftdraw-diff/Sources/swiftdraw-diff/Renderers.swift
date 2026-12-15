@@ -3,6 +3,7 @@ import Foundation
 import Subprocess
 import SwiftDrawDiffCore
 import System
+import zlib
 
 /// One SVG to render.
 struct InputFile: Sendable {
@@ -95,13 +96,11 @@ struct WebKitRenderer: Sendable {
         var missing: [InputFile] = []
         for file in files {
             if let hit = cache.lookup(cacheID, file.hash, as: WebKitManifestEntry.self),
-                hit.meta.rendered == (hit.png != nil)
+                hit.meta.rendered, let png = hit.png, completePNG(png)
             {
                 var entry = hit.meta
                 entry.name = file.name
-                if let png = hit.png {
-                    try FileManager.default.copyItem(at: png, to: dir.appendingPathComponent("\(file.name).png"))
-                }
+                try FileManager.default.copyItem(at: png, to: dir.appendingPathComponent("\(file.name).png"))
                 results[file.name] = entry
             } else {
                 missing.append(file)
@@ -142,14 +141,66 @@ struct WebKitRenderer: Sendable {
             entry.name = file.name
             results[file.name] = entry
             let png = dir.appendingPathComponent("\(file.name).png")
-            if entry.rendered { try fm.moveItem(at: rendered, to: png) }
+            if entry.rendered {
+                guard completePNG(rendered) else {
+                    throw ToolError("webkit-render returned an invalid PNG for \(file.name)")
+                }
+                try fm.moveItem(at: rendered, to: png)
+            }
             // a redrawn image came from a WebKit timing glitch; don't keep it in the cache
-            if entry.redrawn == nil {
-                cache.store(cacheID, file.hash, meta: entry, png: entry.rendered ? png : nil)
+            if entry.rendered, entry.redrawn == nil {
+                cache.store(cacheID, file.hash, meta: entry, png: png)
             }
         }
         return results
     }
+}
+
+// ImageIO can report both a size and decoded pixels from a truncated PNG.
+// Require intact chunks through IEND before scoring a render or reusing it.
+private func completePNG(_ url: URL) -> Bool {
+    guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+        data.starts(with: [137, 80, 78, 71, 13, 10, 26, 10])
+    else { return false }
+    return data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+        guard let base = bytes.bindMemory(to: Bytef.self).baseAddress else { return false }
+        func word(_ offset: Int) -> UInt32 {
+            UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+        }
+        var offset = 8
+        var hasPixels = false
+        while offset <= bytes.count - 12 {
+            let length = Int(word(offset))
+            guard length <= bytes.count - offset - 12, let count = uInt(exactly: length + 4) else { return false }
+            let type = word(offset + 4)
+            let checksum = crc32(0, base.advanced(by: offset + 4), count)
+            guard checksum == uLong(word(offset + 8 + length)) else { return false }
+            if offset == 8, type != 0x4948_4452 || length != 13 { return false }  // IHDR
+            if type == 0x4944_4154, length > 0 { hasPixels = true }  // IDAT
+            offset += length + 12
+            if type == 0x4945_4E44 { return hasPixels && length == 0 && offset == bytes.count }  // IEND
+        }
+        return false
+    }
+}
+
+// A renderer may reject an individual SVG. A failed launch, signal or broken
+// output contract invalidates the run, even when the other images look good.
+func renderPNG(_ binary: URL, arguments: [String], name: String, to png: URL) async throws -> RenderResult {
+    let output: ProcessOutput
+    do {
+        output = try await execute(binary, arguments)
+    } catch {
+        throw ToolError("Could not run \(binary.path) for \(name): \(error)")
+    }
+    if case .signaled(let signal) = output.termination {
+        throw ToolError("\(binary.path) terminated by signal \(signal) rendering \(name)")
+    }
+    guard output.success else { return .failed(output.reason) }
+    guard completePNG(png), Bitmap.size(of: png) != nil else {
+        throw ToolError("\(binary.path) reported success for \(name) without a readable image at \(png.path)")
+    }
+    return .ok
 }
 
 // MARK: - SwiftDraw
@@ -247,36 +298,25 @@ struct SwiftDrawRenderer: Sendable {
         scale: Int,
         cache: RenderCache,
         to png: URL
-    ) async -> (RenderResult, PointSize?) {
+    ) async throws -> (RenderResult, PointSize?) {
         let key = "\(file.hash)-\(size.map { "\($0.width)x\($0.height)" } ?? "natural")"
-        if let cacheID, let hit = cache.lookup(cacheID, key, as: CachedResult.self) {
-            if let src = hit.png { try? FileManager.default.copyItem(at: src, to: png) }
-            if !hit.meta.result.rendered || hit.png != nil { return (hit.meta.result, hit.meta.size) }
+        // Earlier versions cached launch errors and crashes as SVG failures.
+        if let cacheID, let hit = cache.lookup(cacheID, key, as: CachedResult.self),
+            hit.meta.result.rendered, let src = hit.png, completePNG(src)
+        {
+            try FileManager.default.copyItem(at: src, to: png)
+            return (hit.meta.result, hit.meta.size)
         }
         var args = [file.svg.path, "--format", "png", "--scale", "\(scale)x", "--output", png.path]
         if let size { args += ["--size", "\(size.width)x\(size.height)"] }
-        let result: RenderResult
+        let result = try await renderPNG(binary, arguments: args, name: file.name, to: png)
+        guard result.rendered else { return (result, size) }
         var rendered = size
-        do {
-            let output = try await execute(binary, args)
-            if output.success && FileManager.default.fileExists(atPath: png.path) {
-                result = .ok
-                if size == nil, let bitmap = try? Bitmap(contentsOf: png) {
-                    rendered = PointSize(width: max(1, bitmap.width / scale), height: max(1, bitmap.height / scale))
-                }
-            } else {
-                result = .failed(output.reason)
-            }
-        } catch {
-            result = .failed("\(error)")
+        if size == nil, let bitmap = Bitmap.size(of: png) {
+            rendered = PointSize(width: max(1, bitmap.width / scale), height: max(1, bitmap.height / scale))
         }
         if let cacheID {
-            cache.store(
-                cacheID,
-                key,
-                meta: CachedResult(result: result, size: rendered),
-                png: result.rendered ? png : nil
-            )
+            cache.store(cacheID, key, meta: CachedResult(result: result, size: rendered), png: png)
         }
         return (result, rendered)
     }
@@ -348,7 +388,7 @@ struct ResvgRenderer: Sendable {
         scale: Int,
         cache: RenderCache,
         to png: URL
-    ) async -> RenderResult {
+    ) async throws -> RenderResult {
         let fm = FileManager.default
         var unusable: String?
         if let source = self.png, Options.prefersResvgPNG(hasPNGs: true, hasCLI: cli != nil, text: file.text) {
@@ -359,17 +399,20 @@ struct ResvgRenderer: Sendable {
             }
             if !fm.fileExists(atPath: src.path) {
                 unusable = "no \(src.lastPathComponent)"
-            } else if let size = Bitmap.size(of: src), size != (pixels.width, pixels.height) {
+            } else if completePNG(src), let size = Bitmap.size(of: src) {
+                if size == (pixels.width, pixels.height) {
+                    try fm.copyItem(at: src, to: png)
+                    return RenderResult.ok.from("png")
+                }
                 unusable =
                     "\(src.lastPathComponent) is \(size.width)×\(size.height), expected \(pixels.width)×\(pixels.height)"
                     + Self.scaleHint(png: size, pixels: pixels, scale: scale)
             } else {
-                do { try fm.copyItem(at: src, to: png) } catch { return .failed("\(error)").from("png") }
-                return RenderResult.ok.from("png")
+                unusable = "unreadable \(src.lastPathComponent)"
             }
         }
         guard let cli else { return .failed(unusable ?? "no resvg image").from("png") }
-        return await render(file, cli: cli, pixels: pixels, cache: cache, to: png).from("cli")
+        return try await render(file, cli: cli, pixels: pixels, cache: cache, to: png).from("cli")
     }
 
     /// The `--scale` that would make a pre-rendered PNG fit, when there is one.
@@ -388,25 +431,20 @@ struct ResvgRenderer: Sendable {
         pixels: (width: Int, height: Int),
         cache: RenderCache,
         to png: URL
-    ) async -> RenderResult {
-        let fm = FileManager.default
+    ) async throws -> RenderResult {
         let key = "\(file.hash)-\(pixels.width)x\(pixels.height)"
-        if let cacheID, let hit = cache.lookup(cacheID, key, as: RenderResult.self) {
-            if let src = hit.png { try? fm.copyItem(at: src, to: png) }
-            if !hit.meta.rendered || hit.png != nil { return hit.meta }
+        if let cacheID, let hit = cache.lookup(cacheID, key, as: RenderResult.self),
+            hit.meta.rendered, let src = hit.png, completePNG(src)
+        {
+            try FileManager.default.copyItem(at: src, to: png)
+            return hit.meta
         }
         // resvg fits -w × -h keeping the aspect ratio; the result is padded or cropped to size when scored.
         let args =
             ["-w", "\(pixels.width)", "-h", "\(pixels.height)", "--background", "white"]
             + Self.fontArguments + [file.svg.path, png.path]
-        let result: RenderResult
-        do {
-            let output = try await execute(binary, args)
-            result = output.success && fm.fileExists(atPath: png.path) ? .ok : .failed(output.reason)
-        } catch {
-            result = .failed("\(error)")
-        }
-        if let cacheID { cache.store(cacheID, key, meta: result, png: result.rendered ? png : nil) }
+        let result = try await renderPNG(binary, arguments: args, name: file.name, to: png)
+        if let cacheID, result.rendered { cache.store(cacheID, key, meta: result, png: png) }
         return result
     }
 }
