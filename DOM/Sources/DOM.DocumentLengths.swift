@@ -21,13 +21,18 @@ package extension DOM {
         }
     }
 
-    /// Geometry is parsed before fonts are loaded. Keep the two CSS properties
-    /// together so numbers follow a new font size while computed lengths do not.
+    /// Computed font properties inherited together by geometry and text. Numbers
+    /// follow a new font size while computed lengths stay in user units.
     struct FontMetrics: Sendable {
         package enum Height: Sendable {
             case normal, multiplier(Float), points(Float)
         }
 
+        package var family: [DOM.FontFamily] = [.keyword(.serif)]
+        package var weight = 400
+        package var style = DOM.FontStyle.normal
+        package var writingMode = DOM.WritingMode.horizontal
+        package var orientation = DOM.TextOrientation.mixed
         package var size: Float
         package private(set) var sizeOverflow = false
         package private(set) var height = Height.normal
@@ -46,13 +51,47 @@ package extension DOM {
             }
         }
 
+        /// CSS Values 4 §6.1. The fallback zero has a full em of advance only
+        /// when the text is both vertical and upright.
+        fileprivate var zeroAdvance: Float {
+            writingMode != .horizontal && orientation == .upright ? size : size / 2
+        }
+
+        package func applying(
+            _ attributes: DOM.PresentationAttributes,
+            in document: DocumentLengths,
+            isRoot: Bool = false
+        ) -> Self {
+            applying(
+                size: attributes.fontSize,
+                lineHeight: attributes.lineHeight,
+                family: attributes.fontFamily,
+                weight: attributes.fontWeight,
+                style: attributes.fontStyle,
+                writingMode: attributes.writingMode,
+                orientation: attributes.textOrientation,
+                in: document,
+                isRoot: isRoot
+            )
+        }
+
         package func applying(
             size specified: DOM.FontSize?,
             lineHeight: DOM.Label.LineHeight?,
+            family: [DOM.FontFamily]? = nil,
+            weight: DOM.FontWeight? = nil,
+            style: DOM.FontStyle? = nil,
+            writingMode: DOM.WritingMode? = nil,
+            orientation: DOM.TextOrientation? = nil,
             in document: DocumentLengths,
             isRoot: Bool = false
         ) -> Self {
             var result = self
+            if let family { result.family = family }
+            if let weight { result.weight = weight.resolved(inheriting: self.weight) }
+            if let style { result.style = style }
+            if let writingMode { result.writingMode = writingMode }
+            if let orientation { result.orientation = orientation }
             if let specified {
                 let computed = specified.checkedSize(inheriting: self, document: document)
                 result.sizeOverflow = computed == nil
@@ -62,9 +101,8 @@ package extension DOM {
                 // rem in the root's line-height uses its new font size. Both lh
                 // and rlh there still use the initial line height.
                 var basis = document
-                if isRoot {
+                if isRoot, case .length(.document(let length)) = lineHeight, length.unit != .rlh {
                     basis.root = result
-                    basis.root.height = .points(lineSize)
                 }
                 result.height = result.computedHeight(lineHeight, parent: self, document: basis)
             }
@@ -114,12 +152,7 @@ package extension DOM {
 
         package init(root: DOM.PresentationAttributes, viewport: XMLParser.Viewport?) {
             self.init(viewport: viewport, vertical: (root.writingMode ?? .horizontal) != .horizontal)
-            self.root = self.root.applying(
-                size: root.fontSize,
-                lineHeight: root.lineHeight,
-                in: self,
-                isRoot: true
-            )
+            self.root = self.root.applying(root, in: self, isRoot: true)
         }
 
         /// The DOM has no font engine. Use the CSS metric fallbacks for the
@@ -128,8 +161,9 @@ package extension DOM {
             let side: Float?
             switch unit {
             case .rem, .ric: return root.size
-            case .rex, .rch: return root.size / 2
-            case .ch: return font.size / 2
+            case .rex: return root.size / 2
+            case .rch: return root.zeroAdvance
+            case .ch: return font.zeroAdvance
             case .ic: return font.size
             case .lh: return font.lineSize
             case .rlh: return root.lineSize

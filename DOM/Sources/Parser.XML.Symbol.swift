@@ -138,13 +138,19 @@ extension XMLParser {
 
     private func indexedFont(of e: XML.Element, inheriting parent: DOM.FontMetrics, hasStyles: Bool) -> DOM.FontMetrics
     {
-        let specified = e.attributes["font-size"].flatMap(DOM.FontSize.init)
         let matched = hasStyles ? styleContext.matcher?.match(e) : nil
-        guard matched != nil || e.attributes["style"] != nil else {
-            return parent.applying(size: specified, lineHeight: nil, in: lengthContext.document)
-        }
         var attributes = DOM.PresentationAttributes()
-        attributes.fontSize = specified
+        attributes.fontSize = e.attributes["font-size"].flatMap(DOM.FontSize.init)
+        attributes.fontFamily = e.attributes["font-family"].flatMap { try? ValueParser().parseFontFamily($0) }
+        attributes.fontWeight = e.attributes["font-weight"].flatMap(DOM.FontWeight.init)
+        attributes.fontStyle = e.attributes["font-style"].flatMap(DOM.FontStyle.init)
+        attributes.writingMode = e.attributes["writing-mode"].flatMap(DOM.WritingMode.init(css:))
+        attributes.textOrientation =
+            e.attributes["text-orientation"].flatMap(DOM.TextOrientation.init(css:))
+            ?? e.attributes["glyph-orientation-vertical"].flatMap(DOM.TextOrientation.init(legacy:))
+        guard matched != nil || e.attributes["style"] != nil else {
+            return parent.applying(attributes, in: lengthContext.document)
+        }
         return fontMetrics(
             attributes: attributes,
             style: parseStyleDeclarations(e, fontOnly: true),

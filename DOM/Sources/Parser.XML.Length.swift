@@ -133,18 +133,25 @@ package extension XMLParser {
         matched: DOM.StyleSheet.Matched?,
         inheriting parent: DOM.FontMetrics
     ) -> DOM.FontMetrics {
-        let size =
-            style.important.fontSize
-            ?? matched?.importantAttributes.fontSize
-            ?? style.normal.fontSize
-            ?? matched?.attributes.fontSize
-            ?? attributes.fontSize
-        let height =
-            style.important.lineHeight
-            ?? matched?.importantAttributes.lineHeight
-            ?? style.normal.lineHeight
-            ?? matched?.attributes.lineHeight
-        return parent.applying(size: size, lineHeight: height, in: lengthContext.document)
+        // Resolve each declaration once. In particular a relative weight must not
+        // be applied to an overridden weight from the same element.
+        func winner<Value>(_ key: KeyPath<DOM.PresentationAttributes, Value?>) -> Value? {
+            if let value = style.important[keyPath: key] { return value }
+            if let value = matched?.importantAttributes[keyPath: key] { return value }
+            if let value = style.normal[keyPath: key] { return value }
+            if let value = matched?.attributes[keyPath: key] { return value }
+            return attributes[keyPath: key]
+        }
+        return parent.applying(
+            size: winner(\.fontSize),
+            lineHeight: winner(\.lineHeight),
+            family: winner(\.fontFamily),
+            weight: winner(\.fontWeight),
+            style: winner(\.fontStyle),
+            writingMode: winner(\.writingMode),
+            orientation: winner(\.textOrientation),
+            in: lengthContext.document
+        )
     }
 
     func parseLength(_ att: any AttributeParser, _ key: String, _ direction: LengthDirection) throws -> DOM.Coordinate {

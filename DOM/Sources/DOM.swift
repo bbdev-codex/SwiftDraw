@@ -248,7 +248,8 @@ extension DOM {
     }
 
     /// CSS `font-style`. An oblique angle (`oblique 10deg`) is accepted and treated as oblique.
-    package enum FontStyle: Hashable {
+    // SwiftDraw fork change. The document metrics retain the selected slant.
+    package enum FontStyle: Hashable, Sendable {
         case normal
         case italic
         case oblique

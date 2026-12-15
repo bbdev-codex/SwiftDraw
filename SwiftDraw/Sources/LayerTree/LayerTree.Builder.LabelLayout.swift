@@ -24,10 +24,7 @@ extension LayerTree.Builder {
             let available = LayerTree.Size(object.width, object.height)
             let style = Style(
                 document: builder.document,
-                family: state.fontFamily,
                 metrics: state.metrics,
-                weight: state.fontWeight,
-                slant: state.fontStyle,
                 color: state.color,
                 spacing: state.letterSpacing,
                 visible: state.visibility == .visible,
@@ -40,11 +37,11 @@ extension LayerTree.Builder {
 
         struct Style {
             let document: DOM.DocumentLengths
-            var family: [DOM.FontFamily]
+            var family: [DOM.FontFamily] { metrics.family }
             var metrics: DOM.FontMetrics
             var size: Float { metrics.size }
-            var weight: Int
-            var slant: DOM.FontStyle
+            var weight: Int { metrics.weight }
+            var slant: DOM.FontStyle { metrics.style }
             var color: DOM.Color
             var spacing: Float
             var visible: Bool
@@ -63,13 +60,17 @@ extension LayerTree.Builder {
 
             func inheriting(_ label: DOM.Label) throws -> Style {
                 var style = self
-                if let family = label.fontFamily { style.family = family }
-                style.metrics = metrics.applying(size: label.fontSize, lineHeight: label.lineHeight, in: document)
+                style.metrics = metrics.applying(
+                    size: label.fontSize,
+                    lineHeight: label.lineHeight,
+                    family: label.fontFamily,
+                    weight: label.fontWeight,
+                    style: label.fontStyle,
+                    in: document
+                )
                 guard !style.metrics.sizeOverflow, style.size.isFinite, (0...4096).contains(style.size) else {
                     throw LabelIssue("label exceeds the font size limit")
                 }
-                if let weight = label.fontWeight { style.weight = weight.resolved(inheriting: self.weight) }
-                if let slant = label.fontStyle { style.slant = slant }
                 if let color = label.color, color != .currentColor { style.color = color }
                 if let spacing = label.letterSpacing { style.spacing = try style.length(spacing, basis: style.size) }
                 guard style.spacing.isFinite, abs(style.spacing) <= 1_048_576 else {

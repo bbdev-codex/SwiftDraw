@@ -14,6 +14,32 @@ struct DocumentLengthTests {
         return try DOM.SVG.parse(data: Data(xml.utf8), defaultViewport: viewport)
     }
 
+    @Test(arguments: ["vertical-lr", "vertical-rl", "tb-rl"])
+    func uprightZeroUsesItsHeightAsTheCharacterAdvance(_ mode: String) throws {
+        let svg = try parse(
+            """
+            <style>.rotate { text-orientation: sideways !important }</style>
+            <rect font-size="12" width="2ch" height="2rch"/>
+            <rect class="rotate" style="text-orientation:upright" width="2ch" height="2rch"/>
+            <rect writing-mode="horizontal-tb" width="2ch" height="2rch"/>
+            <rect glyph-orientation-vertical="90" width="2ch" height="2rch"/>
+            <rect style="line-height:2ch" width="1lh" height="1rlh"/>
+            <defs style="writing-mode:horizontal-tb">
+              <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="2ch" x2="2rch"/>
+            </defs>
+            """,
+            attributes: """
+                width="200" height="80" font-size="16" style="writing-mode:\(mode);text-orientation:upright;line-height:2rch"
+                """
+        )
+        let rects = svg.childElements.compactMap { $0 as? DOM.Rect }
+        #expect(rects.map(\.width) == [24, 16, 16, 16, 32])
+        #expect(rects.map(\.height) == [32, 32, 32, 32, 32])
+        let gradient = try #require(svg.defs.linearGradients.first)
+        #expect(gradient.x1 == 16)
+        #expect(gradient.x2 == 32)
+    }
+
     @Test(arguments: ["Q", "q"])
     func quarterMillimetersAreAbsolute(_ unit: String) throws {
         let svg = try parse(

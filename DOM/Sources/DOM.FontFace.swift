@@ -33,11 +33,11 @@ import Foundation
 
 package extension DOM {
 
-    enum FontFamily: Hashable {
+    enum FontFamily: Hashable, Sendable {
         case keyword(Keyword)
         case name(String)
 
-        package enum Keyword: String {
+        package enum Keyword: String, Sendable {
             case serif
             case sansSerif = "sans-serif"
             // SwiftDraw fork change. This generic is distinct from a quoted family name.

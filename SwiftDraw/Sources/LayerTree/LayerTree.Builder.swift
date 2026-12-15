@@ -1575,18 +1575,24 @@ extension LayerTree.Builder {
         var fillOpacity: DOM.Float
         var fillRule: DOM.FillRule
 
-        var fontFamily: [DOM.FontFamily]
+        var fontFamily: [DOM.FontFamily] {
+            get { metrics.family }
+            set { metrics.family = newValue }
+        }
         var metrics = DOM.FontMetrics()
         var fontSize: DOM.Float { metrics.size }
         var textOverflow: TextOverflow = []
         /// The numeric weight, with `bolder` and `lighter` already resolved
-        var fontWeight: Int
-        var fontStyle: DOM.FontStyle
+        var fontWeight: Int { metrics.weight }
+        var fontStyle: DOM.FontStyle { metrics.style }
         var textAnchor: DOM.TextAnchor
         var decorationLines: DOM.TextDecoration = []
         var decorationPaints = [State]()
-        var writingMode: DOM.WritingMode = .horizontal
-        var textOrientation: DOM.TextOrientation = .mixed
+        var writingMode: DOM.WritingMode {
+            get { metrics.writingMode }
+            set { metrics.writingMode = newValue }
+        }
+        var textOrientation: DOM.TextOrientation { metrics.orientation }
         var language: String?
         var direction: DOM.TextDirection = .ltr
         var unicodeBidi: DOM.UnicodeBidi = .normal
@@ -1651,9 +1657,6 @@ extension LayerTree.Builder {
             self.wordSpacing = 0
             self.textBaseline = .auto
 
-            self.fontFamily = [.keyword(.serif)]
-            self.fontWeight = 400
-            self.fontStyle = .normal
             self.paintOrder = .normal
         }
     }
@@ -1705,11 +1708,7 @@ extension LayerTree.Builder {
         state.metrics =
             isRoot
             ? document.root
-            : existing.metrics.applying(
-                size: attributes.fontSize,
-                lineHeight: attributes.lineHeight,
-                in: document
-            )
+            : existing.metrics.applying(attributes, in: document)
         state.textOverflow = existing.textOverflow
         if state.metrics.sizeOverflow {
             state.textOverflow.insert(.font)
@@ -1771,14 +1770,9 @@ extension LayerTree.Builder {
         state.fillOpacity = attributes.fillOpacity ?? existing.fillOpacity
         state.fillRule = attributes.fillRule ?? existing.fillRule
 
-        state.fontFamily = attributes.fontFamily ?? existing.fontFamily
-        state.fontWeight = attributes.fontWeight?.resolved(inheriting: existing.fontWeight) ?? existing.fontWeight
-        state.fontStyle = attributes.fontStyle ?? existing.fontStyle
         state.textAnchor = attributes.textAnchor ?? existing.textAnchor
         state.decorationLines = existing.decorationLines.union(attributes.textDecoration ?? [])
         state.decorationPaints = existing.decorationPaints
-        state.writingMode = attributes.writingMode ?? existing.writingMode
-        state.textOrientation = attributes.textOrientation ?? existing.textOrientation
         let language = attributes.language ?? existing.language
         state.language = language?.isEmpty == true ? nil : language
         state.direction = attributes.direction ?? existing.direction

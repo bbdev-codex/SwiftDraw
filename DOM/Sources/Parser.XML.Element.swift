@@ -435,7 +435,14 @@ extension XMLParser {
         }
         var declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText))
         if fontOnly {
-            declarations.removeAll { $0.name != "font-size" && $0.name != "font" && $0.name != "line-height" }
+            declarations.removeAll {
+                switch $0.name {
+                case "font", "font-size", "font-family", "font-weight", "font-style", "line-height",
+                    "writing-mode", "text-orientation", "glyph-orientation-vertical":
+                    false
+                default: true
+                }
+            }
             if declarations.isEmpty { return (.init(), .init()) }
         }
         let important = declarations.filter(\.important)
