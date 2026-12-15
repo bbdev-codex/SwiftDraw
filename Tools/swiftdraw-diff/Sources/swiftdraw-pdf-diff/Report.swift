@@ -23,8 +23,17 @@ struct PDFReport: Encodable {
         var error: String?
 
         func needsReview(match: Double) -> Bool {
-            error != nil || missingContent == true || directTransparent != pdfTransparent
+            // Both paths use the same parsed drawing. They can lose the same content and score zero.
+            error != nil || missingContent != false || directTransparent != false || pdfTransparent != false
                 || max(white ?? 100, black ?? 100) >= match
+        }
+
+        var reviewSummary: String {
+            var details = [error ?? String(format: "white %.2f%%  black %.2f%%", white ?? 0, black ?? 0)]
+            if missingContent == true { details.append("incomplete") }
+            if directTransparent == true { details.append("empty direct drawing") }
+            if pdfTransparent == true { details.append("empty PDF replay") }
+            return details.joined(separator: "  ")
         }
     }
 
@@ -154,8 +163,7 @@ struct PDFCommand {
         )
         let review = report.results.filter { $0.needsReview(match: options.match) }
         for entry in review {
-            let status = entry.error ?? String(format: "white %.2f%%  black %.2f%%", entry.white ?? 0, entry.black ?? 0)
-            print("\(entry.name)  \(status)\(entry.missingContent == true ? "  incomplete" : "")")
+            print("\(entry.name)  \(entry.reviewSummary)")
         }
         print("Review \(review.count)/\(inputs.count) files at \(options.scale)× in \(output.path)")
         let checks = try manifest.map { try checkRegions(manifest: $0, directory: output) } ?? 0

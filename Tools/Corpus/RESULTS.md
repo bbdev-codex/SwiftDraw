@@ -1787,6 +1787,32 @@ bytes and contained no image objects.
   49 missing-content reports, rejections and 12-pixel difference in
   the 2× crisp geometry replay were unchanged.
 
+### Checking empty replays
+
+The direct drawing and the PDF can lose the same artwork. A 20 × 12
+viewport containing only a 10 × 12 rectangle translated 40 units right
+gave zero difference over both white and black. The earlier comparison
+tool reported no reason to inspect it. The revised tool requests review
+if either surface has zero alpha everywhere. The original scores and
+the PNGs stay available.
+
+Of the 2,891 successful pairs at `fd17514`, four were empty on both
+paths. None was empty on just one. All four were in the 2× resvg suite.
+They now require review in addition to the 60 pairs already flagged for
+differences or missing content. The 13 rejections are separate.
+
+| File in the resvg test suite | Reason for transparency |
+| --- | --- |
+| `painting/display/none-on-svg` | The root specifies `display="none"`. |
+| `structure/svg/no-children` | The root has no painted children. |
+| `structure/svg/preserveAspectRatio=xMaxYMax-slice` | The viewport shows the bottom 100 units. Both shapes end above y = 100. |
+| `structure/systemLanguage/on-svg` | The entire root requires `ru-RU`. This run used a different preferred language. |
+
+These findings depend on the source and, for the last case, the host.
+Recheck the flags and the image contents on each run. Even a single
+painted pixel clears this particular warning. Use the region checks for
+partially missing labels, arrowheads and outlines.
+
 ## Revision fd17514
 
 [fd17514](https://github.com/bbdev-codex/SwiftDraw/tree/fd175146a0bec0939de4cfc1b690f703f1153186)

@@ -224,6 +224,45 @@ struct PDFTests {
     }
 
     @Test
+    func matchingTransparentOutputsStillNeedReview() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("clipped.svg")
+        let output = directory.appendingPathComponent("run")
+        try Data(
+            """
+            <svg width="20" height="12" xmlns="http://www.w3.org/2000/svg">
+              <path transform="translate(40)" d="M0 0H10V12H0Z"/>
+            </svg>
+            """.utf8
+        ).write(to: file)
+        let command = try PDFCommand(arguments: ["--out", output.path, file.path])
+        #expect(try command.run() == 1)
+        let bytes = try Data(contentsOf: output.appendingPathComponent("pdf-scores.json"))
+        let report = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let entries = try #require(report["results"] as? [[String: Any]])
+        let entry = try #require(entries.first)
+        #expect(entry["error"] == nil)
+        #expect(entry["directTransparent"] as? Bool == true)
+        #expect(entry["pdfTransparent"] as? Bool == true)
+        #expect(entry["white"] as? Double == 0)
+        #expect(entry["black"] as? Double == 0)
+    }
+
+    @Test
+    func eitherEmptySurfaceRequiresReviewRegardlessOfScore() {
+        var entry = PDFReport.Entry(name: "white", missingContent: false, white: 0, black: 0)
+        for direct in [true, false] {
+            for replay in [true, false] {
+                entry.directTransparent = direct
+                entry.pdfTransparent = replay
+                #expect(entry.needsReview(match: 1) == (direct || replay))
+            }
+        }
+    }
+
+    @Test
     func parseFailuresDoNotStopOtherFiles() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

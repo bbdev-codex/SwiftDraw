@@ -145,8 +145,13 @@ Both renderings can omit the same content. Consult the reference renderings
 when a label, arrow or other region fails in both.
 
 Exit 1 requests review if either score is at least `--match` percent
-(default 1), a render fails, one image is fully transparent and the other
-is visible, the parser reports missing content, or either native image fails a region check.
+(default 1), a render fails, either image is fully transparent, the
+parser reports missing content, or either native image fails a region check.
+Check the two alpha flags even for a score of zero. Both paths start from
+the same parsed SVG, so a missing layer can leave two identical empty
+images. The [intentional empty cases](RESULTS.md#checking-empty-replays)
+illustrate why inspection still matters. Opaque white paint is visible
+over black and counts as content.
 The tool keeps processing other drawings after a per-file error. For
 example, `Samples.bundle/invalid.svg` intentionally fails to parse.
 Exit 2 indicates a command or report error.
@@ -874,6 +879,9 @@ PY
   by [Bitcoin Design contributors](https://github.com/BitcoinDesign/Bitcoin-Icons/tree/bd5a9b0334073d4bb8899effeb06bcc400127700)
   from [svg/outline/clock.svg](https://github.com/BitcoinDesign/Bitcoin-Icons/blob/bd5a9b0334073d4bb8899effeb06bcc400127700/svg/outline/clock.svg),
   under its [MIT license](Notices/Bitcoin-Icons-MIT.txt).
+  The upstream [license index](https://github.com/BitcoinDesign/Bitcoin-Icons/blob/bd5a9b0334073d4bb8899effeb06bcc400127700/LICENSE)
+  directs this icon to [LICENSE-MIT](https://github.com/BitcoinDesign/Bitcoin-Icons/blob/bd5a9b0334073d4bb8899effeb06bcc400127700/LICENSE-MIT).
+  Both the icon and the notice match those files byte for byte.
 
 Regenerating diagrams is optional and requires a network connection, Python 3,
 curl and Chrome. Run `python3 Tools/Corpus/generate-diagrams.py`. Set `CHROME`
