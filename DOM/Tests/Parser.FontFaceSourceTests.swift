@@ -50,6 +50,30 @@ struct ParserFontFaceSourceTests {
         #expect(XMLParser.splitFontSources(" , ,") == [])
     }
 
+    // SwiftDraw fork change. Exercise exhaustion both on the final entry and in the middle of the list.
+    @Test(arguments: [17, 48])
+    func stopsSplittingWhenSourceEntriesExhaustWork(_ count: Int) {
+        var limits = SVGResourceLimits.untrusted
+        limits.maxWork = 2_048
+        let input = Array(repeating: "local(Helvetica)", count: count).joined(separator: ",")
+        #expect(throws: SVGResourceLimitError(resource: .work, limit: 2_048)) {
+            try SVGResourceBudget.run(configuration: limits) {
+                #expect(XMLParser.splitFontSources(input).isEmpty)
+            }
+        }
+    }
+
+    @Test
+    func chargesOnlyTopLevelSourcesIncludingTheLastEntry() throws {
+        var limits = SVGResourceLimits.untrusted
+        limits.maxWork = 3 * 128
+        let expected = [#"local("A, B")"#, "url(data:font/woff2;base64,AA==) format('woff2')", "local(C)"]
+        try SVGResourceBudget.run(configuration: limits) {
+            #expect(XMLParser.splitFontSources(expected.joined(separator: ", ")) == expected)
+            #expect(SVGResourceBudget.remaining(.work) == 0)
+        }
+    }
+
     @Test(arguments: [
         "local('Helvetica Bold')", #"local("Helvetica Bold")"#, "local(Helvetica Bold)",
         "  local( 'Helvetica Bold' )  ",

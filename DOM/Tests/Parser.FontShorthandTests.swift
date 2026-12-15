@@ -40,6 +40,14 @@ struct ParserFontShorthandTests {
         XMLParser.parseFontShorthand(value)?.map { "\($0.name): \($0.value)" }
     }
 
+    // SwiftDraw fork change. Looking ahead for size and line height must preserve the whole family suffix.
+    @Test
+    func boundedLookaheadKeepsTheOriginalFamilyList() {
+        let families = String(repeating: "'DejaVu Sans', ", count: 128) + "serif"
+        let parsed = longhands("oblique 10deg  650 12px / 1.5 \(families)")
+        #expect(parsed == ["font-style: oblique", "font-weight: 650", "font-size: 12px", "font-family: \(families)"])
+    }
+
     @Test(
         arguments: [
             // matplotlib's SVG output with svg.fonttype='none'

@@ -690,12 +690,15 @@ extension XMLParser {
             } else if character == ")" {
                 depth = max(0, depth - 1)
             } else if character == "," && depth == 0 {
+                // SwiftDraw fork change. Charge even empty entries before growing the source list.
+                guard SVGResourceBudget.spend(128) else { return [] }
                 entries.append(current)
                 current = ""
                 continue
             }
             current.append(character)
         }
+        guard SVGResourceBudget.spend(128) else { return [] }
         entries.append(current)
         return
             entries
@@ -706,7 +709,10 @@ extension XMLParser {
     /// The `font-weight` descriptor of `@font-face`: a weight, or two for a variable font's range (`100 900`).
     /// `bolder` and `lighter` are not valid here.
     static func parseFontFaceWeight(_ text: String) -> ClosedRange<Int>? {
-        let weights = text.split(separator: " ").map { DOM.FontWeight(String($0)) }
+        // SwiftDraw fork change. After the second split, the unsplit suffix may contain only trailing spaces.
+        let words = text.split(separator: " ", maxSplits: 2)
+        guard words.count <= 2 || words[2].allSatisfy({ $0 == " " }) else { return nil }
+        let weights = words.prefix(2).map { DOM.FontWeight(String($0)) }
         func number(_ weight: DOM.FontWeight?) -> Int? {
             switch weight {
             case .normal: return 400

@@ -201,6 +201,8 @@ package extension XMLParser {
             let delimiters = CharacterSet(charactersIn: delimiter)
             var strings = [String]()
             while !isEOF {
+                // SwiftDraw fork change. Bound family lists before materializing all the substrings.
+                try SVGResourceBudget.charge(.work, 128)
                 let value = try scanString(upTo: delimiters, preservingStrings: true)
                     .trimmingCharacters(in: .whitespaces)
                 strings.append(value)

@@ -167,7 +167,8 @@ extension XMLParser {
 
         /// The words from the current position, the first `offset + 1` of them
         private func words(_ count: Int) -> [Substring] {
-            Array(text[position...].split(whereSeparator: \.isWhitespace).prefix(count))
+            // SwiftDraw fork change. A peek must not tokenize the entire family list on every call.
+            Array(text[position...].split(maxSplits: count, whereSeparator: \.isWhitespace).prefix(count))
         }
 
         func peek(offset: Int = 0) -> String? {

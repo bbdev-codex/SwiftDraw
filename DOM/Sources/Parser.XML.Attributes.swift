@@ -187,15 +187,20 @@ extension XMLParser {
         }
 
         func parseFontFamily(_ key: String) throws -> [DOM.FontFamily] {
+            // SwiftDraw fork change. Only unquoted names can be CSS generic families.
+            try SVGResourceBudget.charge(.work, key.utf8.count)
             var scanner = XMLParser.Scanner(text: key)
             return
                 try scanner
                 .scanStrings(delimitedBy: ",")
                 .map {
+                    let quoted = $0.first == "'" || $0.first == "\""
                     var value = $0.unquoted
                     // a quote left open at the end of the value is closed by EOF, it is not part of the name
                     if let first = value.first, first == "'" || first == "\"" { value.removeFirst() }
-                    if let keyword = DOM.FontFamily.Keyword(rawValue: value) {
+                    if !quoted, value.utf8.count <= 10,
+                        let keyword = DOM.FontFamily.Keyword(rawValue: value.lowercased())
+                    {
                         return .keyword(keyword)
                     } else {
                         return .name(value)

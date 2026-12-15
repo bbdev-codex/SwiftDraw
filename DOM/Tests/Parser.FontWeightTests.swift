@@ -107,6 +107,14 @@ struct ParserFontWeightTests {
         #expect(XMLParser.parseFontFaceWeight(text) == nil)
     }
 
+    // SwiftDraw fork change. Extra whitespace is legal, a third weight is not.
+    @Test
+    func boundedDescriptorLookaheadPreservesTwoWeights() {
+        #expect(XMLParser.parseFontFaceWeight("  900    100   ") == 100...900)
+        let tail = String(repeating: " 300", count: 4_096)
+        #expect(XMLParser.parseFontFaceWeight("100 900" + tail) == nil)
+    }
+
     @Test
     func fontFaceDescriptors() throws {
         let svg = try DOM.SVG.parse(
