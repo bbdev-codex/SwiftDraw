@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Accept region checks and a concurrency limit for rendering tools.
 public import Foundation
 
 /// The parsed command line.
