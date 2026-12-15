@@ -119,7 +119,7 @@ public extension CGTextRenderer {
         options: SVG.Options,
         precision: Int
     ) -> String {
-        let layer = LayerTree.Builder(svg: svg).makeLayer()
+        let layer = LayerTree.Builder(svg: svg, filtersEnabled: !options.contains(.disableFilters)).makeLayer()
         let commandSize = LayerTree.Size(svg.width, svg.height)
 
         let formatter = CoordinateFormatter(

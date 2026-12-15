@@ -224,6 +224,55 @@ struct LayerTreeFilterImageTests {
         }
     }
 
+    // SwiftDraw fork change. An unused reference can name a valid group that would itself
+    // need a missing resource. Only the live, nonempty part of the filter should expand it.
+    @Test(arguments: [
+        ("<feImage href='#art'/><feFlood/>", "userSpaceOnUse"),
+        ("<feImage href='#art' width='0'/>", "userSpaceOnUse"),
+        ("<feImage href='#art' x='300' width='10'/>", "userSpaceOnUse"),
+        ("<feImage href='#art' x='1.2' width='0.5'/>", "objectBoundingBox"),
+        ("<feImage href='#art' result='i'/><feFlood result='i'/><feOffset in='i'/>", "userSpaceOnUse"),
+    ])
+    func inactiveLocalFilterImageSkipsItsSubtree(primitive: String, units: String) throws {
+        let art = "<g id='art'><image href='offline.png' width='10' height='10'/></g>"
+        try LogSink.$diagnostics.withValue({ issue in
+            Issue.record("Unexpected diagnostic from an inactive image: \(issue)")
+        }) {
+            let filter = try makeFilterLayer(primitive, definitions: art, primitiveUnits: units)
+            #expect(filter.image == nil)
+            var limits = SVGResourceLimits()
+            limits.maxReferences = 0
+            try SVGResourceBudget.run(configuration: limits) {
+                _ = try makeFilterLayer(primitive, definitions: art, primitiveUnits: units)
+            }
+        }
+    }
+
+    @Test
+    func activeLocalFilterImagesKeepTheirOrderAndReferenceCharges() throws {
+        let primitive = """
+            <feImage href="#art" result="first"/>
+            <feImage href="#r" result="second"/>
+            <feMerge><feMergeNode in="second"/><feMergeNode in="first"/></feMerge>
+            """
+        let art = "<g id='art'><image href='offline.png' width='10' height='10'/></g>"
+        let issues = Mutex([SVGDiagnostic]())
+        try LogSink.$diagnostics.withValue({ issue in
+            issues.withLock { $0.append(issue) }
+        }) {
+            let filter = try makeFilterLayer(primitive, definitions: art)
+            #expect(issues.copy() == [.missingContent("An image names an external resource.")])
+            #expect(filter.primitives.last?.inputs == [.primitive(1), .primitive(0)])
+            var limits = SVGResourceLimits()
+            limits.maxReferences = 1
+            #expect(throws: SVGResourceLimitError(resource: .references, limit: 1)) {
+                try SVGResourceBudget.run(configuration: limits) {
+                    try makeFilterLayer(primitive, definitions: art)
+                }
+            }
+        }
+    }
+
     // self-recursive, recursive-links: an element drawing itself, directly or through an ancestor or another
     // filter, draws nothing there (as Chrome and Safari)
     @Test(arguments: [
@@ -441,6 +490,8 @@ private extension LayerTreeFilterImageTests {
             options: .default
         )
         let commands = generator.renderCommands(for: layer, colorConverter: .default)
+        // A rejected load intentionally has no commands. Surface the specific limit first.
+        try SVGResourceBudget.check()
         return try #require(
             commands.compactMap {
                 if case .pushFilterLayer(let filter) = $0 { return filter }

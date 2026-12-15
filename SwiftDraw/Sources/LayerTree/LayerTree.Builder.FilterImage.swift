@@ -43,7 +43,8 @@ extension LayerTree.Builder {
     /// index of the primitive. Each is built as a `<use>` would draw it, in the user space of the element the
     /// filter applies to. The layer tree places it in the primitive subregion. Defer image data and
     /// unresolved references until that subregion is known. Cycles have no entry and paint transparent black.
-    func prepareFilterImages(for target: LayerTree.Layer) {
+    func prepareFilterImages(for target: LayerTree.Layer, localImages: inout [LayerTree.Layer]) {
+        var hasLocalImage = false
         for (index, primitive) in target.filters.enumerated() {
             guard case .image(let image) = primitive.effect, let href = image.href else { continue }
             // SwiftDraw fork change. Wait for the active filter graph and image subregion
@@ -55,17 +56,43 @@ extension LayerTree.Builder {
                 )
                 continue
             }
-            guard let element = referencedElement(of: image) else {
-                if !href.absoluteString.isEmpty { target.deferredFilterImages[index] = .unresolved }
-                continue
+            if referencedElement(of: image) != nil {
+                hasLocalImage = true
+            } else if !href.absoluteString.isEmpty {
+                target.deferredFilterImages[index] = .unresolved
             }
-            let layer = building(FilterImageKey(element: ObjectIdentifier(element)), cycle: nil) {
-                () -> LayerTree.Layer? in
-                buildingContents {
-                    makeLayer(from: element, inheriting: makeInheritedState(from: ancestors(of: element)))
+        }
+        if hasLocalImage { localImages.append(target) }
+    }
+
+    // An unused local reference can itself name a missing image, label or symbol. Avoid
+    // expanding it at all. This also keeps inactive branches out of the shared image cache.
+    func resolveLocalFilterImages(in targets: [LayerTree.Layer]) {
+        guard !targets.isEmpty else { return }
+        let resolver = LayerTree.FilterResolver(size: .init(svg.width, svg.height))
+        for target in targets {
+            guard SVGResourceBudget.spend() else { return }
+            guard let plan = resolver.plan(for: target), !plan.region.isEmpty else { continue }
+            for index in plan.tree {
+                let primitive = target.filters[index]
+                guard case .image(let image) = primitive.effect, let element = referencedElement(of: image) else {
+                    continue
+                }
+                // feImage takes no inputs. Its implicit subregion is the whole filter region.
+                let subregion = resolver.makeSubregion(
+                    for: primitive,
+                    inputs: [],
+                    resolved: [],
+                    region: plan.region,
+                    units: plan.units
+                )
+                guard !subregion.isEmpty else { continue }
+                target.filterImages[index] = building(FilterImageKey(element: ObjectIdentifier(element)), cycle: nil) {
+                    buildingContents {
+                        makeLayer(from: element, inheriting: makeInheritedState(from: ancestors(of: element)))
+                    }
                 }
             }
-            target.filterImages[index] = layer
         }
     }
 

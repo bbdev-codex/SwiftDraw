@@ -43,6 +43,9 @@ extension XMLParser {
             if n.name == "filter" {
                 try appendSkippingInvalid(&filters, n) { try parseFilter($0, colorInterpolation: colorInterpolation) }
             } else {
+                // SwiftDraw fork change. Like gradients, a nested definition has its own viewport.
+                let pushed = pushViewport(of: n)
+                defer { if pushed { popViewport() } }
                 let inherited = parseColorInterpolation(n) ?? colorInterpolation
                 filters.append(contentsOf: try parseFilters(n, colorInterpolation: inherited))
             }
@@ -62,11 +65,19 @@ extension XMLParser {
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.Filter(id: try nodeAtt.parseString("id"))
 
-        // invalid values fall back to the spec defaults rather than dropping the document
-        node.x = try? nodeAtt.parseCoordinateOrPercentage("x")
-        node.y = try? nodeAtt.parseCoordinateOrPercentage("y")
-        node.width = try? nodeAtt.parseCoordinateOrPercentage("width")
-        node.height = try? nodeAtt.parseCoordinateOrPercentage("height")
+        // Invalid values fall back to the spec defaults rather than dropping the document.
+        func edge(_ key: String) -> DOM.Coordinate? {
+            guard let value: DOM.Coordinate = try? nodeAtt.parseCoordinateOrPercentage(key) else { return nil }
+            if let raw: String = try? nodeAtt.parseString(key), raw.last(where: { !$0.isWhitespace }) == "%" {
+                node.percentageAttributes.insert(key)
+            }
+            return value
+        }
+        node.viewport = lengthContext.viewports.last
+        node.x = edge("x")
+        node.y = edge("y")
+        node.width = edge("width")
+        node.height = edge("height")
         node.filterUnits = try? nodeAtt.parseRaw("filterUnits")
         node.primitiveUnits = try? nodeAtt.parseRaw("primitiveUnits")
         node.href = try? nodeAtt.parseHref()

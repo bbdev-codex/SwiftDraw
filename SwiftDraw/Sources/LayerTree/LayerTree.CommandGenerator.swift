@@ -946,13 +946,16 @@ extension LayerTree {
 
 extension LayerTree.FilterResolver {
 
-    // Resolves the layer's filter into its user space; nil when a primitive is unsupported
-    // or the filter region cannot be resolved (e.g. text-only contents under objectBoundingBox),
-    // in which case the contents are drawn unfiltered.
-    func makeFilterLayer(
-        for layer: LayerTree.Layer,
-        colorConverter: any ColorConverter
-    ) -> LayerTree.FilterLayer? {
+    // SwiftDraw fork change. Local image expansion and drawing must use the same active
+    // primitives and subregions. Neither operation should touch an unsupported filter.
+    struct Plan {
+        let region: LayerTree.Rect
+        let units: LayerTree.Rect
+        let inputs: [[LayerTree.FilterLayer.Input]]
+        let tree: [Int]
+    }
+
+    func plan(for layer: LayerTree.Layer) -> Plan? {
         guard !layer.filters.isEmpty,
             !layer.hasUnsupportedFilters
         else { return nil }
@@ -993,10 +996,7 @@ extension LayerTree.FilterResolver {
         let height = max(rect.height, 0)
         let filterRegion = LayerTree.Rect(x: rect.x, y: rect.y, width: width, height: height)
 
-        // the primary tree only, inputs renumbered to positions within it
         let inputs = LayerTree.FilterLayer.makeInputs(for: layer.filters)
-        var positions = [Int: Int]()
-        var primitives = [LayerTree.FilterLayer.Primitive]()
         let tree = LayerTree.FilterLayer.primaryTree(of: inputs)
         guard
             LayerTree.FilterLayer.primitiveCount(of: tree.map { layer.filters[$0] })
@@ -1004,9 +1004,22 @@ extension LayerTree.FilterResolver {
         else {
             return nil
         }
-        for index in tree {
+        return Plan(region: filterRegion, units: units, inputs: inputs, tree: tree)
+    }
+
+    func makeFilterLayer(
+        for layer: LayerTree.Layer,
+        colorConverter: any ColorConverter
+    ) -> LayerTree.FilterLayer? {
+        guard let plan = plan(for: layer) else { return nil }
+        let filterRegion = plan.region
+        let units = plan.units
+        // The primary tree only, inputs renumbered to positions within it.
+        var positions = [Int: Int]()
+        var primitives = [LayerTree.FilterLayer.Primitive]()
+        for index in plan.tree {
             let primitive = layer.filters[index]
-            let sources = inputs[index].map { input -> LayerTree.FilterLayer.Input in
+            let sources = plan.inputs[index].map { input -> LayerTree.FilterLayer.Input in
                 guard case .primitive(let source) = input else { return input }
                 return positions[source].map { .primitive($0) } ?? .transparent
             }
@@ -1032,7 +1045,7 @@ extension LayerTree.FilterResolver {
                     LayerTree.FilterLayer.Primitive(
                         effect: makeFilterImage(
                             image,
-                            element: layer.filterImages[index],
+                            element: subregion.isEmpty ? nil : layer.filterImages[index],
                             deferred: subregion.isEmpty ? nil : layer.deferredFilterImages[index],
                             placement: placement
                         ),
@@ -1682,11 +1695,14 @@ private extension LayerTree.Filter {
     }
 }
 
-private extension LayerTree.Rect {
+extension LayerTree.Rect {
 
     var isEmpty: Bool {
         width <= 0 || height <= 0
     }
+}
+
+private extension LayerTree.Rect {
 
     func outset(by amount: LayerTree.Float) -> LayerTree.Rect {
         LayerTree.Rect(x: x - amount, y: y - amount, width: width + amount * 2, height: height + amount * 2)

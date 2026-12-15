@@ -12,6 +12,7 @@ extension LayerTree.Builder {
         in image: DOM.Image,
         languages: [String],
         depth: Int,
+        filtersEnabled: Bool,
         overflow: DOM.Overflow
     ) throws -> LayerTree.Layer {
         guard SVGResourceBudget.allows(.referenceDepth, depth), depth <= maxReferenceDepth,
@@ -52,7 +53,7 @@ extension LayerTree.Builder {
         child.x = nil
         child.y = nil
         child.preserveAspectRatio = .init(align: .none)
-        let builder = Self(svg: child, languages: languages, ancestorDepth: depth)
+        let builder = Self(svg: child, languages: languages, ancestorDepth: depth, filtersEnabled: filtersEnabled)
         let root = builder.makeDocumentLayer()
         let placement = LayerTree.Layer()
         // SVG 2 §3. The image is an independent document. Only the outer image

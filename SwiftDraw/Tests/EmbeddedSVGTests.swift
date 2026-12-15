@@ -203,6 +203,77 @@ struct EmbeddedSVGTests {
         #expect(try pixel(plain, 50, 30) == blue)
     }
 
+    @Test(arguments: ["", "width='100%' height='100%'", "width='300' height='150'"], [0, 100, 600])
+    func localFilterCoordinatesBelongToTheChildViewport(region: String, outer: Int) throws {
+        let child = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="150" height="75" viewBox="0 0 300 150">
+              <defs>
+                <rect id="bar" width="75" height="150" fill="blue"/>
+                <filter id="f" x="0" y="0" filterUnits="userSpaceOnUse" \(region)>
+                  <feImage href="#bar" x="225" y="0" width="75" height="150"/>
+                </filter>
+              </defs>
+              <rect width="300" height="150" fill="red" filter="url(#f)"/>
+            </svg>
+            """
+        let xml: String
+        if outer == 0 {
+            xml = child
+        } else {
+            xml = """
+                <svg width="\(outer)" height="\(outer / 2)">
+                  <image width="\(outer)" height="\(outer / 2)"
+                         href="data:image/svg+xml;base64,\(Data(child.utf8).base64EncodedString())"/>
+                </svg>
+                """
+        }
+        let svg = try SVG(parsingXML: xml, limits: .untrusted) { issue in
+            Issue.record("Unexpected diagnostic for a child viewport: \(issue)")
+        }
+        let width = outer == 0 ? 150 : outer
+        #expect(try pixel(svg, width * 7 / 8, width / 4) == blue)
+        #expect(try pixel(svg, width / 2, width / 4) == clear)
+    }
+
+    @Test(arguments: ["f", "missing"], [false, true])
+    func disablingFiltersSkipsLocalImageExpansion(id: String, embedded: Bool) throws {
+        let xml = """
+            <svg width="100" height="60">
+              <defs><g id="art"><image href="offline.png" width="10" height="10"/></g></defs>
+              <filter id="f"><feImage href="#art"/></filter>
+              <rect width="100" height="60" fill="blue" filter="url(#\(id))"/>
+            </svg>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxReferences = embedded ? 1 : 0
+        let svg = try SVG(
+            parsingXML: embedded ? embed(xml) : xml,
+            options: [.disableFilters, .hideUnsupportedFilters],
+            limits: limits
+        ) { issue in
+            Issue.record("Unexpected diagnostic for a disabled filter: \(issue)")
+        }
+        #expect(try pixel(svg, 50, 30) == blue)
+    }
+
+    @Test(arguments: ["url(#f)", "url(#f) opacity(1)", "opacity(1) url(#f)"])
+    func unusedLocalFilterImageLeavesTheSelectedFloodIntact(filter: String) throws {
+        let xml = """
+            <svg width="100" height="60">
+              <defs><g id="art"><image href="offline.png" width="10" height="10"/></g></defs>
+              <filter id="f"><feImage href="#art"/><feFlood flood-color="blue"/></filter>
+              <g filter="\(filter)">
+                <rect x="20" y="10" width="60" height="40" fill="red"/>
+              </g>
+            </svg>
+            """
+        let svg = try SVG(parsingXML: xml, limits: .untrusted) { issue in
+            Issue.record("Unexpected diagnostic for an unused filter image: \(issue)")
+        }
+        #expect(try pixel(svg, 50, 30) == blue)
+        #expect(try pixel(svg, 5, 30) == clear)
+    }
+
     @Test
     func anIntentionallyHiddenImageNeedsNoResource() throws {
         let xml = "<svg width='100' height='60'><image href='file:///missing.svg' width='0' height='10'/></svg>"

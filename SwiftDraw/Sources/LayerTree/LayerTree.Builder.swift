@@ -44,6 +44,8 @@ extension LayerTree {
         private let fontFaces: FontFaceIndex
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
+        /// A disabled filter must not resolve references, consume expansion work or hide its target.
+        let filtersEnabled: Bool
         /// The SF Symbols backend combines individual clip silhouettes with boolean path operations.
         /// Other backends concatenate paths, so overlapping children may require an opacity mask.
         var unionsClipShapes = false
@@ -77,8 +79,14 @@ extension LayerTree {
         /// such as each level using the previous one several times, grows exponentially.
         static let maxReferences = 20_000
 
-        init(svg: DOM.SVG, languages: [String] = Builder.preferredLanguages, ancestorDepth: Int = 0) {
+        init(
+            svg: DOM.SVG,
+            languages: [String] = Builder.preferredLanguages,
+            ancestorDepth: Int = 0,
+            filtersEnabled: Bool = true
+        ) {
             self.ancestorDepth = ancestorDepth
+            self.filtersEnabled = filtersEnabled
             self.svg = svg
             self.definitions = DefinitionIndex(svg.defs)
             self.fontFaces = FontFaceIndex(svg.styles)
@@ -306,6 +314,7 @@ extension LayerTree {
             // for an objectBoundingBox filter region
             var stack: [(DOM.GraphicsElement, State, Layer?, isFiltered: Bool)] = [(root, previousState, nil, false)]
             var resultLayer: Layer? = nil
+            var localImages = [Layer]()
 
             while let (currentElement, currentState, parentLayer, parentIsFiltered) = stack.popLast() {
                 guard SVGResourceBudget.consume(.layers, 1) else { return Layer() }
@@ -326,7 +335,13 @@ extension LayerTree {
                     continue
                 }
                 // a `filter` whose url() references are all missing removes the element (as resvg)
-                guard let (layer, contentLayer) = makeBaseLayer(from: currentElement, with: newState) else {
+                guard
+                    let (layer, contentLayer) = makeBaseLayer(
+                        from: currentElement,
+                        with: newState,
+                        localImages: &localImages
+                    )
+                else {
                     if parentLayer == nil {
                         resultLayer = Layer()
                     }
@@ -357,13 +372,20 @@ extension LayerTree {
                 }
             }
 
+            // A filter on a group needs its children's bounds. Resolve image references before
+            // leaving this invocation so the active use, marker and filter cycle guards still apply.
+            resolveLocalFilterImages(in: localImages)
             return resultLayer!
         }
 
         /// The layer of an element and the layer its contents go into: the same layer, unless the `filter`
         /// list has more than one entry. Each entry is then a layer of its own, the first innermost, so they
         /// apply in order, each with its own filter region. nil when the element is not rendered.
-        func makeBaseLayer(from element: DOM.GraphicsElement, with state: State) -> (layer: Layer, contents: Layer)? {
+        func makeBaseLayer(
+            from element: DOM.GraphicsElement,
+            with state: State,
+            localImages: inout [Layer]
+        ) -> (layer: Layer, contents: Layer)? {
             // transform and mask may come from CSS as well as attributes
             let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
             guard let filters = makeFilters(for: attributes, with: state) else { return nil }
@@ -388,13 +410,13 @@ extension LayerTree {
             if let last = filters.last {
                 l.filters = last.primitives
                 l.filterRegion = last.region
-                prepareFilterImages(for: l)
+                prepareFilterImages(for: l, localImages: &localImages)
                 for filter in filters.dropLast().reversed() {
                     guard SVGResourceBudget.consume(.layers, 1) else { return nil }
                     let inner = Layer()
                     inner.filters = filter.primitives
                     inner.filterRegion = filter.region
-                    prepareFilterImages(for: inner)
+                    prepareFilterImages(for: inner, localImages: &localImages)
                     contents.appendContents(.layer(inner))
                     contents = inner
                 }
@@ -426,6 +448,7 @@ extension LayerTree {
                         from: image,
                         languages: languages,
                         depth: embeddedDocumentDepth,
+                        filtersEnabled: filtersEnabled,
                         overflow: attributes.overflow ?? .hidden,
                         payload: payload
                     )
@@ -568,7 +591,7 @@ extension LayerTree {
             for attributes: DOM.PresentationAttributes,
             with state: State
         ) -> [(primitives: [FilterPrimitive], region: FilterRegion)]? {
-            guard let values = attributes.filter else { return [] }
+            guard filtersEnabled, let values = attributes.filter else { return [] }
             // A filter list is represented by nested drawing layers.
             guard SVGResourceBudget.allows(.recursiveDepth, values.count) else { return nil }
             var filters = [(primitives: [FilterPrimitive], region: FilterRegion)]()
@@ -605,13 +628,22 @@ extension LayerTree {
         func resolvingHref(_ filter: DOM.Filter) -> DOM.Filter {
             guard filter.href != nil else { return filter }
             let resolved = DOM.Filter(id: filter.id)
-            resolved.primitives = filter.primitives
-            resolved.x = filter.x
-            resolved.y = filter.y
-            resolved.width = filter.width
-            resolved.height = filter.height
-            resolved.filterUnits = filter.filterUnits
-            resolved.primitiveUnits = filter.primitiveUnits
+            resolved.viewport = filter.viewport
+            func inherit(from source: DOM.Filter) {
+                func edge(_ key: String, _ property: ReferenceWritableKeyPath<DOM.Filter, DOM.Coordinate?>) {
+                    guard resolved[keyPath: property] == nil, let value = source[keyPath: property] else { return }
+                    resolved[keyPath: property] = value
+                    if source.percentageAttributes.contains(key) { resolved.percentageAttributes.insert(key) }
+                }
+                edge("x", \.x)
+                edge("y", \.y)
+                edge("width", \.width)
+                edge("height", \.height)
+                if resolved.primitives.isEmpty { resolved.primitives = source.primitives }
+                resolved.filterUnits = resolved.filterUnits ?? source.filterUnits
+                resolved.primitiveUnits = resolved.primitiveUnits ?? source.primitiveUnits
+            }
+            inherit(from: filter)
 
             var visited: Set<String> = [filter.id]
             var href = filter.href
@@ -619,24 +651,26 @@ extension LayerTree {
                 let referenced = definitions.filters[id]
             {
                 guard SVGResourceBudget.consume(.references, 1) else { break }
-                if resolved.primitives.isEmpty { resolved.primitives = referenced.primitives }
-                resolved.x = resolved.x ?? referenced.x
-                resolved.y = resolved.y ?? referenced.y
-                resolved.width = resolved.width ?? referenced.width
-                resolved.height = resolved.height ?? referenced.height
-                resolved.filterUnits = resolved.filterUnits ?? referenced.filterUnits
-                resolved.primitiveUnits = resolved.primitiveUnits ?? referenced.primitiveUnits
+                inherit(from: referenced)
                 href = referenced.href
             }
             return resolved
         }
 
         func makeFilterRegion(for filter: DOM.Filter) -> FilterRegion {
-            FilterRegion(
-                x: filter.x.map { Float($0) },
-                y: filter.y.map { Float($0) },
-                width: filter.width.map { Float($0) },
-                height: filter.height.map { Float($0) },
+            // Resolve the user-space edges once, in the defining document. An embedded SVG may
+            // be drawn by a command generator with an entirely different outer viewport.
+            let viewport = userSpaceViewport(filter.viewport)
+            func edge(_ key: String, _ value: DOM.Coordinate?, _ extent: Float, _ fallback: Float) -> Float? {
+                guard filter.filterUnits == .userSpaceOnUse else { return value }
+                guard let value else { return fallback * extent }
+                return filter.percentageAttributes.contains(key) ? value * extent : value
+            }
+            return FilterRegion(
+                x: edge("x", filter.x, viewport.width, -0.1),
+                y: edge("y", filter.y, viewport.height, -0.1),
+                width: edge("width", filter.width, viewport.width, 1.2),
+                height: edge("height", filter.height, viewport.height, 1.2),
                 units: filter.filterUnits == .userSpaceOnUse ? .userSpaceOnUse : .objectBoundingBox,
                 primitiveUnits: filter.primitiveUnits == .objectBoundingBox ? .objectBoundingBox : .userSpaceOnUse
             )

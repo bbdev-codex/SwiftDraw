@@ -276,6 +276,7 @@ extension LayerTree.Builder {
         from image: DOM.Image,
         languages: [String] = preferredLanguages,
         depth: Int = 1,
+        filtersEnabled: Bool = true,
         overflow: DOM.Overflow = .hidden,
         payload: (mimeType: String, data: Data)? = nil
     ) throws -> LayerTree.Layer.Contents {
@@ -287,7 +288,14 @@ extension LayerTree.Builder {
         }
         if decoded.mimeType == "image/svg+xml" {
             return try .layer(
-                makeEmbeddedSVG(decoded.data, in: image, languages: languages, depth: depth, overflow: overflow)
+                makeEmbeddedSVG(
+                    decoded.data,
+                    in: image,
+                    languages: languages,
+                    depth: depth,
+                    filtersEnabled: filtersEnabled,
+                    overflow: overflow
+                )
             )
         }
         guard var im = LayerTree.Image(mimeType: decoded.mimeType, data: decoded.data) else {

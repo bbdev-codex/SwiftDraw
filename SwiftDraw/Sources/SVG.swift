@@ -188,7 +188,7 @@ extension SVG {
         // - DOM.SVG is converted into a LayerTree
         // - LayerTree is converted into RenderCommands
         // - RenderCommands are performed by Renderer (drawn to CGContext)
-        let builder = LayerTree.Builder(svg: dom)
+        let builder = LayerTree.Builder(svg: dom, filtersEnabled: !options.contains(.disableFilters))
         let layer = builder.makeDocumentLayer()
         let generator = LayerTree.CommandGenerator(
             provider: CGProvider(),

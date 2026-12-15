@@ -45,6 +45,10 @@ package extension DOM {
         package var y: DOM.Coordinate?
         package var width: DOM.Coordinate?
         package var height: DOM.Coordinate?
+        // SwiftDraw fork change. Keep percentage edges distinct from absolute coordinates
+        // until the filter's units and any edges inherited through href have been resolved.
+        package var percentageAttributes: Set<String> = []
+        package var viewport: XMLParser.Viewport?
         package var filterUnits: Units?
         package var primitiveUnits: Units?
 

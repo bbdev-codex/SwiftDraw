@@ -39,6 +39,63 @@ struct LayerTreeFilterGraphTests {
 
     typealias Primitive = LayerTree.FilterLayer.Primitive
 
+    // SwiftDraw fork change. Percentage edges retain their units through the template chain.
+    @Test(arguments: ["", "x='-10%' y='-10%' width='120%' height='120%'"])
+    func defaultFilterEdgesUseUserSpace(region: String) throws {
+        let filter = try makeFilterLayer(
+            """
+            <svg width="150" height="80" viewBox="0 0 300 160">
+              <filter id="f" filterUnits="userSpaceOnUse" \(region)><feFlood/></filter>
+              <rect x="20" y="10" width="100" height="40" filter="url(#f)"/>
+            </svg>
+            """
+        )
+        #expect(filter.region == LayerTree.Rect(x: -30, y: -16, width: 360, height: 192))
+    }
+
+    @Test(arguments: [
+        ("y='8' width='75%'", LayerTree.Rect(x: 75, y: 8, width: 225, height: 120)),
+        ("x='12' height='15'", LayerTree.Rect(x: 12, y: 40, width: 150, height: 15)),
+        (
+            "filterUnits='objectBoundingBox' y='0.5' width='75%'",
+            LayerTree.Rect(x: 45, y: 30, width: 75, height: 30)
+        ),
+    ])
+    func inheritedFilterEdgesRespectTheNestedViewport(overrides: String, expected: LayerTree.Rect) throws {
+        let filter = try makeFilterLayer(
+            """
+            <svg width="640" height="480">
+              <svg width="150" height="80" viewBox="0 0 300 160">
+                <defs>
+                  <filter id="template" filterUnits="userSpaceOnUse" x="25%" y="25%" width="50%" height="75%">
+                    <feFlood/>
+                  </filter>
+                  <filter id="local" href="#template" \(overrides)/>
+                </defs>
+                <rect x="20" y="10" width="100" height="40" filter="url(#local)"/>
+              </svg>
+            </svg>
+            """
+        )
+        #expect(filter.region == expected)
+    }
+
+    @Test
+    func inheritedEdgesUseTheReferencingDefinitionsViewport() throws {
+        let filter = try makeFilterLayer(
+            """
+            <svg width="640" height="480">
+              <filter id="outer" x="25%" y="25%" width="50%" height="75%"><feFlood/></filter>
+              <svg width="150" height="80" viewBox="0 0 300 160">
+                <filter id="inner" href="#outer" filterUnits="userSpaceOnUse" y="12"/>
+                <rect width="100" height="40" filter="url(#inner)"/>
+              </svg>
+            </svg>
+            """
+        )
+        #expect(filter.region == LayerTree.Rect(x: 75, y: 12, width: 150, height: 120))
+    }
+
     // Inkscape 1.x Filters ▸ Shadows and Glows ▸ Drop Shadow
     @Test
     func inkscapeDropShadow() throws {

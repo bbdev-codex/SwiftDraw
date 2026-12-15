@@ -33,8 +33,12 @@ extension LayerTree.Builder {
                 guard childState.display != .none else { return .layer(.init()) }
                 do {
                     let label = try labelLayer(for: object, with: childState)
-                    guard let base = makeBaseLayer(from: child, with: childState) else { return .layer(.init()) }
+                    var localImages = [LayerTree.Layer]()
+                    guard let base = makeBaseLayer(from: child, with: childState, localImages: &localImages) else {
+                        return .layer(.init())
+                    }
                     base.contents.appendContents(.layer(label))
+                    resolveLocalFilterImages(in: localImages)
                     layer = base.layer
                 } catch {
                     reason = LabelIssue.message(for: error)

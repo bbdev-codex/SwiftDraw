@@ -118,6 +118,34 @@ struct ParserXMLFilterTests {
         #expect(filter.filterUnits == nil)
     }
 
+    // SwiftDraw fork change. Keep percentages distinguishable even when the numeric
+    // values coincide. A later href can change the units used for these lengths.
+    @Test
+    func percentageEdgesRememberTheNearestViewport() throws {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="600" height="300">
+                    <svg width="50%" height="50%" viewBox="0 0 80 40">
+                        <filter id="inside" x=".25" y="25%" width="100%" height="1">
+                            <feFlood x="25%" y="25%"/>
+                        </filter>
+                    </svg>
+                    <filter id="after" width="50%"/>
+                </svg>
+                """
+        )
+        let inner = try #require(svg.defs.filters.first { $0.id == "inside" })
+        let after = try #require(svg.defs.filters.first { $0.id == "after" })
+        #expect(inner.viewport == XMLParser.Viewport(width: 80, height: 40))
+        #expect(inner.percentageAttributes == ["y", "width"])
+        #expect(inner.x == inner.y)
+        #expect(inner.width == inner.height)
+        #expect(inner.primitives.first?.x == 20)
+        #expect(inner.primitives.first?.y == 10)
+        #expect(after.viewport == XMLParser.Viewport(width: 600, height: 300))
+        #expect(after.percentageAttributes == ["width"])
+    }
+
     // SwiftDraw fork change. Keep the previous fixture as a positive case for displacement.
     @Test
     func displacementDefaultsBothAxesToTheMapsAlpha() throws {
