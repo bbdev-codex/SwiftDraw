@@ -17,6 +17,8 @@ do {
     case .report: exit(try await Reporter(session: Session.start(options)).run())
     case .compare: exit(try await Comparer(session: Session.start(options)).run())
     case .check: exit(try checkRegions(manifest: options.inputs[0], directory: options.inputs[1]))
+    case .checkPNG:
+        exit(try checkPNGs(manifest: options.inputs[0], directory: options.inputs[1], scale: options.scale))
     }
 } catch {
     FileHandle.standardError.write(Data("error: \(error)\n".utf8))

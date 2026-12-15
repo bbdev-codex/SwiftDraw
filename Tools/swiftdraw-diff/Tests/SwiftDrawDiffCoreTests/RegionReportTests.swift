@@ -17,9 +17,14 @@ struct RegionReportTests {
         }
         """
 
-    private func directory(compare: Bool = false, scale: Int = 1) throws -> URL {
+    private func emptyDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func directory(compare: Bool = false, scale: Int = 1) throws -> URL {
+        let url = try emptyDirectory()
         let json = """
             {"scale": \(scale), "resvg": "test", "results": [{"name": "chart/edge"}]}
             """
@@ -47,6 +52,95 @@ struct RegionReportTests {
         let folder = directory.appendingPathComponent("\(renderer)/chart")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try bitmap.writePNG(to: folder.appendingPathComponent("edge.png"))
+    }
+
+    @Test(arguments: [1, 2, 3], [true, false])
+    func standaloneChecksMeasureOnlyTheSuppliedPNGs(scale: Int, arrow: Bool) throws {
+        let dir = try emptyDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let manifest = dir.appendingPathComponent("regions.json")
+        try Data(Self.manifest.utf8).write(to: manifest)
+        try write(chart(scale: scale, arrow: arrow), renderer: "captures", to: dir)
+        let folder = dir.appendingPathComponent("captures")
+        let image = folder.appendingPathComponent("chart/edge.png")
+        let original = try Data(contentsOf: image)
+        let report = try RegionReport(manifest: Data(Self.manifest.utf8), pngDirectory: folder, scale: scale)
+        #expect(report.scale == scale)
+        #expect(report.candidate == "png")
+        #expect(report.results.map(\.file) == ["chart/edge"])
+        #expect(report.results.first?.measurements.map(\.passed) == [true, arrow])
+
+        let status = try checkPNGs(manifest: manifest, directory: folder, scale: scale)
+        #expect(status == (arrow ? 0 : 1))
+        let measurements = try Data(contentsOf: folder.appendingPathComponent("checks.json"))
+        #expect(try JSONEncoder.report.encode(report) == measurements)
+        #expect(try Data(contentsOf: image) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["chart", "checks.json"])
+    }
+
+    @Test(arguments: ["missing", "wrongSize", "symlink", "invalidPNG", "renamedGIF"])
+    func standaloneChecksRejectUnavailableImages(_ issue: String) throws {
+        let dir = try emptyDirectory()
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: dir) }
+        let folder = dir.appendingPathComponent("captures")
+        try fm.createDirectory(at: folder.appendingPathComponent("chart"), withIntermediateDirectories: true)
+        let image = folder.appendingPathComponent("chart/edge.png")
+        switch issue {
+        case "wrongSize":
+            try Bitmap.white(width: 99, height: 100).writePNG(to: image)
+        case "symlink":
+            try write(chart(scale: 1, arrow: true), renderer: "outside", to: dir)
+            try fm.createSymbolicLink(
+                at: image,
+                withDestinationURL: dir.appendingPathComponent("outside/chart/edge.png")
+            )
+        case "invalidPNG":
+            try Data("invalid".utf8).write(to: image)
+        case "renamedGIF":
+            let gif = try #require(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAkQBADs="))
+            try gif.write(to: image)
+            #expect(Bitmap.size(of: image)?.width == 1)
+        default: break
+        }
+        let report = try RegionReport(manifest: Data(Self.manifest.utf8), pngDirectory: folder, scale: 1)
+        let result = try #require(report.results.first)
+        #expect(!result.passed)
+        #expect(result.measurements.isEmpty)
+        let error = try #require(result.error)
+        #expect(error.contains(issue == "wrongSize" ? "99×100" : "Missing or unreadable image"))
+        let manifest = dir.appendingPathComponent("regions.json")
+        try Data(Self.manifest.utf8).write(to: manifest)
+        #expect(try checkPNGs(manifest: manifest, directory: folder, scale: 1) == 1)
+    }
+
+    @Test(arguments: ["scores.json", "compare.json", "pdf-scores.json", "checks.json"])
+    func standaloneChecksProtectExistingReports(_ filename: String) throws {
+        let dir = try emptyDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let manifest = dir.appendingPathComponent("regions.json")
+        try Data(Self.manifest.utf8).write(to: manifest)
+        let protected = dir.appendingPathComponent(filename)
+        let original = Data("existing report".utf8)
+        try original.write(to: protected)
+        #expect(throws: Options.Error.self) {
+            try checkPNGs(manifest: manifest, directory: dir, scale: 1)
+        }
+        #expect(try Data(contentsOf: protected) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).count == 2)
+    }
+
+    @Test
+    func standaloneChecksValidateManifestPathsAndScale() throws {
+        let dir = try emptyDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let escaped = Self.manifest.replacingOccurrences(of: "chart/edge", with: "../escape")
+        #expect(throws: Options.Error.self) {
+            try RegionReport(manifest: Data(escaped.utf8), pngDirectory: dir, scale: 1)
+        }
+        #expect(throws: Options.Error.self) {
+            try RegionReport(manifest: Data(Self.manifest.utf8), pngDirectory: dir, scale: 0)
+        }
     }
 
     @Test(arguments: [1, 2, 3])
@@ -128,6 +222,12 @@ struct RegionReportTests {
         let report = try RegionReport(manifest: Data(manifest.utf8), directory: dir)
         #expect(report.results[0].passed)
         #expect(report.results[0].measurements.map(\.coverage) == [100, 50, 100])
+        let standalone = try RegionReport(
+            manifest: Data(manifest.utf8),
+            pngDirectory: dir.appendingPathComponent("swiftdraw"),
+            scale: 1
+        )
+        #expect(standalone.results.first?.measurements.map(\.coverage) == [100, 50, 100])
         let black = try Bitmap(imageData: png, matte: .black).fitted(width: 4, height: 2, matte: .black)
         for i in stride(from: 12, to: black.pixels.count, by: 4) {
             #expect(Array(black.pixels[i..<(i + 4)]) == [0, 0, 0, 255])

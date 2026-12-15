@@ -1,7 +1,7 @@
 public import Foundation
 
 /// Measures individual features even when their area is too small to affect an image's overall score.
-/// Operates on a completed report so the same expectations can be applied to every renderer.
+/// A completed report and standalone PNGs share the same point rectangles and expected colours.
 public struct RegionReport: Encodable, Sendable {
     public let scale: Int
     public let candidate: String
@@ -112,11 +112,25 @@ public struct RegionReport: Encodable, Sendable {
         }
     }
 
-    public init(manifest: Data, directory: URL) throws {
-        let root = directory.standardizedFileURL.resolvingSymlinksInPath()
-        let candidates = ["scores.json", "compare.json", "pdf-scores.json"].filter {
+    // SwiftDraw fork change. Standalone PNGs have no renderer subdirectory or scores file.
+    private static func summaries(in root: URL) -> [String] {
+        ["scores.json", "compare.json", "pdf-scores.json"].filter {
             FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path)
         }
+    }
+
+    package init(manifest: Data, pngDirectory: URL, scale: Int) throws {
+        let root = pngDirectory.standardizedFileURL.resolvingSymlinksInPath()
+        guard try root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true,
+            Self.summaries(in: root).isEmpty
+        else { throw Options.Error("Expected a standalone PNG directory without a comparison report") }
+        let fixtures = try Self.validated(manifest, scale: scale)
+        self.init(root: root, scale: scale, fixtures: fixtures, renderers: ["png"])
+    }
+
+    public init(manifest: Data, directory: URL) throws {
+        let root = directory.standardizedFileURL.resolvingSymlinksInPath()
+        let candidates = Self.summaries(in: root)
         guard candidates.count == 1 else {
             throw Options.Error("Expected exactly one of scores.json, compare.json and pdf-scores.json")
         }
@@ -128,9 +142,8 @@ public struct RegionReport: Encodable, Sendable {
         let scale = summary.scale
         let fixtures = try Self.validated(manifest, scale: scale)
         let files = Set(summary.results.map(\.name))
-        let ordered = fixtures.sorted { $0.key < $1.key }
-        for (name, _) in ordered {
-            guard files.contains(name) else { throw Options.Error("Report missing '\(name)'") }
+        if let missing = fixtures.keys.lazy.filter({ !files.contains($0) }).min() {
+            throw Options.Error("Report missing '\(missing)'")
         }
 
         var renderers: [String]
@@ -140,16 +153,22 @@ public struct RegionReport: Encodable, Sendable {
         default: renderers = ["swiftdraw", "webkit"]
         }
         if summary.resvg != nil, candidates[0] != "pdf-scores.json" { renderers.append("resvg") }
+        self.init(root: root, scale: scale, fixtures: fixtures, renderers: renderers)
+    }
+
+    private init(root: URL, scale: Int, fixtures: [String: Fixture], renderers: [String]) {
+        let ordered = fixtures.sorted { $0.key < $1.key }
         self.candidate = renderers[0]
         self.scale = scale
         self.expectations = fixtures
         self.results = renderers.flatMap { renderer in
-            ordered.map { file, fixture in
-                let url = root.appendingPathComponent(renderer).appendingPathComponent("\(file).png")
+            let folder = renderer == "png" ? root : root.appendingPathComponent(renderer)
+            return ordered.map { file, fixture in
+                let url = folder.appendingPathComponent("\(file).png")
                 let width = fixture.size[0] * scale, height = fixture.size[1] * scale
                 do {
                     guard url.resolvingSymlinksInPath().path.hasPrefix(root.path + "/"),
-                        let size = Bitmap.size(of: url)
+                        let size = Bitmap.size(of: url, pngOnly: renderer == "png")
                     else { throw Options.Error("Missing or unreadable image") }
                     // resvg fits the original aspect ratio to a whole-point viewport. A fractional
                     // point can round two pixels short at 3×. Preserve native dimensions exactly.

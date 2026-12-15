@@ -156,6 +156,31 @@ The tool keeps processing other drawings after a per-file error. For
 example, `Samples.bundle/invalid.svg` intentionally fails to parse.
 Exit 2 indicates a command or report error.
 
+### Checking an application's own PNGs
+
+Export a PNG for each manifest entry from the application under test.
+Use the manifest name plus `.png`, including any subdirectories. For
+example, save the two-pixels-per-point preview of
+[the translucent badge](../../Samples.bundle/gradient-alpha-overlay.svg)
+as `captures/2x/gradient-alpha-overlay.png`. Retain the alpha channel
+for checks over black and white.
+
+```sh
+"$diff_tool" check-png --scale 2 Tools/Corpus/paint-regions.json captures/2x
+```
+
+Use a separate directory for each scale (1, 2 or 3). The tool reads the
+PNG files directly and applies the same colour, matte and coverage
+rules as `check`. Each image must have exactly the declared point size
+multiplied by the requested scale. Only listed drawings are checked.
+
+Read `captures/2x/checks.json` for the expectations and measurements.
+The candidate and renderer are both `png`. Exit 0 means every mark
+passed. Exit 1 means a mark failed or an expected image was missing,
+unreadable or the wrong size. Exit 2 indicates a setup or report error.
+The command refuses to write into a directory with an existing
+comparison report or `checks.json`.
+
 ### Gradient opacity and PDF replay
 
 `Samples.bundle/gradient-alpha-overlay.svg` has four probes. A ten-percent

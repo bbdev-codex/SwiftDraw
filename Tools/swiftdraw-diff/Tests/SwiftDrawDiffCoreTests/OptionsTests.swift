@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Exercise comparison job limits and color sensitivity.
+// SwiftDraw fork change. Exercise comparison limits, color sensitivity and PNG checks.
 import Foundation
 import Testing
 @testable import SwiftDrawDiffCore
@@ -112,6 +112,14 @@ struct OptionsTests {
         #expect(options.inputs.map(\.lastPathComponent) == ["regions.json", "renders"])
     }
 
+    @Test(arguments: [1, 2, 3])
+    func checksStandalonePNGsAtExplicitScale(_ scale: Int) throws {
+        let options = try Self.parse(["check-png", "--scale", String(scale), "regions.json", "captures"])
+        #expect(options.command == .checkPNG)
+        #expect(options.scale == scale)
+        #expect(options.inputs.map(\.lastPathComponent) == ["regions.json", "captures"])
+    }
+
     @Test
     func resvgSources() throws {
         let sibling = try Self.parse(["--resvg-png", "sibling", "a.svg"])
@@ -172,6 +180,12 @@ struct OptionsTests {
         ["check", "regions.json"],
         ["check", "regions.json", "missing-dir"],
         ["check", "regions.json", "report", "--resvg"],
+        ["check-png", "regions.json", "captures"],
+        ["check-png", "--scale", "0", "regions.json", "captures"],
+        ["check-png", "--scale", "1.5", "regions.json", "captures"],
+        ["check-png", "--scale", "4", "regions.json", "captures"],
+        ["check-png", "--scale", "2", "regions.json", "missing-dir"],
+        ["check-png", "--scale", "2", "regions.json", "captures", "--resvg"],
         ["--base", "main", "a.svg"],  // --base is for compare
         ["--head", "main", "--swiftdraw-path", "/bin/sd", "a.svg"],
         ["a.svg", "--head"],  // missing value

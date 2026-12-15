@@ -4,8 +4,22 @@ package import Foundation
 // or a reference engine is only a comparison, so its checks do not change the exit status.
 package func checkRegions(manifest: URL, directory: URL) throws -> Int32 {
     let report = try RegionReport(manifest: Data(contentsOf: manifest), directory: directory)
-    let output = directory.appendingPathComponent("checks.json")
-    try JSONEncoder.report.encode(report).write(to: output, options: .atomic)
+    return try writeChecks(report, to: directory.appendingPathComponent("checks.json"), options: .atomic)
+}
+
+// SwiftDraw fork change. Never overwrite a previous check or an input manifest.
+package func checkPNGs(manifest: URL, directory: URL, scale: Int) throws -> Int32 {
+    let root = directory.standardizedFileURL.resolvingSymlinksInPath()
+    let output = root.appendingPathComponent("checks.json")
+    guard !FileManager.default.fileExists(atPath: output.path) else {
+        throw Options.Error("The PNG directory already contains checks.json")
+    }
+    let report = try RegionReport(manifest: Data(contentsOf: manifest), pngDirectory: root, scale: scale)
+    return try writeChecks(report, to: output, options: .withoutOverwriting)
+}
+
+private func writeChecks(_ report: RegionReport, to output: URL, options: Data.WritingOptions) throws -> Int32 {
+    try JSONEncoder.report.encode(report).write(to: output, options: options)
     let groups = Dictionary(grouping: report.results, by: \.renderer)
     for (renderer, results) in groups.sorted(by: { $0.key < $1.key }) {
         let checks = results.flatMap(\.measurements)

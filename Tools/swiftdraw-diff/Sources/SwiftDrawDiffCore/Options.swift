@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Support region checks, stricter color comparisons and bounded concurrency.
+// SwiftDraw fork change. Support region checks on reports and PNGs, stricter colors and bounded concurrency.
 public import Foundation
 
 /// The parsed command line.
@@ -11,6 +11,8 @@ public struct Options: Equatable, Sendable {
         case compare
         /// Check regions on existing renders without running or building any renderer.
         case check
+        /// Measure a standalone set of PNGs at an explicit scale.
+        case checkPNG = "check-png"
     }
 
     /// Where pre-rendered resvg PNGs come from.
@@ -98,6 +100,15 @@ public struct Options: Equatable, Sendable {
         if let first = rest.first, let command = Command(rawValue: first) {
             o.command = command
             rest = rest.dropFirst()
+        }
+        if o.command == .checkPNG {
+            guard rest.count == 4, rest.first == "--scale",
+                let scale = Int(rest[rest.startIndex + 1]), (1...3).contains(scale),
+                rest.suffix(2).allSatisfy({ !$0.hasPrefix("-") && fileExists($0) })
+            else { throw Error("check-png needs --scale 1, 2 or 3 followed by a manifest and a PNG directory") }
+            o.scale = scale
+            o.inputs = rest.suffix(2).map { URL(fileURLWithPath: $0) }
+            return o
         }
         if o.command == .check {
             guard rest.count == 2, rest.allSatisfy({ !$0.hasPrefix("-") && fileExists($0) }) else {
@@ -208,8 +219,12 @@ public struct Options: Equatable, Sendable {
               Exits 1 if a SwiftDraw candidate check fails or an image is missing.
               PDF reports require both direct and replayed images to pass.
 
+          swiftdraw-diff check-png --scale <1|2|3> <regions.json> <png-dir>
+              Check <png-dir>/<fixture>.png at exactly the requested pixels per point.
+              Writes checks.json. Refuses existing reports or checks. Exits 1 for any missing or failed image.
+
         references:
-          WebKit always (Tools/webkit-render, built on first use). It also decides each SVG's size.
+          Report and compare use WebKit (Tools/webkit-render, built on first use) to decide each SVG's size.
           --resvg                 also score against resvg (on PATH; brew install resvg)
           --resvg-png sibling|DIR also score against pre-rendered PNGs: foo.png beside foo.svg, or in DIR.
                                   A PNG must be the compare size. With --resvg too, the resvg CLI renders
@@ -245,6 +260,6 @@ public struct Options: Equatable, Sendable {
           --cache DIR             cache for swiftdrawcli builds and renders (default
                                   ~/Library/Caches/swiftdraw-diff); --no-cache to render everything
 
-        exit status: 0 ok, 1 regressions (compare) or failed checks (check), 2 error
+        exit status: 0 ok, 1 regressions (compare) or failed checks (check, check-png), 2 error
         """
 }

@@ -46,7 +46,19 @@ public struct Bitmap: Equatable, Sendable {
 
     /// An image file's pixel size, read from its header; nil when it isn't a readable image.
     public static func size(of url: URL) -> (width: Int, height: Int)? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+        size(of: url, pngOnly: false)
+    }
+
+    // SwiftDraw fork change. Standalone checks require a single PNG image from a regular file.
+    static func size(of url: URL, pngOnly: Bool) -> (width: Int, height: Int)? {
+        if pngOnly, (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) != true { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        if pngOnly {
+            guard CGImageSourceGetType(source) as String? == UTType.png.identifier,
+                CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete
+            else { return nil }
+        }
+        guard
             let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int
         else { return nil }
