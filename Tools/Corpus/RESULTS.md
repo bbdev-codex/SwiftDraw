@@ -1614,3 +1614,42 @@ their check results. In both `unused-valid` and `unused-unreadable`, a
 final flood replaces the unused image. At 2× the blue rectangle spans
 pixels 116–179 horizontally and 28–91 vertically. Both replays went
 from 444 incorrect pixels to zero and shrank from 7,064 to 3,718 bytes.
+
+## Revision c835f81
+
+[c835f81](https://github.com/bbdev-codex/SwiftDraw/tree/c835f81c8baa7461d501cb72d9bfa23243022cfd)
+gives each direct child of a flex container its own layout box.
+In the [Gateway sample](../../Samples.bundle/foreign-object-flex-items.svg),
+the name and port occupy separate lines in the left card. The right card
+uses [independently positioned boxes](../../Documentation/ForeignObject.md#direct-children-of-a-flex-container)
+as a control. All three paths passed the [card and text checks](Review/Positions.md#a-name-above-a-port-number)
+at all three scales.
+
+Comparing the entire image between direct drawing and PDF replay gave
+zero difference after blur and thresholding on black and white. Before
+blurring, 11 pixels at 1×, 14 at 2× and 22 at 3× differed by one RGB
+level out of 255. Each PDF used 15,218 bytes with no embedded image streams.
+
+The [23 groups](Replay/verification-c835f81.tsv) include 264 samples.
+All 2,873 previous PNGs on each path matched 4a5e656 byte for byte,
+including the one-pixel flex containers and the diagrams.net fixture.
+The previous PDF pages totaled 118,231,142 bytes. To compare the entire
+files, replace the digits of the Quartz creation and modification times
+and the two hexadecimal trailer IDs with zeros. All 2,873 pairs then
+matched, including the object dictionaries and compressed streams.
+
+* The CLI rendered 2,876 of 2,888 inputs and passed 2,265/2,265 original
+  checks. We verified 5,744 archived WebKit and resvg images and used
+  the six new references for the Gateway sample.
+* Native drawing with `--filter-downsampling 4` produced 2,876 pairs
+  in 2,889 attempts. Of these, 2,865 scored below 1% on both backgrounds,
+  including all 2,168 at 2×. Each native path passed 2,224/2,241 original
+  checks. The 17 oversized 3× Ibex checks passed on the
+  [fitted export](Replay/ibex-auto-fit.tsv).
+* All paths passed the 234 additional [context](context-regions.json)
+  and [routing](routing-regions.json) checks. The [hairline and label
+  controls](Review/Positions.md) passed at all three scales. The 47
+  diagnostic, 12 page budget, 12 raster and 19 font controls kept their
+  results. All 195 images extracted from 71 raster-bearing pages matched
+  their previous decoded bytes. Rejections, all 49 missing-content reports
+  and the 12-pixel crisp geometry difference in 2× replay were unchanged.
