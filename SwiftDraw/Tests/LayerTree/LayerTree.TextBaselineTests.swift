@@ -195,21 +195,39 @@ struct LayerTreeTextBaselineTests {
     }
 
     #if canImport(CoreText)
-    @Test(
-        arguments: [
-            (DOM.TextBaseline.auto, 0 as LayerTree.Float),
-            (.alphabetic, 0),
-            (.textBeforeEdge, 75),
-            (.textAfterEdge, -25),
-            (.ideographic, -25),
-            (.central, 25),
-            (.hanging, 60),
-            (.mathematical, 37.5),
-        ] as [(DOM.TextBaseline, LayerTree.Float)]
-    )
-    func baselinesComeFromTheFontsMetrics(baseline: DOM.TextBaseline, offset: LayerTree.Float) {
-        // Times: ascent 0.75 em, descent 0.25 em
-        let font = CTFontCreateWithName("Times-Roman" as CFString, 100, nil)
+    // SwiftDraw fork change. iOS substitutes a different face for Times-Roman.
+    // Use the bundled font's hhea and OS/2 values at 100 points, independent of the device.
+    #if os(iOS)
+    private func silkscreen() throws -> Data {
+        try Data(contentsOf: Bundle.test.url(forResource: "Silkscreen-Regular.ttf"))
+    }
+
+    private func baselineFont() throws -> CTFont {
+        let font = CGProvider.createCTFont(for: [.truetype(try silkscreen())], size: 100)
+        #expect(CTFontCopyPostScriptName(font) as String == "Silkscreen")
+        return font
+    }
+
+    // Silkscreen has 1,000 units per em, ascent 1,000 and descent −250.
+    private static let offsets: [(DOM.TextBaseline, LayerTree.Float)] = [
+        (.auto, 0), (.alphabetic, 0), (.textBeforeEdge, 100), (.textAfterEdge, -25),
+        (.ideographic, -25), (.central, 37.5), (.hanging, 80), (.mathematical, 50),
+    ]
+    #else
+    private func baselineFont() throws -> CTFont {
+        CTFontCreateWithName("Times-Roman" as CFString, 100, nil)
+    }
+
+    // Times has an ascent of 0.75 em and a descent of 0.25 em.
+    private static let offsets: [(DOM.TextBaseline, LayerTree.Float)] = [
+        (.auto, 0), (.alphabetic, 0), (.textBeforeEdge, 75), (.textAfterEdge, -25),
+        (.ideographic, -25), (.central, 25), (.hanging, 60), (.mathematical, 37.5),
+    ]
+    #endif
+
+    @Test(arguments: offsets)
+    func baselinesComeFromTheFontsMetrics(baseline: DOM.TextBaseline, offset: LayerTree.Float) throws {
+        let font = try baselineFont()
         #expect(abs(LayerTree.Builder.makeYOffset(font: font, baseline: baseline) - offset) < 0.01)
         #expect(
             abs(
@@ -220,17 +238,42 @@ struct LayerTreeTextBaselineTests {
     }
 
     @Test
-    func subAndSuperUseTheFontsScriptOffsets() {
-        let font = CTFontCreateWithName("Times-Roman" as CFString, 100, nil)
+    func subAndSuperUseTheFontsScriptOffsets() throws {
+        let font = try baselineFont()
+        #if os(iOS)
+        // Silkscreen's OS/2 ySubscriptYOffset and ySuperscriptYOffset are 140 and 450 of 1,000 units.
+        #expect(
+            LayerTree.Builder.makeBaselineShift(.sub, font: font, fontSize: 100).isApproximately(-14, tolerance: 0.001)
+        )
+        #expect(
+            LayerTree.Builder.makeBaselineShift(.super, font: font, fontSize: 100).isApproximately(45, tolerance: 0.001)
+        )
+        #else
         // OS/2 ySubscriptYOffset 140 and ySuperscriptYOffset 477 of 2048 units
         #expect(abs(LayerTree.Builder.makeBaselineShift(.sub, font: font, fontSize: 100) - -6.836) < 0.01)
         #expect(abs(LayerTree.Builder.makeBaselineShift(.super, font: font, fontSize: 100) - 23.291) < 0.01)
+        #endif
     }
 
     @Test
     func hangingTextHangsBelowItsY() throws {
+        #if os(iOS)
+        let encoded = try silkscreen().base64EncodedString()
+        let style = """
+            <style>
+              @font-face { font-family: Fixture; src: url(data:font/ttf;base64,\(encoded)); }
+              text { font-family: Fixture; }
+            </style>
+            """
+        let hangingY: LayerTree.Float = 180
+        let superscriptY: LayerTree.Float = 55
+        #else
+        let style = ""
+        let hangingY: LayerTree.Float = 160
+        let superscriptY: LayerTree.Float = 76.709
+        #endif
         func y(_ text: String) throws -> LayerTree.Float? {
-            let layer = LayerTree.Builder(svg: try parse(text)).makeLayer()
+            let layer = LayerTree.Builder(svg: try parse(style + text)).makeLayer()
             func points(_ layer: LayerTree.Layer) -> [LayerTree.Point] {
                 layer.contents.flatMap { contents -> [LayerTree.Point] in
                     switch contents {
@@ -243,10 +286,10 @@ struct LayerTreeTextBaselineTests {
             return points(layer).first?.y
         }
         #expect(try y(#"<text x="10" y="100">H</text>"#) == 100)
-        #expect(try y(#"<text x="10" y="100" dominant-baseline="hanging">H</text>"#) == 160)
+        #expect(try y(#"<text x="10" y="100" dominant-baseline="hanging">H</text>"#) == hangingY)
         #expect(
             try y(#"<text x="10" y="100"><tspan baseline-shift="super">H</tspan></text>"#).map {
-                abs($0 - 76.709) < 0.01
+                abs($0 - superscriptY) < 0.01
             } == true
         )
     }

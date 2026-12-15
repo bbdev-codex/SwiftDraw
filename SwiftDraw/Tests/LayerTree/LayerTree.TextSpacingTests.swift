@@ -256,14 +256,26 @@ struct LayerTreeTextSpacingTests {
 
     @Test
     func letterSpacingTurnsOptionalLigaturesOff() throws {
+        // SwiftDraw fork change. The iOS substitute for Times has no default fi ligature.
+        // Bundled Roboto combines the final two characters when ligatures are enabled.
+        #if os(iOS)
+        let data = try Data(contentsOf: Bundle.test.url(forResource: "Roboto-Regular.ttf"))
+        let face = LayerTree.TextAttributes.Font.truetype(data)
+        #else
+        let face = LayerTree.TextAttributes.Font.name("Times")
+        #endif
         let attributes = LayerTree.TextAttributes(
             color: .black,
-            font: [.name("Times")],
+            font: [face],
             size: 40,
             anchor: .start,
             baseline: .auto
         )
-        let ligated = LayerTree.Builder.makeShapedText("ffi", with: attributes).flatMap(\.glyphs)
+        let runs = LayerTree.Builder.makeShapedText("ffi", with: attributes)
+        #if os(iOS)
+        #expect(runs.map(\.fontName) == ["RobotoRegular"])
+        #endif
+        let ligated = runs.flatMap(\.glyphs)
         let separate = LayerTree.Builder.makeShapedText("ffi", with: attributes, ligatures: false).flatMap(\.glyphs)
         #expect(separate.count == 3)
         #expect(ligated.count < separate.count)
