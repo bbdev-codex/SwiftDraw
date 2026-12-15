@@ -1,5 +1,24 @@
 # How the comparison changes with sensitivity
 
+## Accessible names
+
+The [269-sample run](thresholds-fd17514.tsv) adds a
+[build badge](../../../Samples.bundle/aria-status-label.svg). Its document
+title is “CI”. The root references two spans for “Build passed” and a
+description for “All 18 tests passed.” Tests check all three strings.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 187 | 41 | 11 | 16 | 14 | 209 → 246 of 268 |
+| 8 | 187 | 43 | 11 | 16 | 12 | 183 → 208 of 268 |
+
+The invalid SVG counts only in the unchanged column. Against the previous
+fork revision `e3c83b3`, all 268 valid PNGs including the new badge were
+byte-identical. All 268 older score rows are unchanged at both thresholds.
+The badge scored zero against both references at 32. At eight its
+difference was 2.05% against WebKit and 0.11% against resvg for both
+SwiftDraw versions. WebKit and resvg differed from each other by 2.25%.
+
 ## Nested text and script placement
 
 In the [268-sample comparison](thresholds-e3c83b3.tsv), the 267 valid

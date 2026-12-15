@@ -1,6 +1,6 @@
 # What changed at 2×
 
-For runs with 259 to 266 samples see [comparison at two thresholds](Thresholds.md).
+For runs with 259 to 269 samples see [comparison at two thresholds](Thresholds.md).
 It includes individual scores and links the review flags to the affected shapes and labels.
 The [connector review](Context.md) includes a separate set of checks for marker
 direction and paint inside `use` and `marker` elements.

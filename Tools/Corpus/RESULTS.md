@@ -1786,3 +1786,52 @@ bytes and contained no image objects.
   extracted from 71 PDFs matched their previous decoded bytes. The
   49 missing-content reports, rejections and 12-pixel difference in
   the 2× crisp geometry replay were unchanged.
+
+## Revision fd17514
+
+[fd17514](https://github.com/bbdev-codex/SwiftDraw/tree/fd175146a0bec0939de4cfc1b690f703f1153186)
+resolves [accessible text](../../Documentation/NativeRendering.md#reading-accessible-text)
+without changing how a document paints. On the new
+[status badge](../../Samples.bundle/aria-status-label.svg), the two
+referenced spans supply “Build passed” in order. The title stays “CI”
+and the description reads “All 18 tests passed.” A public client verified
+all three fields with the untrusted input limits, the XML parser,
+a scaled and expanded copy and two loads of the same file URL.
+
+Both revisions rendered the badge at 1×, 2× and 3×. Each CLI image,
+direct bitmap and PDF replay matched its counterpart byte for byte.
+Each 9,130-byte PDF matched after normalizing Quartz timestamps and
+trailer IDs. All three pages drew the background and both words as
+paths. Direct drawing and replay differed by at most one channel
+level on black and white.
+
+Both words had the same white pixel bounds in SwiftDraw, WebKit and
+resvg at each scale. The standard blurred comparison flagged 20 of
+3,840 pixels against WebKit at 1× (0.52%), all in two rows within the
+word bounds. It flagged none at 2× or 3× and none against resvg.
+These scores were identical for both revisions. The reference images
+used white corners. SwiftDraw preserved transparent corners.
+
+### Corpus totals at fd17514
+
+The [23 groups](Replay/verification-fd17514.tsv) include 269 samples.
+Excluding the added badge reproduced all 113 input, image and reference
+hashes from [e3c83b3](Replay/verification-e3c83b3.tsv). The fitted export
+has no separate CLI or reference hash. All 2,888 earlier
+outputs matched byte for byte on each path. All 2,888 earlier PDFs
+matched after the same normalization.
+
+* The CLI produced 2,891 images from 2,903 inputs and passed all 2,265
+  original checks. We verified 5,774 archived reference images and
+  captured six new WebKit and resvg renders.
+* With `--filter-downsampling 4`, native drawing produced 2,891 pairs
+  from 2,904 attempts. Of these, 2,880 scored below 1% on both black
+  and white, including all 2,173 at 2×. Each native path passed 2,224
+  of 2,241 original checks. The remaining 17 passed on the
+  [fitted 3× Ibex export](Replay/ibex-auto-fit.tsv).
+* Each path passed all 234 additional [context](context-regions.json)
+  and [routing](routing-regions.json) checks. Diagnostics, fonts, page
+  budgets and raster controls retained their results. All 195 images
+  extracted from 71 PDFs matched their previous decoded bytes. The
+  49 missing-content reports, rejections and 12-pixel difference in
+  the 2× crisp geometry replay were unchanged.
