@@ -63,6 +63,7 @@ struct LayerTreeTextBaselineTests {
             for run in runs {
                 switch run {
                 case .text: states.append(state)
+                case .spaceBeforePath: continue  // A layout position within the previous text node.
                 case .span(let span): collect(span.runs, builder.createState(for: span, inheriting: state))
                 }
             }

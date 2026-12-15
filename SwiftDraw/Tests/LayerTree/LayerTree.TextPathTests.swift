@@ -646,6 +646,71 @@ struct LayerTreeTextPathTests {
     }
 
     @Test
+    func aSpaceBeforeAPathUsesItsOwnFontAndThePreviousAnchor() throws {
+        func left(
+            _ suffix: String,
+            nested: String = "",
+            anchor: String = "middle",
+            attributes: String = "",
+            pathText: String = "I"
+        ) throws -> LayerTree.Float {
+            let tree = try layer(
+                """
+                <style>.skip { display: none }</style>
+                <text font-family="Courier" font-size="32" text-anchor="\(anchor)">
+                  <tspan x="120" y="40" stroke="black" font-size="16">HH\(nested)</tspan>\(suffix)<textPath
+                    href="#p" startOffset="50%" \(attributes)>\(pathText)</textPath>
+                </text>
+                """
+            )
+            let box = try #require(shapes(in: tree).first?.0.bounds)
+            try #require(box.minY > 10 && box.maxY < 60)
+            return box.minX
+        }
+        let explicit = "<tspan xml:space='preserve'> </tspan>"
+        let middle = try left("")
+        let offset = try middle - left(explicit)
+        try #require(offset > 9 && offset < 10)
+        #expect(try (middle - left("   \n   ")).isApproximately(offset, tolerance: 0.001))
+        #expect(try (middle - left("\t", nested: " ")).isApproximately(offset / 2, tolerance: 0.001))
+        #expect(try (middle - left(explicit + "   ")).isApproximately(offset, tolerance: 0.001))
+        #expect(try left(" ", anchor: "start") == left("", anchor: "start"))
+        let end = try left("", anchor: "end")
+        #expect(try (end - left(" ", anchor: "end")).isApproximately(2 * offset, tolerance: 0.001))
+        #expect(try left(" ", attributes: "display='none'") == middle)
+        #expect(try left(" ", attributes: "class='skip'") == middle)
+        #expect(try left(" ", pathText: "<tspan class='skip'>I</tspan>") == middle)
+        #expect(try left(" ", pathText: "<tspan><tspan display='none'>I</tspan></tspan>") == middle)
+        #expect(try left(" ", pathText: "&#x2067;&#x00AD;&#x2069;") == middle)
+        let shifted = try left(explicit)
+        #expect(try left(" ", pathText: "<tspan visibility='hidden'>I</tspan>") == shifted)
+        #expect(try left(" ", pathText: "<tspan font-size='0'>I</tspan>") == shifted)
+        #expect(try left(" ", pathText: "&#x00AD;I") == shifted)
+        #expect(try left(" <tspan class='skip'>X</tspan> ") == shifted)
+        #expect(try left(explicit + "<tspan display='none'>X</tspan> ") == shifted)
+    }
+
+    @Test
+    func aCollapsedSeparatorBeforeAPathConsumesOnePosition() throws {
+        func make(_ suffix: String) throws -> LayerTree.Layer {
+            try layer(
+                """
+                <text x="5 18 48 86" y="0 0 0 25" dx="0 0 2 4" dy="0 0 0 3" rotate="0 90 25 0">A\(suffix)<textPath
+                  href="#p">H</textPath>After</text>
+                """
+            )
+        }
+        let collapsed = try make(" \t\n ")
+        let explicit = try make("<tspan xml:space='preserve'> </tspan>")
+        #expect(textPosition(in: collapsed) == Point(90, 28))
+        #expect(textPosition(in: explicit) == Point(90, 28))
+        let visible = shapes(in: collapsed).map { $0.0.bounds }
+        try #require(!visible.isEmpty)
+        #expect(visible == shapes(in: explicit).map { $0.0.bounds })
+        #expect(try visible != shapes(in: make("")).map { $0.0.bounds })
+    }
+
+    @Test
     func anInlineSeparatorAdvancesFromThePathEndpoint() throws {
         let tree = try layer(
             """

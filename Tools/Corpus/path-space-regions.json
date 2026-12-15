@@ -1,0 +1,17 @@
+{
+  "textpath-separator": {
+    "size": [380, 200],
+    "checks": [
+      {"label": "Collapsed space shifts HUB left", "rect": [141, 27, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [12, 46]},
+      {"label": "Collapsed gap counts only once", "rect": [130, 27, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [0, 0]},
+      {"label": "Collapsed row clears the unshifted edge", "rect": [198, 27, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [0, 0]},
+      {"label": "Preserved space shifts HUB left", "rect": [141, 87, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [12, 46]},
+      {"label": "Preserved row clears the unshifted edge", "rect": [198, 87, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [0, 0]},
+      {"label": "No gap leaves the shifted edge empty", "rect": [141, 147, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [0, 0]},
+      {"label": "No gap keeps HUB at its anchor", "rect": [198, 147, 11, 23], "color": "#233750", "tolerance": 76, "coverage": [12, 46]},
+      {"label": "Collapsed row retains Gate 3", "rect": [268, 20, 64, 24], "color": "#276858", "tolerance": 76, "coverage": [6, 24]},
+      {"label": "Preserved row retains Gate 3", "rect": [268, 80, 64, 24], "color": "#276858", "tolerance": 76, "coverage": [6, 24]},
+      {"label": "No gap row retains Gate 3", "rect": [268, 140, 64, 24], "color": "#276858", "tolerance": 76, "coverage": [6, 24]}
+    ]
+  }
+}

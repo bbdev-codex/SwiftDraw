@@ -68,7 +68,7 @@ extension XMLParser {
     ) throws -> [DOM.Text.Section] {
         var sections = [DOM.Text.Section]()
         var inline = [DOM.TextRun]()
-        func flush() {
+        func flush(before path: DOM.TextPath? = nil) {
             // The new baseline starts at the path endpoint. Whitespace before a
             // following word still separates it from the preceding path text.
             guard !inline.isEmpty else { return }
@@ -77,7 +77,12 @@ extension XMLParser {
                 // A preserved trailing space on the path already consumed a separator.
                 trimLeading = DOM.TextRun.plainText(of: previous.runs).hasSuffix(" ")
             }
-            let runs = DOM.TextRun.collapsingWhitespace(inline, whiteSpace: whiteSpace, trimLeading: trimLeading)
+            let runs = DOM.TextRun.collapsingWhitespace(
+                inline,
+                whiteSpace: whiteSpace,
+                trimLeading: trimLeading,
+                before: path
+            )
             if DOM.TextRun.hasContent(runs, includingMissing: false) {
                 sections.append(.inline(runs))
             } else if DOM.TextRun.hasContent(runs) {
@@ -94,7 +99,7 @@ extension XMLParser {
                     omitted.append(.path(path))
                     continue
                 }
-                flush()
+                flush(before: path)
                 sections.append(.path(path))
             } else if let run = try parseTextRun(node) {
                 inline.append(run)
@@ -323,6 +328,7 @@ package extension DOM.TextRun {
         runs.contains { run in
             switch run {
             case .text(let text): !text.isEmpty
+            case .spaceBeforePath: false
             case .span(let span):
                 (includingMissing && span.unresolvedReference)
                     || hasContent(span.runs, includingMissing: includingMissing)
@@ -330,11 +336,12 @@ package extension DOM.TextRun {
         }
     }
 
-    /// The characters of the runs, in order
+    /// The label text without conditional separators at path boundaries.
     static func plainText(of runs: [DOM.TextRun]) -> String {
         runs.map { run in
             switch run {
             case .text(let text): return text
+            case .spaceBeforePath: return ""
             case .span(let span): return plainText(of: span.runs)
             }
         }.joined()
@@ -347,11 +354,12 @@ package extension DOM.TextRun {
     static func collapsingWhitespace(
         _ runs: [DOM.TextRun],
         whiteSpace: DOM.WhiteSpace = .collapse,
-        trimLeading: Bool = true
+        trimLeading: Bool = true,
+        before path: DOM.TextPath? = nil
     ) -> [DOM.TextRun] {
         var previousIsSpace = trimLeading
         var collapsed = collapse(runs, whiteSpace: whiteSpace, previousIsSpace: &previousIsSpace)
-        trimTrailingSpace(&collapsed, whiteSpace: whiteSpace)
+        trimTrailingSpace(&collapsed, whiteSpace: whiteSpace, before: path)
         return collapsed
     }
 
@@ -374,6 +382,9 @@ package extension DOM.TextRun {
                     }
                 }
                 return .text(result)
+            case .spaceBeforePath:
+                previousIsSpace = true
+                return run
             case .span(let span):
                 span.runs = collapse(
                     span.runs,
@@ -392,7 +403,11 @@ package extension DOM.TextRun {
 
     /// Removes the collapsible space at the end of the last characters; true once characters were found.
     @discardableResult
-    private static func trimTrailingSpace(_ runs: inout [DOM.TextRun], whiteSpace: DOM.WhiteSpace) -> Bool {
+    private static func trimTrailingSpace(
+        _ runs: inout [DOM.TextRun],
+        whiteSpace: DOM.WhiteSpace,
+        before path: DOM.TextPath?
+    ) -> Bool {
         for index in runs.indices.reversed() {
             switch runs[index] {
             case .text(let text):
@@ -400,11 +415,21 @@ package extension DOM.TextRun {
                 if whiteSpace == .collapse, text.hasSuffix(" ") {
                     let trimmed = String(text.dropLast())
                     runs[index] = .text(trimmed)
+                    // This is an interior space in a single line, even though the next
+                    // textPath starts its own anchored chunk (SVG 2 text layout, steps 1–3).
+                    if let path {
+                        runs.insert(.spaceBeforePath(path), at: index + 1)
+                        return true
+                    }
                     if trimmed.isEmpty { continue }
                 }
                 return true
+            case .spaceBeforePath:
+                return true
             case .span(let span):
-                if trimTrailingSpace(&span.runs, whiteSpace: span.whiteSpace ?? whiteSpace) { return true }
+                if trimTrailingSpace(&span.runs, whiteSpace: span.whiteSpace ?? whiteSpace, before: path) {
+                    return true
+                }
             }
         }
         return false

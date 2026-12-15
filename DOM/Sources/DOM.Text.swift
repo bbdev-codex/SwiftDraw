@@ -243,6 +243,9 @@ package extension DOM {
     enum TextRun {
         case text(String)
         case span(TextSpan)
+        // SwiftDraw fork change. A separator at the end of an inline section belongs to
+        // the preceding text chunk, in its original style, if the next path participates.
+        case spaceBeforePath(TextPath)
     }
 
     final class Anchor: GraphicsElement, ContainerElement {

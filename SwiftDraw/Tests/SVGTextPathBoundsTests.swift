@@ -97,6 +97,48 @@ struct SVGTextPathBoundsTests {
     }
 
     @Test
+    func anchoringUsesTheSameConditionalSpaceForObjectBoundsAndPaint() throws {
+        func painted(_ separator: String, pdf: Bool) throws -> Data {
+            let xml = """
+                <svg width="220" height="100" font-family="Courier" font-size="48">
+                  <defs>
+                    <linearGradient id="paint">
+                      <stop stop-color="red"/><stop offset="1" stop-color="blue"/>
+                    </linearGradient>
+                  </defs>
+                  <text fill="url(#paint)" text-anchor="middle"><tspan
+                    x="95" y="35" font-size="24">HH</tspan>\(separator)<textPath
+                    path="M115 85H210" startOffset="50%" font-size="20">HH</textPath></text>
+                </svg>
+                """
+            let svg = try SVG(parsingXML: xml, limits: .untrusted)
+            let context = try CGContextTilingTests.makeContext(width: 220, height: 100)
+            if pdf {
+                let data = try svg.pdfData(size: svg.size, limits: .untrusted)
+                let provider = try #require(CGDataProvider(data: data as CFData))
+                let page = try #require(CGPDFDocument(provider)?.page(at: 1))
+                context.drawPDFPage(page)
+            } else {
+                try context.draw(svg, limits: .untrusted)
+            }
+            let bytes = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+            defer { withExtendedLifetime(context) {} }
+            let pixels = Data(bytes: bytes, count: context.bytesPerRow * context.height)
+            let ink = stride(from: 3, to: pixels.count, by: 4).filter { pixels[$0] > 127 }
+            #expect(ink.filter { ($0 / 4) % context.width < 115 }.count > 60)
+            #expect(ink.filter { ($0 / 4) % context.width >= 115 }.count > 60)
+            return pixels
+        }
+        for pdf in [false, true] {
+            let expected = try painted("<tspan xml:space='preserve'> </tspan>", pdf: pdf)
+            let collapsed = try painted("\n  ", pdf: pdf)
+            let none = try painted("", pdf: pdf)
+            #expect(collapsed == expected)
+            #expect(collapsed != none)
+        }
+    }
+
+    @Test
     func plainStrokeAndDecorationDoNotSubdivideTheSameCurveTwice() throws {
         // A fine curve costs 1,023 subdivisions. There is room for one placement and its
         // glyph outlines, but no second measurement pass for these solid paints.

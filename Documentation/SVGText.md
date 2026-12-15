@@ -109,6 +109,30 @@ For a [single closed subpath](https://www.w3.org/TR/SVG2/text.html#TextPathAttri
 
 Straight text after a `textPath` resumes at [the path endpoint](https://www.w3.org/TR/SVG2/text.html#TextPathLayoutRules) unless it supplies its own position. On a closed loop the endpoint moves with `startOffset`. In the [continuation example](../Samples.bundle/textpath-continuation.svg), the dotted line marks the endpoint of three open curves. The second half of “bookcase” starts there in the first row, one space later in the second row and three spaces later in the last row. Whitespace between two paths alone creates no extra run in the default collapsing mode.
 
+## Spaces before a text path
+
+In [the station diagram](../Samples.bundle/textpath-mixed.svg), the words
+“Central Station” are centered at x = 190 together with one space after
+the closing `tspan`. The words have font size 14. The space inherits size
+20 from the surrounding `text`, moving the visible word shapes about
+three units to the left. To center just the words, place the following
+`textPath` immediately after `</tspan>` without a gap.
+
+The [SVG 2 text layout algorithm](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm)
+lays out the line before applying the anchor for each chunk. A new
+`textPath` starts a separate chunk. A space between the two labels is
+still inside the line. Under [ordinary whitespace collapsing](https://www.w3.org/TR/css-text-3/#white-space-processing),
+the indentation before the path contributes one space in the style
+where it occurred. It also consumes one slot in character position
+lists. A path with no addressable text contributes no such boundary.
+Content hidden by `visibility` can still occupy space. Content excluded
+by `display="none"` cannot.
+
+The [three-row example](../Samples.bundle/textpath-separator.svg) puts
+the first two labels in the same place. One uses indentation and the
+other preserves one authored space. The third has no gap. Compare the
+[edge and path checks](../Tools/Corpus/README.md#spaces-before-a-path).
+
 ## Language and font fallback
 
 Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs) on an SVG element, text span or XHTML label to select localized forms. The value inherits through descendants, including XHTML inside a `foreignObject`. An empty tag clears the inherited language. The XML spelling takes precedence when both are present. The parser accepts ASCII language tags up to 255 bytes with subtags of one to eight characters and leaves language matching to the platform.

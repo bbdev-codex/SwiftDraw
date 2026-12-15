@@ -197,6 +197,8 @@ extension LayerTree.Builder {
                 switch run {
                 case .text(let value):
                     if inherited == .visible, !value.isEmpty { return true }
+                case .spaceBeforePath:
+                    continue
                 case .span(let span):
                     guard let child = visibility(of: span, inheriting: inherited) else { continue }
                     if child == .visible, span.unresolvedReference { return true }
@@ -273,6 +275,36 @@ extension LayerTree.Builder {
         }
     }
 
+    /// Soft hyphens and direction controls have no position in this single-line layout.
+    private static func occupiesTextPosition(_ character: Character) -> Bool {
+        guard !character.isASCII, let scalar = character.unicodeScalars.first else { return true }
+        return scalar.value != 0x00AD && !scalar.properties.isBidiControl
+    }
+
+    /// A path containing only discarded text cannot turn a final space into an interior space.
+    /// Test the same character and display rules as collection without shaping or resolving geometry.
+    private func hasTextPosition(on path: DOM.TextPath) -> Bool {
+        func displayed(_ element: DOM.GraphicsElement) -> Bool {
+            DOM.presentationAttributes(for: element, styles: svg.styles).display != DOM.DisplayMode.none
+        }
+        func containsPosition(_ runs: [DOM.TextRun]) -> Bool {
+            guard SVGResourceBudget.spend(runs.count) else { return false }
+            for run in runs {
+                switch run {
+                case .text(let value):
+                    guard SVGResourceBudget.spend(value.utf8.count) else { return false }
+                    if value.contains(where: Self.occupiesTextPosition) { return true }
+                case .span(let span):
+                    if !span.unresolvedReference, displayed(span), containsPosition(span.runs) { return true }
+                case .spaceBeforePath:
+                    continue
+                }
+            }
+            return false
+        }
+        return displayed(path) && containsPosition(path.runs)
+    }
+
     func collectTextCharacters(
         for text: DOM.Text,
         with state: State,
@@ -311,12 +343,9 @@ extension LayerTree.Builder {
                     for character in string {
                         // SVG 2 §11.5.2. Single-line layout never breaks at
                         // a soft hyphen. Preserve direction marks for Core Text.
-                        if !character.isASCII, let scalar = character.unicodeScalars.first {
-                            if scalar.value == 0x00AD { continue }
-                            if scalar.properties.isBidiControl {
-                                pendingControls.append(character)
-                                continue
-                            }
+                        guard Self.occupiesTextPosition(character) else {
+                            if character != "\u{00AD}" { pendingControls.append(character) }
+                            continue
                         }
                         var item = TextCharacter(character: character, style: style)
                         if !pendingControls.isEmpty {
@@ -329,6 +358,13 @@ extension LayerTree.Builder {
                         characters.append(item)
                     }
                     if characters.count > start { finishControls() }
+                case .spaceBeforePath(let path):
+                    // The conditional space does not appear in text.value. Charge and lay it out
+                    // here so positioning lists, anchors, span fitting and measurement all agree.
+                    guard let last = characters.last, last.character != " ",
+                        SVGResourceBudget.spend(64), hasTextPosition(on: path)
+                    else { continue }
+                    collect([.text(" ")], state: state, scope: scope)
                 case .span(let span):
                     var spanState = textChildState(for: span, inheriting: state, isClip: isClip)
                     // Inline spans share the line's writing mode, but can change glyph orientation.

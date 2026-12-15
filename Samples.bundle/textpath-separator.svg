@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="380" height="200" viewBox="0 0 380 200" font-family="Helvetica" fill="#233750">
+  <title>Collapsed and preserved spaces before a text path</title>
+  <desc>The first two HUB labels align. Without the space, the third sits farther right.
+    The three Gate 3 labels stay in the same position on their curves.</desc>
+  <defs>
+    <path id="route" d="M240 47 Q300 27 360 47"/>
+  </defs>
+  <rect width="380" height="200" rx="8" fill="#f5f7fb"/>
+  <g stroke="#b8cbd8" fill="none">
+    <path d="M180 11V189" stroke-dasharray="3 4"/>
+    <use xlink:href="#route"/>
+    <use xlink:href="#route" y="60"/>
+    <use xlink:href="#route" y="120"/>
+  </g>
+  <g font-size="15" fill="#516577">
+    <text x="20" y="44">Collapsed</text>
+    <text x="20" y="104">Preserved</text>
+    <text x="20" y="164">No space</text>
+  </g>
+  <!-- Keep the indentation after the first HUB, one space after the second and none after the third.
+       The 72-unit parent supplies the space. Half its advance moves the 24-unit label left. -->
+  <g font-size="72" text-anchor="middle">
+    <text><tspan x="180" y="47" font-size="24" font-weight="bold">HUB</tspan>
+      <textPath xlink:href="#route" startOffset="50%" font-size="18" fill="#276858">Gate 3</textPath></text>
+    <text transform="translate(0 60)" xml:space="preserve"><tspan
+      x="180" y="47" font-size="24" font-weight="bold">HUB</tspan> <textPath
+      xlink:href="#route" startOffset="50%" font-size="18" fill="#276858">Gate 3</textPath></text>
+    <text transform="translate(0 120)"><tspan x="180" y="47" font-size="24" font-weight="bold">HUB</tspan><textPath
+      xlink:href="#route" startOffset="50%" font-size="18" fill="#276858">Gate 3</textPath></text>
+  </g>
+</svg>

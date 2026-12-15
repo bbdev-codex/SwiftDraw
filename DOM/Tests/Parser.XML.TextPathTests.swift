@@ -166,6 +166,48 @@ struct ParserXMLTextPathTests {
     }
 
     @Test
+    func pathBoundarySpaceKeepsItsOwnerWithoutChangingTheSectionLabel() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text><tspan font-size="12">A  </tspan>  <textPath href="#p">B</textPath>C  </text>
+                """
+            )
+        )
+        try #require(text.sections.count == 3)
+        #expect(text.sections.map { DOM.TextRun.plainText(of: $0.runs) } == ["A", "B", "C"])
+        guard case .span(let owner)? = text.sections[0].runs.first,
+            case .spaceBeforePath(let following)? = owner.runs.last,
+            case .path(let path) = text.sections[1]
+        else {
+            Issue.record("The separator should still be inside the smaller tspan")
+            return
+        }
+        #expect(following === path)
+        #expect(!DOM.TextRun.hasContent([.spaceBeforePath(path)]))
+        #expect(text.sections[0].runs.count == 2)
+        #expect(text.sections[2].runs.count == 1)
+    }
+
+    @Test
+    func preservedAndDiscardedPathSeparatorsNeverEarnAnotherPosition() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text><tspan xml:space="preserve">A  </tspan>  <textPath href="#p">B</textPath>
+                  <textPath>invalid</textPath><textPath href="#q">C</textPath></text>
+                """
+            )
+        )
+        #expect(text.sections.map { DOM.TextRun.plainText(of: $0.runs) } == ["A  ", "B", "C"])
+        try #require(text.sections.first?.runs.count == 2)
+        guard case .text("")? = text.sections.first?.runs.last else {
+            Issue.record("The preserved spaces already separate the label from its path")
+            return
+        }
+    }
+
+    @Test
     func followingWordKeepsOneSeparatorAcrossThePathBoundary() throws {
         let text = try #require(
             try parseText(

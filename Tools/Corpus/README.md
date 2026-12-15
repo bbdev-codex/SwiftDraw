@@ -933,6 +933,28 @@ with the expected text color. These are visibility and position checks.
 They cannot tell if labels are spelled correctly or whether type shaping and
 kerning are exact. Review the images when a renderer disagrees.
 
+## Spaces before a path
+
+The [three-row example](../../Samples.bundle/textpath-separator.svg)
+compares a collapsed space, one preserved space and no space between
+straight and curved labels. Keep the source indentation intact. In
+Helvetica, the first two HUB labels start about ten units left of the
+third. All three Gate 3 labels should stay centered on their curves.
+[Ten checks](path-space-regions.json) inspect both edges of the straight
+labels and look for green lettering on each path. Even a blank direct
+drawing and a blank replay can have identical scores.
+
+```sh
+for scale in 1 2 3; do
+  source=Samples.bundle/textpath-separator.svg
+  manifest=Tools/Corpus/path-space-regions.json
+  out=".build/path-space-${scale}x"
+  "$diff_tool" --resvg --scale "$scale" --jobs 1 --out "$out" "$source"
+  "$diff_tool" check "$manifest" "$out"
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 --regions "$manifest" --out "$out-pdf" "$source"
+done
+```
+
 ## Text and label samples
 
 Use [sample-regions.json](sample-regions.json) to verify the ten
