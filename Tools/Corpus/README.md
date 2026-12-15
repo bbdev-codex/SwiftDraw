@@ -11,6 +11,9 @@ the reference renderers disagree. It also shows how to use the offline
 The [letter and line comparisons](Review/Positions.md) check each renderer
 against controls in the same sample, including thin lines that both
 external references round to whole pixels.
+The [path and flex checks](Review/Positions.md#a-clip-and-a-mask-on-a-curved-label)
+measure each visible letter and catch unwanted ink even when two
+incorrect panels match exactly.
 
 Use a full Git clone with the upstream tag, macOS 26 or later and Swift 6.2
 or later. The first build of the comparison package resolves swift-subprocess

@@ -1,6 +1,8 @@
 # Visual comparison results
 
-See [Unicode positioning and thin lines](#revision-4a5e656),
+See [path labels and RTL flex layout](#revision-49437cc),
+[separate flex items](#revision-c835f81),
+[Unicode positioning and thin lines](#revision-4a5e656),
 [marker colors and geometry](#revision-fe65e87),
 [opacity at fractional edges](#revision-aa55743),
 [smoothing on mixed shapes](#revision-9a946cb),
@@ -1653,3 +1655,61 @@ matched, including the object dictionaries and compressed streams.
   results. All 195 images extracted from 71 raster-bearing pages matched
   their previous decoded bytes. Rejections, all 49 missing-content reports
   and the 12-pixel crisp geometry difference in 2× replay were unchanged.
+
+## Revision 49437cc
+
+[49437cc](https://github.com/bbdev-codex/SwiftDraw/tree/49437cc10b335c621582443d5153441ce674f7a0)
+uses the full label's bounds when clipping, masking or painting text on a
+path. In the [text path sample](../../Samples.bundle/textpath-bounds.svg),
+the clip leaves **TI**, the mask leaves **DE** and the curved word changes
+from blue to orange between **I** and **D**. The
+[RTL flex sample](../../Samples.bundle/foreign-object-flex-rtl.svg)
+places **A** at the right edge and **B** to its left in the row and below
+it in the column.
+
+Both drawings repeat the expected result on the right using fixed
+coordinates. The [position checks](check-positions.py) with
+`--label-bounds` measure the overlap of each visible letter and fill,
+reject empty controls and check the areas that should stay clear.
+The `c835f81` CLI failed six text regions and all eight flex regions
+at every scale. At `49437cc`, all 20 regions passed at 1×, 2× and 3×
+in the CLI, direct drawing and PDF replay.
+
+The reference renderers disagreed. WebKit colored part of the curved
+**I** orange in both panels. A comparison of the two panels alone
+would have missed this error. resvg left both flex panels empty.
+With the default channel threshold of 32, the SwiftDraw CLI scored
+zero against resvg for the text and against WebKit for the flex layout
+at each scale.
+
+Direct drawing and PDF replay scored zero on black and white for both
+samples. Before blurring, the text drawing differed at 35, 94 and 125
+partially covered edge pixels at 1×, 2× and 3× respectively. Every
+channel difference above 32 after compositing occurred on the masked
+**DE** in the left panel. Each text PDF used 18,793 bytes, including
+a raster measuring 872 × 496 pixels with a grayscale soft mask. The flex PDF used
+5,945 bytes and contained no image objects. Its only difference was
+a single pixel off by one level at 2×.
+
+### Corpus totals at 49437cc
+
+The [23 groups](Replay/verification-49437cc.tsv) include 266 samples.
+All 2,876 previous PNGs on each of the three paths matched `c835f81`
+byte for byte. The 2,876 previous PDFs totaled 118,276,796 bytes.
+Every pair matched after masking only the two Quartz timestamps and
+the trailer IDs. The six new PDFs added 74,214 bytes.
+
+* The CLI rendered 2,882 of 2,894 inputs and passed all 2,265 original
+  checks. We verified 5,750 archived WebKit and resvg images and captured
+  12 fresh references for the new samples.
+* Native drawing with `--filter-downsampling 4` produced 2,882 pairs
+  from 2,895 attempts. Of these, 2,871 scored below 1% on both black and
+  white, including all 2,170 at 2×. Each native path passed 2,224 of
+  2,241 original checks. The other 17 passed on the
+  [fitted 3× Ibex export](Replay/ibex-auto-fit.tsv).
+* Each path passed the 234 additional [context](context-regions.json)
+  and [routing](routing-regions.json) checks. The diagnostic, page budget,
+  font and raster controls kept their results. All 195 images extracted
+  from 71 PDFs matched their previous decoded bytes. The 49 reports of
+  missing content, rejections and the 12-pixel difference in the 2×
+  crisp geometry replay were unchanged.

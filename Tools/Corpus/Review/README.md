@@ -1,6 +1,6 @@
 # What changed at 2×
 
-For the 259, 261, 263 and 264 sample runs see [comparison at two thresholds](Thresholds.md).
+For runs with 259 to 266 samples see [comparison at two thresholds](Thresholds.md).
 It includes individual scores and links the review flags to the affected shapes and labels.
 The [connector review](Context.md) includes a separate set of checks for marker
 direction and paint inside `use` and `marker` elements.
@@ -8,6 +8,8 @@ The [position checks](Positions.md) compare the same lettering and thin
 rules drawn with different SVG constructs in adjacent rows and panels.
 The [Gateway controls](Positions.md#a-name-above-a-port-number) check the
 presence and position of each label in a flex column.
+The [path label and legend](Positions.md#a-clip-and-a-mask-on-a-curved-label)
+also check for stray colors, leaked letters and reversed keys.
 
 These are the unmodified PNGs from a direct comparison of [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0)
 and [the fork at 024aff1](https://github.com/bbdev-codex/SwiftDraw/tree/024aff191f410f1f5f31ed6d1d12ee29ef0990c1).

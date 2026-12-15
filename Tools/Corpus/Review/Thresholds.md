@@ -1,5 +1,32 @@
 # How the comparison changes with sensitivity
 
+## Curved labels and right-to-left keys
+
+The [266-sample comparison](thresholds-49437cc.tsv) includes two new
+[paired drawings](Positions.md#a-clip-and-a-mask-on-a-curved-label).
+All 265 rendered PNGs from each renderer are identical between thresholds.
+One intentionally malformed input is excluded from the last column.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 187 | 41 | 11 | 16 | 11 | 208 → 246 of 265 |
+| 8 | 187 | 43 | 10 | 16 | 10 | 182 → 207 of 265 |
+
+The new mixed result is the legend. Upstream and resvg omit the keys,
+while [the fork](https://github.com/bbdev-codex/SwiftDraw/tree/49437cc10b335c621582443d5153441ce674f7a0)
+and WebKit draw them. The curved label improves at both thresholds.
+At eight it still differs from resvg by 27.05% even though the color
+and position checks pass. The metric counts differences in antialiasing
+and glyph shape as well as missing features.
+
+There are no new regression flags. All 263 earlier PNGs from upstream,
+the fork and resvg are byte-identical to the previous run. Five WebKit
+PNGs changed between captures. At eight, that changed scores on
+`filter-chart-shadow`, `filter-edge-cases`, `filter-feTurbulence` and
+`mask-device-bounds` by less than 0.05 percentage points, with no
+change to any classification. The scores for `text-paint-runs`
+were unchanged at both thresholds.
+
 ## Flex columns in diagram labels
 
 The [264-sample table](thresholds-c835f81.tsv) compares upstream

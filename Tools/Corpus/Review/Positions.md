@@ -111,6 +111,55 @@ remaining difference in the PDF pair is one level. Direct and PDF replay
 scored zero against one another after the standard blur and threshold on
 black and white at all three scales. Each exported PDF was 15,218 bytes.
 
+## A clip and a mask on a curved label
+
+The [TIDE comparison](../../../Samples.bundle/textpath-bounds.svg)
+uses a straight guide in the first two rows to isolate the effects of
+a clip and a mask. Read **TI** on the first line, **DE** on the second.
+On the third line all four letters turn with the guide. The blue and
+orange meet between I and D. The right column uses fixed coordinates
+for the same effects.
+
+| Before at `c835f81` | [After at `49437cc`](https://github.com/bbdev-codex/SwiftDraw/tree/49437cc10b335c621582443d5153441ce674f7a0) |
+| --- | --- |
+| ![Both left labels leak and the colors restart on the curve](PathLabels/previous.png) | ![Both columns show TI, DE and the same two-color TIDE](PathLabels/swiftdraw.png) |
+| WebKit 22625.2.8.11.9 | resvg 0.51.0 |
+| ![WebKit turns part of I orange on both curves](PathLabels/webkit.png) | ![resvg keeps the blue I and the orange D](PathLabels/resvg.png) |
+
+The left label needs the [box of the whole text](https://www.w3.org/TR/SVG2/text.html#TextElement).
+Previously the renderer skipped the clip and mask and restarted the
+gradient at a style change. WebKit passes the paired shape test but puts
+orange on the I in both panels, so an independent color test matters.
+
+## A right-to-left legend
+
+In the [legend comparison](../../../Samples.bundle/foreign-object-flex-rtl.svg)
+the first key belongs on the right of a row and on the right edge of
+a column. The control places the keys in individual boxes.
+
+| Before at `c835f81` | After at `49437cc` |
+| --- | --- |
+| ![Both flex layouts start at the left edge](RTL/previous.png) | ![Each blue A starts at the right edge](RTL/swiftdraw.png) |
+| WebKit 22625.2.8.11.9 | resvg 0.51.0 |
+| ![WebKit places both keys at the expected edges](RTL/webkit.png) | ![resvg leaves both panels empty](RTL/resvg.png) |
+
+For both drawings, we measured each letter and colored box against
+its control. At least 97% of the combined area must be shared. There
+is a minimum area for every required feature and zero allowance for
+the forbidden colors and clipped letters. In 60 negative controls we
+removed each required mark or added a forbidden pixel on the left,
+the right and both sides. All 60 triggered their intended checks.
+
+| 2× CLI at threshold 32 | Before vs WebKit | After vs WebKit | Before vs resvg | After vs resvg |
+| --- | ---: | ---: | ---: | ---: |
+| TIDE | 36.11% | 15.97% | 27.36% | 0.00% |
+| Legend | 34.18% | 0.00% | 35.95% | 35.95% |
+
+All 20 regions passed for the CLI, direct drawing and PDF replay at
+1×, 2× and 3×. The previous CLI failed 14 at each scale. See
+[measurements and unblurred edges](../RESULTS.md#revision-49437cc)
+and [sensitivity to the comparison threshold](Thresholds.md#curved-labels-and-right-to-left-keys).
+
 ## Reproduction
 
 Use the [Release binaries](../README.md) on macOS, with Python 3 and
@@ -120,7 +169,8 @@ ImageMagick 7. From the repository root run
 set -eu
 root=$(mktemp -d)
 mkdir "$root/input"
-for sample in filter-flood-hairlines text-scalar-positions foreign-object-flex-items
+for sample in filter-flood-hairlines text-scalar-positions foreign-object-flex-items \
+              textpath-bounds foreign-object-flex-rtl
 do
   cp "Samples.bundle/$sample.svg" "$root/input"
 done
@@ -135,7 +185,7 @@ do
     "$cli" "$svg" --format png --scale "${s}x" --output "$root/cli-$s/$name.png"
   done
   "$pdf_tool" --scale "$s" --filter-downsampling 4 --out "$root/pdf-$s" "$root/input"
-  python3 -B Tools/Corpus/check-positions.py --flex-items "$root/cli-$s" \
+  python3 -B Tools/Corpus/check-positions.py --flex-items --label-bounds "$root/cli-$s" \
     "$root/pdf-$s/direct" "$root/pdf-$s/pdf"
 done
 ```
@@ -143,5 +193,6 @@ done
 For a reference, pass `$root/input` to [`swiftdraw-diff report`](../../swiftdraw-diff)
 with the same scale, `--resvg` and a fresh output directory. Inspect each
 reference with the same script. Nonzero exits for the two references
-are expected on this host. For older runs with only the first two
-samples, omit `--flex-items`.
+are expected on this host. For earlier runs omit `--label-bounds` if
+the last two samples are missing and `--flex-items` if the Gateway
+sample is missing.
