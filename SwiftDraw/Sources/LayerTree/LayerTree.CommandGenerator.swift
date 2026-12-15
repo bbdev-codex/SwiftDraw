@@ -1710,6 +1710,24 @@ private extension LayerTree.Rect {
 
 extension LayerTree.Pattern {
 
+    /// These conditions depend only on the pattern definition. Check them before expanding
+    /// the pattern's children and again for callers resolving a manually constructed pattern.
+    var hasValidGeometry: Bool {
+        let t = transform
+        let determinant = t.a * t.d - t.b * t.c
+        guard frame.width > 0, frame.height > 0, frame.width.isFinite, frame.height.isFinite,
+            frame.x.isFinite, frame.y.isFinite,
+            t.a.isFinite, t.b.isFinite, t.c.isFinite, t.d.isFinite, t.tx.isFinite, t.ty.isFinite,
+            determinant.isFinite, determinant != 0
+        else { return false }
+        if let viewBox { return viewBox.width > 0 && viewBox.height > 0 }
+        return true
+    }
+
+    var needsBounds: Bool {
+        units == .objectBoundingBox || (viewBox == nil && contentUnits == .objectBoundingBox)
+    }
+
     /// Resolves a pattern against the bounding box of the element it fills (SVG 1.1 §13.3).
     ///
     /// Returns a pattern whose `frame` is the tile in pattern space (user units) and whose `transform`
@@ -1722,16 +1740,8 @@ extension LayerTree.Pattern {
         _ pattern: LayerTree.Pattern,
         in boundingBox: @autoclosure () -> LayerTree.Rect
     ) -> (LayerTree.Pattern, LayerTree.Transform.Matrix)? {
-        let t = pattern.transform
-        let determinant = t.a * t.d - t.b * t.c
-        guard [t.a, t.b, t.c, t.d, t.tx, t.ty].allSatisfy(\.isFinite),
-            determinant.isFinite, determinant != 0
-        else { return nil }
-
-        let needsBounds =
-            pattern.units == .objectBoundingBox
-            || (pattern.viewBox == nil && pattern.contentUnits == .objectBoundingBox)
-        let bounds = needsBounds ? boundingBox() : .zero
+        guard pattern.hasValidGeometry else { return nil }
+        let bounds = pattern.needsBounds ? boundingBox() : .zero
 
         var tile = pattern.frame
         if pattern.units == .objectBoundingBox {
@@ -1749,7 +1759,6 @@ extension LayerTree.Pattern {
         var contentTransform = LayerTree.Transform.Matrix.identity
         if let viewBox = pattern.viewBox {
             // the viewBox is fitted into the tile per the pattern's preserveAspectRatio (SVG 1.1 §7.8)
-            guard viewBox.width > 0, viewBox.height > 0 else { return nil }
             let fit = pattern.preserveAspectRatio.fit(
                 contentWidth: viewBox.width,
                 contentHeight: viewBox.height,

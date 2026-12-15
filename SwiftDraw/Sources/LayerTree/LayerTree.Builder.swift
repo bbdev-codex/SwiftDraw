@@ -315,6 +315,7 @@ extension LayerTree {
         func makeLayer(
             from root: DOM.GraphicsElement,
             inheriting previousState: State,
+            asChild: Bool = false,
             addBackground: (Layer) -> Void = { _ in }
         ) -> Layer {
             // `isFiltered`: the element or an ancestor has a filter, so text measures its bounding box
@@ -325,8 +326,13 @@ extension LayerTree {
 
             while let (currentElement, currentState, parentLayer, parentIsFiltered) = stack.popLast() {
                 guard SVGResourceBudget.consume(.layers, 1) else { return Layer() }
-                // a <symbol> is only drawn as the root of a <use> that references it
-                if currentElement is DOM.Symbol, parentLayer != nil {
+                // A switch, marker, pattern or mask builds each child in a separate walk. It
+                // still needs the same viewport mapping and symbol handling as an inline child.
+                // Only a reference (use or feImage) can draw a symbol as the root of a walk.
+                let isChild = asChild || parentLayer != nil
+                let nested = isChild ? currentElement as? DOM.SVG : nil
+                if (isChild && currentElement is DOM.Symbol) || nested?.hasViewport() == false {
+                    if parentLayer == nil { return Layer() }
                     continue
                 }
                 let newState = createState(for: currentElement, inheriting: currentState)
@@ -367,15 +373,11 @@ extension LayerTree {
                     }
                 }
 
+                let placed = nested.map { makeNestedSVGLayer(layer, svg: $0) } ?? layer
                 if let parent = parentLayer {
-                    if let nested = currentElement as? DOM.SVG {
-                        parent.appendContents(.layer(makeNestedSVGLayer(layer, svg: nested)))
-                    } else {
-                        parent.appendContents(.layer(layer))
-                    }
+                    parent.appendContents(.layer(placed))
                 } else {
-                    // This must be the top-level root layer
-                    resultLayer = layer
+                    resultLayer = placed
                 }
             }
 
@@ -573,19 +575,20 @@ extension LayerTree {
                         ]
                     }
 
+                    // An empty region masks everything away without drawing the mask's children.
+                    let region = makeMaskRegion(for: mask, bounds: bounds)
+                    if let region, !(region.width > 0 && region.height > 0) { return l }
+
                     // the contents inherit from the mask's ancestors, not from the masked element
                     var maskState = createState(for: mask, inheriting: makeInheritedState(from: mask.ancestors))
                     // SVG 1.1 §11.5: `display` does not apply to `<mask>`; only its children can be hidden
                     maskState.display = .inline
                     for child in mask.childElements {
                         guard SVGResourceBudget.spend() else { return nil }
-                        let contents = Layer.Contents.layer(makeLayer(from: child, inheriting: maskState))
-                        content.appendContents(contents)
+                        content.appendContents(.layer(makeLayer(from: child, inheriting: maskState, asChild: true)))
                     }
 
-                    if let region = makeMaskRegion(for: mask, bounds: bounds) {
-                        // a zero or negative region disables rendering of the element
-                        guard region.width > 0, region.height > 0 else { return l }
+                    if let region {
                         let clipped = Layer()
                         clipped.clip = [ClipShape(shape: .rect(within: region, radii: .zero), transform: .identity)]
                         clipped.appendContents(.layer(content))
@@ -716,7 +719,7 @@ extension LayerTree.Builder {
                 stroke = .color(color)
             case .url(let paintId):
                 if let id = paintId.fragmentID, let element = definitions.patterns[id] {
-                    stroke = .pattern(makePattern(for: element))
+                    stroke = .pattern(makePattern(for: element, bounds: bounds))
                 } else {
                     switch makeGradientPaint(for: paintId) {
                     case .linear(let gradient):
@@ -875,7 +878,7 @@ extension LayerTree.Builder {
         if case .url(let patternId) = state.fill,
             let id = patternId.fragmentID, let element = definitions.patterns[id]
         {
-            let pattern = makePattern(for: element)
+            let pattern = makePattern(for: element, bounds: bounds)
             return LayerTree.FillAttributes(pattern: pattern, rule: state.fillRule, opacity: state.fillOpacity)
         } else if case .url(let gradientId) = state.fill,
             let paint = makeGradientPaint(for: gradientId)
@@ -1103,7 +1106,7 @@ extension LayerTree.Builder {
         return .truetype(data)
     }
 
-    func makePattern(for element: DOM.Pattern) -> LayerTree.Pattern {
+    func makePattern(for element: DOM.Pattern, bounds: LayerTree.Rect? = nil) -> LayerTree.Pattern {
         // SVG 1.1 §13.3: attributes not set on this element, and its children when it has none,
         // are inherited along the xlink:href chain.
         let chain = makePatternChain(for: element)
@@ -1152,6 +1155,8 @@ extension LayerTree.Builder {
             origin: transformSource?.transformOrigin,
             viewport: viewport
         ).toMatrix()
+        // A disabled paint server must not expand references or report missing descendants.
+        guard pattern.hasValidGeometry, !pattern.needsBounds || bounds?.isEmpty != true else { return pattern }
         let template = chain.first(where: { !$0.childElements.isEmpty })
         // the contents inherit from the pattern's ancestors, not from the element it fills
         let state = makeInheritedState(from: template?.ancestors ?? [])
@@ -1160,7 +1165,7 @@ extension LayerTree.Builder {
             buildingContents {
                 for child in template?.childElements ?? [] {
                     guard SVGResourceBudget.spend() else { break }
-                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state)))
+                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state, asChild: true)))
                 }
             }
         }

@@ -40,9 +40,12 @@ struct EmbeddedSVGTests {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
         )
+        // Patterns are positioned in the original bitmap space. Keep it independent of
+        // the translation and flip that select a single document pixel.
+        let baseCTM = ctx.ctm
         ctx.translateBy(x: -CGFloat(x), y: 1 + CGFloat(y))
         ctx.scaleBy(x: 1, y: -1)
-        CGRenderer(context: ctx).perform(svg.commands)
+        CGRenderer(context: ctx, baseCTM: baseCTM).perform(svg.commands)
         let bytes = try #require(ctx.data).assumingMemoryBound(to: UInt8.self)
         return Array(UnsafeBufferPointer(start: bytes, count: 4))
     }
@@ -309,6 +312,42 @@ struct EmbeddedSVGTests {
             Issue.record("Unexpected diagnostic for hidden image: \(issue)")
         }
         #expect(try pixel(svg, 5, 5) == clear)
+    }
+
+    @Test(arguments: ["switch", "pattern", "mask", "marker"])
+    func aDirectNestedViewportKeepsItsPositionScaleAndClip(_ container: String) throws {
+        let viewport = """
+            <svg x="20" width="20" height="60" viewBox="0 0 10 30">
+              <rect width="40" height="30" fill="blue"/>
+            </svg>
+            """
+        let body: String
+        switch container {
+        case "pattern":
+            body = """
+                <pattern id="p" width="1" height="1">\(viewport)</pattern>
+                <rect width="100" height="60" fill="url(#p)"/>
+                """
+        case "mask":
+            body = """
+                <mask id="m" mask-type="alpha">\(viewport)</mask>
+                <rect width="100" height="60" fill="blue" mask="url(#m)"/>
+                """
+        case "marker":
+            body = """
+                <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="100" markerHeight="60">
+                  \(viewport)
+                </marker>
+                <line x2="10" marker-start="url(#arrow)"/>
+                """
+        default:
+            body = "<switch>\(viewport)</switch>"
+        }
+        let xml = "<svg width='100' height='60'>\(body)</svg>"
+        let svg = try SVG(parsingXML: xml, limits: .untrusted)
+        #expect(try pixel(svg, 5, 15) == clear)
+        #expect(try pixel(svg, 35, 45) == blue)
+        #expect(try pixel(svg, 45, 15) == clear)
     }
 
     @Test(arguments: ["image", "use"])

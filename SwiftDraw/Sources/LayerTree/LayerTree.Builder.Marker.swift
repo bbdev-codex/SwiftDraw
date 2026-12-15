@@ -66,18 +66,26 @@ extension LayerTree.Builder {
 
         var markers = [LayerTree.Layer]()
         func append(_ marker: DOM.Marker?, at vertex: MarkerVertex, isStart: Bool = false) {
-            // SwiftDraw fork change. The contents are shared but every placement allocates a layer.
-            guard let marker, let inner = markerContents(of: marker),
-                SVGResourceBudget.consume(.layers, 1),
-                let layer = makeMarkerLayer(
+            // SwiftDraw fork change. Check the viewport and scale before building shared
+            // contents. Only a marker that can paint needs those contents and a placement.
+            guard let marker else { return }
+            let size = LayerTree.Size(marker.markerWidth ?? 3, marker.markerHeight ?? 3)
+            let scale = marker.markerUnits == .userSpaceOnUse ? 1 : state.strokeWidth
+            guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite,
+                scale > 0, scale.isFinite,
+                let inner = markerContents(of: marker),
+                SVGResourceBudget.consume(.layers, 1)
+            else { return }
+            markers.append(
+                makeMarkerLayer(
                     for: marker,
                     contents: inner,
                     at: vertex,
                     isStart: isStart,
-                    strokeWidth: state.strokeWidth
+                    size: size,
+                    scale: scale
                 )
-            else { return }
-            markers.append(layer)
+            )
         }
 
         // marker-start on the first vertex, marker-mid on every other but the last, marker-end on the last
@@ -172,7 +180,7 @@ extension LayerTree.Builder {
                 let l = LayerTree.Layer()
                 l.opacity = markerState.opacity
                 for child in marker.childElements {
-                    l.appendContents(.layer(makeLayer(from: child, inheriting: markerState)))
+                    l.appendContents(.layer(makeLayer(from: child, inheriting: markerState, asChild: true)))
                 }
 
                 // the user agent style sheet sets `overflow: hidden` on <marker>, which clips to the viewport
@@ -193,21 +201,14 @@ extension LayerTree.Builder {
 
     /// One marker placed at a vertex: its viewport positioned so `refX`/`refY` falls on the vertex,
     /// rotated by `orient`, scaled by the stroke width for `markerUnits="strokeWidth"`.
-    func makeMarkerLayer(
+    private func makeMarkerLayer(
         for marker: DOM.Marker,
         contents: LayerTree.Layer,
         at vertex: MarkerVertex,
         isStart: Bool,
-        strokeWidth: LayerTree.Float
-    ) -> LayerTree.Layer? {
-        let width = marker.markerWidth ?? 3
-        let height = marker.markerHeight ?? 3
-        // a zero or negative viewport disables the marker
-        guard width > 0, height > 0, width.isFinite, height.isFinite else { return nil }
-
-        let scale = marker.markerUnits == .userSpaceOnUse ? 1 : strokeWidth
-        guard scale > 0, scale.isFinite else { return nil }
-
+        size: LayerTree.Size,
+        scale: LayerTree.Float
+    ) -> LayerTree.Layer {
         let angle: LayerTree.Float
         switch marker.orient {
         case .auto:
@@ -222,8 +223,8 @@ extension LayerTree.Builder {
 
         let fit = Self.makeViewBoxFit(
             viewBox: marker.viewBox,
-            width: width,
-            height: height,
+            width: size.width,
+            height: size.height,
             preserveAspectRatio: marker.preserveAspectRatio
         )
 

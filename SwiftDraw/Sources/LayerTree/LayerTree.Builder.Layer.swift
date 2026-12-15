@@ -32,6 +32,15 @@
 import SwiftDrawDOM
 import Foundation
 
+extension DOM.SVG {
+    /// A use can supply a new viewport, even for a definition with zero intrinsic dimensions.
+    func hasViewport(for use: DOM.Use? = nil) -> Bool {
+        let width = use?.width ?? self.width
+        let height = use?.height ?? self.height
+        return width > 0 && height > 0 && width.isFinite && height.isFinite
+    }
+}
+
 extension LayerTree.Builder {
 
     /// - Parameter boundingBox: the box objectBoundingBox paint servers resolve against, when it is not
@@ -59,6 +68,16 @@ extension LayerTree.Builder {
             throw .invalid("Unresolved or external SVG use reference")
         }
 
+        // SVG 2 §5.6. An empty viewport disables this instance, including its dependencies.
+        // Width and height have no effect on references to ordinary graphics, such as a group.
+        let nested = element as? DOM.SVG
+        if nested?.hasViewport(for: use) == false { return .layer(.init()) }
+        let symbol = element as? DOM.Symbol
+        let viewport = symbol.map { makeSymbolViewport(for: use, symbol: $0) }
+        if let viewport, viewport.isEmpty || !viewport.width.isFinite || !viewport.height.isFinite {
+            return .layer(.init())
+        }
+
         // A use that draws itself again, directly or through other uses, draws nothing (as Chrome and resvg)
         guard !isRecursive(use) else { return .layer(LayerTree.Layer()) }
 
@@ -67,14 +86,14 @@ extension LayerTree.Builder {
             expanding(use) { makeLayer(from: element, inheriting: state) }
         }
 
-        if let symbol = element as? DOM.Symbol {
-            return .layer(makeSymbolLayer(l, symbol: symbol, use: use))
+        if let symbol, let viewport {
+            return .layer(makeSymbolLayer(l, symbol: symbol, viewport: viewport))
         }
 
         let x = use.x ?? 0.0
         let y = use.y ?? 0.0
 
-        if let nested = element as? DOM.SVG {
+        if let nested {
             return .layer(makeNestedSVGLayer(l, svg: nested, use: use))
         }
 
@@ -90,8 +109,6 @@ extension LayerTree.Builder {
     func makeNestedSVGLayer(_ contents: LayerTree.Layer, svg nested: DOM.SVG, use: DOM.Use? = nil) -> LayerTree.Layer {
         let width = use?.width ?? nested.width
         let height = use?.height ?? nested.height
-        guard width > 0, height > 0, width.isFinite, height.isFinite else { return LayerTree.Layer() }
-
         let attrs = DOM.presentationAttributes(for: nested, styles: svg.styles)
         var transform = contents.transform
         if let use, (use.x ?? 0) != 0 || (use.y ?? 0) != 0 {
@@ -139,15 +156,11 @@ extension LayerTree.Builder {
 
     /// Places the contents of a `<symbol>` in the viewport its `<use>` establishes (SVG 2 §5.6),
     /// mapped through the symbol's viewBox and preserveAspectRatio.
-    func makeSymbolLayer(_ contents: LayerTree.Layer, symbol: DOM.Symbol, use: DOM.Use) -> LayerTree.Layer {
-        let viewport = makeSymbolViewport(for: use, symbol: symbol)
-        // SVG 2 §5.6: a zero (or negative) width or height disables rendering
-        guard viewport.width > 0, viewport.height > 0,
-            viewport.width.isFinite, viewport.height.isFinite
-        else {
-            return LayerTree.Layer()
-        }
-
+    private func makeSymbolLayer(
+        _ contents: LayerTree.Layer,
+        symbol: DOM.Symbol,
+        viewport: LayerTree.Rect
+    ) -> LayerTree.Layer {
         // SVG 1.1 has no transform on <symbol>; WebKit and resvg ignore it, so it is dropped here too
         contents.transform = []
         let transform = Self.makeSymbolTransform(
@@ -180,17 +193,14 @@ extension LayerTree.Builder {
     /// The viewport a `<use>` gives a symbol (SVG 2 §5.6): positioned at the `<use>`'s x, y plus the
     /// symbol's own, sized by the `<use>`'s width and height, else the symbol's, else 100% of the
     /// viewport containing the `<use>` (the root viewport for a `<use>` built without one).
-    func makeSymbolViewport(
-        for use: DOM.Use,
-        symbol: DOM.Symbol
-    ) -> (x: DOM.Coordinate, y: DOM.Coordinate, width: DOM.Coordinate, height: DOM.Coordinate) {
+    func makeSymbolViewport(for use: DOM.Use, symbol: DOM.Symbol) -> LayerTree.Rect {
         let root = svg.viewBox.map { (width: $0.width, height: $0.height) } ?? (width: svg.width, height: svg.height)
         let enclosing = use.viewport.map { (width: $0.width, height: $0.height) } ?? root
-        return (
-            (use.x ?? 0) + (symbol.x ?? 0),
-            (use.y ?? 0) + (symbol.y ?? 0),
-            use.width ?? symbol.width ?? enclosing.width,
-            use.height ?? symbol.height ?? enclosing.height
+        return LayerTree.Rect(
+            x: (use.x ?? 0) + (symbol.x ?? 0),
+            y: (use.y ?? 0) + (symbol.y ?? 0),
+            width: use.width ?? symbol.width ?? enclosing.width,
+            height: use.height ?? symbol.height ?? enclosing.height
         )
     }
 

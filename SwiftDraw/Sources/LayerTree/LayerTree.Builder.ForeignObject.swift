@@ -46,7 +46,7 @@ extension LayerTree.Builder {
                     continue
                 }
             } else {
-                layer = makeLayer(from: child, inheriting: state)
+                layer = makeLayer(from: child, inheriting: state, asChild: true)
             }
             if let reason {
                 LogSink.warning("Using SVG switch fallback for foreignObject: \(reason)")
