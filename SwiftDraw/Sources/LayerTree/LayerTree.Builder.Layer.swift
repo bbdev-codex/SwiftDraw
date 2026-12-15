@@ -53,10 +53,21 @@ extension LayerTree.Builder {
         crispEdges: Bool = false
     ) -> LayerTree.Layer.Contents {
         let bounds = boundingBox ?? shape.bounds
-        var stroke = makeStrokeAttributes(with: state, bounds: bounds, shape: shape, pathLength: pathLength)
-        var fill = makeFillAttributes(with: state, bounds: bounds)
-        stroke.boundingBox = boundingBox
-        fill.boundingBox = boundingBox
+        // SwiftDraw fork change. A context paint keeps the caller's geometry
+        // even on a glyph outline or when the receiving shape has its own box.
+        let strokeSpace = state.strokeSource?.capture()
+        let fillSpace = state.fillSource?.capture()
+        var stroke = makeStrokeAttributes(
+            with: state,
+            bounds: strokeSpace?.bounds ?? bounds,
+            shape: shape,
+            pathLength: pathLength
+        )
+        var fill = makeFillAttributes(with: state, bounds: fillSpace?.bounds ?? bounds)
+        stroke.boundingBox = strokeSpace?.bounds ?? boundingBox
+        fill.boundingBox = fillSpace?.bounds ?? boundingBox
+        stroke.paintSpace = strokeSpace
+        fill.paintSpace = fillSpace
         // Ink from two separately translucent shapes can accumulate where Quartz
         // expands both fills to the same pixel. Opacity on an enclosing group is
         // different: its children composite together before the group fades.
@@ -93,27 +104,29 @@ extension LayerTree.Builder {
         // A use that draws itself again, directly or through other uses, draws nothing (as Chrome and resvg)
         guard !isRecursive(use) else { return .layer(LayerTree.Layer()) }
 
-        // and the guard bounds uses reached again through masks, patterns and markers
-        let l = building(ObjectIdentifier(use), cycle: LayerTree.Layer()) {
-            expanding(use) { makeLayer(from: element, inheriting: state) }
-        }
-
-        if let symbol, let viewport {
-            return .layer(makeSymbolLayer(l, symbol: symbol, viewport: viewport))
-        }
-
+        // The use element's x and y are part of the coordinate system it
+        // supplies to a context paint, before any transform on the target.
         let x = use.x ?? 0.0
         let y = use.y ?? 0.0
-
-        if let nested {
-            return .layer(makeNestedSVGLayer(l, svg: nested, use: use))
+        let context = PaintContext(state, offset: .init(x, y)) { makeContextBounds(for: use, state: state) }
+        // The guard bounds uses reached again through masks, patterns and markers.
+        let l = building(ObjectIdentifier(use), cycle: LayerTree.Layer()) {
+            var instance = state
+            instance.paintContext = context
+            return expanding(use) { makeLayer(from: element, inheriting: instance) }
         }
 
-        if x != 0 || y != 0 {
-            l.transform.insert(.translate(tx: x, ty: y), at: 0)
+        let placed: LayerTree.Layer
+        if let symbol, let viewport {
+            placed = makeSymbolLayer(l, symbol: symbol, viewport: viewport)
+        } else if let nested {
+            placed = makeNestedSVGLayer(l, svg: nested, use: use)
+        } else {
+            if x != 0 || y != 0 { l.transform.insert(.translate(tx: x, ty: y), at: 0) }
+            placed = l
         }
-
-        return .layer(l)
+        placed.paintSpace = context.space
+        return .layer(placed)
     }
 
     /// Nested SVG creates a viewport. A referencing use can change its dimensions (SVG 2 §5.6).
@@ -289,7 +302,7 @@ extension LayerTree.Builder {
         case .color(let color):
             return LayerTree.Color.create(from: color, current: state.color)
                 .withAlpha(state.strokeOpacity).maybeNone() != .none
-        case .urlWithFallback:
+        case .urlWithFallback, .contextFill, .contextStroke:
             return false
         }
     }
@@ -300,7 +313,8 @@ extension LayerTree.Builder {
         depth: Int = 1,
         filtersEnabled: Bool = true,
         overflow: DOM.Overflow = .hidden,
-        payload: (mimeType: String, data: Data)? = nil
+        payload: (mimeType: String, data: Data)? = nil,
+        measurements: ImageMeasurements? = nil
     ) throws -> LayerTree.Layer.Contents {
         if let w = image.width, w <= 0 { return .layer(.init()) }
         if let h = image.height, h <= 0 { return .layer(.init()) }
@@ -316,7 +330,8 @@ extension LayerTree.Builder {
                     languages: languages,
                     depth: depth,
                     filtersEnabled: filtersEnabled,
-                    overflow: overflow
+                    overflow: overflow,
+                    measurements: measurements
                 )
             )
         }

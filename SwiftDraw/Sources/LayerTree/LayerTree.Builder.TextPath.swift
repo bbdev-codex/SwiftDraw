@@ -48,14 +48,19 @@ extension LayerTree.Builder {
         resolveTextPath(textPath)?.path
     }
 
-    private func resolveTextPath(_ textPath: DOM.TextPath) -> (path: LayerTree.Path, calibration: LayerTree.Float?)? {
+    private func resolveTextPath(
+        _ textPath: DOM.TextPath,
+        measuring: Bool = false
+    ) -> (path: LayerTree.Path, calibration: LayerTree.Float?)? {
         if let path = textPath.path, !path.segments.isEmpty, let geometry = try? Self.createPath(from: path) {
             return (geometry, nil)
         }
         guard let reference = textPath.href, reference.absoluteString.hasPrefix("#"),
-            let id = reference.fragmentID, SVGResourceBudget.consume(.references, 1),
+            let id = reference.fragmentID,
+            measuring ? measurement.spend() : SVGResourceBudget.consume(.references, 1),
             let element = svg.firstGraphicsElement(with: id),
-            let shape = Self.makeShape(from: element)
+            let shape = Self.makeShape(from: element),
+            !measuring || SVGResourceBudget.spend(shape.geometryWork)
         else { return nil }
 
         let path = shape.equivalentPath
@@ -153,14 +158,93 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. Drawing and measurement share one section layout.
+    // Only drawing resolves paints, creates layers or reports missing content.
+    private enum TextSectionPlacement {
+        case inline(DOM.Text)
+        case path(DOM.TextPath, TextBaseline)
+    }
+
+    func makeTextSections(from text: DOM.Text, with state: State, isClip: Bool) -> LayerTree.Layer.Contents? {
+        var images = ColorGlyphCache()
+        let layer = LayerTree.Layer()
+        let success = visitTextSections(from: text, with: state, isClip: isClip) { section, sectionState, chunks in
+            switch section {
+            case .inline(let part):
+                if let contents = makeTextContents(
+                    from: part,
+                    chunks: chunks,
+                    with: sectionState,
+                    isClip: isClip,
+                    images: &images
+                ) {
+                    layer.appendContents(contents)
+                }
+            #if canImport(CoreText)
+            case .path(let path, let baseline):
+                for chunk in chunks {
+                    guard
+                        drawProjectedText(
+                            chunk,
+                            on: path,
+                            along: baseline,
+                            into: layer,
+                            isClip: isClip,
+                            images: &images
+                        )
+                    else { return false }
+                }
+            #else
+            case .path: return false
+            #endif
+            }
+            return true
+        }
+        return success && !layer.contents.isEmpty ? .layer(layer) : nil
+    }
+
+    func makeTextSectionBounds(
+        from text: DOM.Text,
+        with state: State,
+        projection: LayerTree.Transform.Matrix,
+        splitBaselines: Bool
+    ) -> LayerTree.Rect? {
+        #if canImport(CoreText)
+        var result: LayerTree.Rect?
+        var quiet = state
+        quiet.fullyTransparent = true
+        let success = visitTextSections(
+            from: text,
+            with: quiet,
+            isClip: false,
+            measuring: true,
+            splitBaselines: splitBaselines
+        ) { section, _, chunks in
+            let path: TextBaseline? = if case .path(_, let baseline) = section { baseline } else { nil }
+            if let rect = Self.makeTextBounds(for: chunks, builder: self, projection: projection, along: path) {
+                result = result.map { $0.union(rect) } ?? rect
+            }
+            return SVGResourceBudget.spend(0)
+        }
+        return success ? result : nil
+        #else
+        return nil
+        #endif
+    }
+
     /// SVG 2 §11.8.3. Paths and straight sections share the enclosing lists of positions, but
     /// each path establishes a fresh baseline. Ordinary text after a path starts at its endpoint.
-    func makeTextSections(from text: DOM.Text, with state: State, isClip: Bool) -> LayerTree.Layer.Contents? {
+    private func visitTextSections(
+        from text: DOM.Text,
+        with state: State,
+        isClip: Bool,
+        measuring: Bool = false,
+        splitBaselines: Bool = false,
+        visit: (TextSectionPlacement, State, [TextChunk]) -> Bool
+    ) -> Bool {
         var offset = 0
         var continuation: LayerTree.Point?
         var pathY: LayerTree.Float = 0
-        var images = ColorGlyphCache()
-        let layer = LayerTree.Layer()
         func style(for section: DOM.Text.Section) -> State {
             switch section {
             case .inline: state
@@ -170,8 +254,8 @@ extension LayerTree.Builder {
 
         // Missing geometry and empty references were excluded from the position
         // lists. Resolve their visibility only when this label is selected.
-        for section in text.omittedSections {
-            guard SVGResourceBudget.spend() else { return nil }
+        for section in (measuring ? [] : text.omittedSections) {
+            guard SVGResourceBudget.spend() else { return false }
             let sectionState = style(for: section)
             guard sectionState.display != .none else { continue }
             let input = collectTextCharacters(
@@ -185,7 +269,7 @@ extension LayerTree.Builder {
             }
         }
         for section in text.sections {
-            guard SVGResourceBudget.spend() else { return nil }
+            guard SVGResourceBudget.spend() else { return false }
             let sectionState = style(for: section)
             guard sectionState.display != .none else { continue }
 
@@ -201,7 +285,7 @@ extension LayerTree.Builder {
             let input = collectTextCharacters(
                 for: part,
                 with: sectionState,
-                reportMissingReferences: true,
+                reportMissingReferences: !measuring,
                 isClip: isClip
             ) { count in
                 func slice(_ values: [DOM.Float]) -> [DOM.Float] {
@@ -224,19 +308,11 @@ extension LayerTree.Builder {
             switch section {
             case .inline:
                 pathY = 0
-                let chunks = makeTextChunks(input, with: sectionState)
-                if let contents = makeTextContents(
-                    from: part,
-                    chunks: chunks,
-                    with: sectionState,
-                    isClip: isClip,
-                    images: &images
-                ) {
-                    layer.appendContents(contents)
-                }
+                let chunks = makeTextChunks(input, with: sectionState, splitBaselines: splitBaselines)
+                guard visit(.inline(part), sectionState, chunks) else { return false }
             case .path(let path):
-                guard let geometry = resolveTextPath(path) else {
-                    if input.hasVisibleText, SVGResourceBudget.spend(0) {
+                guard let geometry = resolveTextPath(path, measuring: measuring) else {
+                    if !measuring, input.hasVisibleText, SVGResourceBudget.spend(0) {
                         sectionState.reportMissingLabel("Unresolved SVG text path")
                     }
                     continuation = nil
@@ -258,26 +334,19 @@ extension LayerTree.Builder {
                 guard start.isFinite else { continue }
                 #if canImport(CoreText)
                 let baseline = TextBaseline.path(measure, side: side, layout: layout)
-                let chunks = makeTextChunks(input, with: sectionState, onPath: true, initialY: pathY)
+                let chunks = makeTextChunks(
+                    input,
+                    with: sectionState,
+                    onPath: true,
+                    initialY: pathY,
+                    measurePathCells: measuring
+                )
                 pathY = chunks.last?.finalY ?? pathY
-                for chunk in chunks {
-                    guard
-                        drawProjectedText(
-                            chunk,
-                            on: path,
-                            along: baseline,
-                            into: layer,
-                            isClip: isClip,
-                            images: &images
-                        )
-                    else {
-                        return nil
-                    }
-                }
+                guard visit(.path(path, baseline), sectionState, chunks) else { return false }
                 #endif
             }
         }
-        return layer.contents.isEmpty ? nil : .layer(layer)
+        return true
     }
 
     #if canImport(CoreText)
@@ -307,18 +376,22 @@ extension LayerTree.Builder {
         return layer.contents.isEmpty ? nil : .layer(layer)
     }
 
-    private enum TextBaseline {
+    #endif
+
+    enum TextBaseline {
         case vertical
         case path(LayerTree.Path.Measure, side: DOM.TextPath.Side, layout: TextPathLayout)
 
         func placement(
-            of glyph: PlacedGlyph,
+            of position: LayerTree.Point,
+            midpoint: LayerTree.Float,
+            scaleX: LayerTree.Float,
             shift: LayerTree.Float,
             anchor: DOM.TextAnchor,
             baseline: LayerTree.Float,
             rotation: LayerTree.Float
         ) -> LayerTree.Transform.Matrix? {
-            guard let midpoint = glyph.pathMidpoint, glyph.scaleX.isFinite, glyph.scaleX > 0 else { return nil }
+            guard scaleX.isFinite, scaleX > 0 else { return nil }
             let frame: LayerTree.Transform.Matrix
             switch self {
             case .vertical:
@@ -327,28 +400,29 @@ extension LayerTree.Builder {
                     b: 1,
                     c: -1,
                     d: 0,
-                    tx: -glyph.position.y - baseline,
-                    ty: glyph.position.x + shift
+                    tx: -position.y - baseline,
+                    ty: position.x + shift
                 )
             case .path(let measure, let side, let layout):
                 guard
                     let distance = layout.distance(midpoint: midpoint, shift: shift, anchor: anchor),
                     let transform = LayerTree.Builder.makeGlyphTransform(
                         midpoint: distance,
-                        advance: (midpoint - glyph.position.x) * 2,
-                        dy: glyph.position.y + baseline,
+                        advance: (midpoint - position.x) * 2,
+                        dy: position.y + baseline,
                         along: measure,
                         side: side
                     )
                 else { return nil }
                 frame = transform
             }
-            return LayerTree.Transform.scale(sx: glyph.scaleX, sy: 1).toMatrix()
+            return LayerTree.Transform.scale(sx: scaleX, sy: 1).toMatrix()
                 .concatenated(LayerTree.Transform.rotate(radians: rotation * .pi / 180).toMatrix())
                 .concatenated(frame)
         }
     }
 
+    #if canImport(CoreText)
     /// Alternating CJK, Latin and emoji commonly revisit the same fallback faces.
     /// Retain the outline counter for each face within this run.
     private final class ProjectedFace {
@@ -412,15 +486,18 @@ extension LayerTree.Builder {
 
             for glyph in glyphs {
                 guard
+                    let midpoint = glyph.pathMidpoint,
                     var m = baseline.placement(
-                        of: glyph,
+                        of: glyph.position,
+                        midpoint: midpoint,
+                        scaleX: glyph.scaleX,
                         shift: shift,
                         anchor: chunk.anchor,
                         baseline: metrics.offset,
                         rotation: run.rotate
                     )
                 else { continue }
-                if !decorations.isEmpty, let midpoint = glyph.pathMidpoint, midpoint != decoratedMidpoint {
+                if !decorations.isEmpty, midpoint != decoratedMidpoint {
                     decorations.forEach {
                         $0.append(width: (midpoint - glyph.position.x) * 2 / glyph.scaleX, transform: m)
                     }

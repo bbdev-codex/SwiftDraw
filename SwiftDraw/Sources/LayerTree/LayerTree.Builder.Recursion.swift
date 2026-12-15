@@ -123,8 +123,10 @@ extension LayerTree.Builder {
 
     /// The state the contents of a pattern, mask or marker inherit: from the container's ancestors,
     /// not from the element referencing it. `display` does not inherit.
-    func makeInheritedState(from ancestors: [DOM.GraphicsElement]) -> State {
+    func makeInheritedState(from ancestors: [DOM.GraphicsElement], context: PaintContext? = nil) -> State {
         var state = State()
+        // SwiftDraw fork change. A context paint declaration may itself be inherited.
+        state.paintContext = context
         for ancestor in ancestors {
             state = createReferencedState(for: ancestor, inheriting: state)
         }

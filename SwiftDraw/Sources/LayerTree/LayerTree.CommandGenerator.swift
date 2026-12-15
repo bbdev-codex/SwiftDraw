@@ -64,8 +64,16 @@ extension LayerTree {
             self.options = options
         }
 
-        func renderCommands(for l: Layer, colorConverter c: any ColorConverter) -> [RendererCommand<P.Types>] {
+        func renderCommands(
+            for l: Layer,
+            colorConverter c: any ColorConverter,
+            inheritedPaintLayers: [Layer] = []
+        ) -> [RendererCommand<P.Types>] {
             var commands = [RendererCommand<P.Types>]()
+            // SwiftDraw fork change. A nested pass owns its stack, including on early
+            // exits. Charge the copy of any ancestor layers needed by a blend source.
+            guard inheritedPaintLayers.isEmpty || SVGResourceBudget.spend(inheritedPaintLayers.count) else { return [] }
+            var paintLayers = inheritedPaintLayers
 
             var stack: [RenderStep] = [
                 .beginLayer(l, c, gridAligned: true)
@@ -81,6 +89,7 @@ extension LayerTree {
                         layer,
                         colorConverter: colorConverter,
                         gridAligned: aligned,
+                        paintLayers: &paintLayers,
                         commands: &commands,
                         stack: &stack
                     )
@@ -90,6 +99,7 @@ extension LayerTree {
                     continue
 
                 case let .endLayer(_, state):
+                    if paintLayers.count > inheritedPaintLayers.count { paintLayers.removeLast() }
                     endLayer(state, commands: &commands)
                 }
                 guard SVGResourceBudget.consume(.commands, commands.count - start) else { return [] }
@@ -102,6 +112,7 @@ extension LayerTree {
             _ layer: Layer,
             colorConverter: any ColorConverter,
             gridAligned: Bool,
+            paintLayers: inout [Layer],
             commands: inout [RendererCommand<P.Types>],
             stack: inout [RenderStep]
         ) {
@@ -123,6 +134,7 @@ extension LayerTree {
             }
 
             stack.append(.endLayer(layer, state))
+            if layer.paintSpace != nil || !paintLayers.isEmpty { paintLayers.append(layer) }
 
             if state.hasCompositingGroup || state.hasTransform || state.hasClip || state.hasMask {
                 commands.append(.pushState)
@@ -150,13 +162,19 @@ extension LayerTree {
             // filter is applied before clipping, masking and opacity
             if let filterLayer = state.filterLayer {
                 commands.append(.pushFilterLayer(filterLayer))
-                // what each feImage draws, for the renderer to rasterize into the filter's pixels
+                // A synthetic backdrop foreground is still a child of this group.
+                // An authored feImage, like a mask or pattern, has its own tree.
+                let isBackdrop = !state.hasFilters && layer.backdropFilter != nil
                 for (index, primitive) in filterLayer.primitives.enumerated() {
                     if case .image(let image) = primitive.effect {
                         commands.append(
                             .filterImage(
                                 primitive: index,
-                                contents: renderCommands(for: image.layer, colorConverter: colorConverter)
+                                contents: renderCommands(
+                                    for: image.layer,
+                                    colorConverter: colorConverter,
+                                    inheritedPaintLayers: isBackdrop ? paintLayers : []
+                                )
                             )
                         )
                     }
@@ -167,7 +185,12 @@ extension LayerTree {
             //push render of all of the layer contents in reverse order
             for contents in layer.contents.reversed() {
                 guard SVGResourceBudget.spend() else { return }
-                switch makeRenderContents(for: contents, colorConverter: colorConverter, gridAligned: aligned) {
+                switch makeRenderContents(
+                    for: contents,
+                    colorConverter: colorConverter,
+                    gridAligned: aligned,
+                    paintLayers: paintLayers
+                ) {
                 case let .simple(cmd):
                     guard SVGResourceBudget.consume(.commands, cmd.count) else { return }
                     stack.append(.contents(cmd))
@@ -282,11 +305,26 @@ extension LayerTree {
         func makeRenderContents(
             for contents: Layer.Contents,
             colorConverter: any ColorConverter,
-            gridAligned: Bool = true
+            gridAligned: Bool = true,
+            paintLayers: [Layer] = []
         ) -> RenderContents {
             switch contents {
             case .shape(let shape, let stroke, let fill):
-                let commands = renderCommands(for: shape, stroke: stroke, fill: fill, colorConverter: colorConverter)
+                // Resolve the shared marker at this vertex. Point caps reuse these same paints.
+                var placedFill = fill
+                var placedStroke = stroke
+                if let space = fill.paintSpace {
+                    placedFill.fill = Self.place(fill.fill, from: space, through: paintLayers)
+                }
+                if let space = stroke.paintSpace {
+                    placedStroke.color = Self.place(stroke.color, from: space, through: paintLayers)
+                }
+                let commands = renderCommands(
+                    for: shape,
+                    stroke: placedStroke,
+                    fill: placedFill,
+                    colorConverter: colorConverter
+                )
                 guard !commands.isEmpty else { return .simple([]) }
                 guard fill.crispEdges, gridAligned, shape.followsGrid(filled: fill.fill != .color(.none)) else {
                     needsSmoothPlayback = true
@@ -578,7 +616,12 @@ extension LayerTree {
             for image: Image,
             bitmapSize size: LayerTree.Size
         ) -> (dest: LayerTree.Rect, clip: LayerTree.Rect?) {
-            let frame = makeImageFrame(for: image, bitmapSize: size)
+            let frame = LayerTree.Image.frame(
+                origin: image.origin,
+                width: image.width,
+                height: image.height,
+                intrinsic: size
+            )
             guard image.width != nil, image.height != nil, frame.width > 0, frame.height > 0 else {
                 return (frame, nil)
             }
@@ -636,25 +679,6 @@ extension LayerTree {
             // Report the omission once per unique payload, after caching the failed probe.
             if new == nil { LogSink.missingContent("Could not decode embedded image pixels.") }
             return new
-        }
-
-        func makeImageFrame(for image: Image, bitmapSize: LayerTree.Size) -> LayerTree.Rect {
-            var frame = LayerTree.Rect(
-                x: image.origin.x,
-                y: image.origin.y,
-                width: image.width ?? bitmapSize.width,
-                height: image.height ?? bitmapSize.height
-            )
-
-            let aspectRatio = bitmapSize.width / bitmapSize.height
-
-            if let height = image.height, image.width == nil {
-                frame.size.width = height * aspectRatio
-            }
-            if let width = image.width, image.height == nil {
-                frame.size.height = width / aspectRatio
-            }
-            return frame
         }
 
         func renderCommands(
@@ -1677,7 +1701,7 @@ private extension LayerTree.Point {
     }
 }
 
-private extension LayerTree.Transform.Matrix {
+extension LayerTree.Transform.Matrix {
     func inverted() -> Self? {
         let determinant = a * d - b * c
         guard determinant != 0, determinant.isFinite else { return nil }

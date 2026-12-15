@@ -51,6 +51,13 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. The cell of a cluster has the full shaped advance.
+    // Marks and other glyph offsets within it do not change its dimensions.
+    struct TextPathCell {
+        let origin: LayerTree.Point
+        let advance: LayerTree.Float
+    }
+
     /// A run of characters placed on the line, with the state of its innermost `<tspan>`
     struct TextRunPlacement {
         var string: String
@@ -72,6 +79,7 @@ extension LayerTree.Builder {
         /// characters are not laid out as the font would on its own: spacing or `dx` / `dy` within
         /// it, or a rotated character. nil draws `string` as text.
         var glyphs: [PlacedGlyph]?
+        var pathCells: [TextPathCell] = []
         var usesColorFont = false
 
         var horizontalExtent: ClosedRange<LayerTree.Float> {
@@ -421,7 +429,9 @@ extension LayerTree.Builder {
         _ input: consuming TextInput,
         with state: State,
         onPath: Bool = false,
-        initialY: LayerTree.Float = 0
+        initialY: LayerTree.Float = 0,
+        splitBaselines: Bool = false,
+        measurePathCells: Bool = false
     ) -> [TextChunk] {
         var characters = input.characters
         let lengths = input.lengths
@@ -490,6 +500,7 @@ extension LayerTree.Builder {
             var scale: LayerTree.Float
             var origin: LayerTree.Point
             var glyphs = [PlacedGlyph]()
+            var pathCells = [TextPathCell]()
             /// laid out as the font would on its own: drawn as text
             var isNatural = true
             var usesColorFont = false
@@ -515,6 +526,7 @@ extension LayerTree.Builder {
                     baselines: s.baselines,
                     rotate: s.rotate,
                     glyphs: s.isNatural && !onPath && !vertical ? nil : s.glyphs,
+                    pathCells: s.pathCells,
                     usesColorFont: s.usesColorFont
                 )
             )
@@ -588,8 +600,11 @@ extension LayerTree.Builder {
                 (pen.x + advance).isFinite, (pen.x + advance + spacing).isFinite
             else { return invalidLayout() }
 
+            // SwiftDraw fork change. After shaping, keep cells on different
+            // baselines separate for projected measurements of a text element.
             if var s = segment, s.style === character.style, s.rotate == 0, character.rotate == 0,
-                s.scale == scale, !isAbsolute, character.dy == 0 || character.state.decorationPaints.isEmpty
+                s.scale == scale, !isAbsolute,
+                character.dy == 0 || (!splitBaselines && character.state.decorationPaints.isEmpty)
             {
                 // spacing or a move between two characters: they are no longer where the font puts them
                 if s.spacing != 0 || isMoved || logical != nil || character.controls != nil { s.isNatural = false }
@@ -612,20 +627,26 @@ extension LayerTree.Builder {
                 )
             }
 
-            if shape.usesColorFont { segment?.usesColorFont = true }
-            segment?.string.append(character.character)
-            segment?.glyphs.append(
-                contentsOf: shape.glyphs.map {
-                    PlacedGlyph(
-                        fontName: $0.fontName,
-                        glyph: $0.glyph,
-                        position: LayerTree.Point(visualX + $0.offset.x * scale, pen.y + $0.offset.y),
-                        scaleX: scale,
-                        pathMidpoint: onPath || vertical ? visualX + shape.advance * scale / 2 : nil,
-                        uprightOrigin: $0.uprightOrigin
-                    )
+            if measurePathCells {
+                if !shape.glyphs.isEmpty, scale > 0 {
+                    segment?.pathCells.append(TextPathCell(origin: LayerTree.Point(visualX, pen.y), advance: advance))
                 }
-            )
+            } else {
+                if shape.usesColorFont { segment?.usesColorFont = true }
+                segment?.string.append(character.character)
+                segment?.glyphs.append(
+                    contentsOf: shape.glyphs.map {
+                        PlacedGlyph(
+                            fontName: $0.fontName,
+                            glyph: $0.glyph,
+                            position: LayerTree.Point(visualX + $0.offset.x * scale, pen.y + $0.offset.y),
+                            scaleX: scale,
+                            pathMidpoint: onPath || vertical ? visualX + shape.advance * scale / 2 : nil,
+                            uprightOrigin: $0.uprightOrigin
+                        )
+                    }
+                )
+            }
             let cell = min(pen.x, pen.x + advance)...max(pen.x, pen.x + advance)
             pen.x += advance
             segment?.end = pen.x
@@ -999,15 +1020,32 @@ extension LayerTree.Builder {
     /// SVG 2 §8.10 bounding box of text: the union of its glyph cells, each run's advance by its font's
     /// ascent and descent (as resvg and browsers measure it, not the ink of the glyphs). Hidden runs
     /// count too. nil when there is nothing to measure, or no CoreText to measure it with.
-    func makeTextBounds(for text: DOM.Text, with state: State) -> LayerTree.Rect? {
-        guard text.textPath == nil else { return nil }
-        return Self.makeTextBounds(for: makeTextChunks(for: text, with: state), builder: self)
+    // SwiftDraw fork change. Context paint measures the cells in the referencing use's space.
+    func makeTextBounds(
+        for text: DOM.Text,
+        with state: State,
+        projection: LayerTree.Transform.Matrix? = nil
+    ) -> LayerTree.Rect? {
+        let split = projection.map { ($0.a != 0 && $0.c != 0) || ($0.b != 0 && $0.d != 0) } ?? false
+        if text.textPath != nil {
+            guard let projection else { return nil }
+            return makeTextSectionBounds(from: text, with: state, projection: projection, splitBaselines: split)
+        }
+        let input = collectTextCharacters(for: text, with: state)
+        let chunks = makeTextChunks(input, with: state, splitBaselines: split)
+        return Self.makeTextBounds(for: chunks, builder: self, projection: projection)
     }
 
-    static func makeTextBounds(for chunks: [TextChunk], builder: LayerTree.Builder) -> LayerTree.Rect? {
+    static func makeTextBounds(
+        for chunks: [TextChunk],
+        builder: LayerTree.Builder,
+        projection: LayerTree.Transform.Matrix? = nil,
+        along path: TextBaseline? = nil
+    ) -> LayerTree.Rect? {
         #if canImport(CoreText)
         var result: LayerTree.Rect?
         for chunk in chunks {
+            if projection != nil, !SVGResourceBudget.spend(chunk.runs.count) { return nil }
             let shift = chunk.shift
             for run in chunk.runs {
                 let attributes = builder.makeTextAttributes(with: run.state)
@@ -1021,6 +1059,26 @@ extension LayerTree.Builder {
                     vertical
                     ? verticalBaseline(font: font, attributes: attributes, shifts: run.state.baselineShifts).offset
                     : makeBaselineOffset(with: attributes, shifts: run.state.baselineShifts, face: font)
+                if let path, let projection {
+                    guard SVGResourceBudget.spend(run.pathCells.count) else { return nil }
+                    for cell in run.pathCells {
+                        guard
+                            let placement = path.placement(
+                                of: cell.origin,
+                                midpoint: cell.origin.x + cell.advance / 2,
+                                scaleX: 1,
+                                shift: shift,
+                                anchor: chunk.anchor,
+                                baseline: offset,
+                                rotation: run.rotate
+                            )
+                        else { continue }
+                        let rect = LayerTree.Rect(x: 0, y: -ascent, width: cell.advance, height: ascent + descent)
+                        let placed = rect.applying(placement.concatenated(projection))
+                        result = result.map { $0.union(placed) } ?? placed
+                    }
+                    continue
+                }
                 let baseline = origin.y + offset
                 let baselines = run.baselines ?? origin.y...origin.y
                 let extent = run.horizontalExtent
@@ -1030,14 +1088,17 @@ extension LayerTree.Builder {
                     width: extent.upperBound - extent.lowerBound,
                     height: ascent + descent + (baselines.upperBound - baselines.lowerBound)
                 )
+                // Combine each cell's rotations with the projection before taking axis-aligned bounds.
+                var placement = projection
+                if vertical {
+                    let turn = LayerTree.Transform.Matrix(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+                    placement = placement.map { turn.concatenated($0) } ?? turn
+                }
                 if run.rotate != 0 {
-                    cell = cell.applying(
-                        makeRotation(run.rotate, about: LayerTree.Point(origin.x, baseline)).toMatrix()
-                    )
+                    let rotation = makeRotation(run.rotate, about: LayerTree.Point(origin.x, baseline)).toMatrix()
+                    placement = placement.map { rotation.concatenated($0) } ?? rotation
                 }
-                if run.state.writingMode != .horizontal {
-                    cell = cell.applying(.init(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0))
-                }
+                if let placement { cell = cell.applying(placement) }
                 result = result.map { $0.union(cell) } ?? cell
             }
         }

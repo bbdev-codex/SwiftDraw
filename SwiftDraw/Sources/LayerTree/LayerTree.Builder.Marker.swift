@@ -45,7 +45,11 @@ extension LayerTree.Builder {
     }
 
     /// The markers of a shape in the order they are drawn; empty when it has none.
-    func makeMarkerLayers(for element: DOM.GraphicsElement, with state: State) -> [LayerTree.Layer] {
+    func makeMarkerLayers(
+        for element: DOM.GraphicsElement,
+        shape: LayerTree.Shape,
+        with state: State
+    ) -> [LayerTree.Layer] {
         let start = resolveMarker(state.markerStart)
         let mid = resolveMarker(state.markerMid)
         let end = resolveMarker(state.markerEnd)
@@ -55,11 +59,15 @@ extension LayerTree.Builder {
         guard !vertices.isEmpty else { return [] }
 
         // the contents of each marker are built once and shared by all its vertices
+        let context = PaintContext(state) {
+            guard SVGResourceBudget.spend(shape.geometryWork) else { return nil }
+            return shape.bounds
+        }
         var cache = [ObjectIdentifier: LayerTree.Layer?]()
         func markerContents(of marker: DOM.Marker) -> LayerTree.Layer? {
             let key = ObjectIdentifier(marker)
             if let cached = cache[key] { return cached }
-            let layer = makeMarkerContents(for: marker)
+            let layer = makeMarkerContents(for: marker, context: context)
             cache[key] = .some(layer)
             return layer
         }
@@ -76,16 +84,16 @@ extension LayerTree.Builder {
                 let inner = markerContents(of: marker),
                 SVGResourceBudget.consume(.layers, 1)
             else { return }
-            markers.append(
-                makeMarkerLayer(
-                    for: marker,
-                    contents: inner,
-                    at: vertex,
-                    isStart: isStart,
-                    size: size,
-                    scale: scale
-                )
+            let placement = makeMarkerLayer(
+                for: marker,
+                contents: inner,
+                at: vertex,
+                isStart: isStart,
+                size: size,
+                scale: scale
             )
+            placement.paintSpace = context.space
+            markers.append(placement)
         }
 
         // marker-start on the first vertex, marker-mid on every other but the last, marker-end on the last
@@ -112,7 +120,7 @@ extension LayerTree.Builder {
         with state: State
     ) -> LayerTree.Layer.Contents {
         guard case let .shape(shape, stroke, fill) = contents else { return contents }
-        let markers = makeMarkerLayers(for: element, with: state)
+        let markers = makeMarkerLayers(for: element, shape: shape, with: state)
 
         var noFill = fill
         var noStroke = stroke
@@ -164,7 +172,7 @@ extension LayerTree.Builder {
 
     /// The contents of a marker in its own coordinate system, clipped to its viewport unless
     /// `overflow` is visible; nil when it references itself.
-    func makeMarkerContents(for marker: DOM.Marker) -> LayerTree.Layer? {
+    func makeMarkerContents(for marker: DOM.Marker, context: PaintContext) -> LayerTree.Layer? {
         // A marker drawn inside itself draws nothing
         building(ObjectIdentifier(marker), cycle: nil) {
             buildingContents {
@@ -173,7 +181,7 @@ extension LayerTree.Builder {
                 // and `display` does not apply to <marker>
                 var markerState = Self.createState(
                     for: attributes,
-                    inheriting: makeInheritedState(from: marker.ancestors),
+                    inheriting: makeInheritedState(from: marker.ancestors, context: context),
                     viewportDiagonal: viewportDiagonal
                 )
                 markerState.display = .inline

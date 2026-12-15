@@ -13,6 +13,26 @@ extension LayerTree.Image.Bitmap {
         if SVGExecution.current == nil {
             return try? SVGExecution.run(limits: .default) { makeCGImage() }
         }
+        guard let raster = metadata() else { return nil }
+        return raster.decode()
+    }
+
+    /// A context paint may need the viewport of a sibling image. Inspect its
+    /// first frame with the usual type checks, without requesting its pixels.
+    func intrinsicSize() -> LayerTree.Size? {
+        guard let raster = metadata() else { return nil }
+        return .init(raster.width, raster.height)
+    }
+
+    fileprivate struct Metadata {
+        let source: CGImageSource
+        let options: CFDictionary
+        let width: Int
+        let height: Int
+        let depth: Int
+    }
+
+    private func metadata() -> Metadata? {
         let data: Data
         let mime: String
         switch self {
@@ -57,6 +77,23 @@ extension LayerTree.Image.Bitmap {
             width = max(width, Int(screen[0]) + (Int(screen[1]) << 8))
             height = max(height, Int(screen[2]) + (Int(screen[3]) << 8))
         }
+        let depth = properties[kCGImagePropertyDepth] as? Int ?? 16
+        return .init(source: source, options: options, width: width, height: height, depth: depth)
+    }
+
+    private func supports(_ uti: String) -> Bool {
+        switch self {
+        case .png: uti == "public.png"
+        case .jpeg: uti == "public.jpeg"
+        case .gif: uti == "com.compuserve.gif"
+        case .webp: uti == "org.webmproject.webp" || uti == "public.webp"
+        case .avif: uti == "public.avif"
+        }
+    }
+}
+
+private extension LayerTree.Image.Bitmap.Metadata {
+    func decode() -> CGImage? {
         let pixels = width.multipliedReportingOverflow(by: height)
         guard SVGExecution.consume(.imagePixels, pixels.overflow ? -1 : pixels.partialValue), !pixels.overflow else {
             return nil
@@ -64,7 +101,6 @@ extension LayerTree.Image.Bitmap {
 
         // Allow four components, 64-byte row alignment and 16-bit input. ImageIO is asked for
         // integer output. Account for the decoded first frame before asking for its pixels.
-        let depth = properties[kCGImagePropertyDepth] as? Int ?? 16
         guard (1...16).contains(depth) else { return nil }
         let bytesPerPixel = depth > 8 ? 8 : 4
         guard width <= (Int.max - 63) / bytesPerPixel else {
@@ -92,14 +128,5 @@ extension LayerTree.Image.Bitmap {
         return image
     }
 
-    private func supports(_ uti: String) -> Bool {
-        switch self {
-        case .png: uti == "public.png"
-        case .jpeg: uti == "public.jpeg"
-        case .gif: uti == "com.compuserve.gif"
-        case .webp: uti == "org.webmproject.webp" || uti == "public.webp"
-        case .avif: uti == "public.avif"
-        }
-    }
 }
 #endif

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="152" viewBox="0 0 360 152">
+  <title>Signal routing</title>
+  <desc>Two colored connectors end with matching arrows. Three joined blocks share a single violet to amber ramp.</desc>
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" viewBox="0 0 18 16" markerWidth="18" markerHeight="16"
+            refX="11" refY="8" orient="auto">
+      <path d="M0 0 L18 8 L0 16 L4 8Z" fill="context-stroke"/>
+    </marker>
+    <g id="socket">
+      <circle r="11" fill="context-fill"/>
+      <circle r="4" fill="#fcfcf8"/>
+    </g>
+    <linearGradient id="signal">
+      <stop stop-color="#56449c"/>
+      <stop offset=".5" stop-color="#ca4661"/>
+      <stop offset="1" stop-color="#efac22"/>
+    </linearGradient>
+    <g id="gate" fill="context-fill">
+      <rect width="92" height="26" rx="6"/>
+      <rect transform="translate(100 0)" width="96" height="26" rx="6"/>
+      <rect transform="translate(204 0)" width="92" height="26" rx="6"/>
+    </g>
+    <path id="wire" fill="none" stroke="context-fill" stroke-width="5" marker-end="url(#arrow)"
+          d="M39 0H120Q133 0 141 7L149 14Q157 21 170 21H319"/>
+  </defs>
+  <rect width="360" height="152" fill="#fcfcf8" rx="15"/>
+  <g color="#156873" fill="currentColor">
+    <use href="#wire" y="24"/>
+    <use href="#socket" x="32" y="24"/>
+  </g>
+  <g fill="#c24a30" transform="translate(0 116) scale(1 -1)">
+    <use href="#wire" y="24"/>
+    <use href="#socket" x="32" y="24"/>
+  </g>
+  <use href="#gate" x="32" y="108" fill="url(#signal)"/>
+</svg>

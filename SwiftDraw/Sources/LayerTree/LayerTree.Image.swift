@@ -41,6 +41,23 @@ extension LayerTree {
         var height: LayerTree.Float?
         var preserveAspectRatio: DOM.PreserveAspectRatio = .default
 
+        // SwiftDraw fork change. A missing side follows the intrinsic aspect
+        // ratio, both while measuring a context and when placing the image.
+        static func frame(
+            origin: LayerTree.Point,
+            width: LayerTree.Float?,
+            height: LayerTree.Float?,
+            intrinsic: LayerTree.Size
+        ) -> LayerTree.Rect {
+            let ratio = intrinsic.width / intrinsic.height
+            return .init(
+                x: origin.x,
+                y: origin.y,
+                width: width ?? height.map { $0 * ratio } ?? intrinsic.width,
+                height: height ?? width.map { $0 / ratio } ?? intrinsic.height
+            )
+        }
+
         enum Bitmap: Hashable {
             case avif(Data)
             // SwiftDraw fork change. A static image uses the first GIF frame.

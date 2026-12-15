@@ -297,6 +297,9 @@ extension XML.Formatter {
 
         func encodeFill(from fill: DOM.Fill) -> String {
             switch fill {
+            // SwiftDraw fork change. Preserve context paint on reusable definitions.
+            case .contextFill: return "context-fill"
+            case .contextStroke: return "context-stroke"
             case .color(let color):
                 return encodeColor(from: color)
             case .url(let url):

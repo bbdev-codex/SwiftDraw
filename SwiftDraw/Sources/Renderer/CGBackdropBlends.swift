@@ -18,6 +18,12 @@ enum CGBackdropBlends {
         var pending: [Step] = [.begin(root, page)]
         var output: [Paint] = []
         var sourceDepth = 0
+        // A marker shares the same layers across its vertices. Keep the tree
+        // unchanged while collecting placements, so visiting one vertex cannot
+        // consume a blend mode or clip the filter to that vertex's viewport.
+        var sources = [ObjectIdentifier: LayerTree.Layer]()
+        var groupIndices = [ObjectIdentifier: Int]()
+        var groups = [Group]()
         while let step = pending.popLast() {
             guard SVGResourceBudget.spend() else { return }
             switch step {
@@ -47,11 +53,12 @@ enum CGBackdropBlends {
                 if changed, layer !== root, layer.passesBackdrop {
                     // A plain <g transform> does not isolate its children. Carry the transform
                     // with both parts of the group until an actual compositing boundary.
-                    guard !layer.transform.isEmpty || !layer.clip.isEmpty else { continue }
+                    guard !layer.transform.isEmpty || !layer.clip.isEmpty || layer.paintSpace != nil else { continue }
                     guard SVGResourceBudget.consume(.layers, output.count - start) else { return }
                     for index in start..<output.endIndex {
                         let wrapper = LayerTree.Layer()
                         wrapper.transform = layer.transform
+                        wrapper.paintSpace = layer.paintSpace
                         wrapper.clip = layer.clip
                         wrapper.clipRule = layer.clipRule
                         wrapper.clipUnits = layer.clipUnits
@@ -61,16 +68,38 @@ enum CGBackdropBlends {
                     continue
                 }
                 if changed {
-                    layer.contents = composite(output[start...], in: viewport)
+                    let key = ObjectIdentifier(layer)
+                    if let index = groupIndices[key] {
+                        groups[index].viewport = groups[index].viewport.union(viewport)
+                    } else {
+                        guard SVGResourceBudget.spend(output.count - start) else { return }
+                        groupIndices[key] = groups.count
+                        groups.append(Group(layer: layer, paints: Array(output[start...]), viewport: viewport))
+                    }
                 }
-                if mode != nil {
-                    layer.blend = .normal
-                    layer.isolated = true
-                }
+                if mode != nil { sources[ObjectIdentifier(layer)] = layer }
                 output.removeSubrange(start...)
                 output.append(Paint(.layer(layer), mode))
             }
         }
+
+        guard SVGResourceBudget.spend(sources.count) else { return }
+        for layer in sources.values {
+            layer.blend = .normal
+            layer.isolated = true
+        }
+        // Resolve each boundary once, children first. The renderer intersects this
+        // local region with each placement's actual clip before allocating pixels.
+        for group in groups {
+            guard SVGResourceBudget.spend(group.paints.count) else { return }
+            group.layer.contents = composite(group.paints, in: group.viewport)
+        }
+    }
+
+    private struct Group {
+        let layer: LayerTree.Layer
+        let paints: [Paint]
+        var viewport: CGRect
     }
 
     private enum Step {
@@ -89,7 +118,7 @@ enum CGBackdropBlends {
         }
     }
 
-    private static func composite(_ paints: ArraySlice<Paint>, in viewport: CGRect) -> [LayerTree.Layer.Contents] {
+    private static func composite(_ paints: [Paint], in viewport: CGRect) -> [LayerTree.Layer.Contents] {
         let region = LayerTree.Rect(
             x: LayerTree.Float(viewport.minX),
             y: LayerTree.Float(viewport.minY),

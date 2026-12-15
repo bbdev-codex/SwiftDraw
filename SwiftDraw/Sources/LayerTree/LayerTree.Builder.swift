@@ -59,6 +59,7 @@ extension LayerTree {
             var switchDepth = 0
             var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
             var imagePayloads = [ObjectIdentifier: (value: ImagePayload?, reported: Bool)]()
+            let imageMeasurements = ImageMeasurements()
             var total = 0
             var hasBlends = false
             var hasBackdropBlends = false
@@ -468,7 +469,8 @@ extension LayerTree {
                         depth: embeddedDocumentDepth,
                         filtersEnabled: filtersEnabled,
                         overflow: attributes.overflow ?? .hidden,
-                        payload: payload
+                        payload: payload,
+                        measurements: active.imageMeasurements
                     )
                 } catch {
                     if !state.fullyTransparent { LogSink.missingContent("Could not decode an embedded image.") }
@@ -497,6 +499,28 @@ extension LayerTree {
             }
 
             return nil
+        }
+
+        // SwiftDraw fork change. A use can ask for the box before or after
+        // the image itself. Parse the same payload in either order.
+        func intrinsicSize(for image: DOM.Image) -> LayerTree.Size? {
+            let measurements = active.imageMeasurements
+            let id = ObjectIdentifier(image)
+            if let cached = measurements.sizes[id] { return cached }
+            guard let payload = imagePayload(for: image, reportMissing: false) else { return nil }
+            var size: LayerTree.Size?
+            if payload.mimeType == "image/svg+xml" {
+                guard embeddedDocumentDepth <= Self.maxReferenceDepth,
+                    SVGResourceBudget.allows(.referenceDepth, embeddedDocumentDepth)
+                else { return nil }
+                size = try? measurements.measureSVG(payload.data, in: image)
+            } else {
+                #if canImport(CoreGraphics)
+                size = LayerTree.Image(mimeType: payload.mimeType, data: payload.data)?.bitmap.intrinsicSize()
+                #endif
+            }
+            measurements.sizes[id] = .some(size)
+            return size
         }
 
         // SwiftDraw fork change. Each use of an image definition shares its bytes,
@@ -739,7 +763,7 @@ extension LayerTree.Builder {
                         stroke = .color(.none)
                     }
                 }
-            case .urlWithFallback:
+            case .urlWithFallback, .contextFill, .contextStroke:
                 stroke = .color(.none)  // resolved to .url or .color above
             }
         } else {
@@ -1498,6 +1522,10 @@ extension LayerTree.Builder {
 
     //current state of the render tree, updated as builder traverses child nodes
     struct State {
+        // SwiftDraw fork change. A marker's style still comes from its definition.
+        var paintContext: PaintContext?
+        var fillSource: PaintContext?
+        var strokeSource: PaintContext?
         var opacity: DOM.Float
         // Opacity is applied per group. Keep its geometry even when it contributes no visible paint.
         var fullyTransparent = false
@@ -1613,8 +1641,14 @@ extension LayerTree.Builder {
         state.fullyTransparent = existing.fullyTransparent || state.opacity == 0
         // recursive references to patterns and markers are dropped (see makeInvalidReferences)
         if !invalidReferences.isEmpty {
-            if isInvalid(element, .fill) { state.fill = .color(.none) }
-            if isInvalid(element, .stroke) { state.stroke = .color(.none) }
+            if isInvalid(element, .fill) {
+                state.fill = .color(.none)
+                state.fillSource = nil
+            }
+            if isInvalid(element, .stroke) {
+                state.stroke = .color(.none)
+                state.strokeSource = nil
+            }
             if isInvalid(element, .markerStart) { state.markerStart = nil }
             if isInvalid(element, .markerMid) { state.markerMid = nil }
             if isInvalid(element, .markerEnd) { state.markerEnd = nil }
@@ -1654,7 +1688,12 @@ extension LayerTree.Builder {
             state.color = existing.color
         }
 
-        state.stroke = attributes.stroke ?? existing.stroke
+        state.paintContext = existing.paintContext
+        (state.stroke, state.strokeSource) = existing.paint(
+            attributes.stroke,
+            inheriting: existing.stroke,
+            from: existing.strokeSource
+        )
         state.strokeWidth =
             attributes.strokeWidth.map {
                 resolve($0, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal)
@@ -1675,7 +1714,11 @@ extension LayerTree.Builder {
         }
         state.strokeDashOffset = attributes.strokeDashOffset.map(computed) ?? existing.strokeDashOffset
 
-        state.fill = attributes.fill ?? existing.fill
+        (state.fill, state.fillSource) = existing.paint(
+            attributes.fill,
+            inheriting: existing.fill,
+            from: existing.fillSource
+        )
         state.fillOpacity = attributes.fillOpacity ?? existing.fillOpacity
         state.fillRule = attributes.fillRule ?? existing.fillRule
 
@@ -1823,7 +1866,7 @@ private extension DOM.Fill {
         switch self {
         case .color(let c):
             return c
-        case .url:
+        case .url, .contextFill, .contextStroke:
             return .none
         case .urlWithFallback(_, let c):
             return c

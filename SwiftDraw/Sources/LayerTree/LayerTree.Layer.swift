@@ -37,6 +37,8 @@ extension LayerTree {
         var blend: BlendMode = .normal
         var isolated = false
         var transform: [Transform] = []
+        // SwiftDraw fork change. Begin a paint space before applying the placement transform.
+        var paintSpace: PaintSpace?
         var clip: [ClipShape] = []
         var clipRule: FillRule?
         var clipUnits: ClipUnits = .userSpaceOnUse
@@ -128,6 +130,7 @@ extension LayerTree {
                 `class` == nil,
                 opacity == 1.0, blend == .normal, !isolated,
                 transform == [],
+                paintSpace == nil,
                 clip == [],
                 mask == nil,
                 filters == [],
@@ -145,6 +148,7 @@ extension LayerTree {
             blend.hash(into: &hasher)
             isolated.hash(into: &hasher)
             transform.hash(into: &hasher)
+            paintSpace.hash(into: &hasher)
             clip.hash(into: &hasher)
             clipUnits.hash(into: &hasher)
             mask.hash(into: &hasher)
@@ -168,6 +172,7 @@ extension LayerTree {
                 && lhs.backdropFilter == rhs.backdropFilter
                 && lhs.filterImages == rhs.filterImages && lhs.deferredFilterImages == rhs.deferredFilterImages
                 && lhs.isPaintOrdered == rhs.isPaintOrdered
+                && lhs.paintSpace == rhs.paintSpace
                 && lhs.textBounds == rhs.textBounds
         }
     }
@@ -188,18 +193,14 @@ extension LayerTree {
         /// (the whole text for each of its runs, SVG 2 §8.10)
         var boundingBox: Rect?
 
-        enum Stroke: Hashable {
-            case color(Color)
-            case pattern(Pattern)
-            case linearGradient(LinearGradient)
-            case radialGradient(RadialGradient)
-
-            static var none: Stroke { .color(.none) }
-        }
+        // The same server may supply a stroke on one element and a fill on another.
+        typealias Stroke = FillAttributes.Fill
+        var paintSpace: PaintSpace?
     }
 
     struct FillAttributes: Hashable {
         var fill: Fill = .color(.none)
+        var paintSpace: PaintSpace?
         // SwiftDraw fork change. The hint covers both paints. A stroke-only fragment
         // retains these attributes even when paint-order replaces its fill with none.
         var crispEdges = false

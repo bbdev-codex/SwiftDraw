@@ -4,6 +4,41 @@ import Foundation
 import SwiftDrawDOM
 
 extension LayerTree.Builder {
+    /// A context measurement and the first placement share the child document.
+    /// Each additional placement still pays its own parsing and expansion costs.
+    final class ImageMeasurements {
+        var sizes = [ObjectIdentifier: LayerTree.Size?]()
+        private var pending = [ObjectIdentifier: DOM.SVG]()
+
+        func measureSVG(_ data: Data, in image: DOM.Image) throws -> LayerTree.Size {
+            let child = try parse(data, in: image)
+            pending[ObjectIdentifier(image)] = child
+            return LayerTree.Size(child.width, child.height)
+        }
+
+        func takeDocument(_ data: Data, in image: DOM.Image) throws -> DOM.SVG {
+            let id = ObjectIdentifier(image)
+            if let measured = pending.removeValue(forKey: id) { return measured }
+            let child = try parse(data, in: image)
+            if image.width == nil || image.height == nil {
+                sizes[id] = LayerTree.Size(child.width, child.height)
+            }
+            return child
+        }
+
+        private func parse(_ data: Data, in image: DOM.Image) throws -> DOM.SVG {
+            let element = try XML.SAXParser.parse(data: data)
+            // A viewBox supplies its own intrinsic ratio even with percentage root lengths.
+            // Without one the image frame supplies the containing viewport for percentages.
+            let viewport = SwiftDrawDOM.XMLParser.Viewport(width: image.width ?? 300, height: image.height ?? 150)
+            let parser = SwiftDrawDOM.XMLParser(
+                options: .skipInvalidElements,
+                defaultViewport: element.attributes["viewBox"] == nil ? viewport : nil
+            )
+            return try parser.parseSVG(element)
+        }
+    }
+
     /// SVG 2 §12.3. The image and the referenced root have separate clipping rectangles.
     /// A fresh parser and builder isolate CSS, IDs and fonts. The operation's resource budget,
     /// cancellation and diagnostics continue across each embedded document boundary.
@@ -13,7 +48,8 @@ extension LayerTree.Builder {
         languages: [String],
         depth: Int,
         filtersEnabled: Bool,
-        overflow: DOM.Overflow
+        overflow: DOM.Overflow,
+        measurements: ImageMeasurements?
     ) throws -> LayerTree.Layer {
         guard SVGResourceBudget.allows(.referenceDepth, depth), depth <= maxReferenceDepth,
             SVGResourceBudget.consume(.references, 1), SVGResourceBudget.consume(.layers, 2)
@@ -22,15 +58,7 @@ extension LayerTree.Builder {
             throw LayerTree.Error.invalid("Embedded SVG is too deep")
         }
 
-        let element = try XML.SAXParser.parse(data: data)
-        // A viewBox supplies its own intrinsic ratio even with percentage root lengths.
-        // Without one the image frame supplies the containing viewport for percentages.
-        let viewport = SwiftDrawDOM.XMLParser.Viewport(width: image.width ?? 300, height: image.height ?? 150)
-        let parser = SwiftDrawDOM.XMLParser(
-            options: .skipInvalidElements,
-            defaultViewport: element.attributes["viewBox"] == nil ? viewport : nil
-        )
-        let child = try parser.parseSVG(element)
+        let child = try (measurements ?? ImageMeasurements()).takeDocument(data, in: image)
 
         let w = child.width
         let h = child.height

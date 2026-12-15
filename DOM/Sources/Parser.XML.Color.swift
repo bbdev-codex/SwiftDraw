@@ -39,12 +39,8 @@ extension XMLParser {
             return .color(c)
         } else if let c = try parseColorP3(data: data) {
             return .color(c)
-        } else if let c = parseCurrentColor(data: data) {
-            return .color(c)
-        } else if let c = parseColorKeyword(data: data) {
-            return .color(c)
-        } else if let c = parseColorNone(data: data) {
-            return .color(c)
+        } else if let paint = parseNamedPaint(data) {
+            return paint
         } else if let paint = try parseURLPaint(data: data) {
             return paint
         } else if let c = parseColorHSL(data: data) {
@@ -54,28 +50,19 @@ extension XMLParser {
         throw Error.invalid
     }
 
-    private func parseColorNone(data: String) -> DOM.Color? {
-        let trimmed = data.trimmingCharacters(in: .whitespaces).lowercased()
-        if trimmed == "none" || trimmed == "transparent" {
-            return DOM.Color.none  // .none resolves to Optional.none
+    // SwiftDraw fork change. Normalize all names once. SVG 2 context paints may
+    // resolve to a gradient or pattern and cannot be used as color fallbacks.
+    private func parseNamedPaint(_ data: String) -> DOM.Fill? {
+        let name = data.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch name {
+        case "context-fill": return .contextFill
+        case "context-stroke": return .contextStroke
+        case "currentcolor": return .color(.currentColor)
+        case "none", "transparent": return .color(.none)
+        default:
+            guard let keyword = DOM.Color.Keyword(rawValue: name) else { return nil }
+            return .color(.keyword(keyword))
         }
-        return nil
-    }
-
-    private func parseCurrentColor(data: String) -> DOM.Color? {
-        let raw = data.trimmingCharacters(in: .whitespaces)
-        guard raw.lowercased() == "currentcolor" else {
-            return nil
-        }
-        return .currentColor
-    }
-
-    private func parseColorKeyword(data: String) -> DOM.Color? {
-        let raw = data.trimmingCharacters(in: .whitespaces).lowercased()
-        guard let keyword = DOM.Color.Keyword(rawValue: raw) else {
-            return nil
-        }
-        return .keyword(keyword)
     }
 
     /// `rgb()` and `rgba()` (CSS Color 4 §5.1): both take an optional alpha, with commas or

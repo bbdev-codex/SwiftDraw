@@ -333,6 +333,17 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. SVG 2 §8.10. Context paint is evaluated in the
+    // caller's user space. Measure every shape there before combining siblings.
+    // The outer use's translation already belongs to that space (SVG 2 §5.5.2).
+    func makeContextBounds(for use: DOM.Use, state: State) -> LayerTree.Rect? {
+        var visited = Set<String>()
+        let bounds = makeBounds(for: use, state: state, depth: 0, visited: &visited, projection: .identity)
+        if case .unknown = bounds { measurement.reportPartialPaintBounds() }
+        guard case .known(let box) = bounds else { return nil }
+        return box
+    }
+
     enum Bounds {
         case known(LayerTree.Rect)
         /// no geometry (an empty group, a move-only path): ignored by the enclosing container
@@ -342,22 +353,43 @@ extension LayerTree.Builder {
     }
 
     /// Measurement keeps its own visited set, depth cap and step budget: it never spends the
-    /// document-wide reference budget that `<use>`, masks and patterns share.
+    /// document-wide reference budget that `<use>`, masks and patterns share. With a projection,
+    /// place geometry before taking its bounds. Without one, preserve the local clip and mask boxes.
     private func makeBounds(
         for element: DOM.GraphicsElement,
         state: State?,
         depth: Int,
-        visited: inout Set<String>
+        visited: inout Set<String>,
+        projection: LayerTree.Transform.Matrix? = nil
     ) -> Bounds {
         guard depth < 32, measurement.spend() else { return .unknown }
 
         if let shape = Self.makeShape(from: element) {
+            if let projection { return shape.projectedBounds(in: projection) }
             return Bounds(shape.path.bounds)
         } else if let object = element as? DOM.ForeignObject {
-            return Bounds(LayerTree.Rect(x: object.x, y: object.y, width: object.width, height: object.height))
+            if projection != nil, object.width <= 0 || object.height <= 0 { return .empty }
+            let rect = LayerTree.Rect(x: object.x, y: object.y, width: object.width, height: object.height)
+            return Bounds(projection.map { rect.applying($0) } ?? rect)
         } else if let image = element as? DOM.Image {
+            // A disabled image cannot acquire a positive area by rotating its viewport.
+            if projection != nil {
+                if let width = image.width, width <= 0 { return .empty }
+                if let height = image.height, height <= 0 { return .empty }
+            }
+            if let projection, image.width == nil || image.height == nil {
+                guard let size = intrinsicSize(for: image), size.width > 0, size.height > 0 else { return .unknown }
+                let frame = LayerTree.Image.frame(
+                    origin: .init(image.x ?? 0, image.y ?? 0),
+                    width: image.width,
+                    height: image.height,
+                    intrinsic: size
+                )
+                return Bounds(frame.applying(projection))
+            }
             guard let width = image.width, let height = image.height else { return .unknown }
-            return Bounds(LayerTree.Rect(x: image.x ?? 0, y: image.y ?? 0, width: width, height: height))
+            let rect = LayerTree.Rect(x: image.x ?? 0, y: image.y ?? 0, width: width, height: height)
+            return Bounds(projection.map { rect.applying($0) } ?? rect)
         } else if let use = element as? DOM.Use {
             guard let id = use.href.fragmentID,
                 let referenced = svg.firstGraphicsElement(with: id)
@@ -365,55 +397,75 @@ extension LayerTree.Builder {
             guard visited.insert(id).inserted else { return .empty }
             defer { visited.remove(id) }
             let referencedState = state.map { createState(for: referenced, inheriting: $0) }
+            if projection != nil {
+                guard referenced.passesConditions(languages: languages),
+                    referencedState?.display != DOM.DisplayMode.none
+                else { return .empty }
+            }
+            guard
+                let transform = boundsTransform(
+                    for: referenced,
+                    use: use,
+                    omitUsePosition: projection != nil && depth == 0
+                )
+            else { return .empty }
             let referencedBounds = makeBounds(
                 for: referenced,
                 state: referencedState,
                 depth: depth + 1,
-                visited: &visited
+                visited: &visited,
+                projection: projection.map { transform.concatenated($0) }
             )
-            guard case .known(let bounds) = referencedBounds else { return referencedBounds }
-            if let symbol = referenced as? DOM.Symbol {
-                let viewport = makeSymbolViewport(for: use, symbol: symbol)
-                guard viewport.width > 0, viewport.height > 0 else { return .empty }
-                // the bounding box is the geometry, not clipped by the viewport (as for a nested <svg>)
-                let transform = Self.makeSymbolTransform(
-                    symbol,
-                    x: viewport.x,
-                    y: viewport.y,
-                    width: viewport.width,
-                    height: viewport.height
-                ).toMatrix()
-                return Bounds(bounds.applying(transform))
-            }
-            var mapping = createTransforms(from: DOM.presentationAttributes(for: referenced, styles: svg.styles))
-            if let nested = referenced as? DOM.SVG {
-                let width = use.width ?? nested.width
-                let height = use.height ?? nested.height
-                guard width > 0, height > 0 else { return .empty }
-                mapping += Self.viewportTransform(of: nested, width: width, height: height)
-            }
-            let transform = mapping.toMatrix()
-                .concatenated(LayerTree.Transform.translate(tx: use.x ?? 0, ty: use.y ?? 0).toMatrix())
+            guard projection == nil, case .known(let bounds) = referencedBounds else { return referencedBounds }
             return Bounds(bounds.applying(transform))
         } else if let container = element as? any ContainerElement {
             var result: LayerTree.Rect?
-            for child in container.childElements where !(child is DOM.Symbol) {
+            var selected = false
+            for child in container.childElements {
+                if projection != nil {
+                    if selected { break }
+                    guard SVGResourceBudget.spend() else { return .unknown }
+                    guard child.passesConditions(languages: languages) else { continue }
+                    selected = element is DOM.Switch
+                }
+                guard !(child is DOM.Symbol) else { continue }
                 let childAttributes = DOM.presentationAttributes(for: child, styles: svg.styles)
                 guard childAttributes.display != DOM.DisplayMode.none else { continue }
+                if selected, let object = child as? DOM.ForeignObject, object.width > 0, object.height > 0 {
+                    // Follow makeSwitchContents for statically unsupported labels without
+                    // constructing a second label layout during geometry measurement.
+                    #if canImport(CoreText) && canImport(ImageIO)
+                    selected = object.content != nil
+                    #else
+                    selected = false
+                    #endif
+                    if !selected { continue }
+                }
+                var mapping = createTransforms(from: childAttributes)
+                if let nested = child as? DOM.SVG {
+                    guard nested.hasViewport() else { continue }
+                    mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
+                }
+                let transform = mapping.toMatrix()
                 let childState = state.map { createState(for: child, inheriting: $0) }
-                switch makeBounds(for: child, state: childState, depth: depth + 1, visited: &visited) {
+                switch makeBounds(
+                    for: child,
+                    state: childState,
+                    depth: depth + 1,
+                    visited: &visited,
+                    projection: projection.map { transform.concatenated($0) }
+                ) {
                 case .unknown:
-                    return .unknown
+                    // Keep known siblings for a paint. A clip or a mask needs
+                    // the whole box to avoid cropping unmeasured content.
+                    guard projection != nil, SVGResourceBudget.spend(0) else { return .unknown }
+                    measurement.reportPartialPaintBounds()
+                    continue
                 case .empty:
                     continue
                 case .known(let bounds):
-                    var mapping = createTransforms(from: childAttributes)
-                    if let nested = child as? DOM.SVG {
-                        guard nested.width > 0, nested.height > 0 else { continue }
-                        mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
-                    }
-                    let transform = mapping.toMatrix()
-                    guard case .known(let childBounds) = Bounds(bounds.applying(transform)) else { continue }
+                    let placed = projection == nil ? bounds.applying(transform) : bounds
+                    guard case .known(let childBounds) = Bounds(placed) else { continue }
                     let union = result.map { $0.union(childBounds) } ?? childBounds
                     // a union reaching infinity (1e308 + 1e308) carries no usable geometry
                     guard case .known(let checked) = Bounds(union) else { continue }
@@ -422,10 +474,96 @@ extension LayerTree.Builder {
             }
             return result.map(Bounds.known) ?? .empty
         } else if let text = element as? DOM.Text {
-            guard let state, let bounds = makeTextBounds(for: text, with: state) else { return .unknown }
+            guard let state, let bounds = makeTextBounds(for: text, with: state, projection: projection)
+            else { return .unknown }
             return Bounds(bounds)
         }
         return .empty
+    }
+
+    private func boundsTransform(
+        for referenced: DOM.GraphicsElement,
+        use: DOM.Use,
+        omitUsePosition: Bool
+    ) -> LayerTree.Transform.Matrix? {
+        if let symbol = referenced as? DOM.Symbol {
+            let viewport = makeSymbolViewport(for: use, symbol: symbol)
+            guard viewport.width > 0, viewport.height > 0, viewport.width.isFinite, viewport.height.isFinite else {
+                return nil
+            }
+            // Measure the geometry, without clipping it to the viewport.
+            return Self.makeSymbolTransform(
+                symbol,
+                x: omitUsePosition ? (symbol.x ?? 0) : viewport.x,
+                y: omitUsePosition ? (symbol.y ?? 0) : viewport.y,
+                width: viewport.width,
+                height: viewport.height
+            ).toMatrix()
+        }
+        var mapping = createTransforms(from: DOM.presentationAttributes(for: referenced, styles: svg.styles))
+        if let nested = referenced as? DOM.SVG {
+            guard nested.hasViewport(for: use) else { return nil }
+            mapping += Self.viewportTransform(
+                of: nested,
+                width: use.width ?? nested.width,
+                height: use.height ?? nested.height
+            )
+        }
+        let transform = mapping.toMatrix()
+        if omitUsePosition { return transform }
+        return transform.concatenated(LayerTree.Transform.translate(tx: use.x ?? 0, ty: use.y ?? 0).toMatrix())
+    }
+}
+
+private extension LayerTree.Shape {
+    func projectedBounds(in transform: LayerTree.Transform.Matrix) -> LayerTree.Builder.Bounds {
+        guard SVGResourceBudget.spend(geometryWork) else { return .unknown }
+        switch self {
+        case .line(let points), .polygon(let points):
+            guard points.count > 1 else { return .empty }
+            var low = LayerTree.Point.maximum
+            var high = LayerTree.Point.minimum
+            for (index, point) in points.enumerated() {
+                if index.isMultiple(of: 256), !SVGResourceBudget.spend(0) { return .unknown }
+                let placed = transform.transform(point: point)
+                low = low.minimum(combining: placed)
+                high = high.maximum(combining: placed)
+            }
+            return .init(LayerTree.Rect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y))
+        case .path(let path):
+            // Find extrema of the transformed curves without copying the entire segment array.
+            var finder = LayerTree.Path.BoundsFinder()
+            for (index, segment) in path.segments.enumerated() {
+                if index.isMultiple(of: 256), !SVGResourceBudget.spend(0) { return .unknown }
+                finder.updateBounds(for: segment.applying(matrix: transform))
+            }
+            let low = finder.min
+            let high = finder.max
+            return .init(LayerTree.Rect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y))
+        case .rect(let rect, let radii):
+            guard radii.width > 0, radii.height > 0 else { return .init(rect.applying(transform)) }
+            return .init(rect.projected(with: radii, by: transform))
+        case .ellipse(let rect):
+            return .init(rect.projected(with: .init(rect.width / 2, rect.height / 2), by: transform))
+        }
+    }
+}
+
+private extension LayerTree.Rect {
+    /// A rounded rectangle is the sum of an inset rectangle and its elliptical corner.
+    /// Project the two half extents separately. For an ellipse the inset rectangle is a point.
+    func projected(with radii: LayerTree.Size, by matrix: LayerTree.Transform.Matrix) -> Self {
+        func extent(_ a: LayerTree.Float, _ b: LayerTree.Float) -> LayerTree.Float {
+            let x = abs(Double(a)), y = abs(Double(b))
+            let rx = Double(radii.width), ry = Double(radii.height)
+            let corner = ((x * rx) * (x * rx) + (y * ry) * (y * ry)).squareRoot()
+            let inset = x * (Double(width) / 2 - rx) + y * (Double(height) / 2 - ry)
+            return LayerTree.Float(inset + corner)
+        }
+        let center = matrix.transform(point: self.center)
+        let dx = extent(matrix.a, matrix.c)
+        let dy = extent(matrix.b, matrix.d)
+        return Self(x: center.x - dx, y: center.y - dy, width: 2 * dx, height: 2 * dy)
     }
 }
 
@@ -464,6 +602,13 @@ extension LayerTree.Builder {
     final class MeasurementBudget {
         static let maxSteps = 250_000
         private(set) var steps = 0
+        private var reportedPartialPaintBounds = false
+
+        func reportPartialPaintBounds() {
+            guard !reportedPartialPaintBounds, SVGResourceBudget.spend(0) else { return }
+            reportedPartialPaintBounds = true
+            LogSink.warning("Approximating context paint with the available geometry.")
+        }
 
         func spend() -> Bool {
             guard steps < Self.maxSteps, SVGResourceBudget.spend() else { return false }

@@ -71,13 +71,16 @@ extension DOM {
     }
 
     package enum Fill: Equatable {
+        // SwiftDraw fork change. Context paint belongs to an individual instance.
+        case contextFill
+        case contextStroke
         case url(URL)
         case color(DOM.Color)
         case urlWithFallback(URL, DOM.Color)
 
         package func getColor() throws -> DOM.Color {
             switch self {
-            case .url, .urlWithFallback:
+            case .url, .urlWithFallback, .contextFill, .contextStroke:
                 throw Error.missing("Color")
             case .color(let c):
                 return c
