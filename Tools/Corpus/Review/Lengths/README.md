@@ -43,6 +43,73 @@ and [the ruler commands](../../LengthUnits/#measuring-svg-lengths-with-a-ruler).
 For the earlier build, run the same input files and checks with the
 earlier CLI and PDF tools.
 
+## Paint servers and a nested mask
+
+The [striped card](../../../../Samples.bundle/definition-lengths.svg)
+uses a pair of colors at a hard stop in a gradient, repeated pairs in
+a pattern tile and a mask in a nested viewport. Its first and last
+rows split exactly in half. The middle row has seven pairs, each
+16 units wide per color. [Eighteen rectangles](../../definition-regions.json)
+require complete coverage through the last pixel. The viewport and the
+inherited font are those of the definition, including any enclosing
+groups. A later reference does not move the gradient or resize its tile.
+
+| `1841cff` | `e744d8c` | WebKit | resvg |
+| --- | --- | --- | --- |
+| ![Solid middle and lower rows](definition-before.png) | ![Two splits and seven pairs](definition-after.png) | ![Expected grid](definition-webkit.png) | ![Solid orange middle row](definition-resvg.png) |
+
+SwiftDraw's CLI and direct renderer went from 10 to 18 passes at each of
+1×, 2× and 3×. WebKit passed all 18. resvg passed 11. At 2× the CLI's
+difference from WebKit fell from 22.03% to zero while the difference
+from resvg increased from 10.50% to 11.53%. The pattern is the reason
+to prefer WebKit here. Its 32-unit period is one `em` at the `defs`
+element, which has a font size of two times the root's 16 units.
+
+In [the first PDF](definition-pdf-edge.png), `8112a85` had the right
+geometry. The mask was still interpolated across the split. The
+1× pixels in columns 127 and 128 had RGB values (57, 163, 131) and
+(241, 157, 86). This left only 99.11% exact coverage on each side.
+Even 3× replay failed with 99.70% on each side. The gray mask samples
+in the PDF itself changed directly from 255 to 0. When a single filled
+rectangle meets a rectangular clip on integral device pixels, using
+their intersection for the mask image puts the split on the edge of that
+image. [After this change](definition-pdf-fixed.png), the same columns
+contain (22, 165, 140) and (245, 156, 85). The PDF passes all 18 checks
+at every scale. General paths and fractional, rotated and skewed
+intersections retain the larger sampling area.
+
+## A number and a percentage behave differently
+
+In [the five bars](../../../../Samples.bundle/line-height-units.svg),
+the root sets a font size of 16 and a line height of 1.5. This makes
+`1rlh` equal to 24 units. Both of the first two bars have a 12-unit
+font size inside a group with a 24-unit font size.
+
+- The first group sets `line-height: 2`. The rectangle inherits a factor
+  of two, so its height is 2 × 12 = 24.
+- The second group sets `line-height: 200%`. The group computes 48
+  units and its children inherit that length.
+- The middle bar has a local line height of 32 units and is three lines
+  high. The last two bars use root units and numeric controls.
+
+| Before | After | WebKit | resvg |
+| --- | --- | --- | --- |
+| ![Four red guides exposed](line-before.png) | ![Five bars in a symmetric chart](line-after.png) | ![Reference chart](line-webkit.png) | ![Last bar only](line-resvg.png) |
+
+The [ten checks](../../line-height-regions.json) cover each rectangle,
+the total area per color, exposed guides and the baseline. At 1×, 2× and
+3×, the CLI, direct and PDF results increased from two passes to ten.
+WebKit passed ten and resvg passed two. For a separate XHTML label,
+both WebKit and native layout advanced 37 pixels and then 38 at a
+37.5-pixel spacing. Check the individual positions and their sum to catch
+rounding drift in either direction.
+
+`line-height` is a [CSS property](https://www.w3.org/TR/css-inline-3/#line-height-property).
+SVG 2 does not list it among the [presentation attributes](https://www.w3.org/TR/SVG2/styling.html#PresentationAttributes).
+A standalone XML `line-height="50"` does not set it. For geometry the
+parser approximates `normal` with a factor of 1.2 before a font is
+available. A native XHTML label uses metrics from its actual face.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines
