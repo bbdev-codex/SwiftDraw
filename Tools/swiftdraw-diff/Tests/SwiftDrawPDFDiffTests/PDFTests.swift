@@ -143,6 +143,50 @@ struct PDFTests {
         }
     }
 
+    @Test(arguments: [1, 2, 3])
+    func adjacentCrispCellsShareAnOpaqueEdgeAtEveryScale(scale: Int) throws {
+        let data = Data(
+            """
+            <svg width="24" height="8" shape-rendering="crispEdges">
+              <rect width="24" height="8" fill="red"/>
+              <rect width="11.25" height="8" fill="lime"/>
+              <rect x="11.25" width="12.75" height="8" fill="lime"/>
+            </svg>
+            """.utf8
+        )
+        let drawing = try NativeDrawing(data: data, scale: scale)
+        for raster in [try drawing.direct(), try drawing.replay(drawing.export())] {
+            let expected: [UInt8] = [0, 255, 0, 255]
+            #expect(
+                stride(from: 0, to: raster.rgba.count, by: 4).allSatisfy { i in
+                    raster.rgba[i..<(i + 4)].elementsEqual(expected)
+                }
+            )
+        }
+    }
+
+    @Test
+    func mixedPageKeepsTheSecondShapesSmoothEdgeInBothOutputs() throws {
+        let data = Data(
+            """
+            <svg width="24" height="8">
+              <rect shape-rendering="crispEdges" width="8.25" height="8"/>
+              <rect x="12" width="8.25" height="8"/>
+            </svg>
+            """.utf8
+        )
+        let drawing = try NativeDrawing(data: data, scale: 1)
+        let direct = try drawing.direct()
+        let replay = try drawing.replay(drawing.export())
+        let first = 8 * 4 + 3
+        let second = 20 * 4 + 3
+        // Quartz and WebKit include the last touched pixel of a crisp rectangle.
+        #expect(direct.rgba[first] == 255)
+        #expect(direct.rgba[first + 4] == 0)
+        #expect((1...254).contains(direct.rgba[second]))
+        #expect((1...254).contains(replay.rgba[second]))
+    }
+
     @Test
     func refusesAnUnrepresentablePageAspectRatio() {
         let data = Data(#"<svg width="12000" height="0.000000001"><rect width="1" height="1"/></svg>"#.utf8)

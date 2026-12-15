@@ -202,7 +202,6 @@ struct Comparer {
             "\nReferences: \(refs) · \(report.os) · font smoothing \(report.fontSmoothing ? "on" : "off") · tolerance \(String(format: "%g", report.tolerance)) pts"
         )
         print("RGB channel threshold \(report.channelThreshold ?? Diff.threshold) after blur")
-        let textCount = report.results.filter { $0.text == true }.count
         if report.textReference == "resvg" {
             printTextSummary(
                 sources: report.results.filter { $0.text == true }.map(\.resvgSource),
