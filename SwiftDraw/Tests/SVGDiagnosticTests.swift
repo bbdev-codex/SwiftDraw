@@ -7,6 +7,62 @@ import SwiftDrawDOM
 import Testing
 
 struct SVGDiagnosticTests {
+    @Test(arguments: [
+        "",
+        "<path d='bad'/>",
+        "<unknown/>",
+        "<g transform='translate(1)' opacity='.4'><path d='bad'/></g>",
+        "<defs><circle r='2'/></defs>",
+        "<rect width='6' height='4' display='none'/>",
+    ])
+    func stateAndSkippedElementsDoNotPaint(_ body: String) throws {
+        let report = SVG.DiagnosticCounts()
+        let svg = try SVG(
+            parsingXML: "<svg width='80' height='60' viewBox='0 0 40 30'>\(body)</svg>",
+            limits: .untrusted,
+            diagnostics: { report.record($0) }
+        )
+        #expect(!svg.hasDrawingCommands)
+        #expect(!svg.translated(tx: 1, ty: 2).hasDrawingCommands)
+        #expect(report[.missingContent] == 0)
+        #expect(report[.invalidElement] == (body.contains("bad") ? 1 : 0))
+        #expect(report[.unsupportedElement] == (body.contains("unknown") ? 1 : 0))
+    }
+
+    @Test(arguments: [
+        "<rect width='1' height='1'/>",
+        "<path d='M1 1H8' stroke='red' fill='none'/>",
+        "<circle cx='500' cy='300' r='1'/>",
+        "<unknown/><path d='bad'/><circle r='4'/>",
+        "<linearGradient id='g'><stop/><stop offset='1'/></linearGradient><circle r='3' fill='url(#g)'/>",
+        "<radialGradient id='g'><stop/><stop offset='1'/></radialGradient><circle r='3' fill='url(#g)'/>",
+        "<filter id='f'><feFlood/></filter><rect width='10' height='8' filter='url(#f)' fill='none'/>",
+    ])
+    func paintingSurvivesRecoveryAndScaling(_ body: String) throws {
+        let svg = try SVG(
+            parsingXML: "<svg width='80' height='60'>\(body)</svg>",
+            limits: .untrusted,
+            diagnostics: { _ in }
+        )
+        #expect(svg.hasDrawingCommands)
+        #expect(svg.scaled(2).hasDrawingCommands)
+    }
+
+    @Test(arguments: SVGContextRenderingTests.Embedded.allCases)
+    func anEmbeddedPictureCanBeTheOnlyPaint(_ input: SVGContextRenderingTests.Embedded) throws {
+        let svg = try SVG(
+            parsingXML: """
+                <svg width="8" height="6">
+                  <unknown/>
+                  <image width="6" height="6" href="\(input.source)"/>
+                </svg>
+                """,
+            limits: .untrusted,
+            diagnostics: { _ in }
+        )
+        #expect(svg.hasDrawingCommands)
+    }
+
     @Test
     func diagnosticCodesAndCountsNeverIncludeTheSource() throws {
         let privateText = "private-content"

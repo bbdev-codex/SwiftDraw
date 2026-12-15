@@ -60,9 +60,12 @@ func renderPage(from url: URL) throws -> Data {
         options: .default,
         defaultViewport: size,
         limits: policy,
-        diagnostics: counts.record
+        diagnostics: { counts.record($0) }
     )
     guard counts[.missingContent] == 0 else { throw ArtworkError.missingContent }
+    if counts[.invalidElement] > 0 || counts[.unsupportedElement] > 0 {
+        guard svg.hasDrawingCommands else { throw ArtworkError.missingContent }
+    }
     let scale = min(size.width / svg.size.width, size.height / svg.size.height)
     let page = CGSize(width: svg.size.width * scale, height: svg.size.height * scale)
     return try svg.pdfData(size: page, limits: policy, maxBytes: 8 * 1024 * 1024)
@@ -121,6 +124,16 @@ contain private document data. Record `code` and `level` when collecting metrics
 The thread-safe `DiagnosticCounts` above stores only six counters. Supply a
 separate one for each operation. A per-load callback overrides the global
 log sink in that invocation.
+
+When a skipped element was the only shape, a successful parse can still
+leave the reader with a blank page. The example above checks
+`hasDrawingCommands` only after an element was rejected. It keeps a
+valid empty image and accepts a drawing that still has a usable shape.
+The property scans the command list until the first stroke, fill, image,
+gradient or filter composite. It skips state changes, clips and unused
+definitions. No extra image buffer is allocated. A painting operation
+can still be transparent, clipped or outside the viewport. Use visual
+checks for the particular details that matter to your application.
 
 Missing content is an explicit signal to consider an authored fallback.
 For example, a missing label can change the meaning of a diagram. A

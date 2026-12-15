@@ -32,6 +32,23 @@ public extension SVG.Diagnostic {
 }
 
 public extension SVG {
+    /// Whether the rendered command list contains a painting operation. A reader can check this
+    /// after an element was rejected to decide whether to try an alternate image.
+    ///
+    /// A valid SVG can be empty. Conversely, a command may be transparent, clipped or outside
+    /// the viewport. This check neither rasterizes the drawing nor establishes pixel visibility.
+    var hasDrawingCommands: Bool {
+        commands.contains { command in
+            switch command {
+            case .fill, .stroke, .draw, .drawLinearGradient, .drawRadialGradient, .popFilterLayer:
+                // A filter can supply its own pixels, for example through feFlood.
+                true
+            default:
+                false
+            }
+        }
+    }
+
     /// Bounded, thread-safe accounting for a load. No input text, URLs or per-event history
     /// are retained. Use one instance per operation to keep concurrent documents separate.
     ///
