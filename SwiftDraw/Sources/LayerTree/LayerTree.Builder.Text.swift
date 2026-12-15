@@ -505,7 +505,7 @@ extension LayerTree.Builder {
         onPath: Bool = false,
         initialY: LayerTree.Float = 0,
         splitBaselines: Bool = false,
-        measurePathCells: Bool = false
+        pathCellsOnly: Bool = false
     ) -> [TextChunk] {
         var characters = input.characters
         let lengths = input.lengths
@@ -701,11 +701,12 @@ extension LayerTree.Builder {
                 )
             }
 
-            if measurePathCells {
-                if !shape.glyphs.isEmpty, scale > 0 {
-                    segment?.pathCells.append(TextPathCell(origin: LayerTree.Point(visualX, pen.y), advance: advance))
-                }
-            } else {
+            // SwiftDraw fork change. Keep the cluster advance alongside the glyphs so a path
+            // used for a fill or a filter can reuse its own layout. Measuring alone needs no ink.
+            if onPath, !shape.glyphs.isEmpty, scale > 0 {
+                segment?.pathCells.append(TextPathCell(origin: LayerTree.Point(visualX, pen.y), advance: advance))
+            }
+            if !pathCellsOnly {
                 if shape.usesColorFont { segment?.usesColorFont = true }
                 segment?.string.append(character.character)
                 segment?.glyphs.append(
@@ -950,17 +951,26 @@ extension LayerTree.Builder {
         var state = state
         if isClip { state.fullyTransparent = false }
         if !text.sections.isEmpty || !text.omittedSections.isEmpty {
-            return makeTextSections(from: text, with: state, isClip: isClip)
+            return makeTextSections(from: text, with: state, isClip: isClip, filteredLayer: filteredLayer)
         }
         let input = collectTextCharacters(for: text, with: state, reportMissingReferences: true, isClip: isClip)
         let chunks = makeTextChunks(input, with: state)
         var images = ColorGlyphCache()
+        // SVG 2 §8.10: each run uses the entire text's box. Only measure it if a paint or filter needs it.
+        var bounds: LayerTree.Rect??
+        func textBounds() -> LayerTree.Rect? {
+            if let bounds { return bounds }
+            let measured = Self.makeTextBounds(for: chunks, builder: self)
+            bounds = .some(measured)
+            return measured
+        }
         return makeTextContents(
             from: text,
             chunks: chunks,
             with: state,
             isClip: isClip,
             images: &images,
+            textBounds: textBounds,
             filteredLayer: filteredLayer
         )
     }
@@ -971,18 +981,9 @@ extension LayerTree.Builder {
         with state: State,
         isClip: Bool,
         images: inout ColorGlyphCache,
+        textBounds: () -> LayerTree.Rect?,
         filteredLayer: LayerTree.Layer? = nil
     ) -> LayerTree.Layer.Contents? {
-        // SVG 2 §8.10: paint servers in objectBoundingBox units fill the whole text's box, so every run
-        // of a gradient continues where the previous one ends. Measured only when a run needs it.
-        var bounds: LayerTree.Rect??
-        func textBounds() -> LayerTree.Rect? {
-            if let bounds { return bounds }
-            let measured = Self.makeTextBounds(for: chunks, builder: self)
-            bounds = .some(measured)
-            return measured
-        }
-
         // Filter regions and paint servers share the layout used for drawing.
         // A second pass through shaping would charge for each character twice.
         #if canImport(CoreText)
@@ -1044,6 +1045,14 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. A solid stroke needs outlines, but it has no paint server.
+    // Measuring a mixed label here would flatten every curved guide a second time.
+    func textPaintBounds(for state: State, _ bounds: () -> LayerTree.Rect?) -> LayerTree.Rect? {
+        if case .url = resolveFallback(state.fill) { return bounds() }
+        if state.strokeWidth > 0, case .url = resolveFallback(state.stroke) { return bounds() }
+        return nil
+    }
+
     /// A run moved by the `shift` of its chunk; nil when it draws nothing.
     private func makeTextRunContents(
         _ run: TextRunPlacement,
@@ -1101,9 +1110,15 @@ extension LayerTree.Builder {
         projection: LayerTree.Transform.Matrix? = nil
     ) -> LayerTree.Rect? {
         let split = projection.map { ($0.a != 0 && $0.c != 0) || ($0.b != 0 && $0.d != 0) } ?? false
-        if text.textPath != nil {
-            guard let projection else { return nil }
-            return makeTextSectionBounds(from: text, with: state, projection: projection, splitBaselines: split)
+        if !text.sections.isEmpty || !text.omittedSections.isEmpty {
+            // Ordinary clips and masks want local coordinates. Only a context paint supplies
+            // an additional projection, applied after each cell turns with its path.
+            return makeTextSectionBounds(
+                from: text,
+                with: state,
+                projection: projection ?? .identity,
+                splitBaselines: split
+            )
         }
         let input = collectTextCharacters(for: text, with: state)
         let chunks = makeTextChunks(input, with: state, splitBaselines: split)
@@ -1237,7 +1252,7 @@ extension LayerTree.Builder {
                         let content = makeShapeContents(
                             from: .path(outline.makePath()),
                             with: paint,
-                            boundingBox: bounds()
+                            boundingBox: textPaintBounds(for: paint, bounds)
                         )
                         if let text {
                             layer.appendContents(makePaintedContents(content, for: text, with: paint))
@@ -1273,7 +1288,11 @@ extension LayerTree.Builder {
                 path = path.applying(matrix: rotation.toMatrix())
             }
             let shape = LayerTree.Shape.path(path)
-            let contents = makeShapeContents(from: shape, with: state, boundingBox: bounds())
+            let contents = makeShapeContents(
+                from: shape,
+                with: state,
+                boundingBox: textPaintBounds(for: state, bounds)
+            )
             guard let text else { return contents }
             return makePaintedContents(contents, for: text, with: state)
         }

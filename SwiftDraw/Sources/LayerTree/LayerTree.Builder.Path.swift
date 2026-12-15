@@ -40,21 +40,27 @@ extension LayerTree.Builder {
     typealias Point = LayerTree.Point
 
     static func createPath(from element: DOM.Path) throws -> LayerTree.Path {
+        let path = Path()
+        try visitPathSegments(from: element) { path.segments.append($0) }
+        return path
+    }
+
+    // SwiftDraw fork change. A local clip can measure the segments as they are decoded.
+    // It needs the same relative coordinates, smooth handles and subpaths as the drawing,
+    // but no intermediate copy of the entire normalized path.
+    static func visitPathSegments(from element: DOM.Path, _ visit: (Path.Segment) -> Void) throws {
         // SwiftDraw fork change. Repeated uses of a path must each fit the expansion budget.
         try SVGResourceBudget.charge(.work, 4 * element.segments.count)
-        let path = Path()
         var state = PathState()
 
         for (index, s) in element.segments.enumerated() {
             if index.isMultiple(of: 256) { try SVGResourceBudget.check() }
             // SVG 2 §9.5.3: a command after closepath starts a new subpath at the closed subpath's start
             if state.isClosed, !s.isMove {
-                path.segments.append(.move(to: state.location))
+                visit(.move(to: state.location))
             }
-            path.segments.append(contentsOf: try makeSegments(from: s, state: &state))
+            for segment in try makeSegments(from: s, state: &state) { visit(segment) }
         }
-
-        return path
     }
 
     /// The current point and the control point the next smooth curve reflects.

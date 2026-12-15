@@ -115,10 +115,102 @@ def flex_items(path):
             and number >= 18 and top >= 1600 and bottom >= 1100)
 
 
+def paired_labels(path, width, height, shift, checks):
+    # The fixed right-hand panel uses independent user-space edges and positions.
+    # Check visible ink in *both* panels. Two empty or identically wrong panels fail.
+    s, raw = load(path, width, height)
+
+    def sample(side, rect, inside):
+        x, y, w, h = rect
+        hits = set()
+        for row in range(y * s, (y + h) * s):
+            start = (row * width * s + (x + side) * s) * 4
+            for i in range(w * s):
+                p = start + i * 4
+                if raw[p + 3] >= 128 and inside(*raw[p:p + 3]):
+                    hits.add((i, row))
+        return hits
+
+    failures = []
+    areas = []
+    overlap = 1
+    for name, rect, ink, minimum in checks:
+        actual, fixed = (sample(side, rect, ink) for side in (0, shift))
+        a, b = len(actual) / s**2, len(fixed) / s**2
+        areas.append(f"{name} {a:.1f}/{b:.1f}")
+        if minimum == 0:
+            if actual or fixed:
+                failures.append(name)
+        else:
+            match = len(actual & fixed) / max(1, len(actual | fixed))
+            overlap = min(overlap, match)
+            if match < .97 or min(a, b) < minimum:
+                failures.append(name)
+    print(f"{path}  minimum overlap {overlap:.3f}  " + "  ".join(areas))
+    if failures:
+        print("Failed regions: " + ", ".join(failures))
+    return not failures
+
+
+def path_bounds(path):
+    # The clip and mask leave complementary pairs of letters. The abrupt
+    # colour change on the curve belongs between the two styled runs.
+    def blue(r, g, b):
+        return b > r + 50
+
+    def orange(r, g, b):
+        return r > b + 80
+
+    def visible(r, g, b):
+        return min(r, g, b) < 130
+
+    checks = [
+        ("clip T", (0, 0, 64, 52), blue, 100),
+        ("clip I", (64, 0, 26, 52), blue, 100),
+        ("clipped DE", (90, 0, 90, 52), visible, 0),
+        ("masked TI", (0, 52, 90, 52), visible, 0),
+        ("mask D", (90, 52, 26, 52), orange, 100),
+        ("mask E", (116, 52, 64, 52), orange, 100),
+        ("bend T", (0, 104, 60, 80), blue, 100),
+        ("bend I", (60, 104, 30, 80), blue, 100),
+        ("bend D", (90, 104, 30, 80), orange, 100),
+        ("bend E", (120, 104, 60, 80), orange, 100),
+        ("orange on TI", (0, 104, 90, 80), orange, 0),
+        ("blue on DE", (90, 104, 90, 80), blue, 0),
+    ]
+    return paired_labels(path, 380, 184, 200, checks)
+
+
+def flex_rtl(path):
+    def white(r, g, b):
+        return min(r, g, b) >= 248
+
+    def dark(r, g, b):
+        return max(r, g, b) < 90
+
+    def teal(r, g, b):
+        return r < 50 and 90 < g < 110 and 105 < b < 130
+
+    def gold(r, g, b):
+        return r > 220 and 160 < g < 190 and b < 85
+
+    checks = []
+    for name, rect, ink, background in [
+        ("row A", (96, 5, 44, 20), white, teal),
+        ("row B", (72, 5, 24, 20), dark, gold),
+        ("column A", (96, 30, 44, 20), white, teal),
+        ("column B", (116, 50, 24, 20), dark, gold),
+    ]:
+        checks.append((name, rect, ink, 6))
+        checks.append((name + " fill", rect, background, rect[2] * rect[3] * .8))
+    return paired_labels(path, 292, 80, 144, checks)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=Path, help="Folders containing the rendered PNGs")
     parser.add_argument("--flex-items", action="store_true", help="Also check the two Gateway cards")
+    parser.add_argument("--label-bounds", action="store_true", help="Also check text paths and RTL flex boxes")
     args = parser.parse_args()
     checks = []
     for folder in args.folders:
@@ -126,4 +218,7 @@ if __name__ == "__main__":
         checks.append(labels(folder / "text-scalar-positions.png"))
         if args.flex_items:
             checks.append(flex_items(folder / "foreign-object-flex-items.png"))
+        if args.label_bounds:
+            checks.append(path_bounds(folder / "textpath-bounds.png"))
+            checks.append(flex_rtl(folder / "foreign-object-flex-rtl.png"))
     raise SystemExit(0 if all(checks) else 1)

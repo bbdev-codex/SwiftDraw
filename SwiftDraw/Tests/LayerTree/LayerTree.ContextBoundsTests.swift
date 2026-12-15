@@ -78,6 +78,64 @@ struct LayerTreeContextBoundsTests {
     }
 
     @Test
+    func aClipIncludesTheOuterUseTranslationAndTheActualTransformedExtrema() throws {
+        let (builder, use) = try instance(
+            """
+            <g id="target">
+              <g transform="matrix(1 0 1 1 0 0)">
+                <path d="M0 0 C0 20 20 20 20 0"/>
+              </g>
+            </g>
+            """,
+            attributes: #"x="30" y="50""#
+        )
+        let state = builder.createState(for: use, inheriting: .init())
+        let box = try #require(builder.makeBoundingBox(for: use, state: state))
+        #expect(box.x.isApproximately(30, tolerance: 0.001))
+        #expect(box.y.isApproximately(50, tolerance: 0.001))
+        #expect(box.width.isApproximately(40 / Float(2).squareRoot(), tolerance: 0.001))
+        #expect(box.height.isApproximately(15, tolerance: 0.001))
+    }
+
+    @Test(arguments: [
+        "M6 3a24 12 30 1 1 42 7v-8zH-19",
+        "M2 2q10 30 20 0t30 0zv-10",
+        "M4 3c0 14 10 17 10 6s10 -9 10 0zL-18 14m7 5l6 -2",
+    ])
+    func streamedClipExtremaMatchTheProjectedPathAfterClosingASubpath(_ data: String) throws {
+        let (builder, use) = try instance(
+            """
+            <g id="target" transform="rotate(37)">
+              <path d="\(data)" transform="skewX(15)"/>
+            </g>
+            """
+        )
+        let state = builder.createState(for: use, inheriting: .init())
+        let painted = try #require(builder.makeContextBounds(for: use, state: state))
+        let clip = try #require(builder.makeBoundingBox(for: use, state: state))
+        #expect(clip.x.isApproximately(painted.x, tolerance: 0.001))
+        #expect(clip.y.isApproximately(painted.y, tolerance: 0.001))
+        #expect(clip.width.isApproximately(painted.width, tolerance: 0.001))
+        #expect(clip.height.isApproximately(painted.height, tolerance: 0.001))
+    }
+
+    @Test
+    func incompleteGeometryCanApproximatePaintButCannotClipItsSiblings() throws {
+        let (builder, use) = try instance(
+            """
+            <g id="target">
+              <rect width="100" height="40" fill="context-fill"/>
+              <image x="80" y="30" href="data:image/png;base64,AQ=="/>
+            </g>
+            """
+        )
+        let state = builder.createState(for: use, inheriting: .init())
+        let result = builder.makeContextBounds(for: use, state: state)
+        #expect(result == LayerTree.Rect(x: 0, y: 0, width: 100, height: 40))
+        #expect(builder.makeBoundingBox(for: use, state: state) == nil)
+    }
+
+    @Test
     func aShearedCurveUsesTheTransformedDerivative() throws {
         // x(t) = 60t − 40t³ has its maximum at t = 1/√2.
         let value = try bounds(#"<path id="target" d="M0 0 C0 20 20 20 20 0" transform="matrix(1 0 1 1 0 0)"/>"#)
@@ -177,7 +235,10 @@ struct LayerTreeContextBoundsTests {
             builder.makeContextBounds(for: use, state: state)
         }
         #expect(result == LayerTree.Rect(x: 0, y: 0, width: 100, height: 40))
-        #expect(builder.makeBoundingBox(for: use, state: state) == nil)
+        // With cascaded font metrics the path cells fit inside the background.
+        // Without a state, a strict box must still report unknown text.
+        #expect(builder.makeBoundingBox(for: use, state: state) == LayerTree.Rect(x: 0, y: 0, width: 100, height: 40))
+        #expect(builder.makeBoundingBox(for: use) == nil)
     }
 
     @Test

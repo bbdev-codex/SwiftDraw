@@ -17,7 +17,7 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 - Character positioning and `textLength` adjustment are shared by straight and curved runs. Core Text positions include vertical offsets for accents and vowel signs. Descendant coordinate lists take precedence over the enclosing lists. A fitted span or an absolute position inside the range can prevent a second fit by an ancestor.
 - A position list continues across path boundaries. In `<text x="0 90"><textPath href="#p">A<tspan display="none">B</tspan></textPath>C</text>`, C starts at x=90. A span with `visibility="hidden"` keeps its slots. The character collector also keeps a combining mark in its own span separate from the base letter for positioning.
 - A child of a hidden `text` element can restore `visibility="visible"`. In the [visibility sample](../Samples.bundle/text-visibility.svg), the hidden prefixes still position all four words in the same column. Zero opacity keeps the space but suppresses the entire span, including explicitly visible descendants. A subtree with `display="none"` reserves no space.
-- Straight text bounds include all shifted character cells. In `<text y="32" dy="0 60">AB</text>`, B extends the box 60 units downward. For vertical text, `dx` can widen the box. Paint servers and filters use these same placements. SwiftDraw still lacks a combined bounding box for curved text. A clip in `objectBoundingBox` units can be skipped on a path, and a gradient can restart at a style boundary.
+- Text bounds include shifted character cells. In `<text y="32" dy="0 60">AB</text>`, B extends the box 60 units downward. For vertical text, `dx` can widen the box. [Text on a path](#one-box-for-a-whole-label) shares one box across straight and curved sections.
 - A `textPath` can use inline path data or refer to local SVG geometry. Relative font units use the path's computed font size. At `font-size="24"`, `startOffset="2em"` gives 48 user units before [pathLength calibration](https://www.w3.org/TR/SVG2/paths.html#PathLengthAttribute). SwiftDraw approximates one `ex` as half an `em`. Percentages always use the measured path. Multiple paths and intervening straight runs retain source order.
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
@@ -35,6 +35,32 @@ and unsupported XHTML do not count as lost paint. Each visible use of
 the same label is checked separately. Opacity has no effect on a text
 silhouette used as a clip. The parser still enforces
 [resource limits](ResourceLimits.md) while resolving references.
+
+## One box for a whole label
+
+[SVG 2 §11.2](https://www.w3.org/TR/SVG2/text.html#TextElement) uses
+the entire `text` element for effects in `objectBoundingBox` units.
+The [TIDE sample](../Samples.bundle/textpath-bounds.svg) pairs those
+effects with fixed edges 200 units to the right. The top row should
+show just **TI** in blue. The second should show just **DE** in orange.
+On the curve, the color should change once between the I and the D.
+Changing opacity on the second span must not restart the gradient.
+
+SwiftDraw measures [glyph cells](https://www.w3.org/TR/SVG2/coords.html#BoundingBoxes)
+using shaped advances and Core Text ascent and descent. It turns each
+cell with the path and any enclosing group before combining the boxes.
+Hidden text keeps its position. Cells off the end of an open guide do
+not count. A filter can use the full box even when the trailing span
+is hidden. Fonts and shaping can still change the measured edges.
+
+For a single section, fills and filters reuse the placed cells. For
+multiple sections that need a common box, SwiftDraw measures them
+once on demand. It releases each flattened path as it goes. This
+additional pass consumes shaping and path subdivision budgets.
+Solid text with a plain stroke or underline needs no extra pass.
+Clips and masks measure their target independently. If the measurement
+budget runs out midway through a label, they cannot use that incomplete
+box to crop the remaining letters.
 
 ## Text on a closed path
 

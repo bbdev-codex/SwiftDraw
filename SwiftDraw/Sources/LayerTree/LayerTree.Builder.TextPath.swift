@@ -57,7 +57,7 @@ extension LayerTree.Builder {
         }
         guard let reference = textPath.href, reference.absoluteString.hasPrefix("#"),
             let id = reference.fragmentID,
-            measuring ? measurement.spend() : SVGResourceBudget.consume(.references, 1),
+            measuring || SVGResourceBudget.consume(.references, 1),
             let element = svg.firstGraphicsElement(with: id),
             let shape = Self.makeShape(from: element),
             !measuring || SVGResourceBudget.spend(shape.geometryWork)
@@ -163,12 +163,35 @@ extension LayerTree.Builder {
     private enum TextSectionPlacement {
         case inline(DOM.Text)
         case path(DOM.TextPath, TextBaseline)
+
+        var baseline: TextBaseline? {
+            if case .path(_, let baseline) = self { return baseline }
+            return nil
+        }
     }
 
-    func makeTextSections(from text: DOM.Text, with state: State, isClip: Bool) -> LayerTree.Layer.Contents? {
+    func makeTextSections(
+        from text: DOM.Text,
+        with state: State,
+        isClip: Bool,
+        filteredLayer: LayerTree.Layer?
+    ) -> LayerTree.Layer.Contents? {
         var images = ColorGlyphCache()
         let layer = LayerTree.Layer()
+        var bounds: LayerTree.Rect??
         let success = visitTextSections(from: text, with: state, isClip: isClip) { section, sectionState, chunks in
+            // SVG 2 §11.2. The gradient cannot restart at the next span or at the end of a path.
+            // Reuse the current layout for a single section. For a mixed label, measure once
+            // on demand and release each flattened guide before moving to the next.
+            func textBounds() -> LayerTree.Rect? {
+                if let bounds { return bounds }
+                let measured =
+                    text.sections.count == 1
+                    ? Self.makeTextBounds(for: chunks, builder: self, projection: .identity, along: section.baseline)
+                    : makeTextSectionBounds(from: text, with: state, projection: .identity, splitBaselines: false)
+                bounds = .some(measured)
+                return measured
+            }
             switch section {
             case .inline(let part):
                 if let contents = makeTextContents(
@@ -176,7 +199,8 @@ extension LayerTree.Builder {
                     chunks: chunks,
                     with: sectionState,
                     isClip: isClip,
-                    images: &images
+                    images: &images,
+                    textBounds: textBounds
                 ) {
                     layer.appendContents(contents)
                 }
@@ -190,7 +214,8 @@ extension LayerTree.Builder {
                             along: baseline,
                             into: layer,
                             isClip: isClip,
-                            images: &images
+                            images: &images,
+                            textBounds: textBounds
                         )
                     else { return false }
                 }
@@ -198,6 +223,7 @@ extension LayerTree.Builder {
             case .path: return false
             #endif
             }
+            if !layer.contents.isEmpty { filteredLayer?.textBounds = textBounds() }
             return true
         }
         return success && !layer.contents.isEmpty ? .layer(layer) : nil
@@ -220,8 +246,12 @@ extension LayerTree.Builder {
             measuring: true,
             splitBaselines: splitBaselines
         ) { section, _, chunks in
-            let path: TextBaseline? = if case .path(_, let baseline) = section { baseline } else { nil }
-            if let rect = Self.makeTextBounds(for: chunks, builder: self, projection: projection, along: path) {
+            if let rect = Self.makeTextBounds(
+                for: chunks,
+                builder: self,
+                projection: projection,
+                along: section.baseline
+            ) {
                 result = result.map { $0.union(rect) } ?? rect
             }
             return SVGResourceBudget.spend(0)
@@ -301,6 +331,9 @@ extension LayerTree.Builder {
                 let chunks = makeTextChunks(input, with: sectionState, splitBaselines: splitBaselines)
                 guard visit(.inline(part), sectionState, chunks) else { return false }
             case .path(let path):
+                // Running out of measurement steps leaves the whole label unknown. Skipping
+                // just this section could clip away letters that will still be drawn.
+                if measuring, !measurement.spend() { return false }
                 guard let geometry = resolveTextPath(path, measuring: measuring) else {
                     if !measuring, input.hasVisibleText, SVGResourceBudget.spend(0) {
                         sectionState.reportMissingLabel("Unresolved SVG text path")
@@ -329,7 +362,7 @@ extension LayerTree.Builder {
                     with: sectionState,
                     onPath: true,
                     initialY: pathY,
-                    measurePathCells: measuring
+                    pathCellsOnly: measuring
                 )
                 pathY = chunks.last?.finalY ?? pathY
                 guard visit(.path(path, baseline), sectionState, chunks) else { return false }
@@ -348,8 +381,6 @@ extension LayerTree.Builder {
         textBounds: () -> LayerTree.Rect?
     ) -> LayerTree.Layer.Contents? {
         let layer = LayerTree.Layer()
-        let needsBounds = chunks.contains { chunk in chunk.runs.contains { needsOutlines(for: $0.state) } }
-        let bounds = needsBounds ? textBounds() : nil
         for chunk in chunks {
             guard
                 drawProjectedText(
@@ -359,7 +390,7 @@ extension LayerTree.Builder {
                     into: layer,
                     isClip: isClip,
                     images: &images,
-                    bounds: bounds
+                    textBounds: textBounds
                 )
             else { return nil }
         }
@@ -441,7 +472,7 @@ extension LayerTree.Builder {
         into layer: LayerTree.Layer,
         isClip: Bool,
         images: inout ColorGlyphCache,
-        bounds: LayerTree.Rect? = nil
+        textBounds: () -> LayerTree.Rect?
     ) -> Bool {
         let shift = chunk.shift
         for run in chunk.runs where run.state.visibility == .visible {
@@ -469,7 +500,11 @@ extension LayerTree.Builder {
 
             func flush() {
                 guard !outlines.isEmpty else { return }
-                let shape = makeShapeContents(from: .path(outlines.makePath()), with: state, boundingBox: bounds)
+                let shape = makeShapeContents(
+                    from: .path(outlines.makePath()),
+                    with: state,
+                    boundingBox: textPaintBounds(for: state, textBounds)
+                )
                 ink.appendContents(makePaintedContents(shape, for: text, with: state))
                 outlines = CGMutablePath()
             }
@@ -550,13 +585,13 @@ extension LayerTree.Builder {
             flush()
             if !decorations.isEmpty {
                 for geometry in decorations {
-                    if let lines = decorationContents(geometry, on: \.behind, for: text, bounds: { bounds }) {
+                    if let lines = decorationContents(geometry, on: \.behind, for: text, bounds: textBounds) {
                         layer.appendContents(lines)
                     }
                 }
                 ink.contents.forEach(layer.appendContents)
                 for geometry in decorations {
-                    if let strike = decorationContents(geometry, on: \.inFront, for: text, bounds: { bounds }) {
+                    if let strike = decorationContents(geometry, on: \.inFront, for: text, bounds: textBounds) {
                         layer.appendContents(strike)
                     }
                 }

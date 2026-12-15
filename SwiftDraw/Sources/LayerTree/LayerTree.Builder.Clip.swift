@@ -321,8 +321,8 @@ extension LayerTree.Builder {
     }
 
     /// The object bounding box of an element in its own user space: the fill geometry of its shapes,
-    /// without stroke (SVG 1.1 §7.11). Nil when unknown: text, or a container holding text, since
-    /// a box measured without it would cut the text away.
+    /// without stroke (SVG 1.1 §7.11). A clip or a mask needs every child's geometry.
+    /// A partial box could cut the unmeasured part away.
     /// - Parameter state: the element's computed state, when the caller has it. Text is measured with
     ///   its cascaded font, so without a state its bounding box is unknown.
     func makeBoundingBox(for element: DOM.GraphicsElement, state: State? = nil) -> LayerTree.Rect? {
@@ -338,7 +338,7 @@ extension LayerTree.Builder {
     // The outer use's translation already belongs to that space (SVG 2 §5.5.2).
     func makeContextBounds(for use: DOM.Use, state: State) -> LayerTree.Rect? {
         var visited = Set<String>()
-        let bounds = makeBounds(for: use, state: state, depth: 0, visited: &visited, projection: .identity)
+        let bounds = makeBounds(for: use, state: state, depth: 0, visited: &visited, purpose: .contextPaint)
         if case .unknown = bounds { measurement.reportPartialPaintBounds() }
         guard case .known(let box) = bounds else { return nil }
         return box
@@ -352,32 +352,44 @@ extension LayerTree.Builder {
         case unknown
     }
 
-    /// Measurement keeps its own visited set, depth cap and step budget: it never spends the
-    /// document-wide reference budget that `<use>`, masks and patterns share. With a projection,
-    /// place geometry before taking its bounds. Without one, preserve the local clip and mask boxes.
+    private enum BoundsPurpose { case clipOrMask, contextPaint }
+
+    /// Measurement keeps its own visited set, depth cap and step budget. Both uses must place
+    /// geometry in the caller's space before combining siblings. Turning a rectangle around
+    /// an entire label would count the empty corners between the path and its bounding box.
     private func makeBounds(
         for element: DOM.GraphicsElement,
         state: State?,
         depth: Int,
         visited: inout Set<String>,
-        projection: LayerTree.Transform.Matrix? = nil
+        purpose: BoundsPurpose = .clipOrMask,
+        projection: LayerTree.Transform.Matrix = .identity
     ) -> Bounds {
         guard depth < 32, measurement.spend() else { return .unknown }
 
-        if let shape = Self.makeShape(from: element) {
-            if let projection { return shape.projectedBounds(in: projection) }
-            return Bounds(shape.path.bounds)
+        if purpose == .clipOrMask, let path = element as? DOM.Path {
+            // Measure the local region during expansion, within the existing per-command
+            // charge. A separate projection for an instance paint still spends geometryWork.
+            var finder = LayerTree.Path.BoundsFinder()
+            do {
+                try Self.visitPathSegments(from: path) { segment in
+                    finder.updateBounds(for: segment.applying(matrix: projection))
+                }
+            } catch {
+                return .unknown
+            }
+            return finder.measuredBounds
+        } else if let shape = Self.makeShape(from: element) {
+            return shape.projectedBounds(in: projection)
         } else if let object = element as? DOM.ForeignObject {
-            if projection != nil, object.width <= 0 || object.height <= 0 { return .empty }
+            if object.width <= 0 || object.height <= 0 { return .empty }
             let rect = LayerTree.Rect(x: object.x, y: object.y, width: object.width, height: object.height)
-            return Bounds(projection.map { rect.applying($0) } ?? rect)
+            return Bounds(rect.applying(projection))
         } else if let image = element as? DOM.Image {
             // A disabled image cannot acquire a positive area by rotating its viewport.
-            if projection != nil {
-                if let width = image.width, width <= 0 { return .empty }
-                if let height = image.height, height <= 0 { return .empty }
-            }
-            if let projection, image.width == nil || image.height == nil {
+            if let width = image.width, width <= 0 { return .empty }
+            if let height = image.height, height <= 0 { return .empty }
+            if purpose == .contextPaint, image.width == nil || image.height == nil {
                 guard let size = intrinsicSize(for: image), size.width > 0, size.height > 0 else { return .unknown }
                 let frame = LayerTree.Image.frame(
                     origin: .init(image.x ?? 0, image.y ?? 0),
@@ -389,7 +401,7 @@ extension LayerTree.Builder {
             }
             guard let width = image.width, let height = image.height else { return .unknown }
             let rect = LayerTree.Rect(x: image.x ?? 0, y: image.y ?? 0, width: width, height: height)
-            return Bounds(projection.map { rect.applying($0) } ?? rect)
+            return Bounds(rect.applying(projection))
         } else if let use = element as? DOM.Use {
             guard let id = use.href.fragmentID,
                 let referenced = svg.firstGraphicsElement(with: id)
@@ -397,37 +409,32 @@ extension LayerTree.Builder {
             guard visited.insert(id).inserted else { return .empty }
             defer { visited.remove(id) }
             let referencedState = state.map { createState(for: referenced, inheriting: $0) }
-            if projection != nil {
-                guard referenced.passesConditions(languages: languages),
-                    referencedState?.display != DOM.DisplayMode.none
-                else { return .empty }
-            }
+            guard referenced.passesConditions(languages: languages),
+                referencedState?.display != DOM.DisplayMode.none
+            else { return .empty }
             guard
                 let transform = boundsTransform(
                     for: referenced,
                     use: use,
-                    omitUsePosition: projection != nil && depth == 0
+                    omitUsePosition: purpose == .contextPaint && depth == 0
                 )
             else { return .empty }
-            let referencedBounds = makeBounds(
+            return makeBounds(
                 for: referenced,
                 state: referencedState,
                 depth: depth + 1,
                 visited: &visited,
-                projection: projection.map { transform.concatenated($0) }
+                purpose: purpose,
+                projection: transform.concatenated(projection)
             )
-            guard projection == nil, case .known(let bounds) = referencedBounds else { return referencedBounds }
-            return Bounds(bounds.applying(transform))
         } else if let container = element as? any ContainerElement {
             var result: LayerTree.Rect?
             var selected = false
             for child in container.childElements {
-                if projection != nil {
-                    if selected { break }
-                    guard SVGResourceBudget.spend() else { return .unknown }
-                    guard child.passesConditions(languages: languages) else { continue }
-                    selected = element is DOM.Switch
-                }
+                if selected { break }
+                guard SVGResourceBudget.spend() else { return .unknown }
+                guard child.passesConditions(languages: languages) else { continue }
+                selected = element is DOM.Switch
                 guard !(child is DOM.Symbol) else { continue }
                 let childAttributes = DOM.presentationAttributes(for: child, styles: svg.styles)
                 guard childAttributes.display != DOM.DisplayMode.none else { continue }
@@ -453,19 +460,18 @@ extension LayerTree.Builder {
                     state: childState,
                     depth: depth + 1,
                     visited: &visited,
-                    projection: projection.map { transform.concatenated($0) }
+                    purpose: purpose,
+                    projection: transform.concatenated(projection)
                 ) {
                 case .unknown:
                     // Keep known siblings for a paint. A clip or a mask needs
                     // the whole box to avoid cropping unmeasured content.
-                    guard projection != nil, SVGResourceBudget.spend(0) else { return .unknown }
+                    guard purpose == .contextPaint, SVGResourceBudget.spend(0) else { return .unknown }
                     measurement.reportPartialPaintBounds()
                     continue
                 case .empty:
                     continue
-                case .known(let bounds):
-                    let placed = projection == nil ? bounds.applying(transform) : bounds
-                    guard case .known(let childBounds) = Bounds(placed) else { continue }
+                case .known(let childBounds):
                     let union = result.map { $0.union(childBounds) } ?? childBounds
                     // a union reaching infinity (1e308 + 1e308) carries no usable geometry
                     guard case .known(let checked) = Bounds(union) else { continue }
@@ -515,6 +521,12 @@ extension LayerTree.Builder {
     }
 }
 
+private extension LayerTree.Path.BoundsFinder {
+    var measuredBounds: LayerTree.Builder.Bounds {
+        .init(LayerTree.Rect(x: min.x, y: min.y, width: max.x - min.x, height: max.y - min.y))
+    }
+}
+
 private extension LayerTree.Shape {
     func projectedBounds(in transform: LayerTree.Transform.Matrix) -> LayerTree.Builder.Bounds {
         guard SVGResourceBudget.spend(geometryWork) else { return .unknown }
@@ -537,9 +549,7 @@ private extension LayerTree.Shape {
                 if index.isMultiple(of: 256), !SVGResourceBudget.spend(0) { return .unknown }
                 finder.updateBounds(for: segment.applying(matrix: transform))
             }
-            let low = finder.min
-            let high = finder.max
-            return .init(LayerTree.Rect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y))
+            return finder.measuredBounds
         case .rect(let rect, let radii):
             guard radii.width > 0, radii.height > 0 else { return .init(rect.applying(transform)) }
             return .init(rect.projected(with: radii, by: transform))

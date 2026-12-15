@@ -84,7 +84,7 @@ extension LayerTree.Builder {
     ) -> LayerTree.Layer.Contents? {
         let path = geometry[keyPath: side]
         guard !path.segments.isEmpty else { return nil }
-        let box = needsOutlines(for: geometry.state) ? bounds() : nil
+        let box = textPaintBounds(for: geometry.state, bounds)
         let paint = makeShapeContents(from: .path(path), with: geometry.state, boundingBox: box)
         return makePaintedContents(paint, for: text, with: geometry.state)
     }

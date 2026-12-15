@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="380" height="184" viewBox="0 0 380 184" font-family="Menlo, monospace" font-size="44" text-anchor="middle">
+  <title>One box for each path label</title>
+  <desc>Both columns show TI, then DE, then a curved TIDE with TI blue and DE orange.</desc>
+  <defs>
+    <path id="line" d="M10 46H170"/>
+    <path id="bend" d="M10 178Q90 112 170 178"/>
+    <clipPath id="first" clipPathUnits="objectBoundingBox"><rect width=".5" height="1"/></clipPath>
+    <clipPath id="left"><rect width="90" height="56"/></clipPath>
+    <mask id="last" maskContentUnits="objectBoundingBox"><rect x=".5" width=".5" height="1" fill="white"/></mask>
+    <clipPath id="right"><rect x="90" width="90" height="56"/></clipPath>
+    <linearGradient id="halves">
+      <stop offset=".5" stop-color="#176592"/><stop offset=".5" stop-color="#c64e16"/>
+    </linearGradient>
+    <linearGradient id="fixed" xlink:href="#halves" gradientUnits="userSpaceOnUse" x1="0" x2="180"/>
+  </defs>
+  <g fill="#176592">
+    <text clip-path="url(#first)"><textPath xlink:href="#line" startOffset="50%">TIDE</textPath></text>
+    <text transform="translate(200)" clip-path="url(#left)"><textPath xlink:href="#line" startOffset="50%">TIDE</textPath></text>
+  </g>
+  <g fill="#c64e16" transform="translate(0 52)">
+    <text mask="url(#last)"><textPath xlink:href="#line" startOffset="50%">TIDE</textPath></text>
+    <text transform="translate(200)" clip-path="url(#right)"><textPath xlink:href="#line" startOffset="50%">TIDE</textPath></text>
+  </g>
+  <text fill="url(#halves)"><textPath xlink:href="#bend" startOffset="50%">TI<tspan fill-opacity=".95">DE</tspan></textPath></text>
+  <text transform="translate(200)" fill="url(#fixed)"><textPath xlink:href="#bend" startOffset="50%">TI<tspan fill-opacity=".95">DE</tspan></textPath></text>
+</svg>
