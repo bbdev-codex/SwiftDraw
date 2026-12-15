@@ -41,6 +41,7 @@ extension LayerTree {
 
         let svg: DOM.SVG
         let definitions: DefinitionIndex
+        private let fontFaces: FontFaceIndex
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
         /// The SF Symbols backend combines individual clip silhouettes with boolean path operations.
@@ -79,6 +80,7 @@ extension LayerTree {
             self.ancestorDepth = ancestorDepth
             self.svg = svg
             self.definitions = DefinitionIndex(svg.defs)
+            self.fontFaces = FontFaceIndex(svg.styles)
             self.languages = languages
         }
 
@@ -862,9 +864,11 @@ extension LayerTree.Builder {
             .create(from: state.fill.makeColor(), current: state.color)
             .withAlpha(state.fillOpacity).maybeNone()
 
+        // A list inherited by many runs incurs new work on every expansion.
+        let families = Self.admitFamilies(state.fontFamily) ? state.fontFamily : []
         return LayerTree.TextAttributes(
             color: fill,
-            font: state.fontFamily.flatMap { makeFonts(with: $0, weight: state.fontWeight, style: state.fontStyle) },
+            font: families.flatMap { makeFonts(with: $0, weight: state.fontWeight, style: state.fontStyle) },
             size: state.fontSize,
             weight: state.fontWeight,
             isItalic: state.fontStyle != .normal,
@@ -904,12 +908,21 @@ extension LayerTree.Builder {
         weight: Int = 400,
         style: DOM.FontStyle = .normal
     ) -> [LayerTree.TextAttributes.Font] {
-        let faces = Self.matchFontFaces(svg.fontFaces(for: faceName), weight: weight, style: style)
-        // each face uses the first of its sources that loads (a local font that is installed, a URL that decodes)
-        let fonts = faces.compactMap { face -> LayerTree.TextAttributes.Font? in
-            guard let font = face.src.lazy.compactMap({ try? self.makeFont(for: $0) }).first else { return nil }
-            let synthesis = Self.makeFontSynthesis(for: face, weight: weight, style: style)
-            return synthesis.isEmpty ? font : .synthesized(font, synthesis)
+        let candidates = fontFaces.faces(for: faceName)
+        guard !candidates.isEmpty else { return [.name(faceName)] }
+        guard SVGResourceBudget.spend(128 * candidates.count) else { return [] }
+        let faces = Self.matchFontFaces(candidates, weight: weight, style: style)
+        // Stop at the first available source for each matching face. A miss may advance the
+        // cascade, while a cancelled or exhausted lookup must stop the entire walk.
+        var fonts: [LayerTree.TextAttributes.Font] = []
+        for face in faces {
+            for source in face.src {
+                guard SVGResourceBudget.spend(128) else { return [] }
+                guard let font = try? makeFont(for: source) else { continue }
+                let synthesis = Self.makeFontSynthesis(for: face, weight: weight, style: style)
+                fonts.append(synthesis.isEmpty ? font : .synthesized(font, synthesis))
+                break
+            }
         }
 
         guard !fonts.isEmpty else {
@@ -971,6 +984,7 @@ extension LayerTree.Builder {
     func makeFont(for source: DOM.FontFace.Source) throws -> LayerTree.TextAttributes.Font {
         switch source {
         case .local(let name):
+            try SVGResourceBudget.charge(.work, name.utf8.count)
             // CSS Fonts 4 §4.3.2: an installed face by full name or PostScript name; when it is not
             // installed this source fails and the next one in `src` is tried
             #if canImport(CoreText)
@@ -1713,13 +1727,6 @@ private extension DOM.Fill {
         case .urlWithFallback(_, let c):
             return c
         }
-    }
-}
-
-private extension DOM.SVG {
-
-    func fontFaces(for family: String) -> [DOM.FontFace] {
-        styles.flatMap { $0.fonts.filter { $0.family == family } }
     }
 }
 

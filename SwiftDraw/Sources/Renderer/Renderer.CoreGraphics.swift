@@ -367,6 +367,8 @@ struct CGProvider: RendererTypeProvider {
     ) -> CTFont? {
         switch font {
         case .truetype(let data):
+            // Even a cached payload creates a new provider and graphics font at each resolution.
+            guard SVGResourceBudget.spend(128 + data.count / 512) else { return nil }
             // an @font-face font is already the face matching the weight and style
             guard let provider = CGDataProvider(data: data as CFData),
                 let cgFont = CGFont(provider)
@@ -634,11 +636,15 @@ struct CGProvider: RendererTypeProvider {
         isItalic: Bool
     ) -> SyntheticFont {
         let cgSize = CGFloat(size)
-        var faces = fonts.compactMap { font -> (CTFont, LayerTree.FontSynthesis)? in
+        var faces: [(CTFont, LayerTree.FontSynthesis)] = []
+        for (index, font) in fonts.enumerated() {
+            // Repeated shaping and drawing can rebuild an already expanded cascade. Bound
+            // each additional lookup before holding the font server for the entire list.
+            guard SVGResourceBudget.spend(index == 0 ? 0 : 128) else { break }
             guard let ctFont = createCTFont(for: font, size: cgSize, weight: weight, isItalic: isItalic) else {
-                return nil
+                continue
             }
-            return (ctFont, fontSynthesis(for: font, ctFont: ctFont, weight: weight, isItalic: isItalic))
+            faces.append((ctFont, fontSynthesis(for: font, ctFont: ctFont, weight: weight, isItalic: isItalic)))
         }
         if faces.isEmpty {
             let fallback =

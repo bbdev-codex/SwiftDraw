@@ -32,9 +32,12 @@ extension LayerTree.Builder.LabelLayout {
     }
 
     private func font(for style: Style) throws -> Font {
+        guard style.family.count <= 64, LayerTree.Builder.admitFamilies(style.family) else {
+            throw LabelIssue("label exceeds the font limit")
+        }
         let key = FontKey(family: style.family, size: style.size, weight: style.weight, style: style.slant)
         if let cached = fonts[key] { return cached }
-        guard fonts.count < 256, style.family.count <= 64 else { throw LabelIssue("label exceeds the font limit") }
+        guard fonts.count < 256 else { throw LabelIssue("label exceeds the font limit") }
         let families = style.family.flatMap { builder.makeFonts(with: $0, weight: style.weight, style: style.slant) }
         let attributes = LayerTree.TextAttributes(
             color: .black,
