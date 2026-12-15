@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100">
+  <title>Effective viewport of each instance</title>
+  <desc>Four blue squares above a clear lower row. Disabled instances contain unresolved local references.</desc>
+  <defs>
+    <symbol id="tile" width="0" height="24"><rect width="24" height="24" fill="#1462a3"/></symbol>
+    <svg id="panel" width="24" height="0"><rect width="24" height="24" fill="#1462a3"/></svg>
+    <g id="group"><rect width="24" height="24" fill="#1462a3"/></g>
+    <symbol id="unused">
+      <rect width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </symbol>
+    <svg id="empty" width="24" height="24">
+      <rect width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </svg>
+  </defs>
+
+  <!-- Instance dimensions override symbol and SVG dimensions. Groups have no viewport. -->
+  <use x="18" y="12" href="#tile" width="24" height="24"/>
+  <use x="78" y="12" href="#panel" width="24" height="24"/>
+  <use x="138" y="12" href="#group" width="0" height="0"/>
+  <switch><rect x="198" y="12" width="24" height="24" fill="#1462a3"/></switch>
+
+  <use x="18" y="64" href="#unused" width="0" height="24"/>
+  <use x="78" y="64" href="#empty" width="24" height="0"/>
+  <svg x="138" y="64" width="0" height="24">
+    <rect width="24" height="24" fill="red"/>
+    <use href="#missing"/>
+  </svg>
+  <switch>
+    <svg x="198" y="64" width="24" height="0">
+      <rect width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </svg>
+    <rect x="198" y="64" width="24" height="24" fill="red"/>
+  </switch>
+</svg>
