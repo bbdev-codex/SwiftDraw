@@ -306,17 +306,21 @@ extension LayerTree.Builder {
         var subpathIndex = 0
         // the direction at the start of the first segment of the subpath
         var subpathDirection: LayerTree.Point?
-        var hasSegments = false
         // the direction at the end of the previous segment, for zero-length segments
         var previousDirection: LayerTree.Point?
 
         func appendSegment(start: LayerTree.Point?, end: LayerTree.Point?, to point: LayerTree.Point) {
-            // a zero-length segment takes the direction of the segment before it
+            // A zero-length segment takes the preceding tangent when there is one.
             let start = start ?? previousDirection
             let end = end ?? start
-            if !hasSegments {
+            if subpathDirection == nil, let start {
+                // SwiftDraw fork change. SVG 2 §9.4 gives leading zero-length segments the
+                // next tangent in the same subpath. Visit each deferred segment only once.
                 subpathDirection = start
-                hasSegments = true
+                for index in (subpathIndex..<vertices.count).dropLast() {
+                    vertices[index].outgoing = start
+                    vertices[index + 1].incoming = start
+                }
             }
             if !vertices.isEmpty {
                 vertices[vertices.count - 1].outgoing = start
@@ -335,7 +339,6 @@ extension LayerTree.Builder {
                 subpathStart = point
                 subpathIndex = vertices.count - 1
                 subpathDirection = nil
-                hasSegments = false
                 previousDirection = nil
             case .close:
                 let direction = makeDirection(from: current, to: subpathStart)
@@ -347,7 +350,7 @@ extension LayerTree.Builder {
                 vertices[subpathIndex].incoming = closing
                 // a segment after closepath starts a new subpath at the same point
                 subpathIndex = vertices.count - 1
-                hasSegments = false
+                subpathDirection = nil
                 previousDirection = nil
             case .line, .cubic:
                 var start: LayerTree.Point?

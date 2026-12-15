@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="144" viewBox="0 0 240 144">
+  <title>Arrowheads at repeated start points</title>
+  <desc>Both rows should match. Each arrow follows its line or curve, even after a zero-length segment.</desc>
+  <defs>
+    <marker id="arrow" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="16"
+            refX="10" refY="8" orient="auto">
+      <path d="M0 0 L20 8 L0 16 Z" fill="#c44224"/>
+    </marker>
+  </defs>
+  <rect width="240" height="144" fill="#faf6ee"/>
+  <g fill="none" stroke="#245865" stroke-width="3" marker-start="url(#arrow)">
+    <path d="M32 20 V58"/>
+    <path d="M80 20 L134 56"/>
+    <path d="M166 20 C166 20 166 56 218 56"/>
+    <g transform="translate(0 72)">
+      <path d="M32 20 L32 20 L32 20 V58"/>
+      <path d="M80 20 L80 20 L134 56"/>
+      <path d="M166 20 C166 20 166 20 166 20 C166 20 166 56 218 56"/>
+    </g>
+  </g>
+</svg>

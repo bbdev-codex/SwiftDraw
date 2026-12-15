@@ -214,6 +214,50 @@ struct LayerTreeMarkerTests {
         )
     }
 
+    // SwiftDraw fork change. SVG 2 §9.4 gives leading zero-length segments the first available tangent.
+    @Test(arguments: [
+        #"<path d="M4 5 L4 5 L4 5 V25"/>"#,
+        #"<polyline points="4,5 4,5 4,5 4,25"/>"#,
+    ])
+    func repeatedStartPointsFollowTheLine(_ element: String) throws {
+        expectVertices(
+            try vertices(element),
+            [vertex(4, 5, 90), vertex(4, 5, 90), vertex(4, 5, 90), vertex(4, 25, 90)]
+        )
+    }
+
+    @Test
+    func repeatedStartUsesTheCurveTangentInsteadOfTheChord() throws {
+        expectVertices(
+            try vertices(#"<path d="M4 5 C4 5 4 5 4 5 C4 5 4 15 24 15"/>"#),
+            [vertex(4, 5, 90), vertex(4, 5, 90), vertex(24, 15, 0)]
+        )
+    }
+
+    @Test
+    func zeroLengthSegmentsKeepDirectionsLocalToEachSubpath() throws {
+        expectVertices(
+            try vertices(#"<path d="M10 20 L10 20 M20 20 L20 20 V30 V30 M40 40 L40 40"/>"#),
+            [
+                vertex(10, 20, 0), vertex(10, 20, 0),
+                vertex(20, 20, 90), vertex(20, 20, 90), vertex(20, 30, 90), vertex(20, 30, 90),
+                vertex(40, 40, 0), vertex(40, 40, 0),
+            ]
+        )
+    }
+
+    @Test
+    func repeatedStartKeepsBothBisectorsOfAClosedPath() throws {
+        expectVertices(
+            try vertices(#"<path d="M0 0 L0 0 H20 V20 H0 Z"/>"#),
+            [
+                vertex(0, 0, -45), vertex(0, 0, 0),
+                vertex(20, 0, 45), vertex(20, 20, 135), vertex(0, 20, 225),
+                vertex(0, 0, -45),
+            ]
+        )
+    }
+
     @Test
     func loneMoveIsOneVertex() throws {
         expectVertices(try vertices(#"<path d="M 5 5"/>"#), [vertex(5, 5, 0)])
