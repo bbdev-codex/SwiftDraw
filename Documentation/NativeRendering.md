@@ -143,3 +143,30 @@ An application also needs to bound deferred work and retained images.
 5. Publish the validated fork revision and update a client's package
    manifest and lockfile together. Verify that a clean application checkout
    can resolve the revision without a local path override.
+
+### Mobile regression run
+
+The shared SwiftDraw scheme includes both SwiftDrawTests and SwiftDrawDOMTests.
+Use a dedicated booted iOS simulator. Set `UDID` to its full simulator identifier
+and run from the package root. The command checks CoreSimulator first and keeps
+the SDK and destination explicit. A single test runner avoids concurrent
+Core Text lookups from multiple test hosts.
+
+```sh
+set -eu
+: "${UDID:?Set UDID to a dedicated iOS simulator}"
+xcrun simctl list devices booted --json | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+if not any(d["udid"] == sys.argv[1] and d.get("isAvailable") and d["state"] == "Booted"
+           for runtime, group in devices.items() if ".SimRuntime.iOS-" in runtime for d in group):
+    sys.exit("Expected a booted iOS simulator")' "$UDID"
+xcodebuild -scheme SwiftDraw -configuration Debug -sdk iphonesimulator \
+    -destination "platform=iOS Simulator,id=$UDID" \
+    -derivedDataPath "$PWD/.build/ios-tests" -jobs 1 \
+    -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 test
+```
+
+Include a mobile run when changing [font selection and text](SVGText.md).
+The alias used for Times, the installed fonts and the available ligatures
+can differ from macOS even with the same SDK release.

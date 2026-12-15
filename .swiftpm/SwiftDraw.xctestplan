@@ -18,6 +18,13 @@
         "identifier" : "SwiftDrawTests",
         "name" : "SwiftDrawTests"
       }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:",
+        "identifier" : "SwiftDrawDOMTests",
+        "name" : "SwiftDrawDOMTests"
+      }
     }
   ],
   "version" : 1
