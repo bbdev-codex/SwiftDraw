@@ -1,0 +1,50 @@
+{
+  "marker-leading-points": {
+    "size": [240, 144],
+    "checks": [
+      {"label": "control vertical tip", "rect": [31, 25, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "control vertical tail", "rect": [35, 12, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "control vertical no horizontal tip", "rect": [38, 19, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]},
+      {"label": "repeat vertical tip", "rect": [31, 97, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "repeat vertical tail", "rect": [35, 84, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "repeat vertical no horizontal tip", "rect": [38, 91, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]},
+      {"label": "control diagonal tip", "rect": [85, 23, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "control diagonal tail", "rect": [73, 15, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "control diagonal no horizontal tip", "rect": [85, 19, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]},
+      {"label": "repeat diagonal tip", "rect": [85, 95, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "repeat diagonal tail", "rect": [73, 87, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "repeat diagonal no horizontal tip", "rect": [85, 91, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]},
+      {"label": "control cubic tip", "rect": [165, 25, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "control cubic tail", "rect": [169, 12, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "control cubic no horizontal tip", "rect": [172, 19, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]},
+      {"label": "repeat cubic tip", "rect": [165, 97, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [50, 100]},
+      {"label": "repeat cubic tail", "rect": [169, 84, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [88, 100]},
+      {"label": "repeat cubic no horizontal tip", "rect": [172, 91, 2, 2], "color": "#c44224", "tolerance": 32, "coverage": [0, 15]}
+    ]
+  },
+  "context-signal": {
+    "size": [360, 152],
+    "checks": [
+      {"label": "Teal socket", "rect": [24, 21, 3, 6], "color": "#156873", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Teal center", "rect": [30, 22, 4, 4], "color": "#fcfcf8", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Teal line", "rect": [65, 23, 25, 2], "color": "#156873", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Teal shoulder", "rect": [220, 44, 29, 2], "color": "#156873", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Teal arrow wing", "rect": [311, 40, 2, 2], "color": "#156873", "tolerance": 20, "coverage": [100, 100]},
+      {"label": "Teal arrow point", "rect": [321, 44, 2, 2], "color": "#156873", "tolerance": 20, "coverage": [100, 100]},
+      {"label": "Orange socket", "rect": [24, 89, 3, 6], "color": "#c24a30", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Orange center", "rect": [30, 90, 4, 4], "color": "#fcfcf8", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Orange line", "rect": [65, 91, 25, 2], "color": "#c24a30", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Orange shoulder", "rect": [220, 70, 29, 2], "color": "#c24a30", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Orange arrow wing", "rect": [311, 66, 2, 2], "color": "#c24a30", "tolerance": 20, "coverage": [100, 100]},
+      {"label": "Orange arrow point", "rect": [321, 70, 2, 2], "color": "#c24a30", "tolerance": 20, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=45", "rect": [43, 117, 4, 8], "color": "#604497", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=112", "rect": [110, 117, 4, 8], "color": "#95457c", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=144", "rect": [142, 117, 4, 8], "color": "#ae466f", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=216", "rect": [214, 117, 4, 8], "color": "#d35f52", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=248", "rect": [246, 117, 4, 8], "color": "#db7544", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Shared ramp at x=315", "rect": [313, 117, 4, 8], "color": "#eca328", "tolerance": 7, "coverage": [100, 100]},
+      {"label": "Gap at x=128", "rect": [126, 117, 4, 8], "color": "#fcfcf8", "tolerance": 8, "coverage": [100, 100]},
+      {"label": "Gap at x=232", "rect": [230, 117, 4, 8], "color": "#fcfcf8", "tolerance": 8, "coverage": [100, 100]}
+    ]
+  }
+}
