@@ -28,6 +28,12 @@ python3 -B Tools/Benchmark/compare.py "$out/results.json"
 The last command prints the table again without running any clients.
 The runner refuses to overwrite results or compare a file to itself. It
 rejects inconsistent dimensions, missing samples and invalid timings.
+Before printing any rows, replay checks each launch and repetition and
+matches the client source and twelve SVGs to their recorded SHA-256 hashes.
+Use the checkout containing the matching client and fixtures for older
+results. Run `python3 -B Tools/Benchmark/test_compare.py` to check the
+saved measurements and damaged controls offline.
+
 Allow the machine to settle before measuring and pause other builds, tests
 and image comparisons. For a quick smoke test use `--launches 1 --repeats 2`
 and a separate result path. Keep the raw JSON for a real comparison.
