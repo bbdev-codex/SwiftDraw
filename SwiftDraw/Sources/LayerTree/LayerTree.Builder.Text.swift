@@ -44,10 +44,12 @@ extension LayerTree.Builder {
     final class TextRunStyle {
         let state: State
         let scope: TextBidiScope?
+        let baselineAdjustment: LayerTree.Float
 
         init(_ state: State, scope: TextBidiScope? = nil) {
             self.state = state
             self.scope = scope
+            self.baselineAdjustment = LayerTree.Builder.lengthOffset(state.baselineShifts)
         }
     }
 
@@ -129,7 +131,7 @@ extension LayerTree.Builder {
             }
             switch anchor {
             case .start: return x - minX
-            case .middle: return x - (minX + maxX) / 2
+            case .middle: return x - (minX / 2 + maxX / 2)
             case .end: return x - maxX
             }
         }
@@ -669,7 +671,8 @@ extension LayerTree.Builder {
             let advance = shape.advance * scale
             let visualX = pen.x + shape.visualOffset * scale
             let spacing = spacings[index]
-            guard pen.x.isFinite, pen.y.isFinite, (character.rotate * .pi).isFinite,
+            guard pen.x.isFinite, (pen.y + character.style.baselineAdjustment).isFinite,
+                (character.rotate * .pi).isFinite,
                 scale.isFinite, advance.isFinite, visualX.isFinite,
                 (pen.x + advance).isFinite, (pen.x + advance + spacing).isFinite
             else { return invalidLayout() }
@@ -737,15 +740,24 @@ extension LayerTree.Builder {
         if !current.runs.isEmpty {
             chunks.append(current)
         }
-        guard chunks.allSatisfy({ $0.shift.isFinite }) else { return invalidLayout() }
+        for chunk in chunks {
+            let shift = chunk.shift
+            guard shift.isFinite else { return invalidLayout() }
+            for run in chunk.runs {
+                let extent = run.horizontalExtent
+                guard run.advance.isFinite, (extent.upperBound - extent.lowerBound).isFinite,
+                    (extent.lowerBound + shift).isFinite, (extent.upperBound + shift).isFinite
+                else { return invalidLayout() }
+                if let b = run.baselines, !(b.upperBound - b.lowerBound).isFinite { return invalidLayout() }
+            }
+        }
         return chunks
     }
 
     /// SVG 2 §11.5.2 "Resolve text length": fits the characters of each element with a `textLength`,
     /// innermost first, by changing the spacing after each of its characters (`spacing`), or by
     /// scaling their advances, the spacing between them and their glyphs (`spacingAndGlyphs`). The
-    /// characters after the element move with it. An element whose characters a descendant already
-    /// fitted, or that starts a new text chunk within itself, keeps its natural length.
+    /// characters after the element move with it. An element spanning multiple chunks is skipped.
     static func makeFittedSpacing(
         _ lengths: [TextLength],
         characters: [TextCharacter],
@@ -756,47 +768,114 @@ extension LayerTree.Builder {
     )
         -> (spacings: [LayerTree.Float], scales: [LayerTree.Float])
     {
-        var spacings = spacings
+        var fitted = spacings
         var scales = Array(repeating: LayerTree.Float(1), count: characters.count)
-        var isFitted = Array(repeating: false, count: characters.count)
+        guard !lengths.isEmpty else { return (fitted, scales) }
 
-        let positions = lengths.isEmpty ? nil : visualOrder.positions
+        // SwiftDraw fork change. A resolved descendant counts as one character
+        // with a fixed advance. Only its outer gaps belong to the parent.
+        struct Item {
+            let first: Int
+            let last: Int
+            let fixed: LayerTree.Float?
+        }
+
+        // Reordering can put a sibling inside the visual span of a fitted child.
+        // Treat overlapping intervals as a unit. Inserting a parent gap or
+        // rescaling the intervening letter would move the child's far edge.
+        func mergeOverlaps(in items: inout [Item], from start: Int, positions: [Int]) {
+            var end = start
+            for index in (start + 1)..<items.count {
+                let current = items[end]
+                let next = items[index]
+                guard positions[current.last] > positions[next.first] else {
+                    end += 1
+                    items[end] = next
+                    continue
+                }
+                let endsLater = positions[next.last] > positions[current.last]
+                let interior = endsLater ? current.last : next.last
+                let firstWidth = current.fixed ?? advances[current.first]
+                let nextWidth = next.fixed ?? advances[next.first]
+                fitted[interior] = spacings[interior]
+                items[end] = Item(
+                    first: current.first,
+                    last: endsLater ? next.last : current.last,
+                    fixed: firstWidth + nextWidth + spacings[interior] + characters[next.first].dx
+                )
+            }
+            items.removeSubrange((end + 1)...)
+        }
+
+        func fit(_ items: ArraySlice<Item>, to length: TextLength) -> LayerTree.Float {
+            // Measure from the original spacing and the next visual character's dx.
+            // Any extra trailing gap from a child's fit ends outside its textLength.
+            let gaps = zip(items, items.dropFirst()).map { spacings[$0.last] + characters[$1.first].dx }
+            var fixed: LayerTree.Float = 0
+            var flexible: LayerTree.Float = 0
+            var hasChild = false
+            for item in items {
+                if let width = item.fixed {
+                    hasChild = true
+                    fixed += width
+                } else {
+                    flexible += advances[item.first]
+                }
+            }
+            flexible += gaps.reduce(0, +)
+            let available = length.length - fixed
+            if length.adjust == .spacingAndGlyphs, flexible > 0, available > 0 || (available == 0 && !hasChild) {
+                let scale = available / flexible
+                for item in items {
+                    if item.fixed == nil { scales[item.first] = scale }
+                    fitted[item.last] = spacings[item.last]
+                }
+                for (item, gap) in zip(items, gaps) {
+                    fitted[item.last] += gap * (scale - 1)
+                }
+            } else {
+                // With no scalable advance or no room for the fixed spans, only
+                // the gaps between items can change without reversing glyphs.
+                guard items.count > 1, length.adjust == .spacing || hasChild
+                else { return fixed + flexible }
+                let delta = (available - flexible) / LayerTree.Float(items.count - 1)
+                // Only spacing adds a trailing gap for following text (as resvg).
+                for item in items { fitted[item.last] = spacings[item.last] + delta }
+                if length.adjust == .spacingAndGlyphs, let end = items.last?.last { fitted[end] = spacings[end] }
+            }
+            return length.length
+        }
+
+        // Lengths arrive in postorder. Read each character once, replacing a
+        // completed span with one item before measuring the enclosing span.
+        let positions = visualOrder.positions
+        var items = [Item]()
+        var next = max(0, lengths.lazy.map { $0.range.lowerBound }.min() ?? 0)
+        var chunkStart = 0
         for length in lengths {
             let range = length.range.clamped(to: characters.indices)
-            guard !range.contains(where: { isFitted[$0] }),
-                !range.dropFirst().contains(where: { characters[$0].x != nil || characters[$0].y != nil })
-            else { continue }
-            var members = range.filter { isDrawn[$0] }
-            if let positions { members.sort { positions[$0] < positions[$1] } }
-            guard !members.isEmpty else { continue }
-            // the space between consecutive characters: the spacing after one and the dx of the next
-            let gaps = zip(members, members.dropFirst()).map { spacings[$0] + characters[$1].dx }
-            let natural = members.reduce(0) { $0 + advances[$1] * scales[$1] } + gaps.reduce(0, +)
-
-            switch length.adjust {
-            case .spacing:
-                guard members.count > 1 else { continue }
-                let delta = (length.length - natural) / LayerTree.Float(members.count - 1)
-                // the gap follows the last character too, moving the text after the element on
-                // (as resvg; within the element only the gaps between its characters count)
-                for member in members {
-                    spacings[member] += delta
+            while next < range.upperBound {
+                if characters[next].x != nil || characters[next].y != nil {
+                    chunkStart = next
+                    items.removeAll(keepingCapacity: true)
                 }
-            case .spacingAndGlyphs:
-                guard natural > 0 else { continue }
-                let scale = length.length / natural
-                for member in members {
-                    scales[member] *= scale
-                }
-                for (member, gap) in zip(members, gaps) {
-                    spacings[member] += gap * (scale - 1)
-                }
+                if isDrawn[next] { items.append(Item(first: next, last: next, fixed: nil)) }
+                next += 1
             }
-            for index in range {
-                isFitted[index] = true
+            guard range.lowerBound >= chunkStart else { continue }
+            var start = items.count
+            while start > 0, items[start - 1].first >= range.lowerBound { start -= 1 }
+            guard start < items.count else { continue }
+            if let positions, items.count - start > 1 {
+                items[start...].sort { positions[$0.first] < positions[$1.first] }
+                mergeOverlaps(in: &items, from: start, positions: positions)
             }
+            let width = fit(items[start...], to: length)
+            let span = Item(first: items[start].first, last: items[items.count - 1].last, fixed: width)
+            items.removeSubrange(start...)
+            items.append(span)
         }
-        return (spacings, scales)
+        return (fitted, scales)
     }
 
     /// The glyphs of each character, shaped together while consecutive characters share a font
@@ -1367,7 +1446,44 @@ extension LayerTree.Builder {
         }
     }
 
+    /// SwiftDraw fork change. SVG 1.1 §10.9.2 and CSS Inline 3 §4.2.3 use the parent font's
+    /// script offsets. Store the resulting length once so a descendant can change its face or
+    /// size without moving an outer shift. Only the scalar travels with the run.
+    func resolveScriptShift(_ shift: DOM.BaselineShift, inheriting parent: State) -> DOM.BaselineShift {
+        guard shift == .sub || shift == .super else { return shift }
+        let size = parent.fontSize
+        guard size.isFinite, size > 0 else { return .baseline }
+        #if canImport(CoreText)
+        // A span may force a font lookup even if it has no characters of its own.
+        guard SVGResourceBudget.spend(256), Self.admitFamilies(parent.fontFamily),
+            let font = scriptFont(of: parent)
+        else { return .baseline }
+        let amount = Self.makeBaselineShift(shift, font: font, fontSize: size)
+        if amount.isFinite { return .length(.absolute(amount)) }
+        #endif
+        // CSS fallback for unavailable or unusable metrics.
+        return .length(.absolute(shift == .sub ? -size * 0.2 : size / 3))
+    }
+
     #if canImport(CoreText)
+    /// OS/2 needs only the first available face. Resolve local sources outside the
+    /// font lookup lock and leave unused fallback families (including data URLs) alone.
+    private func scriptFont(of state: State) -> CTFont? {
+        let italic = state.fontStyle != .normal
+        for family in state.fontFamily {
+            guard SVGResourceBudget.spend(0) else { return nil }
+            let fonts = makeFonts(with: family, weight: state.fontWeight, style: state.fontStyle)
+            for candidate in fonts {
+                guard SVGResourceBudget.spend(128) else { return nil }
+                if let face = CGProvider.fontForMetrics(for: candidate, weight: state.fontWeight, isItalic: italic) {
+                    return face
+                }
+            }
+        }
+        guard SVGResourceBudget.spend(0) else { return nil }
+        return CGProvider.createCTFont(for: [], size: 1, weight: state.fontWeight, isItalic: italic)
+    }
+
     /// The advance width of `text` in the font of `attributes`, kerned
     static func makeAdvance(for text: String, with attributes: LayerTree.TextAttributes) -> LayerTree.Float {
         let font = CGProvider.createFont(for: attributes)
@@ -1393,19 +1509,15 @@ extension LayerTree.Builder {
         case .auto, .inherit: baseline = verticalAscent == nil ? .alphabetic : .central
         default: baseline = attributes.baseline
         }
-        // A plain alphabetic run already sits on its baseline. Avoid resolving the font cascade again.
-        if baseline == .alphabetic, shifts.isEmpty { return 0 }
+        // Script keywords have already been resolved against the parent.
+        let adjustment = lengthOffset(shifts)
+        if baseline == .alphabetic { return adjustment }
         let font = face ?? CGProvider.createFont(for: attributes).font
-        var offset = makeYOffset(font: font, baseline: baseline, ascent: verticalAscent)
-        for entry in shifts {
-            offset -= makeBaselineShift(entry.shift, font: font, fontSize: entry.fontSize)
-        }
-        return offset
+        return makeYOffset(font: font, baseline: baseline, ascent: verticalAscent) + adjustment
     }
 
-    /// How far `baseline-shift` raises the text (CSS Inline 3 §4.3, SVG 1.1 §10.9.2): `sub` and
-    /// `super` by the font's own subscript and superscript offsets (its OS/2 table), percentages of
-    /// the font-size it was declared at.
+    /// The parent supplies the OS/2 offsets for `sub` and `super`. Relative lengths and
+    /// percentages retain the font size of the element where they were declared.
     static func makeBaselineShift(
         _ shift: DOM.BaselineShift,
         font: CTFont,
@@ -1452,7 +1564,13 @@ extension LayerTree.Builder {
         with attributes: LayerTree.TextAttributes,
         shifts: [BaselineShiftEntry] = []
     ) -> LayerTree.Float {
-        // no font metrics: only the shifts that are lengths
+        lengthOffset(shifts)
+    }
+    #endif
+
+    /// Shared by coordinate validation, rendering and bounds. Each entry uses the
+    /// size of the span declaring it, even inside a differently sized descendant.
+    private static func lengthOffset(_ shifts: [BaselineShiftEntry]) -> LayerTree.Float {
         shifts.reduce(0) { offset, entry in
             switch entry.shift {
             case .length(.absolute(let value)): offset - value
@@ -1462,7 +1580,6 @@ extension LayerTree.Builder {
             }
         }
     }
-    #endif
 
     #if canImport(CoreText)
     static func makeOffset(for text: String, with attributes: LayerTree.TextAttributes) -> LayerTree.Size {

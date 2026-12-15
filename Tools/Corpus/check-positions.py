@@ -122,9 +122,10 @@ def paired_labels(path, width, height, shift, checks):
 
     def sample(side, rect, inside):
         x, y, w, h = rect
+        dx, dy = side
         hits = set()
         for row in range(y * s, (y + h) * s):
-            start = (row * width * s + (x + side) * s) * 4
+            start = ((row + dy * s) * width * s + (x + dx) * s) * 4
             for i in range(w * s):
                 p = start + i * 4
                 if raw[p + 3] >= 128 and inside(*raw[p:p + 3]):
@@ -135,7 +136,7 @@ def paired_labels(path, width, height, shift, checks):
     areas = []
     overlap = 1
     for name, rect, ink, minimum in checks:
-        actual, fixed = (sample(side, rect, ink) for side in (0, shift))
+        actual, fixed = (sample(side, rect, ink) for side in ((0, 0), shift))
         a, b = len(actual) / s**2, len(fixed) / s**2
         areas.append(f"{name} {a:.1f}/{b:.1f}")
         if minimum == 0:
@@ -178,7 +179,7 @@ def path_bounds(path):
         ("orange on TI", (0, 104, 90, 80), orange, 0),
         ("blue on DE", (90, 104, 90, 80), blue, 0),
     ]
-    return paired_labels(path, 380, 184, 200, checks)
+    return paired_labels(path, 380, 184, (200, 0), checks)
 
 
 def flex_rtl(path):
@@ -203,7 +204,47 @@ def flex_rtl(path):
     ]:
         checks.append((name, rect, ink, 6))
         checks.append((name + " fill", rect, background, rect[2] * rect[3] * .8))
-    return paired_labels(path, 292, 80, 144, checks)
+    return paired_labels(path, 292, 80, (144, 0), checks)
+
+
+def script_metrics(path):
+    def dark(r, g, b):
+        return r < 82 and g < 95 and 55 < b < 135
+
+    def green(r, g, b):
+        return r < 100 and g > r + 45 and g > b + 10
+
+    def red(r, g, b):
+        return r > g + 70 and r > b + 60
+
+    checks = [
+        ("base X", (14, 42, 44, 49), dark, 120),
+        ("upper N", (58, 42, 21, 49), green, 35),
+        ("nested exponent", (79, 42, 19, 49), green, 18),
+        ("new face m", (98, 42, 38, 49), green, 20),
+        ("base H", (14, 111, 44, 43), dark, 120),
+        ("lower digit", (58, 116, 22, 49), red, 25),
+        ("base O", (81, 111, 44, 43), dark, 120),
+    ]
+    return paired_labels(path, 340, 178, (170, 0), checks)
+
+
+def nested_lengths(path):
+    def navy(r, g, b):
+        return r < 100 and g < 105 and b > r + 15
+
+    def green(r, g, b):
+        return r < 100 and g > r + 55 and g > b + 6
+
+    checks = [
+        ("spaced left A", (0, 6, 44, 32), navy, 40),
+        ("spaced B", (44, 6, 56, 32), green, 40),
+        ("spaced C", (100, 6, 56, 32), green, 40),
+        ("spaced right A", (156, 6, 44, 32), navy, 40),
+    ]
+    for i, label in enumerate(("first A", "second A", "B", "C", "third A", "fourth A")):
+        checks.append(("scaled " + label, (16 + i * 28, 82, 28, 32), green if i in (2, 3) else navy, 70))
+    return paired_labels(path, 200, 156, (0, 32), checks)
 
 
 if __name__ == "__main__":
@@ -211,6 +252,7 @@ if __name__ == "__main__":
     parser.add_argument("folders", nargs="+", type=Path, help="Folders containing the rendered PNGs")
     parser.add_argument("--flex-items", action="store_true", help="Also check the two Gateway cards")
     parser.add_argument("--label-bounds", action="store_true", help="Also check text paths and RTL flex boxes")
+    parser.add_argument("--fitted-text", action="store_true", help="Also check script baselines and nested lengths")
     args = parser.parse_args()
     checks = []
     for folder in args.folders:
@@ -221,4 +263,7 @@ if __name__ == "__main__":
         if args.label_bounds:
             checks.append(path_bounds(folder / "textpath-bounds.png"))
             checks.append(flex_rtl(folder / "foreign-object-flex-rtl.png"))
+        if args.fitted_text:
+            checks.append(script_metrics(folder / "text-script-metrics.png"))
+            checks.append(nested_lengths(folder / "text-length-nested-spans.png"))
     raise SystemExit(0 if all(checks) else 1)

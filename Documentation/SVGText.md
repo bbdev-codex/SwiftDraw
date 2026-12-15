@@ -14,13 +14,52 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
   occupies three. Nested spans can override individual list entries before
   the relative offsets are applied. The same cursor continues across a path.
 - An `a` inside a text run contributes styled spans. Links never execute. A local `tref` includes descendant character data from the referenced element and uses the caller's style, following [SVG 1.1 text references](https://www.w3.org/TR/SVG11/text.html#TRefElement). The parser counts reference expansion and ignores external targets.
-- Character positioning and `textLength` adjustment are shared by straight and curved runs. Core Text positions include vertical offsets for accents and vowel signs. Descendant coordinate lists take precedence over the enclosing lists. A fitted span or an absolute position inside the range can prevent a second fit by an ancestor.
+- Character positioning and `textLength` adjustment are shared by straight and curved runs. Core Text positions include vertical offsets for accents and vowel signs. Descendant coordinate lists take precedence over the enclosing lists.
 - A position list continues across path boundaries. In `<text x="0 90"><textPath href="#p">A<tspan display="none">B</tspan></textPath>C</text>`, C starts at x=90. A span with `visibility="hidden"` keeps its slots. The character collector also keeps a combining mark in its own span separate from the base letter for positioning.
 - A child of a hidden `text` element can restore `visibility="visible"`. In the [visibility sample](../Samples.bundle/text-visibility.svg), the hidden prefixes still position all four words in the same column. Zero opacity keeps the space but suppresses the entire span, including explicitly visible descendants. A subtree with `display="none"` reserves no space.
 - Text bounds include shifted character cells. In `<text y="32" dy="0 60">AB</text>`, B extends the box 60 units downward. For vertical text, `dx` can widen the box. [Text on a path](#one-box-for-a-whole-label) shares one box across straight and curved sections.
 - A `textPath` can use inline path data or refer to local SVG geometry. Relative font units use the path's computed font size. At `font-size="24"`, `startOffset="2em"` gives 48 user units before [pathLength calibration](https://www.w3.org/TR/SVG2/paths.html#PathLengthAttribute). SwiftDraw approximates one `ex` as half an `em`. Percentages always use the measured path. Multiple paths and intervening straight runs retain source order.
 - Solid underlines, overlines and line-through strokes accept SVG presentation attributes, stylesheets and inline CSS. Each line keeps the declaring text element's paint, font and paint order. A child that declares a new underline replaces only that line. Geometry follows the glyph cells on a curve. See [SVG 2 text decoration](https://www.w3.org/TR/SVG2/text.html#TextDecoration). Dashed, dotted, wavy and double decorations and explicit decoration thickness are outside this subset.
 - Text arithmetic can exceed the coordinate range even with syntactically valid input. The renderer reports a missing-content diagnostic and omits the unusable label. Valid siblings still render. [Resource limits](ResourceLimits.md) also bound text shaping and outline expansion.
+
+### Fitting nested spans
+
+SwiftDraw resolves [nested lengths](https://www.w3.org/TR/SVG2/text.html#TextElementTextLengthAttribute)
+from the inside out. A child fitted to 56 units in a 168-unit line
+leaves 112 for the other letters and the gaps around it. The
+[spaced and scaled examples](../Samples.bundle/text-length-nested-spans.svg)
+show both adjustments beside independently positioned controls.
+
+* `spacing` changes the gaps between visual neighbors. `spacingAndGlyphs`
+  also scales the unfitted letters. If a child takes all the room or
+  more, outer gaps can become negative so the other letters stay visible.
+* A single letter under `spacing` keeps its advance. A parent with only
+  one fitted child has no intervening gap to adjust.
+* Bidirectional reordering can put a sibling inside a fitted child.
+  SwiftDraw groups overlapping visual intervals, keeping the original
+  moves and fitted internal gaps together.
+* A length crossing an absolute position that starts another chunk is
+  skipped. Descendants within one chunk can still fit. The trailing
+  gap after a spaced span follows the existing resvg convention when
+  the next letter is outside the fit. See the
+  [SVG working group discussion](https://github.com/w3c/svgwg/issues/899).
+
+### Script placement
+
+For `baseline-shift="super"` or `"sub"` on a span or text path, the
+[parent's font](https://www.w3.org/TR/css-inline-3/#propdef-baseline-shift)
+determines how far the baseline moves. SwiftDraw reads the first
+available face's OS/2 offsets and scales them by the parent's font size.
+With no usable metrics, superscripts rise by one third of that size
+and subscripts drop by one fifth. Each further shift adds to the
+existing offset. Changing the font inside a shifted span leaves its
+outer baseline in place. Explicit lengths and percentages use the
+declaring span's own size.
+
+In [the example with an embedded font](../Samples.bundle/text-script-metrics.svg),
+the exponent rises 18 units, the power on that exponent rises another
+9, and the 2 in H₂O drops 5.6. This placement also applies to the
+decoration, painted outlines and bounds of a curved label.
 
 ### Missing label content
 

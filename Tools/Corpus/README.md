@@ -985,6 +985,9 @@ covered by the repository license. Two SVGs embed resources from SwiftDraw
   under the [SIL Open Font License](Notices/Silkscreen-OFL.txt) from
   [the Silkscreen project](https://github.com/google/fonts/blob/main/ofl/silkscreen/OFL.txt).
   The mint row should use a pixel face and extend farther right than the white row.
+  The [script metrics sample](../../Samples.bundle/text-script-metrics.svg)
+  embeds the same 3,748 bytes. Its parent and child script offsets can be
+  checked against the adjacent [position controls](Review/Positions.md).
 * [raster.svg](Fixtures/visual/raster.svg) reuses the 16×16 pixel PNG in
   [LayerTree.FilterImageTests.swift](../../SwiftDraw/Tests/LayerTree/LayerTree.FilterImageTests.swift).
   The first copy stays square, the other stretches to twice its width.

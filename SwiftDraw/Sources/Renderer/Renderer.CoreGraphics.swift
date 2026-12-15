@@ -478,6 +478,20 @@ struct CGProvider: RendererTypeProvider {
     // never does. Line layout (CTLine), fallback fonts included, is not affected.
     private static let fontLookup = Mutex(())
 
+    /// SwiftDraw fork change. Inspect a single candidate without building a cascade
+    /// or substituting Times for a missing family. OS/2 values are in design units.
+    static func fontForMetrics(
+        for candidate: LayerTree.TextAttributes.Font,
+        weight: Int,
+        isItalic: Bool
+    ) -> CTFont? {
+        var font: CTFont?
+        fontLookup.withLock { _ in
+            font = createCTFont(for: candidate, size: 1, weight: weight, isItalic: isItalic)
+        }
+        return font
+    }
+
     /// The PostScript name of an installed face, matched by PostScript name or full name, case-insensitively
     /// (`local()` in `@font-face`); nil when no such face is installed. CoreText substitutes another font
     /// for an unknown name, so the match is checked.

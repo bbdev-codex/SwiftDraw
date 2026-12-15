@@ -138,8 +138,172 @@ struct LayerTreeTextLengthTests {
         #expect(fitted.spacings == [4, 4, 4, 2])
     }
 
+    // SwiftDraw fork change. Nested lengths reserve their own advances.
+    @Test(arguments: ["spacing", "spacingAndGlyphs"], ["spacing", "spacingAndGlyphs"])
+    func parentFitsAroundAResolvedSpan(_ outer: String, _ inner: String) throws {
+        let child = #"<tspan textLength="30" lengthAdjust="\#(inner)">BC</tspan>"#
+        let fitted = try fit(#"<text textLength="100" lengthAdjust="\#(outer)">A\#(child)D</text>"#)
+        var pen: LayerTree.Float = 0
+        var starts = [LayerTree.Float]()
+        for i in fitted.scales.indices {
+            starts.append(pen)
+            pen += 10 * fitted.scales[i] + fitted.spacings[i]
+        }
+        let expected: [LayerTree.Float] = [0, 35, inner == "spacing" ? 55 : 50, outer == "spacing" ? 90 : 65]
+        try #require(starts == expected)
+        #expect((starts[2] + 10 * fitted.scales[2] - starts[1]).isApproximately(30, tolerance: 0.001))
+        #expect((starts[3] + 10 * fitted.scales[3]).isApproximately(100, tolerance: 0.001))
+    }
+
     @Test
-    func aDescendantIsFittedAndItsAncestorIsNot() throws {
+    func scalingUsesOnlyTheOriginalOuterGapsIncludingRelativeMoves() throws {
+        let fitted = try fit(
+            """
+            <text textLength="90" lengthAdjust="spacingAndGlyphs"
+                  dx="0 4 6 2">A<tspan textLength="30">BC</tspan>D</text>
+            """,
+            spacing: 2
+        )
+        // The 30 units around BC (two advances and gaps of 6 and 4) double.
+        #expect(fitted.scales == [2, 1, 1, 2])
+        #expect(fitted.spacings == [8, 4, 6, 2])
+    }
+
+    @Test
+    func threeLevelsOfFittingKeepIndependentGaps() throws {
+        let fitted = try fit(
+            #"<text textLength="160">A<tspan textLength="80">B<tspan textLength="30">CD</tspan>E</tspan>F</text>"#
+        )
+        #expect(fitted.spacings == [30, 15, 10, 15, 30, 30])
+    }
+
+    @Test(arguments: [60, 100])
+    func fixedSiblingsCanOnlyChangeTheirSharedGap(_ width: Int) throws {
+        let left = #"<tspan textLength="30">AB</tspan>"#
+        let right = #"<tspan textLength="40" lengthAdjust="spacingAndGlyphs">CD</tspan>"#
+        let fitted = try fit(
+            #"<text textLength="\#(width)" lengthAdjust="spacingAndGlyphs">\#(left)\#(right)</text>"#
+        )
+        #expect(fitted.scales == [1, 1, 2, 2])
+        #expect(fitted.spacings == [10, LayerTree.Float(width - 70), 0, 0])
+    }
+
+    @Test
+    func aSingleLetterWithNoGapReservesOnlyItsActualAdvance() throws {
+        let fitted = try fit(
+            #"<text textLength="50" lengthAdjust="spacingAndGlyphs">A<tspan textLength="30">B</tspan>C</text>"#
+        )
+        #expect(fitted.scales == [2, 1, 2])
+    }
+
+    @Test
+    func aSoleFittedChildKeepsItsAdvanceAndTrailingGap() throws {
+        let fitted = try fit(
+            #"<text textLength="50" lengthAdjust="spacingAndGlyphs"><tspan textLength="30">AB</tspan></text>"#
+        )
+        #expect(fitted.scales == [1, 1])
+        #expect(fitted.spacings == [10, 10])
+    }
+
+    @Test
+    func nestedGapsUseVisualEdgesAndSkipUndrawnCharacters() throws {
+        let (input, lengths) = try characters(
+            #"<text textLength="100">A<tspan textLength="30">B<tspan font-size="0">X</tspan>C</tspan>D</text>"#
+        )
+        try #require(input.count == 5)
+        var items = input
+        let spacings = Array(repeating: LayerTree.Float(0), count: items.count)
+        let order = LayerTree.Builder.TextVisualOrder(
+            groups: [(start: 0, order: [3, 2, 1, 0])],
+            characters: &items,
+            drawnIndices: [0, 1, 3, 4],
+            spacings: spacings,
+            projectedOrFitted: true
+        )
+        let fitted = LayerTree.Builder.makeFittedSpacing(
+            lengths,
+            characters: items,
+            isDrawn: items.map { $0.state.fontSize > 0 },
+            advances: items.map { _ in 10 },
+            spacings: spacings,
+            visualOrder: order
+        )
+        // Visual order is DCBA. C owns the inner gap and B owns the gap before A.
+        #expect(fitted.spacings == [25, 25, 0, 10, 25])
+    }
+
+    @Test
+    func aChildTakingAllTheAvailableWidthPreservesTheOtherGlyphs() throws {
+        let fitted = try fit(
+            #"<text textLength="40" lengthAdjust="spacingAndGlyphs">😀<tspan textLength="40">BC</tspan>D</text>"#
+        )
+        #expect(fitted.scales == [1, 1, 1, 1])
+        #expect(fitted.spacings == [-10, 20, -10, 0])
+    }
+
+    @Test(arguments: ["spacing", "spacingAndGlyphs"])
+    func aVisuallySplitChildExcludesParentGapsFromItsInterior(_ adjust: String) throws {
+        let (input, lengths) = try characters(
+            #"<text textLength="100" lengthAdjust="\#(adjust)">A<tspan textLength="30">Bא</tspan>בC</text>"#
+        )
+        try #require(input.count == 5)
+        var items = input
+        let spacings = items.map { _ in LayerTree.Float(0) }
+        let order = LayerTree.Builder.TextVisualOrder(
+            groups: [(start: 0, order: [0, 1, 3, 2, 4])],
+            characters: &items,
+            drawnIndices: nil,
+            spacings: spacings,
+            projectedOrFitted: true
+        )
+        let fitted = LayerTree.Builder.makeFittedSpacing(
+            lengths,
+            characters: items,
+            isDrawn: items.map { _ in true },
+            advances: items.map { _ in 10 },
+            spacings: spacings,
+            visualOrder: order
+        )
+        // Bet falls between B and Alef. Keep the 30-unit child and Bet's advance
+        // together, then allocate 60 units to the two outside letters and gaps.
+        let scaled = adjust == "spacingAndGlyphs"
+        #expect(fitted.scales == (scaled ? [3, 1, 1, 1, 3] : [1, 1, 1, 1, 1]))
+        #expect(fitted.spacings == (scaled ? [0, 10, 0, 0, 0] : [20, 10, 20, 0, 20]))
+    }
+
+    @Test
+    func interleavedSiblingsKeepTheirOwnGapsAndRelativeMoves() throws {
+        let (input, lengths) = try characters(
+            """
+            <text textLength="140" dx="0 2 4 6 8 10">A<tspan textLength="30">Bא</tspan><tspan
+                textLength="40">בC</tspan>D</text>
+            """
+        )
+        try #require(input.count == 6)
+        var items = input
+        let spacings = items.map { _ in LayerTree.Float(1) }
+        let order = LayerTree.Builder.TextVisualOrder(
+            groups: [(start: 0, order: [0, 1, 3, 2, 4, 5])],
+            characters: &items,
+            drawnIndices: nil,
+            spacings: spacings,
+            projectedOrFitted: true
+        )
+        let fitted = LayerTree.Builder.makeFittedSpacing(
+            lengths,
+            characters: items,
+            isDrawn: items.map { _ in true },
+            advances: items.map { _ in 10 },
+            spacings: spacings,
+            visualOrder: order
+        )
+        // The interleaved block measures 30 + 40 plus 1 after Alef and 6 before Bet.
+        // The two outside gaps split the remaining 29 after advances and dx.
+        #expect(fitted.spacings == [15.5, 6, 1, 12, 15.5, 15.5])
+    }
+
+    @Test
+    func absolutePositionsSplitTheAncestorIntoIndependentChunks() throws {
         let fitted = try fit(
             #"<text textLength="500"><tspan x="20" textLength="50">ABC</tspan><tspan x="20" y="40" textLength="20">DE</tspan></text>"#
         )
@@ -175,6 +339,24 @@ struct LayerTreeTextLengthTests {
     }
 
     #if canImport(CoreText)
+    @Test(arguments: ["spacing", "spacingAndGlyphs"], [false, true])
+    func middleAnchoredBoundsIncludeTheFittedOuterWidth(_ adjust: String, path: Bool) throws {
+        let label = #"H<tspan textLength="40" lengthAdjust="spacingAndGlyphs">HH</tspan>H"#
+        let fit = #"textLength="120" lengthAdjust="\#(adjust)""#
+        let guide = #"path="M0 100H200" startOffset="100""#
+        let body =
+            path
+            ? #"<text text-anchor="middle"><textPath \#(guide) \#(fit)>\#(label)</textPath></text>"#
+            : #"<text x="100" y="100" text-anchor="middle" \#(fit)>\#(label)</text>"#
+        let svg = try parse(body)
+        let element = try #require(svg.childElements.first as? DOM.Text)
+        let builder = LayerTree.Builder(svg: svg)
+        let state = builder.createState(for: element, inheriting: builder.createState(for: svg, inheriting: .init()))
+        let bounds = try #require(builder.makeTextBounds(for: element, with: state))
+        #expect(bounds.x.isApproximately(40, tolerance: 0.001))
+        #expect(bounds.width.isApproximately(120, tolerance: 0.001))
+    }
+
     @Test
     func spacingAndGlyphsStretchesTheGlyphRun() throws {
         let layer = LayerTree.Builder(

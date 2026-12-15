@@ -143,12 +143,13 @@ extension LayerTree.Builder {
         if (element is DOM.TextSpan || element is DOM.TextPath), state.unicodeBidi == .normal {
             state.unicodeBidi = existing.unicodeBidi
         }
-        // `baseline-shift` applies to the text content elements within <text> (as resvg, not to the
-        // <text> itself), and those nested add up
-        if element is DOM.TextSpan || element is DOM.TextPath,
+        // SwiftDraw fork change. A nested shift adds to the baseline established by its parent.
+        // Keep the specified keyword in state.baselineShift for explicit inheritance.
+        if state.display != .none, element is DOM.TextSpan || element is DOM.TextPath,
             let shift = state.baselineShift
         {
-            state.baselineShifts.append(BaselineShiftEntry(shift: shift, fontSize: state.fontSize))
+            let resolved = resolveScriptShift(shift, inheriting: existing)
+            state.baselineShifts.append(BaselineShiftEntry(shift: resolved, fontSize: state.fontSize))
         }
         return state
     }

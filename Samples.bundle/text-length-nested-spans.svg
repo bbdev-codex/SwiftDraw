@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="156" viewBox="0 0 200 156"
+     font-family="Helvetica" font-size="22" fill="#24354b">
+  <title>Nested fitted text above explicit controls</title>
+  <rect width="200" height="156" fill="#fff"/>
+  <path d="M16 6v144 M72 6v144 M128 6v144 M184 6v144" stroke="#cbd9e4"/>
+  <!-- The inner 56 units remain fixed. The outer gaps are equal. -->
+  <text x="16" y="31" textLength="168">A<tspan textLength="56" fill="#007665">BC</tspan>A</text>
+  <text x="16" y="63">A</text>
+  <text x="72" y="63" fill="#007665">B</text>
+  <text x="128" y="63" fill="#007665" text-anchor="end">C</text>
+  <text x="184" y="63" text-anchor="end">A</text>
+  <!-- The centered parent scales both outer pairs into the remaining 112 units. -->
+  <text x="100" y="108" text-anchor="middle" textLength="168" lengthAdjust="spacingAndGlyphs">AA<tspan
+        fill="#007665" textLength="56" lengthAdjust="spacingAndGlyphs">BC</tspan>AA</text>
+  <text x="16" y="140" textLength="56" lengthAdjust="spacingAndGlyphs">AA</text>
+  <text x="72" y="140" textLength="56" lengthAdjust="spacingAndGlyphs" fill="#007665">BC</text>
+  <text x="128" y="140" textLength="56" lengthAdjust="spacingAndGlyphs">AA</text>
+</svg>

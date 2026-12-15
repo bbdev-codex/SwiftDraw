@@ -16,6 +16,12 @@ struct LayerTreeTextRangeTests {
             #"<g font-size="1e30"><text font-size="1e10em">ABC</text></g>"#,
             #"<text x="1e38" dx="1e38 1e38 1e38 1e38">ABCD</text>"#,
             #"<text dy="2e38 2e38">AB</text>"#,
+            #"<text y="-2e38"><tspan baseline-shift="2e38">A</tspan></text>"#,
+            #"<text><tspan baseline-shift="1e38em">A</tspan></text>"#,
+            #"<text writing-mode="vertical-rl" x="2e38"><tspan baseline-shift="2e38">A</tspan></text>"#,
+            #"<text dy="-2e38"><textPath path="M0 10H80" baseline-shift="2e38">A</textPath></text>"#,
+            #"<text x="2e38" dx="0 -3e38 3e38">ABC</text>"#,
+            #"<text y="-2e38" dy="0 2e38 2e38">ABC</text>"#,
             #"<text><textPath path="M0 10H80" word-spacing="1e38em">A B</textPath></text>"#,
         ]
     )
