@@ -27,6 +27,7 @@
 //
 //  3. This notice may not be removed or altered from any source distribution.
 
+// SwiftDraw fork change.
 @testable import SwiftDrawDOM
 import Testing
 
@@ -146,6 +147,29 @@ struct ParserXMLTextRunTests {
             return
         }
         #expect(span.attributes.display == DOM.DisplayMode.none)
+    }
+
+    @Test
+    func onlyParticipatingSpansAffectSurroundingWhitespace() throws {
+        func outside(_ contents: String, between left: String, and right: String) throws -> [String] {
+            let text = try parseText(
+                """
+                <style>text > .skip { display:none !important } .keep { display:inline }</style>
+                <text>\(left)\(contents)\(right)</text>
+                """
+            )
+            return text.runs.compactMap { run in
+                if case .text(let text) = run { return text }
+                return nil
+            }
+        }
+        let hidden = "<tspan class='skip' style='display:inline'><tspan>X</tspan></tspan>"
+        #expect(try outside(hidden, between: "A ", and: " B") == ["A ", "B"])
+        #expect(try outside(hidden, between: "A ", and: " ") == ["A", ""])
+        #expect(try outside("<a display='none'> </a>", between: "A", and: " B") == ["A", " B"])
+        #expect(try outside("<tspan visibility='hidden'>X</tspan>", between: "A ", and: " B") == ["A ", " B"])
+        #expect(try outside("<tspan display='none' class='keep'>X</tspan>", between: "A ", and: " B") == ["A ", " B"])
+        #expect(try outside("<tspan font-size='0'>X</tspan>", between: "A ", and: " B") == ["A ", " B"])
     }
 
     @Test(arguments: ["<text>  </text>", "<text><tspan> </tspan></text>", "<text><title>T</title></text>"])

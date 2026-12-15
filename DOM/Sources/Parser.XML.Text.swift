@@ -386,14 +386,24 @@ package extension DOM.TextRun {
                 previousIsSpace = true
                 return run
             case .span(let span):
+                // Keep the span in the DOM. Only content in the rendering tree
+                // can consume a separator or start the next visible word.
+                var endsInSpace = previousIsSpace
                 span.runs = collapse(
                     span.runs,
                     whiteSpace: span.whiteSpace ?? whiteSpace,
-                    previousIsSpace: &previousIsSpace
+                    previousIsSpace: &endsInSpace
                 )
+                if participatesInSpacing(span) { previousIsSpace = endsInSpace }
                 return .span(span)
             }
         }
+    }
+
+    /// Parsed spans already have their stylesheet matches, including important
+    /// declarations. Visibility and paint do not remove characters from layout.
+    private static func participatesInSpacing(_ span: DOM.TextSpan) -> Bool {
+        DOM.presentationAttributes(for: span, styles: []).display != DOM.DisplayMode.none
     }
 
     /// XML white space only: a no-break space (U+00A0) is a character like any other
@@ -427,6 +437,7 @@ package extension DOM.TextRun {
             case .spaceBeforePath:
                 return true
             case .span(let span):
+                guard participatesInSpacing(span) else { continue }
                 if trimTrailingSpace(&span.runs, whiteSpace: span.whiteSpace ?? whiteSpace, before: path) {
                     return true
                 }
