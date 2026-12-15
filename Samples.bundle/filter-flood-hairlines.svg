@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="96" viewBox="0 0 264 96">
+  <title>Identical rules from a filter region, a primitive subregion and ordinary shapes</title>
+  <defs>
+    <filter id="thin" filterUnits="userSpaceOnUse" x="35.825" y="12" width=".35" height="56">
+      <feFlood flood-color="#f6cd52"/>
+    </filter>
+    <filter id="edge" filterUnits="userSpaceOnUse" x="12" y="12" width="48" height="56">
+      <feFlood flood-color="#f6cd52" x="35.825" y="12" width=".35" height="56"/>
+    </filter>
+    <filter id="rule" filterUnits="userSpaceOnUse" x="12" y="39.65" width="48" height=".7">
+      <feFlood flood-color="#a0e9dd"/>
+    </filter>
+    <filter id="line" filterUnits="userSpaceOnUse" x="12" y="12" width="48" height="56">
+      <feFlood flood-color="#a0e9dd" x="12" y="39.65" width="48" height=".7"/>
+    </filter>
+    <rect id="panel" width="72" height="80" rx="10" fill="#182c43"/>
+  </defs>
+  <g transform="translate(8 8)">
+    <use href="#panel"/>
+    <rect width="72" height="80" filter="url(#thin)"/>
+    <rect width="72" height="80" filter="url(#rule)"/>
+  </g>
+  <g transform="translate(96 8)">
+    <use href="#panel"/>
+    <rect width="72" height="80" filter="url(#edge)"/>
+    <rect width="72" height="80" filter="url(#line)"/>
+  </g>
+  <g transform="translate(184 8)">
+    <use href="#panel"/>
+    <rect x="35.825" y="12" width=".35" height="56" fill="#f6cd52"/>
+    <rect x="12" y="39.65" width="48" height=".7" fill="#a0e9dd"/>
+  </g>
+</svg>

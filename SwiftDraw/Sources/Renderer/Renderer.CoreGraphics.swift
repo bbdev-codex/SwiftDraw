@@ -96,6 +96,9 @@ struct CGProvider: RendererTypeProvider {
 
     typealias Types = CGTypes
 
+    // SwiftDraw fork change. Keep isolated floods as fills, even on PDF pages.
+    var prefersVectorFloods: Bool { true }
+
     func createFloat(from float: LayerTree.Float) -> CGFloat {
         return CGFloat(float)
     }

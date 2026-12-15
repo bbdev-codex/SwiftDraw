@@ -133,7 +133,6 @@ extension LayerTree {
                 logUnsupportedFilters(layer.filters)
             }
 
-            stack.append(.endLayer(layer, state))
             if layer.paintSpace != nil || !paintLayers.isEmpty { paintLayers.append(layer) }
 
             if state.hasCompositingGroup || state.hasTransform || state.hasClip || state.hasMask {
@@ -159,6 +158,27 @@ extension LayerTree {
                 commands.append(.pushTransparencyLayer)
             }
 
+            // SwiftDraw fork change. A standalone feFlood paints its resolved subregion
+            // without reading SourceGraphic (Filter Effects §9.13). Sampling pixel centres
+            // in an offscreen and clipping again can erase a rule between two pixels.
+            if provider.prefersVectorFloods, let filter = state.filterLayer, filter.primitives.count == 1,
+                let primitive = filter.primitives.first, case .flood(let color) = primitive.effect
+            {
+                var vector = state
+                vector.filterLayer = nil
+                stack.append(.endLayer(layer, vector))
+                let bounds = primitive.subregion
+                guard color != .none, !bounds.isEmpty, bounds.minX.isFinite, bounds.maxX.isFinite,
+                    bounds.minY.isFinite, bounds.maxY.isFinite
+                else { return }
+                let shape = Shape.rect(within: bounds, radii: .zero)
+                guard SVGResourceBudget.spend(shape.geometryWork) else { return }
+                commands.append(.setFill(color: provider.createColor(from: color)))
+                commands.append(.fill(makeCachedPath(from: shape), rule: provider.createFillRule(from: .nonzero)))
+                return
+            }
+
+            stack.append(.endLayer(layer, state))
             // filter is applied before clipping, masking and opacity
             if let filterLayer = state.filterLayer {
                 commands.append(.pushFilterLayer(filterLayer))
