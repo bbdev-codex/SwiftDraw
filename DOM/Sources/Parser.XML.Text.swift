@@ -75,7 +75,7 @@ extension XMLParser {
             var trimLeading = true
             if case .path(let previous)? = sections.last {
                 // A preserved trailing space on the path already consumed a separator.
-                trimLeading = DOM.TextRun.plainText(of: previous.runs).hasSuffix(" ")
+                trimLeading = DOM.TextRun.lastPosition(in: previous.runs) == " "
             }
             let runs = DOM.TextRun.collapsingWhitespace(
                 inline,
@@ -322,6 +322,27 @@ extension XMLParser {
 
 package extension DOM.TextRun {
 
+    /// CSS Text 3 §4.1.1 ignores bidi formatting characters during whitespace processing.
+    /// A single-line label also discards soft hyphens. Retain the marks for shaping.
+    static func occupiesTextPosition(_ character: Character) -> Bool {
+        guard !character.isASCII, let scalar = character.unicodeScalars.first else { return true }
+        return scalar.value != 0x00AD && !scalar.properties.isBidiControl
+    }
+
+    fileprivate static func lastPosition(in runs: [DOM.TextRun]) -> Character? {
+        for run in runs.reversed() {
+            switch run {
+            case .text(let text):
+                if let last = text.last(where: occupiesTextPosition) { return last }
+            case .span(let span):
+                if participatesInSpacing(span), let last = lastPosition(in: span.runs) { return last }
+            case .spaceBeforePath:
+                continue
+            }
+        }
+        return nil
+    }
+
     /// Preserve a missing reference even if it is the only part of the label.
     /// Selection, display and inherited visibility are resolved by the layer builder.
     static func hasContent(_ runs: [DOM.TextRun], includingMissing: Bool = true) -> Bool {
@@ -378,7 +399,7 @@ package extension DOM.TextRun {
                         previousIsSpace = true
                     } else {
                         result.append(character)
-                        previousIsSpace = false
+                        if occupiesTextPosition(character) { previousIsSpace = false }
                     }
                 }
                 return .text(result)
@@ -421,19 +442,20 @@ package extension DOM.TextRun {
         for index in runs.indices.reversed() {
             switch runs[index] {
             case .text(let text):
-                guard !text.isEmpty else { continue }
-                if whiteSpace == .collapse, text.hasSuffix(" ") {
-                    let trimmed = String(text.dropLast())
-                    runs[index] = .text(trimmed)
-                    // This is an interior space in a single line, even though the next
-                    // textPath starts its own anchored chunk (SVG 2 text layout, steps 1–3).
-                    if let path {
-                        runs.insert(.spaceBeforePath(path), at: index + 1)
-                        return true
-                    }
-                    if trimmed.isEmpty { continue }
+                guard let last = text.lastIndex(where: occupiesTextPosition) else { continue }
+                guard whiteSpace == .collapse, text[last] == " " else { return true }
+                // The space is interior when the next path participates (SVG 2 text
+                // layout, steps 1–3). Keep any trailing direction marks after it.
+                let prefix = text[..<last]
+                let marks = text[text.index(after: last)...]
+                if let path {
+                    runs[index] = .text(String(prefix))
+                    runs.insert(.spaceBeforePath(path), at: index + 1)
+                    if !marks.isEmpty { runs.insert(.text(String(marks)), at: index + 2) }
+                    return true
                 }
-                return true
+                runs[index] = .text(String(prefix) + marks)
+                if prefix.contains(where: occupiesTextPosition) { return true }
             case .spaceBeforePath:
                 return true
             case .span(let span):

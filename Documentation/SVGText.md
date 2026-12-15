@@ -126,7 +126,15 @@ the indentation before the path contributes one space in the style
 where it occurred. It also consumes one slot in character position
 lists. A path with no addressable text contributes no such boundary.
 Content hidden by `visibility` can still occupy space. Content excluded
-by `display="none"` cannot.
+by `display="none"` cannot. For example, in
+`A <tspan display="none">X</tspan> B` the two gaps collapse into one.
+The same rule applies when a style sheet suppresses the span.
+
+[CSS whitespace processing](https://www.w3.org/TR/css-text-3/#white-space-phase-1)
+ignores bidirectional controls. SwiftDraw keeps the controls in order
+for shaping. A direction mark between two collapsible spaces does not
+give the second space any width. The same holds for a soft hyphen in
+this single-line layout. An explicitly preserved space still counts.
 
 The [three-row example](../Samples.bundle/textpath-separator.svg) puts
 the first two labels in the same place. One uses indentation and the

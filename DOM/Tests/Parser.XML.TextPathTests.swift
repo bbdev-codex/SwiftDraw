@@ -222,6 +222,26 @@ struct ParserXMLTextPathTests {
     }
 
     @Test
+    func pathSeparatorsStayOnTheCorrectSideOfDirectionMarks() throws {
+        let text = try #require(
+            try parseText(
+                """
+                <text>A &#x200F;<textPath href="#p" xml:space="preserve">B &#x200E;<tspan
+                  display="none">C</tspan></textPath>  D</text>
+                """
+            )
+        )
+        try #require(text.sections.count == 3)
+        let runs = text.sections[0].runs
+        try #require(runs.count == 3)
+        guard case .text("A") = runs[0], case .spaceBeforePath = runs[1], case .text("\u{200F}") = runs[2] else {
+            Issue.record("The right-to-left mark must still follow the space")
+            return
+        }
+        #expect(DOM.TextRun.plainText(of: text.sections[2].runs) == "D")
+    }
+
+    @Test
     func whitespaceBetweenPathsDoesNotCreateASeparateVisibleRun() throws {
         let text = try #require(
             try parseText(

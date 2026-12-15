@@ -114,6 +114,21 @@ struct ParserXMLTextRunTests {
     }
 
     @Test
+    func directionMarksSurviveWhitespaceProcessingButDoNotSplitASequence() throws {
+        let text = try parseText(
+            """
+            <text>&#x2067;  ש  <tspan>&#x200F;   </tspan>ל &#x2069;<tspan>&#x200E;</tspan></text>
+            """
+        )
+        #expect(text.value == "\u{2067}ש \u{200F}ל\u{2069}\u{200E}")
+        #expect(try parseText("<text>A &#x202A; &#x202C; B</text>").value == "A \u{202A}\u{202C}B")
+        #expect(try parseText("<text>A &#xAD; B</text>").value == "A \u{AD}B")
+        #expect(try parseText("<text>A &#x200F;  </text>").value == "A\u{200F}")
+        #expect(try parseText("<text xml:space='preserve'>A &#x200F;  </text>").value == "A \u{200F}  ")
+        #expect(try parseText("<text>A &#xA0; &#x200E; B</text>").value == "A \u{A0} \u{200E}B")
+    }
+
+    @Test
     func textPositionsAreKept() throws {
         let text = try parseText(#"<text x="1" y="2" dx="3 4" dy="5" rotate="10, -20 1.5">Text</text>"#)
         #expect(text.x == 1)

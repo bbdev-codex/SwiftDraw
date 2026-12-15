@@ -275,12 +275,6 @@ extension LayerTree.Builder {
         }
     }
 
-    /// Soft hyphens and direction controls have no position in this single-line layout.
-    private static func occupiesTextPosition(_ character: Character) -> Bool {
-        guard !character.isASCII, let scalar = character.unicodeScalars.first else { return true }
-        return scalar.value != 0x00AD && !scalar.properties.isBidiControl
-    }
-
     /// A path containing only discarded text cannot turn a final space into an interior space.
     /// Test the same character and display rules as collection without shaping or resolving geometry.
     private func hasTextPosition(on path: DOM.TextPath) -> Bool {
@@ -293,7 +287,7 @@ extension LayerTree.Builder {
                 switch run {
                 case .text(let value):
                     guard SVGResourceBudget.spend(value.utf8.count) else { return false }
-                    if value.contains(where: Self.occupiesTextPosition) { return true }
+                    if value.contains(where: DOM.TextRun.occupiesTextPosition) { return true }
                 case .span(let span):
                     if !span.unresolvedReference, displayed(span), containsPosition(span.runs) { return true }
                 case .spaceBeforePath:
@@ -343,7 +337,7 @@ extension LayerTree.Builder {
                     for character in string {
                         // SVG 2 §11.5.2. Single-line layout never breaks at
                         // a soft hyphen. Preserve direction marks for Core Text.
-                        guard Self.occupiesTextPosition(character) else {
+                        guard DOM.TextRun.occupiesTextPosition(character) else {
                             if character != "\u{00AD}" { pendingControls.append(character) }
                             continue
                         }
