@@ -114,6 +114,8 @@ package extension DOM {
         // SVG 1.1 §14.4: the mask region and the coordinate systems of the region and the contents
         package var maskUnits: ClipPath.Units?
         package var maskContentUnits: ClipPath.Units?
+        // SwiftDraw fork change. Use the nearest viewport for a user-space region.
+        package var viewport: XMLParser.Viewport?
         package var x: DashLength?
         package var y: DashLength?
         package var width: DashLength?

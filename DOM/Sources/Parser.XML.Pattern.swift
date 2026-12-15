@@ -39,19 +39,17 @@ extension XMLParser {
         // width / height are optional: they may be inherited through href, and a pattern
         // that ends up without them disables rendering instead of failing the document.
         // Percentages are read as fractions (see percentageAttributes); an unreadable value is dropped.
-        let width: DOM.Coordinate? = try? att.parseCoordinateOrPercentage("width")
-        let height: DOM.Coordinate? = try? att.parseCoordinateOrPercentage("height")
-
-        var pattern = DOM.Pattern(id: id, width: width, height: height)
-        pattern.x = try? att.parseCoordinateOrPercentage("x")
-        pattern.y = try? att.parseCoordinateOrPercentage("y")
-
-        for key in ["x", "y", "width", "height"] {
-            let raw: String? = try? att.parseString(key)
-            if let raw, raw.trimmingCharacters(in: .whitespaces).hasSuffix("%") {
-                pattern.percentageAttributes.insert(key)
-            }
+        // SwiftDraw fork change. Require the entire dimension to be valid
+        // before setting either its value or the percentage flag.
+        var percentages = Set<String>()
+        func edge(_ key: String) -> DOM.Coordinate? {
+            try? definitionCoordinate(att, key, percentages: &percentages)
         }
+
+        var pattern = DOM.Pattern(id: id, width: edge("width"), height: edge("height"))
+        pattern.x = edge("x")
+        pattern.y = edge("y")
+        pattern.percentageAttributes = percentages
 
         // an unknown value drops the attribute (spec default), not the document
         pattern.patternUnits = try? att.parseRaw("patternUnits")

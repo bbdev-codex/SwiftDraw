@@ -7,6 +7,36 @@ import SwiftDrawDOM
 import Testing
 
 struct SVGDiagnosticTests {
+    @Test
+    func eachInvalidGradientCoordinateIsReportedOnceAcrossNestedViewports() throws {
+        let received = Mutex([SVG.Diagnostic]())
+        let xml = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">
+              <svg width="50%" height="50%">
+                <linearGradient id="one" x1="1 px" x2="bad"/>
+                <svg>
+                  <linearGradient id="two" x2="bad"/>
+                  <radialGradient id="three" r="-4"/>
+                </svg>
+              </svg>
+              <rect width="10" height="20"/>
+            </svg>
+            """
+        let svg = try SVG(parsingXML: xml, limits: .untrusted) { issue in
+            received.withLock { $0.append(issue) }
+        }
+        #expect(svg.hasDrawingCommands)
+        let events = received.copy()
+        #expect(events.count == 4)
+        #expect(
+            events.filter { $0 == .warning("Using the initial value for invalid gradient coordinate x1.") }.count == 1
+        )
+        #expect(
+            events.filter { $0 == .warning("Using the initial value for invalid gradient coordinate x2.") }.count == 2
+        )
+        #expect(events.contains(.warning("A radial gradient with a negative radius cannot supply paint.")))
+    }
+
     @Test(arguments: [
         "",
         "<path d='bad'/>",

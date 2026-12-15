@@ -57,12 +57,15 @@ extension XMLParser {
             throw Error.invalid
         }
 
+        let prior = useDefinitionFont(of: e)
+        defer { lengthContext.fontSize = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.LinearGradient(id: try nodeAtt.parseString("id"))
-        node.x1 = try nodeAtt.gradientCoordinate("x1", initial: 0, percentages: &node.percentageAttributes)
-        node.y1 = try nodeAtt.gradientCoordinate("y1", initial: 0, percentages: &node.percentageAttributes)
-        node.x2 = try nodeAtt.gradientCoordinate("x2", initial: 1, percentages: &node.percentageAttributes)
-        node.y2 = try nodeAtt.gradientCoordinate("y2", initial: 0, percentages: &node.percentageAttributes)
+        // SwiftDraw fork change. Recover each invalid coordinate using the initial percentage.
+        node.x1 = try definitionCoordinate(nodeAtt, "x1", percentages: &node.percentageAttributes, initial: (e, 0))
+        node.y1 = try definitionCoordinate(nodeAtt, "y1", percentages: &node.percentageAttributes, initial: (e, 0))
+        node.x2 = try definitionCoordinate(nodeAtt, "x2", percentages: &node.percentageAttributes, initial: (e, 1))
+        node.y2 = try definitionCoordinate(nodeAtt, "y2", percentages: &node.percentageAttributes, initial: (e, 0))
 
         for n in e.children where n.name == "stop" {
             let att: any AttributeParser = try parseAttributes(n)
@@ -120,31 +123,5 @@ extension XMLParser {
         }
         guard let value = DOM.Float(text), value.isFinite else { return nil }
         return min(1, max(0, value / scale))
-    }
-}
-
-extension AttributeParser {
-
-    // SwiftDraw fork change. Only an omitted coordinate can come from a template (SVG 2 §14.1.1).
-    // Preserve the initial percentage (SVG 2 §4.2) until the gradient's units and viewport are known.
-    func gradientCoordinate(
-        _ key: String,
-        initial: DOM.Coordinate,
-        percentages: inout Set<String>
-    ) throws -> DOM.Coordinate? {
-        guard let raw: String = try parseString(key) else { return nil }
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        var scanner = XMLParser.Scanner(text: value)
-        scanner.scanner.charactersToBeSkipped = nil
-        guard let coordinate = try? scanner.scanCoordinateOrPercentage(), scanner.isEOF, coordinate.isFinite else {
-            guard options.contains(.skipInvalidElements) || options.contains(.skipInvalidAttributes) else {
-                throw XMLParser.Error.invalidAttribute(name: key, value: raw)
-            }
-            LogSink.diagnostics?(.warning("Using the initial value for invalid gradient coordinate \(key)."))
-            percentages.insert(key)
-            return initial
-        }
-        if value.hasSuffix("%") { percentages.insert(key) }
-        return coordinate
     }
 }

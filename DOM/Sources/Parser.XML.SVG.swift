@@ -53,11 +53,14 @@ package extension XMLParser {
                 lengthContext.document = .init()
                 lengthContext.fontSize = DOM.FontSize.initial
                 lengthContext.symbolViewports = [:]
+                lengthContext.definitionFonts = [:]
+                lengthContext.reportedCoordinates = [:]
                 referenceContext.firstWithID = [:]
                 referenceContext.elements = [:]
             }
         }
         var rootAttributes: DOM.PresentationAttributes?
+        var needsDefinitionLengths = false
         if isRoot {
             try metadata.readReferences(in: e, using: .xml)
             // selectors are matched against the whole document tree before its elements are parsed
@@ -66,7 +69,11 @@ package extension XMLParser {
             rootAttributes = attributes
             lengthContext.document = .init(root: attributes, viewport: defaultViewport)
             lengthContext.fontSize = lengthContext.document.rootFontSize
-            referenceContext.firstWithID = try Self.firstElementsWithID(within: e, metadata: &metadata)
+            referenceContext.firstWithID = try Self.firstElementsWithID(
+                within: e,
+                metadata: &metadata,
+                needsDefinitionLengths: &needsDefinitionLengths
+            )
         }
 
         let svg: DOM.SVG
@@ -130,7 +137,7 @@ package extension XMLParser {
             let viewport = Viewport(width: svg.width, height: svg.height)
             lengthContext.document = .init(root: rootAttributes, viewport: viewport)
             lengthContext.fontSize = lengthContext.document.rootFontSize
-            lengthContext.symbolViewports = makeSymbolUseSizes(within: e)
+            if needsDefinitionLengths { try indexDefinitionLengths(in: e, hasStyles: !styles.isEmpty) }
         }
         lengthContext.viewports.append(Self.contentViewport(viewBox: viewBox, width: svg.width, height: svg.height))
         defer { lengthContext.viewports.removeLast() }
@@ -165,11 +172,15 @@ package extension XMLParser {
     /// a `<use>` references only the first, whatever its kind.
     private static func firstElementsWithID(
         within root: XML.Element,
-        metadata: inout SVGRootMetadata<XML.Element>
+        metadata: inout SVGRootMetadata<XML.Element>,
+        needsDefinitionLengths: inout Bool
     ) throws -> [String: XML.Element] {
         var first = [String: XML.Element]()
         var stack = [(root, false)]
         while let (element, insideCode) = stack.popLast() {
+            if !needsDefinitionLengths && (element.name == "use" || indexesFont(of: element.name)) {
+                needsDefinitionLengths = true
+            }
             // SwiftDraw fork change. A malformed script or style may itself contain XML elements
             // with IDs. Keep the graphics index intact while excluding those bodies from speech.
             let excluded = insideCode || element.name == "script" || element.name == "style"
@@ -282,6 +293,8 @@ package extension XMLParser {
         else {
             return false
         }
+        let prior = useDefinitionFont(of: e)
+        defer { lengthContext.fontSize = prior }
         let (width, height) = nestedSize(
             widthRaw: try? att.parseString("width"),
             heightRaw: try? att.parseString("height"),
@@ -349,6 +362,8 @@ package extension XMLParser {
             throw Error.invalid
         }
 
+        let prior = useDefinitionFont(of: e)
+        defer { lengthContext.fontSize = prior }
         var defs = Dictionary<String, DOM.GraphicsElement>()
         let elements = try parseGraphicsElements(e.children)
 
@@ -393,6 +408,7 @@ package extension XMLParser {
         applyStyle(of: e, to: mask)
         mask.childElements = try parseGraphicsElements(e.children)
         // an unknown unit or an unparseable length is ignored and the spec default applies
+        mask.viewport = lengthContext.viewports.last
         mask.maskUnits = (try? att.parseRaw("maskUnits")) ?? nil
         mask.maskContentUnits = (try? att.parseRaw("maskContentUnits")) ?? nil
         mask.x = e.attributes["x"].flatMap(XMLParser.parseDashLength)

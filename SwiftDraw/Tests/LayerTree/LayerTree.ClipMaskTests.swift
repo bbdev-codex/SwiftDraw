@@ -509,6 +509,21 @@ struct LayerTreeClipMaskTests {
     }
 
     @Test
+    func userSpaceMaskRegionUsesTheEnclosingViewBox() throws {
+        let c = try commands(
+            """
+            <svg width="60" height="30" viewBox="0 0 80 40" overflow="visible">
+              <mask id="m" maskUnits="userSpaceOnUse" x="10%" y="10%" width="50%" height="80%">
+                <rect width="80" height="40" fill="white"/>
+              </mask>
+              <rect width="80" height="40" mask="url(#m)"/>
+            </svg>
+            """
+        )
+        assertRect(clips(c).first?.bounds, 8, 4, 40, 32)
+    }
+
+    @Test
     func maskContentUnitsObjectBoundingBox() throws {
         let c = try commands(
             """

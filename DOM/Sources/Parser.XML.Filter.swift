@@ -62,16 +62,14 @@ extension XMLParser {
             throw Error.invalid
         }
 
+        let prior = useDefinitionFont(of: e)
+        defer { lengthContext.fontSize = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.Filter(id: try nodeAtt.parseString("id"))
 
         // Invalid values fall back to the spec defaults rather than dropping the document.
         func edge(_ key: String) -> DOM.Coordinate? {
-            guard let value: DOM.Coordinate = try? nodeAtt.parseCoordinateOrPercentage(key) else { return nil }
-            if let raw: String = try? nodeAtt.parseString(key), raw.last(where: { !$0.isWhitespace }) == "%" {
-                node.percentageAttributes.insert(key)
-            }
-            return value
+            try? definitionCoordinate(nodeAtt, key, percentages: &node.percentageAttributes)
         }
         node.viewport = lengthContext.viewports.last
         node.x = edge("x")

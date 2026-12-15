@@ -83,7 +83,7 @@ package extension DOM {
         /// Parses `<absolute-size> | <relative-size> | <length-percentage [0,∞]>`.
         /// Negative sizes are invalid (nil), so the declaration is ignored.
         package init?(_ text: String) {
-            let value = text.trimmingCharacters(in: .whitespaces).lowercased()
+            let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             switch value {
             case "larger": self = .larger; return
             case "smaller": self = .smaller; return
@@ -95,6 +95,7 @@ package extension DOM {
             }
 
             var scanner = XMLParser.Scanner(text: value)
+            scanner.scanner.charactersToBeSkipped = nil
             guard let number = try? scanner.scanDouble(), number.isFinite, number >= 0 else {
                 return nil
             }

@@ -55,23 +55,25 @@ extension XMLParser {
             throw Error.invalid
         }
 
+        let prior = useDefinitionFont(of: e)
+        defer { lengthContext.fontSize = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.RadialGradient(id: try nodeAtt.parseString("id"))
         // SwiftDraw fork change. Recover malformed coordinates without inheriting the template's values.
-        node.r = try nodeAtt.gradientCoordinate("r", initial: 0.5, percentages: &node.percentageAttributes)
+        node.r = try definitionCoordinate(nodeAtt, "r", percentages: &node.percentageAttributes, initial: (e, 0.5))
         // A numeric negative r is a paint error (SVG 2 §14.2.3). Keep the template available for overrides.
         if let radius = node.r, radius < 0 {
             guard options.contains(.skipInvalidElements) || options.contains(.skipInvalidAttributes) else {
                 throw Error.invalidAttribute(name: "r", value: radius)
             }
-            LogSink.diagnostics?(.warning("A radial gradient with a negative radius cannot supply paint."))
+            warnGradient(e, "r", "A radial gradient with a negative radius cannot supply paint.")
         }
-        node.cx = try nodeAtt.gradientCoordinate("cx", initial: 0.5, percentages: &node.percentageAttributes)
-        node.cy = try nodeAtt.gradientCoordinate("cy", initial: 0.5, percentages: &node.percentageAttributes)
-        let fr = try nodeAtt.gradientCoordinate("fr", initial: 0, percentages: &node.percentageAttributes)
+        node.cx = try definitionCoordinate(nodeAtt, "cx", percentages: &node.percentageAttributes, initial: (e, 0.5))
+        node.cy = try definitionCoordinate(nodeAtt, "cy", percentages: &node.percentageAttributes, initial: (e, 0.5))
+        let fr = try definitionCoordinate(nodeAtt, "fr", percentages: &node.percentageAttributes, initial: (e, 0))
         node.fr = fr.flatMap { $0 < 0 ? nil : $0 }
-        node.fx = try nodeAtt.gradientCoordinate("fx", initial: 0.5, percentages: &node.percentageAttributes)
-        node.fy = try nodeAtt.gradientCoordinate("fy", initial: 0.5, percentages: &node.percentageAttributes)
+        node.fx = try definitionCoordinate(nodeAtt, "fx", percentages: &node.percentageAttributes, initial: (e, 0.5))
+        node.fy = try definitionCoordinate(nodeAtt, "fy", percentages: &node.percentageAttributes, initial: (e, 0.5))
 
         for n in e.children where n.name == "stop" {
             let att: any AttributeParser = try parseAttributes(n)

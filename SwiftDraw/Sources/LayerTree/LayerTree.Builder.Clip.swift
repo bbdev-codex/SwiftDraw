@@ -305,7 +305,8 @@ extension LayerTree.Builder {
             )
         case .userSpaceOnUse:
             let viewport =
-                svg.viewBox.map { LayerTree.Size($0.width, $0.height) }
+                mask.viewport.map { LayerTree.Size($0.width, $0.height) }
+                ?? svg.viewBox.map { LayerTree.Size($0.width, $0.height) }
                 ?? LayerTree.Size(LayerTree.Float(svg.width), LayerTree.Float(svg.height))
             return LayerTree.Rect(
                 x: length(x, viewport.width),

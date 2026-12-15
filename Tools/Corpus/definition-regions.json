@@ -1,0 +1,25 @@
+{
+  "definition-lengths": {
+    "size": [256, 144],
+    "checks": [
+      {"label": "Gradient left half", "rect": [16, 16, 112, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gradient right half", "rect": [128, 16, 112, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested mask left half", "rect": [16, 96, 112, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested mask right half", "rect": [128, 96, 112, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 1", "rect": [16, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 1", "rect": [32, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 2", "rect": [48, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 2", "rect": [64, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 3", "rect": [80, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 3", "rect": [96, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 4", "rect": [112, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 4", "rect": [128, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 5", "rect": [144, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 5", "rect": [160, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 6", "rect": [176, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 6", "rect": [192, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stripe 7", "rect": [208, 56, 16, 32], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Gap 7", "rect": [224, 56, 16, 32], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

@@ -64,7 +64,10 @@ package extension XMLParser {
         percentageOf side: DOM.Float?,
         standalone: Bool = false
     ) throws -> DOM.Float? {
-        var scanner = Scanner(text: value)
+        // SwiftDraw fork change. Whitespace may surround a dimension but must
+        // not separate its numeric part from the unit or percent sign.
+        var scanner = Scanner(text: value.trimmingCharacters(in: .whitespacesAndNewlines))
+        scanner.scanner.charactersToBeSkipped = nil
         let number = try scanner.scanDouble()
         if scanner.isEOF { return DOM.Float(number) }
         let result: DOM.Float
@@ -88,6 +91,38 @@ package extension XMLParser {
         }
         guard scanner.isEOF, result.isFinite else { throw Error.invalid }
         return result
+    }
+
+    /// Gradients, pattern tiles and filter regions can inherit their units from
+    /// a template. Keep percentages separate until the final viewport is known.
+    func definitionCoordinate(
+        _ attributes: any AttributeParser,
+        _ key: String,
+        percentages: inout Set<String>,
+        initial: (source: XML.Element, value: DOM.Coordinate)? = nil
+    ) throws -> DOM.Coordinate? {
+        guard let raw: String = try attributes.parseString(key) else { return nil }
+        guard let coordinate = try? resolvedDimension(raw, percentageOf: 1) else {
+            guard let initial,
+                attributes.options.contains(.skipInvalidElements) || attributes.options.contains(.skipInvalidAttributes)
+            else { throw Error.invalidAttribute(name: key, value: raw) }
+            warnGradient(initial.source, key, "Using the initial value for invalid gradient coordinate \(key).")
+            percentages.insert(key)
+            return initial.value
+        }
+        if raw.last(where: { !$0.isWhitespace }) == "%" { percentages.insert(key) }
+        return coordinate
+    }
+
+    /// A nested viewport collects its definitions before the outer root does.
+    /// Report each source attribute once, even if two gradients use the same ID.
+    func warnGradient(_ source: XML.Element, _ key: String, _ message: @autoclosure () -> String) {
+        guard let report = LogSink.diagnostics else { return }
+        if lengthContext.viewports.count > 1 {
+            let id = ObjectIdentifier(source)
+            guard lengthContext.reportedCoordinates[id, default: []].insert(key).inserted else { return }
+        }
+        report(.warning(message()))
     }
 
     /// The computed font-size `em` and `ex` of an element resolve against: its specified font-size,

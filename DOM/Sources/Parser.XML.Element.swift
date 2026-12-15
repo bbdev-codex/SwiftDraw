@@ -362,6 +362,7 @@ extension XMLParser {
             return .percentage(value)
         }
         var scanner = XMLParser.Scanner(text: text)
+        scanner.scanner.charactersToBeSkipped = nil
         guard let number = try? scanner.scanDouble(), number.isFinite else { return nil }
         let length: DOM.DashLength
         switch scanner.scanUnit() {
@@ -408,12 +409,17 @@ extension XMLParser {
     // style="" in source order: the last valid declaration of a property wins,
     // `!important` ones are kept apart so they can override `!important` stylesheet rules
     func parseStyleDeclarations(
-        _ e: XML.Element
+        _ e: XML.Element,
+        fontOnly: Bool = false
     ) -> (normal: DOM.PresentationAttributes, important: DOM.PresentationAttributes) {
         guard let styleText = e.attributes["style"] else {
             return (DOM.PresentationAttributes(), DOM.PresentationAttributes())
         }
-        let declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText))
+        var declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText))
+        if fontOnly {
+            declarations.removeAll { $0.name != "font-size" && $0.name != "font" }
+            if declarations.isEmpty { return (.init(), .init()) }
+        }
         let important = declarations.filter(\.important)
         // most style attributes have no !important: skip a second parse of an empty partition
         guard !important.isEmpty else {
