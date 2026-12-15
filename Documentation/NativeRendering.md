@@ -125,6 +125,14 @@ filter effects and color glyphs can require pixel data inside a PDF.
 Check [the resource policy](ResourceLimits.md) for per-operation budgets.
 An application also needs to bound deferred work and retained images.
 
+The convenience image APIs retain the upstream scale conventions. For
+a 24 × 12 drawing, AppKit's `rasterize(with: nil, scale: 2)` returns a
+deferred `NSImage` with a size of 48 × 24 points. For an intrinsic point
+size of 24 × 12 use `NSImage(svg)` or pass scale 1. UIKit's
+`rasterize(scale: 2)` returns a 24 × 12 point `UIImage` backed by 48 × 24
+pixels. Specify the scale explicitly when comparing outputs on different
+screens.
+
 ## Pixel art and PDF playback
 
 On Apple platforms, direct drawing and generated Swift honor the inherited
@@ -221,6 +229,46 @@ placement, and calculate the tile period in a transformed group.
 5. Publish the validated fork revision and update a client's package
    manifest and lockfile together. Verify that a clean application checkout
    can resolve the revision without a local path override.
+
+### Checking compatibility with upstream
+
+Compare modules built with the same toolchain and SDK. Set `upstream` and
+`fork` to the two directories containing `SwiftDraw.swiftmodule`. Use the
+Release product directories on Mac, or their `Modules` subdirectories
+depending on SwiftPM. Set `baseline` to a new JSON path outside either tree.
+
+```sh
+sdk=$(xcrun --sdk macosx --show-sdk-path)
+xcrun swift-api-digester -dump-sdk -module SwiftDraw -sdk "$sdk" \
+    -I "$upstream" -avoid-tool-args -avoid-location -o "$baseline"
+xcrun swift-api-digester -diagnose-sdk -compiler-style-diags \
+    -module SwiftDraw -sdk "$sdk" -I "$fork" -baseline-path "$baseline"
+```
+
+Repeat with the two `Debug-iphonesimulator` product directories after the
+[mobile runs](#mobile-regression-run). Select the `iphonesimulator` SDK
+and pass `-target arm64-apple-ios15.0-simulator` to both invocations on
+Apple silicon. Check the dumps and diagnostics even when the tool exits
+successfully. A module import failure can leave an empty declaration list.
+Swap the directories as a control. The check should then report the new
+public APIs as missing.
+
+From upstream `0.31.0` to the library in `4a5e656`, the digester reported
+no breaking changes in either SDK. Reversing the comparison produced 23
+diagnostics in each. Counting distinct combinations of `usr`, `declKind`
+and `printedName` across declared nodes under `ABIRoot` gave these results.
+
+| Module | Upstream | Fork | Added | Removed |
+| --- | ---: | ---: | ---: | ---: |
+| macOS | 220 | 335 | 115 | 0 |
+| iOS Simulator | 227 | 342 | 115 | 0 |
+
+A Swift 6 client also compiled against both versions for both platforms.
+It used the XML, data and file initializers both directly and as function
+values with options. On Mac it exercised the shared cache and verified
+both PNG and PDF signatures and image sizes at multiple scales. These
+checks cover the public declarations and typical source uses. They do
+not guarantee binary compatibility or identical rendering.
 
 ### Mobile regression run
 
