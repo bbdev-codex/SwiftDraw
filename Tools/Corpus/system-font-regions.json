@@ -1,0 +1,17 @@
+{
+  "system-ui": {
+    "size": [320, 110],
+    "checks": [
+      {"label": "System word", "rect": [10, 9, 78, 26], "color": "#000000", "tolerance": 120, "coverage": [9, 39]},
+      {"label": "System ending", "rect": [126, 11, 11, 21], "color": "#000000", "tolerance": 120, "coverage": [8, 40]},
+      {"label": "No Courier tail in generic row", "rect": [141, 8, 21, 27], "color": "#000000", "tolerance": 120, "coverage": [0, 0]},
+      {"label": "Bold italic stems", "rect": [13, 44, 86, 20], "color": "#000000", "tolerance": 120, "coverage": [18, 58]},
+      {"label": "Bold italic ending", "rect": [158, 44, 15, 20], "color": "#000000", "tolerance": 120, "coverage": [8, 50]},
+      {"label": "Literal word", "rect": [11, 78, 86, 19], "color": "#000000", "tolerance": 120, "coverage": [8, 32]},
+      {"label": "Literal ending in Courier", "rect": [156, 78, 14, 19], "color": "#000000", "tolerance": 120, "coverage": [6, 40]},
+      {"label": "Gap after first row", "rect": [0, 36, 320, 5], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Gap after second row", "rect": [0, 66, 320, 8], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Right margin", "rect": [178, 0, 142, 110], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]}
+    ]
+  }
+}

@@ -190,6 +190,40 @@ context alpha acts on each paint. Use a transparency layer around a
 drawing to fade the whole result. SVG opacity is handled within the
 drawing.
 
+## Three labels and two meanings of system-ui
+
+The [first two labels](../../../../Samples.bundle/system-ui.svg) request
+the [generic system font](https://www.w3.org/TR/css-fonts-4/#system-ui-def).
+The first uses mixed case after an unavailable family. The second asks
+for bold italic. The [third uses quotes](https://www.w3.org/TR/css-fonts-4/#font-family-prop),
+which turn the keyword into a literal family name. On this Mac the literal
+family was unavailable, so Courier came next.
+
+| 2× image | First label | Bold italic | Quoted name |
+| --- | --- | --- | --- |
+| [Before](system-before.png) | 27–309 | 23–307 | 25–335 |
+| [Native](system-after.png) | 26–271 | 25–341 | 25–335 |
+| [WebKit](system-webkit.png) | 26–270 | 25–341 | 27–244 |
+| [Chrome](system-chrome.png) | 26–271 | 24–342 | 27–245 |
+| [resvg](system-resvg.png) | 27–309 | 23–307 | 25–335 |
+
+These are inclusive horizontal ink bounds. Composite on white, convert to
+8-bit gray with ImageMagick and count pixels below 160. Split the image
+at y = 78 and 146. For Chrome use the [image viewport](#checking-the-viewport)
+above with a 320 × 110 image. Both browsers gave the quoted name the
+same narrow treatment as a generic family. Native kept the original
+third row pixel for pixel. resvg showed the previous first two labels.
+
+The comparison at a channel threshold of 32 flags a regression. The
+WebKit difference fell from 75.60% to 30.43%, while the resvg
+difference rose from 0% to 57.92%. The [ten checks](../../system-font-regions.json)
+look at words, endings and clear margins separately. Before `b1e7f9a`
+the CLI, direct drawing and PDF each passed eight. Afterwards each
+passed ten at 1×, 2× and 3×. At each scale WebKit and Chrome passed
+nine and resvg passed eight. Font outlines, hinting and weight can
+change with OS releases. Review a change in endpoints alongside the
+selected face.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines
