@@ -1520,3 +1520,93 @@ three scales. Each SwiftDraw path passed all 234.
   results. All 195 images extracted from 71 pages matched the earlier
   decoded bytes. The opacity checks passed at all three scales. The
   2× crisp geometry replay still differs by up to two levels in 12 pixels.
+
+## Revision 4a5e656
+
+[4a5e656](https://github.com/bbdev-codex/SwiftDraw/tree/4a5e656359125525537349b1478556d24d9f4af0)
+draws a standalone flood as a rectangle and indexes SVG text position lists
+by Unicode code point. The [paired measurements](Replay/changes-4a5e656.tsv)
+cover every previous case with a changed PNG or PDF stream. The pixel
+columns count differing RGBA pixels. CLI scores use a channel threshold
+of 32 after blur. A dash means the corresponding PNGs were unchanged
+and needed no rescoring, or no separate control was used.
+
+### Flood edges
+
+The [text-filter sample](../../Samples.bundle/text-filter.svg) now scores
+below 1% between direct drawing and replay at all three scales. At 1×
+the white and black scores fell from 2.163% and 2.197% to 0.029% and
+0.008%. At 3× the CLI score against resvg went from 1.048% to zero.
+The [hairline sample](../../Samples.bundle/filter-flood-hairlines.svg)
+exports its four flood fills and two ordinary rules without image streams.
+
+| PNGs identical to geometry controls | fe65e87 | 4a5e656 |
+| --- | ---: | ---: |
+| CLI | 22/29 | 29/29 |
+| Direct bitmap | 23/29 | 29/29 |
+| PDF replay | 18/29 | 29/29 |
+
+To repeat the controls, replace the filtered element with a rectangle at
+the bounds in the table of paired measurements. Use the resolved flood
+color and opacity. Preserve transforms, masks and element opacity. The
+`with-mask-on-parent` coordinates already include the translation.
+For `filter-feTurbulence`, omit the rectangle whose negative frequency
+disables its output. For the text cases, the bounds come from the earlier
+PDF clipping rectangles converted to SVG coordinates. These controls
+isolate edge coverage from font metrics.
+
+At 2× the transformed flood and the two object bounding box subregion
+tests previously had 1,362, 864 and 1,904 differing pixels between
+direct drawing and replay. All three now match exactly. Across the 12
+changed native pairs, total absolute RGB error over white and black
+fell for ten and stayed at zero for two.
+
+### Text rotation
+
+In `text/text/rotate-with-multiple-values-and-complex-text`, the letters
+start at code point offsets 0, 3 and 6. The list
+`rotate="10 0 20 0 30"` therefore rotates them by 10°, 0° and 30°.
+The middle accented letter used to tilt 20°. Running fe65e87 with the
+equivalent list per grapheme, `10 20 0 30 30`, reproduced the new CLI,
+direct and replay PNGs byte for byte.
+
+At 2× the CLI difference against WebKit went from 14.998% to zero.
+Against resvg it went from 49.182% to 49.572%. Both references show
+the middle letter upright and differ in typeface and glyph spacing.
+In the [new position sample](../../Samples.bundle/text-scalar-positions.svg)
+both A and B columns align across rows despite the different numbers
+of code points in the accents and emoji.
+
+### Corpus totals at 4a5e656
+
+The [23 groups](Replay/verification-4a5e656.tsv) include 263 samples.
+Of 2,867 previous outputs, eight CLI PNGs, seven direct bitmaps and
+12 replay PNGs changed. Rejections and all 49 missing-content reports
+stayed the same.
+
+* The CLI rendered 2,873 of 2,885 inputs and passed 2,265/2,265 original
+  checks. We verified 5,732 archived reference images and added 12 new
+  WebKit and resvg renders.
+* With `--filter-downsampling 4`, native drawing produced 2,873 pairs
+  from 2,886 attempts. Of these, 2,862 scored below 1% on both backgrounds,
+  including all 2,167 at 2×. Each native path passed 2,224/2,241 original
+  checks. The other 17 passed on the
+  [fitted 3× Ibex export](Replay/ibex-auto-fit.tsv).
+* All three paths passed the 234 additional unique [context](context-regions.json)
+  and [routing](routing-regions.json) checks. The opacity tests passed
+  at every scale. The known 2× crisp geometry replay difference remains
+  at 12 pixels with a maximum channel change of two.
+
+The last seven columns compare only previous pages. Combined size fell
+from 118,448,008 to 118,050,470 PDF bytes. Of 60 changed stream sets,
+38 involved flood fills, 18 dropped entirely transparent images and
+one changed the text rotation. The three W3C `filters-blend-01-b`
+exports changed only the creation day in an embedded ICC profile.
+All 195 raster images decoded from 71 pages matched the earlier bytes.
+The six new pages added 180,672 bytes.
+
+All 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
+their check results. In both `unused-valid` and `unused-unreadable`, a
+final flood replaces the unused image. At 2× the blue rectangle spans
+pixels 116–179 horizontally and 28–91 vertically. Both replays went
+from 444 incorrect pixels to zero and shrank from 7,064 to 3,718 bytes.

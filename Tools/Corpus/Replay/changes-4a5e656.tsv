@@ -1,0 +1,61 @@
+set	scale	file	change	fe65e87 PDF bytes	4a5e656 PDF bytes	fe65e87 image streams	4a5e656 image streams	CLI pixels	direct pixels	replay pixels	fe65e87 direct vs replay pixels	4a5e656 direct vs replay pixels	fe65e87 CLI vs WebKit %	4a5e656 CLI vs WebKit %	fe65e87 CLI vs resvg %	4a5e656 CLI vs resvg %	control rectangle x y width height	fe65e87 matching control	4a5e656 matching control
+external	2	filters/feConvolveMatrix/order-with-a-negative-value-1	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feConvolveMatrix/order-with-a-negative-value-2	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feConvolveMatrix/order=0	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feConvolveMatrix/targetX=-1	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feConvolveMatrix/targetX=3	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feDiffuseLighting/no-light-source	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feFlood/complex-transform	flood	18972	3797	2	0	610	801	1485	1362	0	4.78689	3.70083	4.13227	3.83452	12 12 40 40	none	CLI, direct, replay
+external	2	filters/feFlood/default-values	flood	11762	3754	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feFlood/partial-subregion-with-primitiveUnits=objectBoundingBox	flood	12730	3773	2	0	0	0	864	864	0	-	-	-	-	28 28 60 144	CLI, direct	CLI, direct, replay
+external	2	filters/feFlood/seagreen	flood	11768	3770	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feFlood/subregion-inheritance	flood	11768	3770	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feFlood/subregion-with-primitiveUnits=objectBoundingBox	flood	17694	3772	2	0	0	0	1904	1904	0	-	-	-	-	60 60 80 80	CLI, direct	CLI, direct, replay
+external	2	filters/feFlood/with-opacity	flood	14630	3893	2	0	0	0	0	-	-	-	-	-	-	4 4 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	filters/feFlood/with-opacity-on-target-element	flood	16331	5614	2	0	0	0	0	-	-	-	-	-	-	4 4 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	filters/feImage/empty	transparent	10074	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feImage/link-to-an-invalid-element	transparent	14597	3748	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feImage/simple-case	transparent	10074	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feImage/svg	transparent	10074	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feTurbulence/baseFrequency=-0.05	transparent	8349	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/feTurbulence/baseFrequency=0.05--0.01	transparent	8349	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/filter/invalid-subregion	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/filter/no-children	transparent	14578	3852	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/filter/on-an-empty-group-1	flood	9406	3773	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/filter/on-group-with-an-empty-filtered-child	flood	6865	3866	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/filter/path-bbox	flood	5564	3817	1	0	158	0	0	-	-	0.00000	0.00000	2.60360	0.00000	50 65 100 70	direct, replay	CLI, direct, replay
+external	2	filters/filter/subregion-bigger-that-region	flood	6144	3771	1	0	0	0	0	-	-	-	-	-	-	50 50 100 100	CLI, direct, replay	CLI, direct, replay
+external	2	filters/filter/with-mask-on-parent	flood	21842	17754	3	2	0	0	0	-	-	-	-	-	-	4 104 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	filters/filter/with-subregion-and-rotation	flood	31234	3799	2	0	0	0	0	-	-	-	-	-	-	70 70 60 60	CLI, direct, replay	CLI, direct, replay
+external	2	filters/filter/zero-sized-subregion	transparent	14578	3721	2	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/currentColor	flood	11765	3761	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/hsla-color	flood	14581	3856	2	0	0	0	0	-	-	-	-	-	-	4 4 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	filters/flood-color/inheritance-1	flood	11762	3754	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/inheritance-2	flood	11762	3754	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/inheritance-3	flood	11765	3761	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/inheritance-4	flood	11762	3754	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/inheritance-5	flood	11762	3754	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-color/simple-case	flood	11765	3761	1	0	0	0	0	-	-	-	-	-	-	-	-	-
+external	2	filters/flood-opacity/50percent	flood	14581	3862	2	0	0	0	0	-	-	-	-	-	-	4 4 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	filters/flood-opacity/simple-case	flood	14581	3862	2	0	0	0	0	-	-	-	-	-	-	4 4 192 192	CLI, direct, replay	CLI, direct, replay
+external	2	text/letter-spacing/filter-bbox	flood	6859	5569	1	0	48	64	64	0	0	17.93889	17.93889	0.00000	0.00000	20 76 146.40625 32	none	CLI, direct, replay
+external	2	text/text/filter-bbox	flood	7413	5575	1	0	189	254	254	0	0	27.57131	27.57131	0.00000	0.00000	43.59375 52 112.8125 64	none	CLI, direct, replay
+external	2	text/text/rotate-with-multiple-values-and-complex-text	rotation	6969	6876	0	0	1566	2613	2613	14	11	14.99817	0.00000	49.18217	49.57215	-	-	-
+sample	1	filter-edge-cases	flood	80869	77495	15	12	0	0	0	-	-	-	-	-	-	210 110 80 80	CLI, direct, replay	CLI, direct, replay
+sample	1	filter-feTurbulence	transparent	1434300	1431238	12	10	0	0	0	-	-	-	-	-	-	omit the target of #negative	CLI, direct, replay	CLI, direct, replay
+sample	1	filter-primitives	flood	144911	142162	13	11	0	0	304	14746	14442	-	-	-	-	30 30 40 40	CLI, direct	CLI, direct, replay
+sample	1	text-filter	flood	87825	83881	6	2	64	64	156	3053	2897	16.90207	16.90207	1.40680	1.40680	10 16 56.40625 32 / 110 16 86.40625 32 / 10 60 108.64453125 46	none	CLI, direct, replay
+sample	1	transparent-reference	flood	4463	3732	1	0	0	0	0	-	-	-	-	-	-	0 0 80 30	CLI, direct, replay	CLI, direct, replay
+sample	2	filter-edge-cases	flood	80869	77495	15	12	0	0	0	-	-	-	-	-	-	210 110 80 80	CLI, direct, replay	CLI, direct, replay
+sample	2	filter-feTurbulence	transparent	1434300	1431238	12	10	0	0	0	-	-	-	-	-	-	omit the target of #negative	CLI, direct, replay	CLI, direct, replay
+sample	2	filter-primitives	flood	144911	142162	13	11	0	0	944	47343	46399	-	-	-	-	30 30 40 40	CLI, direct	CLI, direct, replay
+sample	2	text-filter	flood	87825	83881	6	2	220	220	312	10837	10653	18.18755	18.17052	0.83829	0.81966	10 16 56.40625 32 / 110 16 86.40625 32 / 10 60 108.64453125 46	none	CLI, direct, replay
+sample	2	transparent-reference	flood	4463	3732	1	0	0	0	0	-	-	-	-	-	-	0 0 80 30	CLI, direct, replay	CLI, direct, replay
+sample	3	filter-edge-cases	flood	80869	77495	15	12	0	0	0	-	-	-	-	-	-	210 110 80 80	CLI, direct, replay	CLI, direct, replay
+sample	3	filter-feTurbulence	transparent	1434300	1431238	12	10	0	0	0	-	-	-	-	-	-	omit the target of #negative	CLI, direct, replay	CLI, direct, replay
+sample	3	filter-primitives	flood	144911	142162	13	11	0	0	1424	102972	101548	-	-	-	-	30 30 40 40	CLI, direct	CLI, direct, replay
+sample	3	text-filter	flood	87825	83881	6	2	330	330	138	20854	20524	18.35139	18.23514	1.04794	0.00000	10 16 56.40625 32 / 110 16 86.40625 32 / 10 60 108.64453125 46	none	CLI, direct, replay
+sample	3	transparent-reference	flood	4463	3732	1	0	0	0	0	-	-	-	-	-	-	0 0 80 30	CLI, direct, replay	CLI, direct, replay
+w3c	1	filters-blend-01-b	ICC date	41245	41246	6	6	0	0	0	-	-	-	-	-	-	-	-	-
+w3c	2	filters-blend-01-b	ICC date	41245	41246	6	6	0	0	0	-	-	-	-	-	-	-	-	-
+w3c	3	filters-blend-01-b	ICC date	41245	41246	6	6	0	0	0	-	-	-	-	-	-	-	-	-
