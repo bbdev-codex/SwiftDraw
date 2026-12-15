@@ -38,17 +38,23 @@ extension LayerTree.Builder {
     /// take a larger region (bbox -50% / 200%) than the default (-10% / 120%) so the blur is rarely cut.
     static func makeFilter(
         for function: DOM.FilterFunction,
-        with state: State
-    ) -> (primitives: [LayerTree.FilterPrimitive], region: LayerTree.FilterRegion) {
+        with state: State,
+        document: DOM.DocumentLengths
+    ) -> (primitives: [LayerTree.FilterPrimitive], region: LayerTree.FilterRegion)? {
         let effect: DOM.Filter.Effect
         var region = LayerTree.FilterRegion()
-        let fontSize = state.fontSize
 
+        // SwiftDraw fork change. A finite token may overflow after scaling.
         switch function {
         case .blur(let length):
-            effect = .gaussianBlur(stdDeviation: length.resolve(fontSize: fontSize))
+            guard let radius = length.resolve(in: document, font: state.metrics) else { return nil }
+            effect = .gaussianBlur(stdDeviation: radius)
             region = .function
         case let .dropShadow(color: color, dx: dx, dy: dy, stdDeviation: stdDeviation):
+            guard let x = dx.resolve(in: document, font: state.metrics),
+                let y = dy.resolve(in: document, font: state.metrics),
+                let radius = stdDeviation.resolve(in: document, font: state.metrics)
+            else { return nil }
             // currentColor is resolved here, as flood-color is while parsing
             var color = color ?? state.color
             if color == .currentColor {
@@ -56,9 +62,9 @@ extension LayerTree.Builder {
             }
             effect = .dropShadow(
                 DOM.Filter.DropShadow(
-                    dx: dx.resolve(fontSize: fontSize),
-                    dy: dy.resolve(fontSize: fontSize),
-                    stdDeviation: stdDeviation.resolve(fontSize: fontSize),
+                    dx: x,
+                    dy: y,
+                    stdDeviation: radius,
                     color: color
                 )
             )

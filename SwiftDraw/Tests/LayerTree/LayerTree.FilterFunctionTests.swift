@@ -34,10 +34,76 @@
 import Foundation
 import Testing
 
+#if !canImport(Darwin)
+import Synchronization
+#endif
+
 // Filter Effects 1 §12: filter functions resolve into the primitives they are equivalent to, in sRGB
 struct LayerTreeFilterFunctionTests {
 
     typealias Primitive = LayerTree.FilterLayer.Primitive
+
+    // SwiftDraw fork change. The same style can have different computed
+    // lengths on different elements. Root units always use the outer SVG.
+    @Test
+    func sharedFilterResolvesEachElementsOwnFontAndLineHeight() throws {
+        let commands = try makeCommands(
+            """
+            <svg width="400" height="200" style="font-size:20px;line-height:1.5">
+              <style>.card { filter:drop-shadow(-.25rlh .5lh .25ch orange) }</style>
+              <rect class="card" width="80" height="80" font-size="16"/>
+              <rect class="card" x="120" width="80" height="80" style="font-size:24px;line-height:44px"/>
+            </svg>
+            """
+        )
+        let filters = commands.filterLayers
+        try #require(filters.count == 2)
+        #expect(
+            Array(filters[0].effects.prefix(2)) == [
+                .gaussianBlur(stdDeviation: 2, stdDeviationY: 2), .offset(dx: -7.5, dy: 12),
+            ]
+        )
+        #expect(
+            Array(filters[1].effects.prefix(2)) == [
+                .gaussianBlur(stdDeviation: 3, stdDeviationY: 3), .offset(dx: -7.5, dy: 22),
+            ]
+        )
+    }
+
+    @Test
+    func aNestedDrawingKeepsTheRootViewportAndWritingModeForFilters() throws {
+        let commands = try makeCommands(
+            """
+            <svg width="400" height="200" font-size="20" writing-mode="vertical-rl">
+              <svg width="160" height="120" viewBox="0 0 80 60" font-size="14">
+                <rect width="60" height="40" filter="drop-shadow(2dvi 3svb .1rem)"/>
+              </svg>
+            </svg>
+            """
+        )
+        let filter = try #require(commands.filterLayers.first)
+        #expect(
+            Array(filter.effects.prefix(2)) == [
+                .gaussianBlur(stdDeviation: 2, stdDeviationY: 2), .offset(dx: 4, dy: 12),
+            ]
+        )
+    }
+
+    @Test(arguments: [
+        "blur(1e38rem)", "blur(1e38em)", "blur(1e38in)", "drop-shadow(1e38rlh 2)",
+        "drop-shadow(1 -1e38ch)", "drop-shadow(1 2 1e38lh)",
+    ])
+    func overflowDiscardsTheWholeListButKeepsTheSource(_ invalid: String) throws {
+        let issues = Mutex([SVGDiagnostic]())
+        let commands = try LogSink.$diagnostics.withValue({ issue in
+            issues.withLock { $0.append(issue) }
+        }) {
+            try makeCommands(rect: "opacity(0) \(invalid) blur(1rem)")
+        }
+        #expect(commands.fills == 1)
+        #expect(commands.filterLayers.isEmpty)
+        #expect(issues.copy() == [.warning("Ignoring a filter list with a non-finite length.")])
+    }
 
     // blur and drop-shadow take a region of bbox -50% / 200%, the other functions the default -10% / 120%
     static let blurRegion = LayerTree.Rect(x: -30, y: -30, width: 200, height: 200)
@@ -50,6 +116,9 @@ struct LayerTreeFilterFunctionTests {
             ("blur(1mm)", 96 / 25.4),
             ("blur(0.5em)", 5),
             ("blur(1ex)", 5),
+            ("blur(1lh)", 12),
+            ("blur(.375rem)", 6),
+            ("blur(2.5lvmax)", 5),
         ] as [(String, Float)]
     )
     func blur(function: String, stdDeviation: Float) throws {

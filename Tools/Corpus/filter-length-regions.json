@@ -1,0 +1,35 @@
+{
+  "filter-lengths": {
+    "size": [256, 160],
+    "checks": [
+      {"label": "Relative left source", "rect": [18, 14, 44, 44], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative left side shadow", "rect": [65, 25, 6, 44], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative left bottom shadow", "rect": [25, 61, 38, 10], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative left clear side", "rect": [73, 25, 3, 44], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative left clear bottom", "rect": [25, 73, 45, 3], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative middle source", "rect": [106, 14, 44, 44], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative middle side shadow", "rect": [153, 25, 6, 44], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative middle bottom shadow", "rect": [113, 61, 38, 10], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative middle clear side", "rect": [161, 25, 3, 44], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative middle clear bottom", "rect": [113, 73, 45, 3], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative blur interior", "rect": [202, 22, 28, 28], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative blur falloff", "rect": [184, 24, 1, 24], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Relative blur no hard interior edge", "rect": [191, 24, 2, 24], "color": "#16a58c", "tolerance": 2, "coverage": [0, 0]},
+      {"label": "Relative blur no hard exterior edge", "rect": [191, 24, 2, 24], "color": "#152e41", "tolerance": 2, "coverage": [0, 0]},
+      {"label": "Numeric left source", "rect": [18, 94, 44, 44], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric left side shadow", "rect": [65, 105, 6, 44], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric left bottom shadow", "rect": [25, 141, 38, 10], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric left clear side", "rect": [73, 105, 3, 44], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric left clear bottom", "rect": [25, 153, 45, 3], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle source", "rect": [106, 94, 44, 44], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle side shadow", "rect": [153, 105, 6, 44], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle bottom shadow", "rect": [113, 141, 38, 10], "color": "#f59c55", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle clear side", "rect": [161, 105, 3, 44], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle clear bottom", "rect": [113, 153, 45, 3], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric blur interior", "rect": [202, 102, 28, 28], "color": "#16a58c", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric blur falloff", "rect": [184, 104, 1, 24], "color": "#152e41", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric blur no hard interior edge", "rect": [191, 104, 2, 24], "color": "#16a58c", "tolerance": 2, "coverage": [0, 0]},
+      {"label": "Numeric blur no hard exterior edge", "rect": [191, 104, 2, 24], "color": "#152e41", "tolerance": 2, "coverage": [0, 0]}
+    ]
+  }
+}

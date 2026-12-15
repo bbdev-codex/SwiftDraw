@@ -176,23 +176,22 @@ package extension XMLParser {
         return color
     }
 
-    /// `<number><unit>?`: user units, absolute units, `em` or `ex`; percentages are invalid
+    // SwiftDraw fork change. Share the document's CSS length grammar.
+    // Percentages are invalid in both blur and drop-shadow.
     private static func parseLength(_ token: String) throws -> DOM.UnitLength {
         let (number, suffix) = try parseNumber(token)
-        guard number.isFinite else { throw Error.invalid }
-        if suffix.isEmpty {
-            return DOM.UnitLength(DOM.Float(number))
+        let value = DOM.Float(number)
+        guard value.isFinite else { throw Error.invalid }
+        if suffix.isEmpty { return DOM.UnitLength(value) }
+        var scanner = Scanner(text: suffix)
+        scanner.scanner.charactersToBeSkipped = nil
+        if let unit = scanner.scanUnit() {
+            guard scanner.isEOF else { throw Error.invalid }
+            return DOM.UnitLength(value, unit: unit)
         }
-        guard let unit = Self.units[suffix] else { throw Error.invalid }
-        return DOM.UnitLength(DOM.Float(number), unit: unit)
+        guard let unit = scanner.scanDocumentUnit(), scanner.isEOF else { throw Error.invalid }
+        return DOM.UnitLength(value, documentUnit: unit)
     }
-
-    private static let units: [String: DOM.Unit] = [
-        // SwiftDraw fork change. parseNumber folds CSS unit names to lowercase.
-        "q": .quarterMillimeter,
-        "px": .pixel, "in": .inch, "cm": .centimeter, "mm": .millimeter,
-        "pt": .point, "pc": .pica, "em": .em, "ex": .ex,
-    ]
 
     /// `<angle> | <zero>` in degrees
     private static func parseAngle(_ token: String) throws -> DOM.Float {

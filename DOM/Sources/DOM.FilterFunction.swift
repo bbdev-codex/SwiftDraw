@@ -43,29 +43,46 @@ package extension DOM {
         }
     }
 
-    /// A length kept with its unit: `em` and `ex` resolve against the font-size of the element
-    /// the property applies to, which is only known once the cascade is done.
+    // SwiftDraw fork change. A rule can apply to multiple elements, each
+    // with its own font metrics. Keep its unit until the cascade is done.
     struct UnitLength: Hashable {
-        package var value: DOM.Float
-        package var unit: DOM.Unit?
+        package let value: DOM.Float
+        package let unit: DOM.Unit?
+        package let documentUnit: DOM.DocumentUnit?
 
         package init(_ value: DOM.Float, unit: DOM.Unit? = nil) {
             self.value = value
             self.unit = unit
+            self.documentUnit = nil
         }
 
-        /// in user units
+        package init(_ value: DOM.Float, documentUnit: DOM.DocumentUnit) {
+            self.value = value
+            self.unit = nil
+            self.documentUnit = documentUnit
+        }
+
+        /// Context-free callers have no viewport. Drawing uses the checked overload below.
         package func resolve(fontSize: DOM.Float) -> DOM.Float {
+            resolve(in: .init(), font: .init(size: fontSize)) ?? 0
+        }
+
+        package func resolve(in document: DocumentLengths, font: FontMetrics) -> DOM.Float? {
+            if let documentUnit {
+                return DocumentLength(value: value, unit: documentUnit).resolve(in: document, font: font)
+            }
+            let result: DOM.Float
             switch unit {
             case .em:
-                return value * fontSize
+                result = value * font.size
             case .ex:
-                return value * fontSize / 2
+                result = value * (font.size / 2)
             case let unit?:
-                return DOM.Float(Double(value).apply(unit: unit))
+                result = DOM.Float(Double(value).apply(unit: unit))
             case nil:
-                return value
+                result = value
             }
+            return result.isFinite ? result : nil
         }
     }
 

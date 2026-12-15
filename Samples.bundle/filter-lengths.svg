@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="160" viewBox="0 0 256 160"
+     font-size="16" style="line-height:1.5">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Two rows of matching shadows and blur</title>
+  <desc>Each row has two eight-by-twelve offsets and a two-unit blur. The bottom row uses pixels.</desc>
+  <rect width="256" height="160" fill="#152e41"/>
+  <g fill="#16a58c">
+    <rect x="16" y="12" width="48" height="48" style="filter:drop-shadow(.5rem .5rlh #f59c55)"/>
+    <rect x="104" y="12" width="48" height="48" style="line-height:16px;filter:drop-shadow(3.125vw .75lh #f59c55)"/>
+    <rect x="192" y="12" width="48" height="48" style="filter:blur(1.25vh)"/>
+    <rect x="16" y="92" width="48" height="48" style="filter:drop-shadow(8px 12px #f59c55)"/>
+    <rect x="104" y="92" width="48" height="48" style="filter:drop-shadow(8px 12px #f59c55)"/>
+    <rect x="192" y="92" width="48" height="48" style="filter:blur(2px)"/>
+  </g>
+</svg>

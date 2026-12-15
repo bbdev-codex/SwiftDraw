@@ -38,6 +38,33 @@ struct ParserXMLFilterFunctionTests {
 
     typealias Length = DOM.UnitLength
 
+    // SwiftDraw fork change. Preserve each unit until the style is applied.
+    @Test(arguments: [
+        ("1.25REM", DOM.DocumentUnit.rem), ("1.25RLH", .rlh), ("1.25lh", .lh),
+        ("1.25ch", .ch), ("1.25RIC", .ric), ("1.25svb", .vb),
+        ("1.25lvmin", .vmin), ("1.25DVMax", .vmax), ("1.25e0vh", .vh),
+    ])
+    func keepsDocumentUnits(_ token: String, _ unit: DOM.DocumentUnit) throws {
+        let values = try XMLParser.parseFilterValue("blur(\(token))")
+        #expect(values == [.function(.blur(Length(1.25, documentUnit: unit)))])
+    }
+
+    @Test(arguments: [
+        "blur(1 rem)", "blur(-2rlh)", "blur(1chx)", "blur(1pxlh)", "blur(1vwvh)", "blur(1exch)",
+        "blur(1e50rem)", "drop-shadow(1rex 2rem -1lh)", "drop-shadow(2rlh 5%)", "blur(4svmaxx)",
+    ])
+    func invalidDimensionRejectsTheList(_ function: String) {
+        #expect(throws: (any Error).self) { try XMLParser.parseFilterValue("grayscale() \(function)") }
+    }
+
+    @Test
+    func anUnresolvedFilterLengthCannotEnterTheRenderTree() {
+        let length = Length(1, documentUnit: .vw)
+        #expect(length.resolve(in: .init(), font: .init()) == nil)
+        let half = Length(.greatestFiniteMagnitude, unit: .ex)
+        #expect(half.resolve(in: .init(), font: .init(size: 2)) == Float.greatestFiniteMagnitude)
+    }
+
     @Test(arguments: [
         ("blur()", DOM.FilterFunction.blur(Length(0))),
         ("blur(4)", .blur(Length(4))),

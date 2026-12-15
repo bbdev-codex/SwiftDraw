@@ -671,7 +671,13 @@ extension LayerTree {
                         hasMissingURL = true
                     }
                 case .function(let function):
-                    filters.append(Self.makeFilter(for: function, with: state))
+                    // Invalid filter values leave the element unfiltered. Never
+                    // apply just a prefix of the list or hide the source.
+                    guard let filter = Self.makeFilter(for: function, with: state, document: document) else {
+                        LogSink.warning("Ignoring a filter list with a non-finite length.")
+                        return []
+                    }
+                    filters.append(filter)
                 }
             }
             if filters.isEmpty && hasMissingURL {
