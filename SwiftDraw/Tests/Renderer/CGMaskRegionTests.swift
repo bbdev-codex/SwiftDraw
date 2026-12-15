@@ -141,6 +141,78 @@ struct CGMaskRegionTests {
         #expect(CGRenderer.alignedMaskBounds(commands + commands, toDevice: toDevice) == nil)
     }
 
+    @Test
+    func userSpaceCropRequiresASingleRectangleAndAnAlignedIntersection() {
+        let region = CGRect(x: 0, y: 0, width: 56, height: 16)
+        let base = CGRect(x: 0, y: 0, width: 112, height: 16)
+        let clip = Command.setClip(path: CGPath(rect: region, transform: nil), rule: .winding)
+        let color = Command.setFill(color: CGColor(gray: 1, alpha: 1))
+        let fill = Command.fill(CGPath(rect: base, transform: nil), rule: .winding)
+        let commands: [Command] = [.pushState, clip, color, fill, .popState]
+        let toDevice = CGAffineTransform(a: 4, b: 0, c: 0, d: -4, tx: 32, ty: 96)
+        let expected = CGRect(x: 32, y: 32, width: 224, height: 64)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: toDevice) == expected)
+        let shifted = toDevice.translatedBy(x: 0.125, y: 0)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: shifted) == nil)
+        let rotated = toDevice.rotated(by: .pi / 6)
+        #expect(CGRenderer.alignedMaskBounds(commands, toDevice: rotated) == nil)
+
+        let away = Command.fill(CGPath(rect: base.offsetBy(dx: 70, dy: 0), transform: nil), rule: .winding)
+        let oval = Command.fill(CGPath(ellipseIn: base, transform: nil), rule: .winding)
+        let curve = Command.setClip(path: CGPath(ellipseIn: region, transform: nil), rule: .winding)
+        #expect(CGRenderer.alignedMaskBounds([.pushState, clip, color, away, .popState], toDevice: toDevice) == nil)
+        #expect(CGRenderer.alignedMaskBounds([.pushState, clip, color, oval, .popState], toDevice: toDevice) == nil)
+        #expect(CGRenderer.alignedMaskBounds([.pushState, curve, color, fill, .popState], toDevice: toDevice) == nil)
+        let sibling: [Command] = [.pushState, clip, color, fill, color, oval, .popState]
+        #expect(CGRenderer.alignedMaskBounds(sibling, toDevice: toDevice) == nil)
+    }
+
+    private func renderPDF(_ xml: String, width: Int, height: Int, scale: Int) throws -> CGContext {
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+        let size = CGSize(width: width * 2, height: height * 2)
+        let data = try svg.pdfData(size: size, limits: .untrusted)
+        let provider = try #require(CGDataProvider(data: data as CFData))
+        let document = try #require(CGPDFDocument(provider))
+        let page = try #require(document.page(at: 1))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: width * scale,
+                height: height * scale,
+                bitsPerComponent: 8,
+                bytesPerRow: width * scale * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.interpolationQuality = .high
+        context.scaleBy(x: CGFloat(scale) / 2, y: CGFloat(scale) / 2)
+        context.drawPDFPage(page)
+        return context
+    }
+
+    @Test(arguments: [1, 2, 3])
+    func userSpaceMaskRetainsTheHardEdgeOfANestedViewportInPDF(scale: Int) throws {
+        let xml = """
+            <svg width="256" height="144">
+                <svg x="16" y="96" width="224" height="32" viewBox="0 0 112 16">
+                    <mask id="half" maskUnits="userSpaceOnUse" x="0" y="0" width="50%" height="100%">
+                        <rect width="112" height="16" fill="white"/>
+                    </mask>
+                    <rect width="112" height="16" mask="url(#half)"/>
+                </svg>
+            </svg>
+            """
+        let context = try renderPDF(xml, width: 256, height: 144, scale: scale)
+        let bytes = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[y * context.bytesPerRow + x * 4 + 3] }
+        #expect(alpha(16 * scale, 112 * scale) == 255)
+        #expect(alpha(128 * scale - 1, 112 * scale) == 255)
+        #expect(alpha(128 * scale, 112 * scale) == 0)
+        #expect(alpha(72 * scale, 96 * scale) == 255)
+        #expect(alpha(72 * scale, 128 * scale - 1) == 255)
+    }
+
     @Test(arguments: [1, 2, 3])
     func insetRingRetainsAllFourEdgesInPDF(scale: Int) throws {
         let xml = """
@@ -149,26 +221,8 @@ struct CGMaskRegionTests {
                 <rect x="91" y="16" width="76" height="84" fill="#14756b" opacity=".8" mask="url(#cut)"/>
             </svg>
             """
-        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
-        let data = try svg.pdfData(size: CGSize(width: 640, height: 232), limits: .untrusted)
-        let provider = try #require(CGDataProvider(data: data as CFData))
-        let document = try #require(CGPDFDocument(provider))
-        let page = try #require(document.page(at: 1))
+        let context = try renderPDF(xml, width: 320, height: 116, scale: scale)
         let width = 320 * scale
-        let context = try #require(
-            CGContext(
-                data: nil,
-                width: width,
-                height: 116 * scale,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        )
-        context.interpolationQuality = .high
-        context.scaleBy(x: CGFloat(scale) / 2, y: CGFloat(scale) / 2)
-        context.drawPDFPage(page)
         let bytes = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
         func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[(y * width + x) * 4 + 3] }
         #expect(alpha(91 * scale, 58 * scale) == 204)

@@ -1044,24 +1044,39 @@ struct CGRenderer: Renderer {
         _ contents: [RendererCommand<CGTypes>],
         toDevice: CGAffineTransform
     ) -> CGRect? {
-        // Match only the mask region and one objectBoundingBox transform around plain path fills.
         let count = contents.count
-        guard count >= 8, count.isMultiple(of: 2),
-            case .pushState = contents[0], case .setClip(let clip, _) = contents[1],
-            case .pushState = contents[2], case .concatenate(let transform) = contents[3],
-            case .setFill = contents[4], case .fill(let first, _) = contents[5],
-            case .popState = contents[count - 2], case .popState = contents[count - 1],
-            transform.b == 0, transform.c == 0, toDevice.b == 0, toDevice.c == 0
-        else { return nil }
-
         var region = CGRect.zero
         var base = CGRect.zero
-        guard clip.isRect(&region), first.isRect(&base) else { return nil }
-        let bounds = base.applying(transform)
-        let device = bounds.applying(toDevice)
-        guard region.contains(bounds), !device.isEmpty, !device.isInfinite, device == device.integral else {
-            return nil
+        guard count >= 5, toDevice.b == 0, toDevice.c == 0,
+            case .pushState = contents[0], case .setClip(let clip, _) = contents[1],
+            case .popState = contents[count - 1], clip.isRect(&region)
+        else { return nil }
+
+        func aligned(_ bounds: CGRect) -> CGRect? {
+            guard !bounds.isEmpty, !bounds.isInfinite else { return nil }
+            let device = bounds.applying(toDevice)
+            guard !device.isEmpty, !device.isInfinite, device.minX.isFinite, device.minY.isFinite,
+                device.width.isFinite, device.height.isFinite, device == device.integral
+            else { return nil }
+            return device
         }
+
+        // A single user-space rectangle may extend past the mask region. Only their intersection is painted.
+        if count == 5 {
+            guard case .setFill = contents[2], case .fill(let first, _) = contents[3], first.isRect(&base)
+            else { return nil }
+            return aligned(region.intersection(base))
+        }
+
+        // One objectBoundingBox transform around plain path fills.
+        guard count >= 8, count.isMultiple(of: 2),
+            case .pushState = contents[2], case .concatenate(let transform) = contents[3],
+            case .setFill = contents[4], case .fill(let first, _) = contents[5],
+            case .popState = contents[count - 2], transform.b == 0, transform.c == 0, first.isRect(&base)
+        else { return nil }
+
+        let bounds = base.applying(transform)
+        guard region.contains(bounds), let device = aligned(bounds) else { return nil }
         for index in stride(from: 6, to: count - 2, by: 2) {
             guard case .setFill = contents[index], case .fill(let path, _) = contents[index + 1],
                 base.contains(path.boundingBox)
