@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Identify the sensitivity used to score the images.
 import Foundation
 import SwiftDrawDiffCore
 
@@ -61,7 +62,8 @@ enum HTMLReport {
         }
         try write(
             title: "SwiftDraw Report",
-            subtitle: "\(report.swiftdraw) · \(report.engine)\(report.resvg.map { " · \($0)" } ?? "")",
+            subtitle: "\(report.swiftdraw) · \(report.engine)\(report.resvg.map { " · \($0)" } ?? "")"
+                + " · RGB channel threshold \(report.channelThreshold ?? Diff.threshold)",
             rows: rows,
             assets: assets,
             to: url
@@ -106,7 +108,8 @@ enum HTMLReport {
         }
         try write(
             title: "SwiftDraw Compare",
-            subtitle: "\(report.base) → \(report.head) · \(report.engine)\(report.resvg.map { " · \($0)" } ?? "")",
+            subtitle: "\(report.base) → \(report.head) · \(report.engine)\(report.resvg.map { " · \($0)" } ?? "")"
+                + " · RGB channel threshold \(report.channelThreshold ?? Diff.threshold)",
             rows: rows,
             assets: assets,
             to: url

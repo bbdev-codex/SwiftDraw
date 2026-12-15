@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Accept region checks and a concurrency limit for rendering tools.
+// SwiftDraw fork change. Support region checks, stricter color comparisons and bounded concurrency.
 public import Foundation
 
 /// The parsed command line.
@@ -38,6 +38,8 @@ public struct Options: Equatable, Sendable {
     public var tolerance = 0.5
     /// Percent below which two images count as the same in a verdict.
     public var match = 1.0
+    /// Maximum tolerated change in an 8-bit color channel after blurring.
+    public private(set) var channelThreshold = Diff.threshold
     /// Pixels per point: 1, 2 or 3 (what `swiftdrawcli --scale` accepts).
     public var scale = 2
     /// Maximum number of parallel SwiftDraw or resvg renders or scoring tasks.
@@ -68,6 +70,18 @@ public struct Options: Equatable, Sendable {
     public var useCache = true
 
     public init() {}
+
+    /// A threshold below ten needs to count pale pixels that the usual white cutoff would ignore.
+    /// Keep the unblurred base-to-head comparison independent of this reference setting.
+    public func referenceDiff(_ first: Bitmap, _ second: Bitmap) -> Diff? {
+        Diff.compare(
+            first,
+            second,
+            blur: Diff.blur(scale: scale),
+            threshold: channelThreshold,
+            inkBelow: max(245, 255 - channelThreshold)
+        )
+    }
 
     public struct Error: Swift.Error, Equatable, CustomStringConvertible {
         public var description: String
@@ -112,6 +126,12 @@ public struct Options: Equatable, Sendable {
             case "--head": o.head = try value(a)
             case "--tolerance": o.tolerance = try number(a) { $0 >= 0 }
             case "--match": o.match = try number(a) { $0 > 0 && $0 <= 100 }
+            case "--channel-threshold":
+                let text = try value(a)
+                guard let n = Int(text), (0...Diff.threshold).contains(n) else {
+                    throw Error("--channel-threshold needs an integer from 0 to \(Diff.threshold), got '\(text)'")
+                }
+                o.channelThreshold = n
             case "--scale":
                 let text = try value(a)
                 guard let s = Int(text), (1...3).contains(s) else {
@@ -200,6 +220,7 @@ public struct Options: Equatable, Sendable {
                                   resvg's bundled test PNGs are 300×300 and WebKit sizes its 200×200
                                   viewBox-only tests at 150×150 pt, so they need --scale 2
           --match 1               percent below which two images count as the same in verdicts
+          --channel-threshold 32  RGB channel difference allowed after blur (0 to 32). Try 8 for pale fills.
 
         text:
           With resvg, files containing <text> are judged by resvg alone: their verdict and compare

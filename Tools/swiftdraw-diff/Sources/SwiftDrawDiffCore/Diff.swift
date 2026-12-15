@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Allow stricter reference checks to include pale marks in the ink count.
 import Foundation
 
 /// The score swiftdraw-diff has always used: blur both images a little to absorb anti-aliasing,
@@ -8,7 +9,7 @@ import Foundation
 /// through a Float32Array, results stored to a Uint8ClampedArray), so scores carry over.
 /// `DiffParityTests` runs both on the same images.
 public struct Diff: Sendable {
-    /// Pixels that are non-white (any channel < 245 after blurring) in either image.
+    /// Pixels that are non-white (by default any channel < 245 after blurring) in either image.
     public var ink: Int
     /// Ink pixels whose largest channel difference after blurring exceeds the threshold.
     public var differing: Int
@@ -26,7 +27,13 @@ public struct Diff: Sendable {
     public static func blur(scale: Int) -> Int { scale }
 
     /// nil when the images are different sizes.
-    public static func compare(_ a: Bitmap, _ b: Bitmap, blur: Int, threshold: Int = Diff.threshold) -> Diff? {
+    public static func compare(
+        _ a: Bitmap,
+        _ b: Bitmap,
+        blur: Int,
+        threshold: Int = Diff.threshold,
+        inkBelow: Int = 245
+    ) -> Diff? {
         guard a.width == b.width, a.height == b.height else { return nil }
         let w = a.width, h = a.height
         let ba = boxBlur(a.pixels, width: w, height: h, radius: blur)
@@ -40,7 +47,7 @@ public struct Diff: Sendable {
             for c in 0..<3 {
                 let va = Int(ba[i + c]), vb = Int(bb[i + c])
                 d = max(d, abs(va - vb))
-                if va < 245 || vb < 245 { isInk = true }
+                if va < inkBelow || vb < inkBelow { isInk = true }
             }
             if isInk { ink += 1 }
             if isInk && d > threshold {

@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Limit concurrent comparison jobs.
+// SwiftDraw fork change. Honor the job limit and reference color threshold.
 import Foundation
 import SwiftDrawDiffCore
 
@@ -71,6 +71,7 @@ struct Reporter {
             os: session.os,
             scale: options.scale,
             match: options.match,
+            channelThreshold: options.channelThreshold,
             fontSmoothing: options.fontSmoothing,
             textReference: session.resvg == nil ? "webkit" : "resvg",
             generated: Date(),
@@ -112,18 +113,17 @@ struct Reporter {
         let swiftdraw = load("swiftdraw", dirs.head, r.head)
         let webkit = load("webkit", dirs.webkit, r.webkitResult)
         let resvg = load("resvg", dirs.resvg, r.resvg, fit: true)
-        let blur = Diff.blur(scale: options.scale)
 
-        if let swiftdraw, let webkit, let d = Diff.compare(webkit, swiftdraw, blur: blur) {
+        if let swiftdraw, let webkit, let d = options.referenceDiff(webkit, swiftdraw) {
             score.score = d.score
             try? d.image.writePNG(to: dirs.diff.appendingPathComponent("\(name).webkit.png"))
         }
-        if let swiftdraw, let resvg, let d = Diff.compare(resvg, swiftdraw, blur: blur) {
+        if let swiftdraw, let resvg, let d = options.referenceDiff(resvg, swiftdraw) {
             score.resvg = d.score
             try? d.image.writePNG(to: dirs.diff.appendingPathComponent("\(name).resvg.png"))
         }
         if let webkit, let resvg {
-            score.webkitResvg = Diff.compare(webkit, resvg, blur: blur)?.score
+            score.webkitResvg = options.referenceDiff(webkit, resvg)?.score
         }
         // With resvg, text is judged by resvg alone: WebKit's <img> path offsets middle- and end-anchored text.
         let text = session.resvg != nil && r.file.text
@@ -155,6 +155,7 @@ struct Reporter {
         let width = max(8, results.map(\.name.count).max() ?? 8)
         let refs = [report.engine, report.resvg].compactMap { $0 }.joined(separator: " and ")
         print("\nDifference from \(refs) · \(report.os) · font smoothing \(report.fontSmoothing ? "on" : "off")")
+        print("RGB channel threshold \(report.channelThreshold ?? Diff.threshold) after blur")
         if report.textReference == "resvg" {
             printTextSummary(
                 sources: report.results.filter { $0.text == true }.map(\.resvgSource),

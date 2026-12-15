@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Record the color threshold and keep old reports decodable.
 public import Foundation
 
 /// One entry of webkit-render's `manifest.json`.
@@ -81,6 +82,7 @@ public struct ScoresReport: Codable, Sendable {
     public var scale: Int
     /// Percent; the verdict threshold.
     public var match: Double
+    public var channelThreshold: Int?
     public var fontSmoothing: Bool
     /// The reference files containing text are judged by: "resvg", or "webkit" without resvg.
     public var textReference: String
@@ -94,6 +96,7 @@ public struct ScoresReport: Codable, Sendable {
         os: String,
         scale: Int,
         match: Double,
+        channelThreshold: Int = Diff.threshold,
         fontSmoothing: Bool,
         textReference: String,
         generated: Date,
@@ -105,6 +108,7 @@ public struct ScoresReport: Codable, Sendable {
         self.os = os
         self.scale = scale
         self.match = match
+        self.channelThreshold = channelThreshold
         self.fontSmoothing = fontSmoothing
         self.textReference = textReference
         self.generated = generated
@@ -165,6 +169,7 @@ public struct CompareReport: Codable, Sendable {
     public var scale: Int
     public var tolerance: Double
     public var match: Double
+    public var channelThreshold: Int?
     public var fontSmoothing: Bool
     /// The reference files containing text are judged by: "resvg", or "webkit" without resvg.
     public var textReference: String
@@ -180,6 +185,7 @@ public struct CompareReport: Codable, Sendable {
         scale: Int,
         tolerance: Double,
         match: Double,
+        channelThreshold: Int = Diff.threshold,
         fontSmoothing: Bool,
         textReference: String,
         generated: Date,
@@ -193,6 +199,7 @@ public struct CompareReport: Codable, Sendable {
         self.scale = scale
         self.tolerance = tolerance
         self.match = match
+        self.channelThreshold = channelThreshold
         self.fontSmoothing = fontSmoothing
         self.textReference = textReference
         self.generated = generated

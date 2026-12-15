@@ -23,6 +23,36 @@ XHTML label can give identical pixels. The draw.io diagram needs two pale blue
 boxes, an arrow and two lines of text in each box. The Graphviz diagram uses
 ordinary SVG text, where system font metrics and anchor handling can differ.
 
+## Checking pale fills
+
+Both `compare` and `report` accept `--channel-threshold`. Start with the
+usual run. Repeat with a smaller threshold when a light fill, thin border
+or faint label might have disappeared into the background.
+
+```sh
+"$diff_tool" compare --base 0.31.0 --resvg --scale 2 --jobs 1 \
+  --channel-threshold 8 --out .build/pale-2x Samples.bundle/dash-declarations.svg
+```
+
+The default is 32. The option accepts integers from 0 through 32. A pixel
+counts as different when at least one 8-bit RGB channel changes by more than
+the selected value after blurring. Ordinarily a pixel counts towards the
+denominator if either rendering has a channel below 245. At thresholds
+below 10, the cutoff rises to 255 minus the threshold so the denominator
+includes newly detectable marks. The threshold applies to every reference
+pair, including WebKit against resvg. The independent unblurred count of
+changes between revisions, verdict percentages and region checks keep
+their existing settings. The JSON reports record `channelThreshold`.
+Older reports without it used 32.
+
+On the [dash panel](RESULTS.md#revision-208f0d4), the fill is only 31
+levels from white. The default WebKit comparison scored zero difference
+both before and after the width fix. At 8 it went from 91.72% to zero.
+The resvg result stayed near 96.49% because of a different background
+color. Lower thresholds also pick up antialiasing. Always inspect the
+individual marks and use the [region checks](#checking-labels-and-dash-declarations)
+to verify their intended shape and position.
+
 ## Comparing native PDF output with direct drawing
 
 `swiftdraw-pdf-diff` links this checkout of SwiftDraw. It uses only native

@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Honor the comparison job limit.
+// SwiftDraw fork change. Honor the job limit and reference color threshold.
 import Foundation
 import SwiftDrawDiffCore
 
@@ -81,6 +81,7 @@ struct Comparer {
             scale: options.scale,
             tolerance: options.tolerance,
             match: options.match,
+            channelThreshold: options.channelThreshold,
             fontSmoothing: options.fontSmoothing,
             textReference: session.resvg == nil ? "webkit" : "resvg",
             generated: Date(),
@@ -138,10 +139,9 @@ struct Comparer {
         let headImage = load("head", dirs.head, r.head)
         let webkit = load("webkit", dirs.webkit, r.webkitResult)
         let resvg = load("resvg", dirs.resvg, r.resvg, fit: true)
-        let blur = Diff.blur(scale: options.scale)
         func pct(_ a: Bitmap?, _ b: Bitmap?) -> Diff? {
             guard let a, let b else { return nil }
-            return Diff.compare(a, b, blur: blur)
+            return options.referenceDiff(a, b)
         }
 
         let headWebKit = pct(webkit, headImage), headResvg = pct(resvg, headImage)
@@ -201,6 +201,7 @@ struct Comparer {
         print(
             "\nReferences: \(refs) · \(report.os) · font smoothing \(report.fontSmoothing ? "on" : "off") · tolerance \(String(format: "%g", report.tolerance)) pts"
         )
+        print("RGB channel threshold \(report.channelThreshold ?? Diff.threshold) after blur")
         let textCount = report.results.filter { $0.text == true }.count
         if report.textReference == "resvg" {
             printTextSummary(

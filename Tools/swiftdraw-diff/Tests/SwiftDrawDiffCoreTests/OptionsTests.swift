@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Exercise comparison job limits.
+// SwiftDraw fork change. Exercise comparison job limits and color sensitivity.
 import Foundation
 import Testing
 @testable import SwiftDrawDiffCore
@@ -18,6 +18,7 @@ struct OptionsTests {
         #expect(o.scale == 2)
         #expect(o.jobs == ProcessInfo.processInfo.activeProcessorCount)
         #expect(o.match == 1)
+        #expect(o.channelThreshold == 32)
         #expect(o.tolerance == 0.5)
         #expect(o.useCache)
     }
@@ -25,6 +26,69 @@ struct OptionsTests {
     @Test
     func limitsRendererConcurrency() throws {
         #expect(try Self.parse(["--jobs", "2", "a.svg"]).jobs == 2)
+    }
+
+    @Test(arguments: ["report", "compare"])
+    func tighterReferenceChecksLeaveTheVerdictCutoffsUnchanged(_ command: String) throws {
+        let options = try Self.parse([command, "--channel-threshold", "8", "panel.svg"])
+        #expect(options.channelThreshold == 8)
+        #expect(options.match == 1)
+        #expect(options.tolerance == 0.5)
+    }
+
+    @Test(arguments: ["-1", "1.5", "33", "255", "nan", ""])
+    func invalidChannelThresholds(_ invalid: String) {
+        #expect(throws: Options.Error.self) {
+            try Self.parse(["--channel-threshold", invalid, "panel.svg"])
+        }
+    }
+
+    @Test
+    func stricterReferenceChecksRevealThePaleDashboardPanel() throws {
+        let canvas = Bitmap.white(width: 1, height: 1)
+        let panel = Bitmap(width: 1, height: 1, pixels: [224, 244, 242, 255])
+        let ordinary = try #require(Options().referenceDiff(canvas, panel))
+        #expect(ordinary.ink == 1)
+        #expect(ordinary.differing == 0)
+        let strict = try Self.parse(["--channel-threshold", "8", "panel.svg"])
+        let diff = try #require(strict.referenceDiff(canvas, panel))
+        #expect(diff.ink == 1)
+        #expect(diff.differing == 1)
+        #expect(strict.referenceDiff(panel, canvas)?.score == 1)
+        #expect(strict.referenceDiff(canvas, canvas)?.ink == 0)
+        #expect(strict.referenceDiff(panel, panel)?.differing == 0)
+    }
+
+    @Test(arguments: [0, 8, 10, 32])
+    func sensitivityIncludesPaleColorsButStillRequiresADifferenceAboveTheThreshold(_ threshold: Int) throws {
+        let options = try Self.parse(["--channel-threshold", String(threshold), "panel.svg"])
+        let canvas = Bitmap.white(width: 1, height: 1)
+        func tint(_ change: Int) -> Bitmap {
+            Bitmap(width: 1, height: 1, pixels: [255, UInt8(255 - change), 255, 255])
+        }
+        #expect(options.referenceDiff(canvas, tint(threshold))?.differing == 0)
+        #expect(options.referenceDiff(canvas, tint(threshold + 1))?.differing == 1)
+    }
+
+    @Test
+    func oldAndNewReportsCanBeReadTogether() throws {
+        let old = Data(
+            """
+            {"swiftdraw":"fork","base":"upstream","head":"fork","engine":"WebKit","os":"macOS",
+             "scale":2,"tolerance":0.5,"match":1,"fontSmoothing":false,"textReference":"webkit",
+             "generated":0,"results":[]}
+            """.utf8
+        )
+        var scores = try JSONDecoder().decode(ScoresReport.self, from: old)
+        var comparison = try JSONDecoder().decode(CompareReport.self, from: old)
+        #expect(scores.channelThreshold == nil)
+        #expect(comparison.channelThreshold == nil)
+        scores.channelThreshold = 8
+        comparison.channelThreshold = 0
+        let encodedScores = try JSONEncoder().encode(scores)
+        let encodedComparison = try JSONEncoder().encode(comparison)
+        #expect(try JSONDecoder().decode(ScoresReport.self, from: encodedScores).channelThreshold == 8)
+        #expect(try JSONDecoder().decode(CompareReport.self, from: encodedComparison).channelThreshold == 0)
     }
 
     @Test
