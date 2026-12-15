@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="288" height="144" viewBox="0 0 288 144" font-family="Split" font-size="40">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Two font subsets with the same PostScript name</title>
+  <desc>The columns should match. The left sets letters on a path, spaced apart and fitted to a width.
+    The right repeats their shapes with rectangles.</desc>
+  <style>
+    @font-face {font-family: Split; unicode-range: U+0041; src: url(data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMkUhQ58AAAEoAAAAYGNtYXAADACUAAABkAAAADRnbHlmOIuWsAAAAcwAAAAYaGVhZCWlD5wAAACsAAAANmhoZWEEsgGTAAAA5AAAACRobXR4A4QAZAAAAYgAAAAIbG9jYQAMAAAAAAHEAAAABm1heHAABAAGAAABCAAAACBuYW1lJIapWwAAAeQAAAEvcG9zdAADAAAAAAMUAAAAIAABAAAAAQAABT1vml8PPPUAAwPoAAAAAOJ/ZgAAAAAA4n9mAABkAAABLAK8AAAAAwACAAAAAAAAAAEAAAMg/zgAAAH0AGQAZAEsAAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwHCAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAAEEAQQMg/zgAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAB9AAAAZAAZAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAAAQf//AAAAQf///8AAAQAAAAAAAAAAAAwAAAABAGQAAAEsArwAAwAAMxEzEWTIArz9RAAAAAgAZgABAAAAAAABAA8AAAABAAAAAAACAAcADwABAAAAAAAEABcAFgABAAAAAAAGABYALQADAAEECQABAB4AQwADAAEECQACAA4AYQADAAEECQAEAC4AbwADAAEECQAGACwAnVN3aWZ0RHJhdyBTcGxpdFJlZ3VsYXJTd2lmdERyYXcgU3BsaXQgUmVndWxhclN3aWZ0RHJhd1NwbGl0LVJlZ3VsYXIAUwB3AGkAZgB0AEQAcgBhAHcAIABTAHAAbABpAHQAUgBlAGcAdQBsAGEAcgBTAHcAaQBmAHQARAByAGEAdwAgAFMAcABsAGkAdAAgAFIAZQBnAHUAbABhAHIAUwB3AGkAZgB0AEQAcgBhAHcAUwBwAGwAaQB0AC0AUgBlAGcAdQBsAGEAcgAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==) format('truetype')}
+    @font-face {font-family: Split; unicode-range: U+0042; src: url(data:font/ttf;base64,AAEAAAAKAIAAAwAgT1MvMkUiRGgAAAEoAAAAYGNtYXAADACVAAABkAAAADRnbHlmeqdiWgAAAcwAAAAYaGVhZCc1DagAAACsAAAANmhoZWEGQgK/AAAA5AAAACRobXR4BRQAZAAAAYgAAAAIbG9jYQAMAAAAAAHEAAAABm1heHAABAAGAAABCAAAACBuYW1lJIapWwAAAeQAAAEvcG9zdAADAAAAAAMUAAAAIAABAAAAAQAAd6PYQl8PPPUAAwPoAAAAAOJ/ZgAAAAAA4n9mAABkAAACvADIAAAAAwACAAAAAAAAAAEAAAMg/zgAAAMgAGQAZAK8AAEAAAAAAAAAAAAAAAAAAAACAAEAAAACAAQAAQAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAwKKAZAABQAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAPz8/PwAAAEIAQgMg/zgAAAMgAMgAAAAAAAAAAAAAAAAAAAAgAAAB9AAAAyAAZAAAAAIAAAADAAAAFAADAAEAAAAUAAQAIAAAAAQABAABAAAAQv//AAAAQv///78AAQAAAAAAAAAAAAwAAAABAGQAAAK8AMgAAwAAMzUhFWQCWMjIAAAAAAgAZgABAAAAAAABAA8AAAABAAAAAAACAAcADwABAAAAAAAEABcAFgABAAAAAAAGABYALQADAAEECQABAB4AQwADAAEECQACAA4AYQADAAEECQAEAC4AbwADAAEECQAGACwAnVN3aWZ0RHJhdyBTcGxpdFJlZ3VsYXJTd2lmdERyYXcgU3BsaXQgUmVndWxhclN3aWZ0RHJhd1NwbGl0LVJlZ3VsYXIAUwB3AGkAZgB0AEQAcgBhAHcAIABTAHAAbABpAHQAUgBlAGcAdQBsAGEAcgBTAHcAaQBmAHQARAByAGEAdwAgAFMAcABsAGkAdAAgAFIAZQBnAHUAbABhAHIAUwB3AGkAZgB0AEQAcgBhAHcAUwBwAGwAaQB0AC0AUgBlAGcAdQBsAGEAcgAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==) format('truetype')}
+    @font-face {font-family: OtherLetters; unicode-range: U+0043-005A; src: local('Courier')}
+  </style>
+  <defs><path id="level" d="M24 42H128"/></defs>
+  <rect width="288" height="144" fill="#142d38"/>
+  <path d="M144 12V132" fill="none" stroke="#44616b" stroke-width="2"/>
+  <!-- A is tall and B is wide. OtherLetters excludes both, even when Courier is installed. -->
+  <g fill="#81dbca">
+    <text><textPath xlink:href="#level">ABBA</textPath></text>
+    <rect x="172" y="14" width="8" height="28"/>
+    <rect x="188" y="34" width="24" height="8"/>
+    <rect x="220" y="34" width="24" height="8"/>
+    <rect x="252" y="14" width="8" height="28"/>
+  </g>
+  <g fill="#ffcd67">
+    <text x="12" y="86" font-family="OtherLetters, Split" letter-spacing="8">BAAB</text>
+    <rect x="160" y="78" width="24" height="8"/>
+    <rect x="200" y="58" width="8" height="28"/>
+    <rect x="224" y="58" width="8" height="28"/>
+    <rect x="248" y="78" width="24" height="8"/>
+  </g>
+  <g fill="#ffa07b">
+    <text x="24" y="130" textLength="96" lengthAdjust="spacingAndGlyphs">AABBAA</text>
+    <rect x="171" y="102" width="6" height="28"/>
+    <rect x="183" y="102" width="6" height="28"/>
+    <rect x="195" y="122" width="18" height="8"/>
+    <rect x="219" y="122" width="18" height="8"/>
+    <rect x="243" y="102" width="6" height="28"/>
+    <rect x="255" y="102" width="6" height="28"/>
+  </g>
+</svg>

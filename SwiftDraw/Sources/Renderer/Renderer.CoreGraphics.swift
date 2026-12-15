@@ -333,8 +333,8 @@ struct CGProvider: RendererTypeProvider {
     /// The outlines of a run of glyphs at their positions, with the bold and oblique its face needs synthesized
     static func createGlyphPath(from run: LayerTree.GlyphRun) -> CGPath? {
         let font = createFont(for: run.attributes)
-        let face = font.face(named: run.fontName)
-        var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face))
+        let face = font.face(named: run.fontName, index: run.fontSlot)
+        var writer = GlyphOutlineWriter(face: face, synthesis: font.synthesis(for: face, index: run.fontSlot))
         let stretch = CGAffineTransform(scaleX: CGFloat(run.scaleX), y: 1)
         let path = CGMutablePath()
         for (glyph, position) in zip(run.glyphs, run.positions) {
@@ -356,6 +356,7 @@ struct CGProvider: RendererTypeProvider {
             rightToLeft: attributes.direction == .rtl,
             bidi: attributes.unicodeBidi,
             language: attributes.language,
+            subsets: font.subsets,
             synthesis: font.synthesis(for:)
         )
     }
@@ -446,7 +447,7 @@ struct CGProvider: RendererTypeProvider {
             // a local() face, resolved when the layer tree was built
             let ctFont = localFont(named: name, size: size)
             return CTFontCopyPostScriptName(ctFont) as String == name ? ctFont : nil
-        case .synthesized(let font, _):
+        case .synthesized(let font, _), .restricted(let font, _):
             return createCTFont(for: font, size: size, weight: weight, isItalic: isItalic)
         }
     }
@@ -463,10 +464,21 @@ struct CGProvider: RendererTypeProvider {
         var faceFonts: [CTFont] = []
         // SwiftDraw fork change. Rejected faces do not supply metrics for a later fallback.
         var primaryIndex: Int?
+        var subsets: FontSubsets?
 
         /// The face a run of shaped glyphs is in, by PostScript name: one of the faces, else an
         /// installed font CoreText fell back to
-        func face(named name: String) -> CTFont {
+        func face(named name: String, index: Int? = nil) -> CTFont {
+            if let index, faces.indices.contains(index), faceFonts.indices.contains(index),
+                faces[index].postScriptName == name
+            {
+                return faceFonts[index]
+            }
+            if subsets != nil {
+                // An untagged face came from Core Text fallback. A private font may
+                // have the same PostScript name as the installed one.
+                return CGProvider.localFont(named: name, size: CTFontGetSize(font))
+            }
             if CTFontCopyPostScriptName(font) as String == name { return font }
             if let face = faceFonts.first(where: { CTFontCopyPostScriptName($0) as String == name }) {
                 return face
@@ -477,6 +489,14 @@ struct CGProvider: RendererTypeProvider {
         /// The synthesis for a run's font: that of its face, or for a font CoreText substituted for
         /// missing glyphs (a system font), whatever its own weight and slant lack
         func synthesis(for runFont: CTFont) -> LayerTree.FontSynthesis {
+            synthesis(for: runFont, index: nil)
+        }
+
+        func synthesis(for runFont: CTFont, index: Int?) -> LayerTree.FontSynthesis {
+            if let index, faces.indices.contains(index) { return faces[index].synthesis }
+            if subsets != nil {
+                return CGProvider.fontSynthesis(for: runFont, weight: weight, isItalic: isItalic)
+            }
             let name = CTFontCopyPostScriptName(runFont) as String
             if let face = faces.first(where: { $0.postScriptName == name }) {
                 return face.synthesis
@@ -507,6 +527,8 @@ struct CGProvider: RendererTypeProvider {
         isItalic: Bool
     ) -> LayerTree.FontSynthesis {
         switch font {
+        case .restricted(let face, _):
+            return fontSynthesis(for: face, ctFont: ctFont, weight: weight, isItalic: isItalic)
         case .synthesized(_, let synthesis):
             return synthesis
         case .name, .systemUI:
@@ -699,8 +721,13 @@ struct CGProvider: RendererTypeProvider {
         isItalic: Bool
     ) -> SyntheticFont {
         let cgSize = CGFloat(size)
-        var faces: [(CTFont, LayerTree.FontSynthesis)] = []
+        var faces: [FontSubsets.Face] = []
         var primaryIndex: Int?
+        var primary: CTFont?
+        func defaultFace() -> CTFont {
+            createCTFont(for: .name("Times"), size: cgSize, weight: weight, isItalic: isItalic)
+                ?? localFont(named: "Times", size: cgSize)
+        }
         for (index, font) in fonts.enumerated() {
             // Repeated shaping and drawing can rebuild an already expanded cascade. Bound
             // each additional lookup before holding the font server for the entire list.
@@ -708,18 +735,41 @@ struct CGProvider: RendererTypeProvider {
             guard let ctFont = createCTFont(for: font, size: cgSize, weight: weight, isItalic: isItalic) else {
                 continue
             }
-            if faces.isEmpty { primaryIndex = index }
-            faces.append((ctFont, fontSynthesis(for: font, ctFont: ctFont, weight: weight, isItalic: isItalic)))
+            let coverage = font.coverage
+            if primary == nil, coverage?.range.contains(" ") ?? true {
+                primaryIndex = index
+                primary = ctFont
+            }
+            faces.append(
+                FontSubsets.Face(
+                    font: ctFont,
+                    name: CTFontCopyPostScriptName(ctFont) as String,
+                    coverage: coverage,
+                    synthesis: fontSynthesis(for: font, ctFont: ctFont, weight: weight, isItalic: isItalic)
+                )
+            )
         }
+        var font = primary ?? defaultFace()
         if faces.isEmpty {
-            let fallback =
-                createCTFont(for: .name("Times"), size: cgSize, weight: weight, isItalic: isItalic)
-                ?? localFont(named: "Times", size: cgSize)
-            faces = [(fallback, fontSynthesis(for: fallback, weight: weight, isItalic: isItalic))]
+            faces.append(
+                FontSubsets.Face(
+                    font: font,
+                    name: CTFontCopyPostScriptName(font) as String,
+                    coverage: nil,
+                    synthesis: fontSynthesis(for: font, weight: weight, isItalic: isItalic)
+                )
+            )
         }
-        var font = faces[0].0
-        if faces.count > 1 {
-            let descriptors = faces.dropFirst().map { CTFontCopyFontDescriptor($0.0) }
+        // Keep the original Core Text path for ordinary text. A duplicate name
+        // makes the descriptor alone ambiguous even without unicode-range.
+        var subsets: FontSubsets?
+        if faces.contains(where: { $0.coverage != nil })
+            || (faces.count > 1 && Set(faces.lazy.map(\.name)).count < faces.count)
+        {
+            let fallback = faces.first { $0.coverage == nil }?.font ?? (primary == nil ? font : defaultFace())
+            subsets = FontSubsets(faces: faces, fallback: fallback)
+        } else if faces.count > 1 {
+            let descriptors = faces.dropFirst().map { CTFontCopyFontDescriptor($0.font) }
             let cascade = CTFontDescriptorCreateWithAttributes(
                 [kCTFontCascadeListAttribute: descriptors] as CFDictionary
             )
@@ -727,11 +777,12 @@ struct CGProvider: RendererTypeProvider {
         }
         return SyntheticFont(
             font: font,
-            faces: faces.map { (CTFontCopyPostScriptName($0.0) as String, $0.1) },
+            faces: faces.map { ($0.name, $0.synthesis) },
             weight: weight,
             isItalic: isItalic,
-            faceFonts: faces.map(\.0),
-            primaryIndex: primaryIndex
+            faceFonts: faces.map(\.font),
+            primaryIndex: primaryIndex,
+            subsets: subsets
         )
     }
 

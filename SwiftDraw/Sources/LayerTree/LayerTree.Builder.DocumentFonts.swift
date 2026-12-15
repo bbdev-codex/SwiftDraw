@@ -165,7 +165,7 @@ extension LayerTree.Builder {
             for family in families {
                 guard SVGResourceBudget.spend(64) else { return nil }
                 var result: (CTFont, Font)?
-                visitFonts(in: family, weight: weight, style: style, order: .lastRuleFirst) { candidate in
+                visitFonts(in: family, weight: weight, style: style, order: .metrics) { candidate in
                     result = resolve(candidate)
                     return result == nil
                 }
@@ -191,7 +191,7 @@ extension LayerTree.Builder.DocumentFonts {
         return SVGResourceBudget.spend(0) ? fonts : []
     }
 
-    private enum Order { case document, lastRuleFirst }
+    private enum Order { case document, metrics }
 
     /// Resolve one family at a time. Keep looking only while the visitor
     /// needs another candidate. A tie among CSS rules gives later rules
@@ -220,10 +220,22 @@ extension LayerTree.Builder.DocumentFonts {
                 for index in matches.indices {
                     let entry = matches[order == .document ? index : matches.count - index - 1]
                     guard SVGResourceBudget.spend(128) else { return }
+                    // CSS Fonts 4 §5.2. The first available font must include U+0020 in
+                    // its declared range. It need not contain a space glyph. Do this before
+                    // loading any font bytes. A masked alias still hides an installed family.
+                    if order == .metrics, !entry.face.unicodeRange.contains(" ") {
+                        available = true
+                        continue
+                    }
                     guard let font = sourceFont(for: entry) else { continue }
                     available = true
                     let synthesis = LayerTree.Builder.makeFontSynthesis(for: entry.face, weight: weight, style: style)
-                    guard visit(synthesis.isEmpty ? font : .synthesized(font, synthesis)) else { return }
+                    let styled = synthesis.isEmpty ? font : .synthesized(font, synthesis)
+                    if order == .document, let coverage = entry.coverage {
+                        guard visit(.restricted(styled, coverage)) else { return }
+                    } else if !visit(styled) {
+                        return
+                    }
                 }
                 if available || !SVGResourceBudget.spend(0) { return }
             }

@@ -140,7 +140,8 @@ extension LayerTree.Builder {
         var buffer = TextShapingBuffer()
         func flush() {
             guard !buffer.text.isEmpty else { return }
-            line.append(NSAttributedString(string: buffer.text, attributes: attributes))
+            let span = NSAttributedString(string: buffer.text, attributes: attributes)
+            line.append(fonts.last?.subsets?.select(in: span) ?? span)
             buffer.finishRun()
         }
 

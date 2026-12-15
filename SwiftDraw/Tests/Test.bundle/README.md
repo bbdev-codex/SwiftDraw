@@ -1,6 +1,22 @@
 # Test Fonts
 
-Fonts used for testing WOFF/WOFF2 parsing and rendering. All fonts are licensed under the [SIL Open Font License](OFL.txt).
+## Original split fonts
+
+The fork supplies two tiny TrueType fixtures under the project's
+[zlib license](../../../LICENSE.txt). The [generator](../../../Tools/Corpus/font-subsets.py)
+creates both fonts from rectangles without using any third-party font.
+Each font uses the PostScript name `SwiftDrawSplit-Regular` and one
+visible glyph with ID 1. The shared names and IDs are intentional.
+
+| File | Character | Ink at 40 pt | Advance |
+| --- | --- | --- | --- |
+| SplitA.ttf | A (U+0041) | 8 × 28 pt | 16 pt |
+| SplitB.ttf | B (U+0042) | 24 × 8 pt | 32 pt |
+
+## Third-party test fonts
+
+The fonts below are used for WOFF/WOFF2 parsing and rendering. They are
+licensed under the [SIL Open Font License](OFL.txt).
 
 | Filename | Font | Author | Description |
 |----------|------|--------|-------------|

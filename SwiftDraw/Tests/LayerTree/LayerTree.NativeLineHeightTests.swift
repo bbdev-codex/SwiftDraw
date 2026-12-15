@@ -199,6 +199,43 @@ struct NativeLineHeightTests {
     }
 
     @Test
+    func geometrySkipsFacesWhichExcludeSpaceAndNamedInstalledFamiliesUnderneathThem() throws {
+        let (data, _) = try fixture()
+        let absolute = "url(data:font/ttf;base64,\(data.base64EncodedString()))"
+        let xml = """
+            <svg width="1lh" height="1rlh" style="font: 40px Helvetica, 'Apple Color Emoji'">
+              <style>
+                @font-face {font-family: Helvetica; src: \(absolute); unicode-range: U+0300-03FF}
+              </style>
+            </svg>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxFontBytes = 0
+        let image = try SVG(parsingXML: xml, limits: limits)
+        let expected = normal("Apple Color Emoji", size: 40)
+        #expect(image.size.width == expected)
+        #expect(image.size.height == expected)
+    }
+
+    @Test
+    func laterRuleOnlyReplacesItsPartOfTheCompositeFace() throws {
+        let (data, _) = try fixture()
+        let xml = """
+            <svg width="1lh" height="1rlh" style="font: 40px Box">
+              <style>
+                @font-face {font-family: Box; src: local('Courier'); unicode-range: U+0-3F}
+                @font-face {font-family: Box; src: url(data:font/ttf;base64,\(data.base64EncodedString()));
+                  unicode-range: U+0030-39, U+0041-5a}
+              </style>
+            </svg>
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxFontBytes = 0
+        let image = try SVG(parsingXML: xml, limits: limits)
+        #expect(image.size.width == normal("Courier", size: 40))
+    }
+
+    @Test
     func geometryOnlyFontResolutionIsLazyAndBudgeted() throws {
         let (_, css) = try fixture()
         var limits = SVG.Limits.untrusted

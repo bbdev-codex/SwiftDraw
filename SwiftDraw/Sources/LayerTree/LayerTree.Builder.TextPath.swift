@@ -447,16 +447,21 @@ extension LayerTree.Builder {
     /// Alternating CJK, Latin and emoji commonly revisit the same fallback faces.
     /// Retain the outline counter for each face within this run.
     private final class ProjectedFace {
+        struct Key: Hashable {
+            let name: String
+            let slot: Int?
+        }
+
         let font: CTFont
         var writer: GlyphOutlineWriter
         #if canImport(ImageIO)
         let usesColorGlyphs: Bool
         #endif
 
-        init(named name: String, in cascade: CGProvider.SyntheticFont) {
-            let face = cascade.face(named: name)
+        init(key: Key, in cascade: CGProvider.SyntheticFont) {
+            let face = cascade.face(named: key.name, index: key.slot)
             self.font = face
-            self.writer = GlyphOutlineWriter(face: face, synthesis: cascade.synthesis(for: face))
+            self.writer = GlyphOutlineWriter(face: face, synthesis: cascade.synthesis(for: face, index: key.slot))
             #if canImport(ImageIO)
             self.usesColorGlyphs = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
             #endif
@@ -495,7 +500,7 @@ extension LayerTree.Builder {
             let decorations = decorationGeometry(for: run, isClip: isClip)
             let ink = decorations.isEmpty ? layer : LayerTree.Layer()
             var decoratedMidpoint: LayerTree.Float?
-            var faces = [String: ProjectedFace]()
+            var faces = [ProjectedFace.Key: ProjectedFace]()
             var outlines = CGMutablePath()
 
             func flush() {
@@ -529,12 +534,13 @@ extension LayerTree.Builder {
                     decoratedMidpoint = midpoint
                 }
                 let face: ProjectedFace
-                if let cached = faces[glyph.fontName] {
+                let key = ProjectedFace.Key(name: glyph.fontName, slot: glyph.fontSlot)
+                if let cached = faces[key] {
                     face = cached
                 } else {
-                    face = ProjectedFace(named: glyph.fontName, in: font)
+                    face = ProjectedFace(key: key, in: font)
                     if faces.count == 16 { faces.removeAll(keepingCapacity: true) }
-                    faces[glyph.fontName] = face
+                    faces[key] = face
                 }
                 if let origin = glyph.uprightOrigin {
                     let upright = LayerTree.Transform.Matrix(
@@ -553,6 +559,7 @@ extension LayerTree.Builder {
                     let placed = LayerTree.GlyphRun(
                         attributes: attributes,
                         fontName: glyph.fontName,
+                        fontSlot: glyph.fontSlot,
                         glyphs: [glyph.glyph],
                         positions: [.zero]
                     )

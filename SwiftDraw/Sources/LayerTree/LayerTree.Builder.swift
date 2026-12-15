@@ -982,7 +982,7 @@ extension LayerTree.Builder {
         let families = Self.admitFamilies(state.fontFamily) ? state.fontFamily : []
         return LayerTree.TextAttributes(
             color: fill,
-            font: families.flatMap { makeFonts(with: $0, weight: state.fontWeight, style: state.fontStyle) },
+            font: fontCascade(families, weight: state.fontWeight, style: state.fontStyle),
             size: state.fontSize,
             weight: state.fontWeight,
             isItalic: state.fontStyle != .normal,
@@ -992,6 +992,16 @@ extension LayerTree.Builder {
             unicodeBidi: state.unicodeBidi,
             language: state.language
         )
+    }
+
+    // CSS Fonts 4 §5.2. Preserve the order of families. Within a family the
+    // last matching rule wins on the intersection of its range and character map.
+    func fontCascade(
+        _ families: [DOM.FontFamily],
+        weight: Int,
+        style: DOM.FontStyle
+    ) -> [LayerTree.TextAttributes.Font] {
+        families.flatMap { makeFonts(with: $0, weight: weight, style: style).reversed() }
     }
 
     // SwiftDraw fork change. Intrinsic dimensions can be the first use of a

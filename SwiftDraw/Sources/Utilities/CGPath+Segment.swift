@@ -148,7 +148,8 @@ extension String {
         rightToLeft: Bool = false,
         bidi: DOM.UnicodeBidi = .normal,
         verticalForms: Bool = false,
-        language: String? = nil
+        language: String? = nil,
+        subsets: CGProvider.FontSubsets? = nil
     ) -> CTLine {
         var attributes: [CFString: Any] = [kCTFontAttributeName: font]
         if let language { attributes[kCTLanguageAttributeName] = language }
@@ -172,6 +173,9 @@ extension String {
             attributes[kCTLigatureAttributeName] = 0
         }
         let attString = CFAttributedStringCreate(nil, self as CFString, attributes as CFDictionary)!
+        if let subsets {
+            return CTLineCreateWithAttributedString(subsets.select(in: attString as NSAttributedString))
+        }
         return CTLineCreateWithAttributedString(attString)
     }
 
@@ -182,6 +186,7 @@ extension String {
         rightToLeft: Bool = false,
         bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
+        subsets: CGProvider.FontSubsets? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGPath? {
         let path = CGMutablePath()
@@ -193,6 +198,7 @@ extension String {
             rightToLeft: rightToLeft,
             bidi: bidi,
             language: language,
+            subsets: subsets,
             synthesis: synthesis
         ) {
             writer,
@@ -246,10 +252,18 @@ extension String {
         rightToLeft: Bool,
         bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
+        subsets: CGProvider.FontSubsets? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis,
         emit: (inout GlyphOutlineWriter, CGGlyph, CGPoint, CGFloat) -> Bool
     ) -> Bool {
-        let line = toLine(font: font, kerning: kerning, rightToLeft: rightToLeft, bidi: bidi, language: language)
+        let line = toLine(
+            font: font,
+            kerning: kerning,
+            rightToLeft: rightToLeft,
+            bidi: bidi,
+            language: language,
+            subsets: subsets
+        )
         let glyphRuns = CTLineGetGlyphRuns(line)
         // synthesized bold widens each glyph's advance, moving the glyphs after it
         var boldAdvance = CGFloat(0)
@@ -260,7 +274,8 @@ extension String {
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let runFont = resolveRunFont(attributes: attributes, fallback: font)
             // SwiftDraw fork change. Account for the generated outlines before adding them to the line.
-            var writer = GlyphOutlineWriter(face: runFont, synthesis: synthesis(runFont))
+            let style = subsets?.synthesis(in: attributes, for: runFont) ?? synthesis(runFont)
+            var writer = GlyphOutlineWriter(face: runFont, synthesis: style)
             let boldOffset = writer.boldOffset
             for idx in 0..<CTRunGetGlyphCount(run) {
                 guard !Task.isCancelled else { return false }
@@ -286,15 +301,18 @@ extension String {
         rightToLeft: Bool = false,
         bidi: DOM.UnicodeBidi = .normal,
         language: String? = nil,
+        subsets: CGProvider.FontSubsets? = nil,
         synthesis: (CTFont) -> LayerTree.FontSynthesis = { _ in [] }
     ) -> CGFloat {
-        let line = toLine(font: font, rightToLeft: rightToLeft, bidi: bidi, language: language)
+        let line = toLine(font: font, rightToLeft: rightToLeft, bidi: bidi, language: language, subsets: subsets)
         var width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         let glyphRuns = CTLineGetGlyphRuns(line)
         for idx in 0..<CFArrayGetCount(glyphRuns) {
             let run = unsafeBitCast(CFArrayGetValueAtIndex(glyphRuns, idx), to: CTRun.self)
-            let runFont = resolveRunFont(attributes: CTRunGetAttributes(run) as NSDictionary, fallback: font)
-            if synthesis(runFont).contains(.bold) {
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            let runFont = resolveRunFont(attributes: attributes, fallback: font)
+            let style = subsets?.synthesis(in: attributes, for: runFont) ?? synthesis(runFont)
+            if style.contains(.bold) {
                 width += Self.syntheticBoldOffset(for: runFont) * CGFloat(CTRunGetGlyphCount(run))
             }
         }

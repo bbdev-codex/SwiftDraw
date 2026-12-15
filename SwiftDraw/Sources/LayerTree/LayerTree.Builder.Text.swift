@@ -93,6 +93,7 @@ extension LayerTree.Builder {
 
     struct PlacedGlyph: Equatable {
         var fontName: String
+        var fontSlot: Int?
         var glyph: UInt16
         var position: LayerTree.Point
         /// `lengthAdjust="spacingAndGlyphs"`: the glyph is stretched horizontally about its origin
@@ -747,6 +748,7 @@ extension LayerTree.Builder {
                     contentsOf: shape.glyphs.map {
                         PlacedGlyph(
                             fontName: $0.fontName,
+                            fontSlot: $0.fontSlot,
                             glyph: $0.glyph,
                             position: LayerTree.Point(visualX + $0.offset.x * scale, pen.y + $0.offset.y),
                             scaleX: scale,
@@ -1183,6 +1185,7 @@ extension LayerTree.Builder {
         let glyphs = run.glyphs?.map {
             PlacedGlyph(
                 fontName: $0.fontName,
+                fontSlot: $0.fontSlot,
                 glyph: $0.glyph,
                 position: LayerTree.Point($0.position.x + shift, $0.position.y),
                 scaleX: $0.scaleX
@@ -1341,6 +1344,7 @@ extension LayerTree.Builder {
                     LayerTree.GlyphRun(
                         attributes: att,
                         fontName: run.fontName,
+                        fontSlot: run.fontSlot,
                         glyphs: run.glyphs.map(\.glyph),
                         positions: run.glyphs.map { LayerTree.Point(point.x + $0.x, point.y - $0.y) }
                     )
@@ -1352,7 +1356,7 @@ extension LayerTree.Builder {
                 do {
                     if let color = try makeColorGlyphLayer(
                         for: run,
-                        face: font.face(named: run.fontName),
+                        face: font.face(named: run.fontName, index: run.fontSlot),
                         images: &images
                     ) {
                         layer.appendContents(.layer(color))
@@ -1436,7 +1440,9 @@ extension LayerTree.Builder {
         var runs = [LayerTree.GlyphRun]()
         for glyph in glyphs {
             let position = LayerTree.Point(glyph.position.x, glyph.position.y + baseline)
-            if let last = runs.last, last.fontName == glyph.fontName, last.scaleX == glyph.scaleX {
+            if let last = runs.last, last.fontName == glyph.fontName, last.fontSlot == glyph.fontSlot,
+                last.scaleX == glyph.scaleX
+            {
                 runs[runs.count - 1].glyphs.append(glyph.glyph)
                 runs[runs.count - 1].positions.append(position)
             } else {
@@ -1444,6 +1450,7 @@ extension LayerTree.Builder {
                     LayerTree.GlyphRun(
                         attributes: attributes,
                         fontName: glyph.fontName,
+                        fontSlot: glyph.fontSlot,
                         glyphs: [glyph.glyph],
                         positions: [position],
                         scaleX: glyph.scaleX
@@ -1518,6 +1525,7 @@ extension LayerTree.Builder {
                 rightToLeft: attributes.direction == .rtl,
                 bidi: attributes.unicodeBidi,
                 language: attributes.language,
+                subsets: font.subsets,
                 synthesis: font.synthesis(for:)
             )
         )
@@ -1615,6 +1623,7 @@ extension LayerTree.Builder {
             rightToLeft: attributes.direction == .rtl,
             bidi: attributes.unicodeBidi,
             language: attributes.language,
+            subsets: font.subsets,
             synthesis: font.synthesis(for:)
         )
         return LayerTree.Size(

@@ -57,6 +57,7 @@ extension LayerTree.Builder {
     struct ShapedRun: Equatable {
         /// PostScript name of the face: a requested font, or one the shaper fell back to
         var fontName: String
+        var fontSlot: Int?
         var glyphs: [ShapedGlyph]
         var synthesizedVerticalMetrics: VerticalMetrics?
         var rightToLeft = false
@@ -65,6 +66,7 @@ extension LayerTree.Builder {
     /// A glyph of a character, about the character's origin on the baseline (y down)
     struct CharacterGlyph: Equatable {
         var fontName: String
+        var fontSlot: Int?
         var glyph: UInt16
         var offset: LayerTree.Point
         var uprightOrigin: LayerTree.Point?
@@ -178,7 +180,7 @@ extension LayerTree.Builder {
             starts.append(offset)
             offset += character.utf16.count
         }
-        var glyphs = Array(repeating: [(String, ShapedGlyph)](), count: starts.count)
+        var glyphs = Array(repeating: [(String, ShapedGlyph, Int?)](), count: starts.count)
         // Core Text gives runs and their glyphs in paint order. Keep the first
         // occurrence of each cluster, including marks or fallback glyphs spread
         // across several runs. Ordinary LTR lines need no extra array.
@@ -198,7 +200,7 @@ extension LayerTree.Builder {
                 }
                 guard lower < glyphs.count else { continue }
                 if trackOrder, glyphs[lower].isEmpty { order.append(lower) }
-                glyphs[lower].append((run.fontName, glyph))
+                glyphs[lower].append((run.fontName, glyph, run.fontSlot))
             }
         }
         if trackOrder, reordered {
@@ -223,7 +225,7 @@ extension LayerTree.Builder {
         // end, so it keeps its place over its base
         let metrics = runs.first?.synthesizedVerticalMetrics
         var end = LayerTree.Float(0)
-        func cluster(_ glyphs: [(String, ShapedGlyph)]) -> ShapedCharacter {
+        func cluster(_ glyphs: [(String, ShapedGlyph, Int?)]) -> ShapedCharacter {
             let advance = glyphs.reduce(0) { $0 + $1.1.advance }
             let start = advance == 0 ? end : glyphs.map(\.1.x).min() ?? end
             let displacement = visualOrder && reordered && !reorderedClusters ? start - end : 0
@@ -239,6 +241,7 @@ extension LayerTree.Builder {
                     if cell != nil { origin?.x += correction }
                     return CharacterGlyph(
                         fontName: $0.0,
+                        fontSlot: $0.2,
                         glyph: $0.1.glyph,
                         offset: LayerTree.Point($0.1.x - start, -$0.1.y),
                         uprightOrigin: origin
@@ -298,6 +301,7 @@ extension LayerTree.Builder {
     static func browserAscent(of face: CTFont, primary: LayerTree.TextAttributes.Font?) -> LayerTree.Float {
         let ascent = LayerTree.Float(CTFontGetAscent(face))
         switch primary {
+        case .restricted(let font, _): return browserAscent(of: face, primary: font)
         case .truetype, .synthesized: return ascent
         default:
             let family = CTFontCopyFamilyName(face) as String
@@ -326,7 +330,8 @@ extension LayerTree.Builder {
             rightToLeft: !verticalForms && attributes.direction == .rtl,
             bidi: verticalForms ? .normal : attributes.unicodeBidi,
             verticalForms: verticalForms,
-            language: attributes.language
+            language: attributes.language,
+            subsets: font.subsets
         )
         let metrics = verticalForms ? synthesizedVerticalMetrics(font: font.font, attributes: attributes) : nil
         return shapedRuns(line, verticalForms: verticalForms, metrics: metrics, sourceIndices: sourceIndices) { _ in
@@ -353,7 +358,9 @@ extension LayerTree.Builder {
             let attributes = CTRunGetAttributes(run) as NSDictionary
             let font = fontForRun(attributes)
             let face = "".resolveRunFont(attributes: attributes, fallback: font.font)
-            let boldOffset = font.synthesis(for: face).contains(.bold) ? String.syntheticBoldOffset(for: face) : 0
+            let slot = font.subsets?.index(in: attributes, for: face)
+            let boldOffset =
+                font.synthesis(for: face, index: slot).contains(.bold) ? String.syntheticBoldOffset(for: face) : 0
             let usesColorFont = CTFontGetSymbolicTraits(face).contains(.traitColorGlyphs)
             let count = CTRunGetGlyphCount(run)
             guard count > 0 else { continue }
@@ -395,6 +402,7 @@ extension LayerTree.Builder {
             runs.append(
                 ShapedRun(
                     fontName: CTFontCopyPostScriptName(face) as String,
+                    fontSlot: slot,
                     glyphs: glyphs,
                     synthesizedVerticalMetrics: metrics,
                     rightToLeft: CTRunGetStatus(run).contains(.rightToLeft)

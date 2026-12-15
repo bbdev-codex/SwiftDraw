@@ -252,6 +252,8 @@ extension LayerTree {
         /// PostScript name of the face the glyph ids are in: one of the requested fonts, or one the
         /// shaper fell back to for characters they lack
         var fontName: String
+        /// Position in the resolved cascade for explicitly selected font subsets.
+        var fontSlot: Int?
         var glyphs: [UInt16]
         /// the origin of each glyph on the baseline, in user space
         var positions: [Point]
@@ -285,6 +287,14 @@ extension LayerTree {
             /// An `@font-face` face drawn with synthesized bold or oblique, because it lacks the weight or
             /// slant asked for (CSS Fonts 4 §5.2, `font-synthesis`)
             indirect case synthesized(Font, FontSynthesis)
+
+            /// A CSS restriction belongs to the declaration, even if aliases share the same bytes.
+            indirect case restricted(Font, FontCoverage)
+
+            var coverage: FontCoverage? {
+                if case .restricted(_, let coverage) = self { return coverage }
+                return nil
+            }
         }
     }
 

@@ -66,6 +66,7 @@ extension LayerTree.Builder {
         let font = CGProvider.createFont(for: attributes)
         let synthesized = synthesizedVerticalMetrics(font: font.font, attributes: attributes)
         var lastName: String?
+        var lastSlot: Int?
         var face = font.font
         for index in clusters.indices {
             guard let first = clusters[index].glyphs.first else { continue }
@@ -73,9 +74,10 @@ extension LayerTree.Builder {
             if let synthesized {
                 metrics = synthesized
             } else {
-                if lastName != first.fontName {
+                if lastName != first.fontName || lastSlot != first.fontSlot {
                     lastName = first.fontName
-                    face = font.face(named: first.fontName)
+                    lastSlot = first.fontSlot
+                    face = font.face(named: first.fontName, index: first.fontSlot)
                 }
                 var glyph = CGGlyph(first.glyph)
                 var translation = CGSize.zero

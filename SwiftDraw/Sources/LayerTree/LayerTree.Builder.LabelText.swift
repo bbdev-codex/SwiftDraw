@@ -21,12 +21,14 @@ extension LayerTree.Builder.LabelLayout {
         let ascent: Float
         let descent: Float
         let normalHeight: Float
+        let subsets: CGProvider.FontSubsets?
 
         init(attributes: LayerTree.TextAttributes) {
             self.attributes = attributes
             let selected = CGProvider.createFont(for: attributes)
             let primary = selected.primaryIndex.map { attributes.font[$0] }
             self.face = selected.font
+            self.subsets = selected.subsets
             self.ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
             self.descent = Float(CTFontGetDescent(face))
             self.normalHeight = LayerTree.Builder.normalLineHeight(ascent: self.ascent, face: face)
@@ -40,7 +42,7 @@ extension LayerTree.Builder.LabelLayout {
         let key = FontKey(family: style.family, size: style.size, weight: style.weight, style: style.slant)
         if let cached = fonts[key] { return cached }
         guard fonts.count < 256 else { throw LabelIssue("label exceeds the font limit") }
-        let families = style.family.flatMap { builder.makeFonts(with: $0, weight: style.weight, style: style.slant) }
+        let families = builder.fontCascade(style.family, weight: style.weight, style: style.slant)
         let attributes = LayerTree.TextAttributes(
             color: .black,
             font: families,
@@ -143,7 +145,12 @@ extension LayerTree.Builder.LabelLayout {
                 attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
             }
             formats.append(RunStyle(style: run.style, font: face, spacer: run.spacer, box: box))
-            text.append(NSAttributedString(string: run.text, attributes: attributes))
+            let span = NSAttributedString(string: run.text, attributes: attributes)
+            if box == nil, run.spacer == nil, let subsets = face.subsets {
+                text.append(subsets.select(in: span))
+            } else {
+                text.append(span)
+            }
         }
         // The options variant can decline pathological Unicode input. Keep bounded layout
         // enabled and let the enclosing switch select its SVG branch when shaping is refused.
@@ -327,6 +334,7 @@ extension LayerTree.Builder.LabelLayout {
         let glyphRun = LayerTree.GlyphRun(
             attributes: attributes,
             fontName: CTFontCopyPostScriptName(run.face) as String,
+            fontSlot: run.format.font.subsets?.index(in: CTRunGetAttributes(run.shaped) as NSDictionary, for: run.face),
             glyphs: glyphs,
             positions: positions.map { .init(baseline.x + Float($0.x), y - Float($0.y)) }
         )
