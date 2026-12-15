@@ -127,6 +127,52 @@ struct ParserXMLForeignObjectTests {
         #expect(text == ["\u{a0}", " D\n"])
     }
 
+    @Test(
+        arguments: [
+            ("row", "flex-start", "self-end", false, false),
+            ("row-reverse", "start", "flex-end", false, true),
+            ("column", "left", "end", true, false),
+            ("column-reverse", "right", "self-start", true, true),
+        ] as [(String, String, String, Bool, Bool)]
+    )
+    func flexEdgesSurviveUntilTheInheritedDirectionIsKnown(
+        _ flow: String,
+        main: String,
+        cross: String,
+        column: Bool,
+        reversed: Bool
+    ) throws {
+        let svg = try parse(
+            """
+            <style>
+                #diagram .items {
+                    justify-content: \(main) !important;
+                    align-items: \(cross);
+                    flex-direction: \(flow.uppercased());
+                }
+            </style>
+            <foreignObject width="200" height="100">
+                <div xmlns="http://www.w3.org/1999/xhtml" dir="rtl">
+                    <div class="items" style="display:flex;justify-content:center;align-items:left;flex-direction:bad">
+                        <span dir="ltr">A</span><span>B</span>
+                    </div>
+                </div>
+            </foreignObject>
+            """
+        )
+        let object = try #require(svg.childElements.first as? DOM.ForeignObject)
+        let root = try #require(object.content)
+        let outer = try #require(elements(in: root).first)
+        let container = try #require(elements(in: outer).first)
+        #expect(outer.direction == .rtl)
+        #expect(container.direction == nil)
+        #expect(container.flexDirection.isColumn == column)
+        #expect(container.flexDirection.isReversed == reversed)
+        #expect(container.justifyContent.rawValue == main)
+        #expect(container.alignItems.rawValue == cross)
+        #expect(elements(in: container).map(\.direction) == [.ltr, nil])
+    }
+
     @Test
     func xhtmlDoesNotAffectSurroundingSVG() throws {
         let svg = try parse(

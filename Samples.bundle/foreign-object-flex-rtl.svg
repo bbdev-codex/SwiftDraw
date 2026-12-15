@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="292" height="80" viewBox="0 0 292 80">
+  <title>Right-to-left flex row and column</title>
+  <desc>The two panels should match. The blue A starts on the right. B goes to its left, then below it.</desc>
+  <style>
+    .items { display:flex; width:100%; text-align:left; justify-content:flex-start; align-items:flex-start }
+    .column { flex-direction:column }
+    .row { flex-direction:row }
+    .a { width:44px; background:#236374; color:white }
+    .b { width:24px; background:#eab144; color:#292318 }
+    div { font:14px/20px Helvetica; white-space:nowrap }
+  </style>
+  <rect x="10" y="5" width="130" height="65" fill="#eef2f4"/>
+  <rect x="154" y="5" width="130" height="65" fill="#eef2f4"/>
+  <foreignObject x="10" y="5" width="130" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="items row" dir="rtl">
+      <span class="a">A</span><span class="b">B</span>
+    </div>
+  </foreignObject>
+  <foreignObject x="10" y="30" width="130" height="40">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="items column" dir="rtl">
+      <span class="a">A</span><span class="b">B</span>
+    </div>
+  </foreignObject>
+  <foreignObject x="240" y="5" width="44" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="a">A</div>
+  </foreignObject>
+  <foreignObject x="216" y="5" width="24" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="b">B</div>
+  </foreignObject>
+  <foreignObject x="240" y="30" width="44" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="a">A</div>
+  </foreignObject>
+  <foreignObject x="260" y="50" width="24" height="20">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="b">B</div>
+  </foreignObject>
+</svg>

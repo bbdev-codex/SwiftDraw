@@ -147,6 +147,7 @@ extension LayerTree.Builder {
             let width: Float
             let height: Float
             var inline = false
+            var direction: DOM.Label.Direction?
             var blockMargins: Insets?
             var marginAdjustment: Float = 0
             var baseline: Float?
@@ -235,7 +236,7 @@ extension LayerTree.Builder.LabelLayout {
             root: root
         )
         let flex = label.display == .flex || label.display == .inlineFlex
-        let row = flex && !label.column
+        let row = flex && !label.flexDirection.isColumn
         let inline = label.display == .inlineBlock || label.display == .inlineFlex
         let table = label.display == .tableCell || label.display == .table
         let shrink = (fit || inline || table) && x.fixed == nil
@@ -287,10 +288,14 @@ extension LayerTree.Builder.LabelLayout {
         if label.clip {
             layer.clip = [.init(shape: .rect(within: frame, radii: .zero), transform: .identity)]
         }
+        let main = FlexAxis(horizontal: row, direction: style.direction, reversed: label.flexDirection.isReversed)
+        let cross = FlexAxis(horizontal: !row, direction: style.direction)
+        let backwards = flex && main.backwards
         var offset: Float = 0
         if flex {
-            let free = row ? width - intrinsic.width : height - intrinsic.height
-            offset = Self.flexOffset(label.justifyContent, free: free)
+            let length = row ? intrinsic.width : intrinsic.height
+            offset = main.offset(label.justifyContent, free: (row ? width : height) - length)
+            if backwards { offset += length }
         } else if !inline && label.vertical == .middle {
             offset = (height - intrinsic.height) / 2
         } else if !inline && label.vertical == .bottom {
@@ -299,9 +304,17 @@ extension LayerTree.Builder.LabelLayout {
         var lastBaseline: Float?
         for child in children {
             offset += child.marginAdjustment
+            // Walking the cursor backwards keeps the children in paint order and
+            // leaves each child's own text direction intact.
+            let advance = row ? child.width : child.height
+            if backwards { offset -= advance }
             var across: Float = 0
             if flex {
-                across = Self.flexOffset(label.alignItems, free: row ? height - child.height : width - child.width)
+                across = cross.offset(
+                    label.alignItems,
+                    free: row ? height - child.height : width - child.width,
+                    item: child.direction
+                )
             } else if child.inline {
                 across = style.horizontalOffset(width - child.width, rtl: style.direction == .rtl)
             }
@@ -309,13 +322,14 @@ extension LayerTree.Builder.LabelLayout {
             let y = padding.top + (row ? across : offset)
             if let baseline = child.baseline { lastBaseline = margin.top + y + baseline }
             layer.appendContents(.layer(child.placed(x: x, y: y)))
-            offset += row ? child.width : child.height
+            if !backwards { offset += advance }
         }
         return Box(
             layer: layer,
             width: frame.width + margin.width,
             height: frame.height + margin.height,
             inline: inline,
+            direction: style.direction,
             blockMargins: label.display == .block ? margin : nil,
             baseline: label.clip ? nil : lastBaseline
         )
@@ -352,13 +366,29 @@ extension LayerTree.Builder.LabelLayout {
         return adjustment
     }
 
-    /// Negative free space is intentional. diagrams.net centers a multiline label in a one-pixel
-    /// high flex box and uses the top padding to set its vertical anchor.
-    private static func flexOffset(_ alignment: DOM.Label.Alignment, free: Float) -> Float {
-        switch alignment {
-        case .center: return free / 2
-        case .end, .right: return free
-        default: return 0
+    /// CSS Flexbox §5.1 and Box Alignment §4.1. Reversing the main axis swaps the flex
+    /// edges only. The logical start still follows the writing direction.
+    private struct FlexAxis {
+        let horizontal: Bool
+        let direction: DOM.Label.Direction
+        var reversed = false
+
+        var backwards: Bool { (horizontal && direction == .rtl) != reversed }
+
+        /// Physical offset from the left or top of the padded content area. Negative free
+        /// space lets diagrams.net center a multiline label in a one-pixel high box.
+        func offset(_ alignment: DOM.Label.FlexAlignment, free: Float, item: DOM.Label.Direction? = nil) -> Float {
+            switch alignment {
+            case .center: return free / 2
+            case .flexStart: return backwards ? free : 0
+            case .flexEnd: return backwards ? 0 : free
+            case .start: return horizontal && direction == .rtl ? free : 0
+            case .end: return horizontal && direction == .rtl ? 0 : free
+            case .selfStart: return horizontal && (item ?? direction) == .rtl ? free : 0
+            case .selfEnd: return horizontal && (item ?? direction) == .rtl ? 0 : free
+            case .left: return 0
+            case .right: return horizontal ? free : 0
+            }
         }
     }
 }

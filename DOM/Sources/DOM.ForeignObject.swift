@@ -41,6 +41,25 @@ package extension DOM {
             case left, center, right, start, end
         }
 
+        package enum FlexDirection: String {
+            case row, column
+            case rowReverse = "row-reverse"
+            case columnReverse = "column-reverse"
+
+            package var isColumn: Bool { self == .column || self == .columnReverse }
+            package var isReversed: Bool { self == .rowReverse || self == .columnReverse }
+        }
+
+        // Keep flow-relative and flex-relative edges distinct until we know the inherited
+        // writing direction, the final flex-direction and the direction of each child.
+        package enum FlexAlignment: String {
+            case left, center, right, start, end
+            case flexStart = "flex-start"
+            case flexEnd = "flex-end"
+            case selfStart = "self-start"
+            case selfEnd = "self-end"
+        }
+
         package enum Vertical: String {
             case top, middle, bottom, baseline, sub
             case superscript = "super"
@@ -86,9 +105,9 @@ package extension DOM {
 
         package var display = Display.inline
         package var vertical = Vertical.baseline
-        package var alignItems = Alignment.start
-        package var justifyContent = Alignment.start
-        package var column = false
+        package var alignItems = FlexAlignment.flexStart
+        package var justifyContent = FlexAlignment.flexStart
+        package var flexDirection = FlexDirection.row
         package var clip = false
         package var borderBox = false
         package var background: Color?

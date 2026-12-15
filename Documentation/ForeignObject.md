@@ -30,7 +30,7 @@ SwiftDraw renders a static XHTML subset inside SVG `foreignObject` on platforms 
 | Writing systems | Core Text shaping, [language-sensitive glyphs](SVGText.md#language-and-font-fallback) with `lang` or `xml:lang`, bidirectional paragraphs with `dir` or `direction`, inline `bdi` isolates and `bdo` overrides, installed font fallback, CJK, combining characters and color emoji |
 | Wrapping | Normal collapsed space, explicit breaks, `nowrap`, `pre`, `pre-wrap`, `pre-line`, and emergency wrapping on request |
 | Geometry | Fixed and relative block dimensions, min/max sizes, collapsed paragraph margins, inline and block padding, border-box sizing, mixed inline-block badges, single-cell table sizing, horizontal alignment, top/middle/bottom block alignment and overflow clips |
-| Flex | Row or column label placement with start, center and end alignment on both axes. Negative free space is allowed for the one-pixel containers used by diagrams.net |
+| Flex | Rows and columns in either direction with start, center and end alignment on both axes. Negative free space is allowed for the one-pixel containers used by diagrams.net |
 
 The embedding viewport clips by default to keep neighboring diagram nodes clear. Explicit `overflow="visible"` allows the label to extend beyond its viewport. Inline direction changes follow the [Unicode mappings in CSS Writing Modes](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi).
 
@@ -51,6 +51,28 @@ the two halves at a horizontal offset of 112 units. In `flex-column`
 the 88 × 24 name box starts at (12, 14) and the 64 × 24 port box starts
 at (24, 38). The `gateway-control` and `port-control` boxes must show
 the same words at (124, 14) and (136, 38), including the italic 80.
+
+### Right-to-left flex labels
+
+In a row with `dir="rtl"` or inherited `direction:rtl`, the first item
+starts on the right. In a column, `align-items:flex-start` places the
+right edges together. Each item retains its own text direction. Use an
+explicit direction for the container when item order matters. Core Text
+can infer a paragraph direction from `dir="auto"`, but the flex container
+uses left-to-right placement in that case.
+
+`row-reverse` and `column-reverse` swap the flex start and end edges
+and keep source paint order. In an RTL reversed row, `justify-content:flex-start`
+places the group on the left and `justify-content:start` places it on the
+right. Physical `left` and `right` values for `justify-content` select those
+edges in a row and both act as `start` in a column. See
+[CSS Flexbox §5.1](https://www.w3.org/TR/css-flexbox-1/#flex-direction-property)
+and [CSS Box Alignment §4.1](https://www.w3.org/TR/css-align-3/#positional-values).
+
+The [RTL sample](../Samples.bundle/foreign-object-flex-rtl.svg) pairs
+each flex label with a fixed control 144 units to its right. In the row
+at y = 5, A starts at x = 96 and B at x = 72. In the column below, A
+starts at (96, 30) and B at (116, 50). Their right edges meet x = 140.
 
 ### Glyphs and baselines
 

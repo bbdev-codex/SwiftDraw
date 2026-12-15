@@ -211,11 +211,17 @@ extension XMLParser.LabelParser {
         case "opacity":
             if let opacity = XMLParser.parseOpacity(value) { label.opacity = opacity }
         case "align-items":
-            label.alignItems = flexAlignment(value)
+            if let alignment = flexAlignment(value), alignment != .left, alignment != .right {
+                label.alignItems = alignment
+            }
         case "justify-content":
-            label.justifyContent = flexAlignment(value)
+            if let alignment = flexAlignment(value), alignment != .selfStart, alignment != .selfEnd {
+                label.justifyContent = alignment
+            }
         case "flex-direction":
-            label.column = value == "column"
+            if let direction = DOM.Label.FlexDirection(rawValue: value.lowercased()) {
+                label.flexDirection = direction
+            }
         case "transform": layout.transformed = value.lowercased() != "none"
         case "position": layout.positioned = ["absolute", "fixed"].contains(value.lowercased())
         case "writing-mode": layout.verticalWriting = value.lowercased() != "horizontal-tb"
@@ -269,11 +275,10 @@ extension XMLParser.LabelParser {
         }
     }
 
-    private func flexAlignment(_ value: String) -> DOM.Label.Alignment {
-        switch value.split(whereSeparator: \.isWhitespace).last {
-        case "center": return .center
-        case "right", "end", "flex-end", "self-end": return .end
-        default: return .start
-        }
+    private func flexAlignment(_ value: String) -> DOM.Label.FlexAlignment? {
+        // diagrams.net emits 'unsafe center' when a label should straddle a one-pixel box.
+        guard let keyword = value.split(whereSeparator: \.isWhitespace).last?.lowercased() else { return nil }
+        if keyword == "normal" || keyword == "stretch" { return .flexStart }
+        return DOM.Label.FlexAlignment(rawValue: keyword)
     }
 }

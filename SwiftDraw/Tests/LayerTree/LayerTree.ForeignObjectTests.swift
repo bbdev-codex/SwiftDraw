@@ -166,6 +166,79 @@ struct ForeignObjectTests {
         #expect(glyphs.last?.attributes.color == .black)
     }
 
+    private func flexItems(_ css: String, direction: String = "rtl") throws -> LayerTree.Layer {
+        try label(
+            """
+            <div dir="\(direction)">
+              <div style="display:flex;width:100%;height:60px;\(css)">
+                <span dir="ltr" style="width:44px;min-width:44px">A</span>
+                <span style="width:24px;min-width:24px">B</span>
+              </div>
+            </div>
+            """,
+            style: "font-size:14px;line-height:20px;text-align:left"
+        )
+    }
+
+    @Test(
+        arguments: [
+            ("", 96, 72),
+            ("justify-content:flex-start", 96, 72),
+            ("justify-content:flex-end", 34, 10),
+            ("justify-content:left", 34, 10),
+            ("justify-content:right", 96, 72),
+            ("justify-content:center", 65, 41),
+            ("flex-direction:row-reverse", 10, 54),
+            ("flex-direction:row-reverse;justify-content:start", 72, 116),
+            ("flex-direction:row-reverse;justify-content:end", 10, 54),
+            ("flex-direction:row-reverse;justify-content:flex-end", 72, 116),
+            ("flex-direction:row-reverse;justify-content:right", 72, 116),
+            // 58 units inside the padding, 68 units of minimum item widths.
+            ("box-sizing:border-box;padding:0 22px 0 50px;justify-content:unsafe center", 79, 55),
+        ] as [(String, Float, Float)]
+    )
+    func rtlRowPlacesEachItemWithoutReversingSourceOrder(_ css: String, first: Float, second: Float) throws {
+        let tree = try flexItems(css)
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 2)
+        #expect(points[0].x.isApproximately(first, tolerance: 0.001))
+        #expect(points[1].x.isApproximately(second, tolerance: 0.001))
+        #expect(points[1].y.isApproximately(points[0].y, tolerance: 0.001))
+        let control = try flexItems("", direction: "ltr")
+        #expect(runs(in: tree).flatMap(\.glyphs) == runs(in: control).flatMap(\.glyphs))
+    }
+
+    @Test(
+        arguments: [
+            ("column;align-items:flex-start", 96, 116, 0, 20),
+            ("column;align-items:flex-end", 10, 10, 0, 20),
+            ("column;align-items:center", 53, 63, 0, 20),
+            ("column;align-items:self-start", 10, 116, 0, 20),
+            ("column;align-items:self-end", 96, 10, 0, 20),
+            ("column-reverse;align-items:flex-start", 96, 116, 40, 20),
+            ("column-reverse;justify-content:flex-end", 96, 116, 20, 0),
+            ("column-reverse;justify-content:start", 96, 116, 20, 0),
+            ("column-reverse;justify-content:right", 96, 116, 20, 0),
+        ] as [(String, Float, Float, Float, Float)]
+    )
+    func rtlColumnKeepsInlineAlignmentIndependentOfStacking(
+        _ style: String,
+        firstX: Float,
+        secondX: Float,
+        firstY: Float,
+        secondY: Float
+    ) throws {
+        let tree = try flexItems("flex-direction:\(style)")
+        let control = try flexItems("", direction: "ltr")
+        let top = try #require(glyphPositions(in: control).first?.y)
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 2)
+        #expect(points[0].x.isApproximately(firstX, tolerance: 0.001))
+        #expect(points[1].x.isApproximately(secondX, tolerance: 0.001))
+        #expect((points[0].y - top).isApproximately(firstY, tolerance: 0.001))
+        #expect((points[1].y - top).isApproximately(secondY, tolerance: 0.001))
+    }
+
     @Test
     func nestedFlexItemsKeepInlineEmphasisAndApplyOpacityOnce() throws {
         let tree = try label(
