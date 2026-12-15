@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [font selection and fitted Ibex results](#revision-c156ca7),
+See [composition and hidden geometry](#revision-a62413b),
+[font selection and fitted Ibex results](#revision-c156ca7),
 [the raster verification](#revision-15967f1),
 [the visibility checks](#revision-9dc19d8),
 [the earlier diagnostic controls](#revision-6a6c294),
@@ -983,3 +984,74 @@ regions onto the 2,400 × 1,656 fitted images. [All 17 checks](Replay/ibex-auto-
 passed on both paths and all measured percentages matched between
 `15967f1` and `c156ca7`. The separate checks leave the original totals
 unchanged.
+
+## Revision a62413b
+
+[a62413b](https://github.com/bbdev-codex/SwiftDraw/tree/a62413bc67ce295646f326f617fca78c7572e7ed)
+passed **37/37** [composition checks](README.md#checking-composition-and-hidden-geometry),
+up from **29/37** on `c156ca7`. The counts below apply to the CLI, direct
+bitmap and replay at each of 1×, 2× and 3×. Two false missing-content
+reports also cleared. The [paired measurements](Replay/compositing-a62413b.tsv)
+use the same five files and checks on both revisions.
+
+| Sample | `c156ca7` | `a62413b` | Observation |
+|---|---:|---:|---|
+| Overlapping clips | 8/12 | 12/12 | Both halves of the alpha bar and the linear-light lower bar recovered. |
+| Embedded SVGs | 5/7 | 7/7 | The isolated blue square and the green color-dodge result match their swatches. |
+| Local images | 6/8 | 8/8 | Both dots appeared. Inactive references stopped producing a warning. |
+| Root background | 3/3 | 3/3 | Both revisions produced a blue left half and a clear right half. |
+| Transparent reference | 7/7 | 7/7 | The bar retained its 80-unit width. The hidden group stopped producing a warning. |
+
+At 2× the earlier mask image differed from WebKit by 72.65% and
+from resvg by 72.66%. Both scores fell to zero. Within SwiftDraw,
+the only scored replay difference in these five samples was at 1× on
+the mask drawing. Six pixels on white (0.03532%) and two on black
+(0.01185%) were confined to two 2 × 2 pixel areas at the top left
+and bottom left corners of the opaque bar. The overlap passed all checks.
+
+### Independent references for the five samples
+
+WebKit and resvg save opaque images on white. The table retains all
+37 checks and also gives separate counts for the 26 that use white.
+WebKit passed 18/26 and resvg passed 25/26 at each scale.
+
+* The [root filter](../../Samples.bundle/filter-root-background.svg)
+  tests SwiftDraw’s treatment of the CSS background as input to the
+  filter. WebKit fills the entire viewport red. The resvg image is
+  blank. SwiftDraw differs from both by 100%.
+* WebKit leaves the [two dots](../../Samples.bundle/filter-local-image.svg)
+  blank, matching the earlier omission. SwiftDraw now agrees with
+  resvg on this drawing at all three scales.
+* WebKit multiplies the [first embedded image](../../Samples.bundle/image-embedded-blends.svg)
+  against the yellow parent and paints it green. SwiftDraw and resvg
+  keep this square blue. Only the second image has a multiply blend
+  on the outer element.
+* For [transparent references](../../Samples.bundle/transparent-reference.svg)
+  WebKit draws the correct shape in `#1662a3`. Three checks require
+  `#1462a3` within one level per channel. The whole-image comparison
+  scores zero despite that small red-channel difference.
+
+### Repeat comparison
+
+The [23 groups](Replay/verification-a62413b.tsv) cover 251 samples
+plus the core, W3C, field, review, selected and stress sets at 1×,
+2× and 3×. They include all 1,820 resvg tests at 2×. On macOS
+27.2.1 (26B131) each path reproduced all 2,822 prior PNGs byte for
+byte. The original PDF byte counts, 49 missing-content reports,
+scores and rejections were unchanged. SHA-256 checks confirmed the
+SVG files and 5,642 archived reference PNGs before reuse. The five
+additions used 30 fresh offline images from WebKit 22625.2.8.11.9
+and resvg 0.51.0.
+
+* The CLI rendered 2,837 of 2,849 inputs and passed **1,797/1,797**
+  region checks.
+* With `--filter-downsampling 4`, 2,825 of 2,837 native pairs scored
+  below 1% on both backgrounds, including all 2,155 at 2×. The 2,850
+  attempts include a separate fitted Ibex run. The bitmap and replay
+  each passed **1,756/1,773** checks. The original 3× Ibex viewport
+  still exceeds the preview limit and leaves 17 checks unavailable.
+  The [fitted comparison](Replay/ibex-auto-fit.tsv) passed 17/17 again
+  on each path with identical measurements.
+* All 47 diagnostic, 12 page budget, 12 raster and 19 font controls
+  retained their results. All 195 images extracted from the 71
+  raster-bearing pages still matched the previous decoded bytes.
