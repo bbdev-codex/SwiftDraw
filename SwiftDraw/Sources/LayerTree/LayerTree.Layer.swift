@@ -84,6 +84,30 @@ extension LayerTree {
             case layer(Layer)
         }
 
+        // SwiftDraw fork change. Even after an iterative draw, destroying an array of
+        // children can recursively release hundreds of groups on a small worker stack.
+        // Transfer ownership first, then empty only layers whose last owner is here.
+        // Markers, masks and filter images can remain live in another placement.
+        deinit {
+            var work = [Layer]()
+            detachChildren(into: &work)
+            while !work.isEmpty {
+                var child = work.removeLast()
+                if isKnownUniquelyReferenced(&child) {
+                    child.detachChildren(into: &work)
+                }
+            }
+        }
+
+        private func detachChildren(into work: inout [Layer]) {
+            for case .layer(let child) in contents { work.append(child) }
+            contents = []
+            if let mask { work.append(mask) }
+            mask = nil
+            work.append(contentsOf: filterImages.values)
+            filterImages = [:]
+        }
+
         func appendContents(_ contents: Contents) {
             switch contents {
             case .layer(let l):
