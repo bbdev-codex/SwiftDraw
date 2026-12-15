@@ -24,8 +24,10 @@ extension LayerTree.Builder.LabelLayout {
 
         init(attributes: LayerTree.TextAttributes) {
             self.attributes = attributes
-            self.face = CGProvider.createCTFont(for: attributes)
-            self.ascent = LayerTree.Builder.browserAscent(of: face, attributes: attributes)
+            let selected = CGProvider.createFont(for: attributes)
+            let primary = selected.primaryIndex.map { attributes.font[$0] }
+            self.face = selected.font
+            self.ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
             self.descent = Float(CTFontGetDescent(face))
             self.normalHeight = LayerTree.Builder.normalLineHeight(ascent: self.ascent, face: face)
         }

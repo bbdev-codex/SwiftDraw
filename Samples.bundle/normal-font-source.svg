@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="88" viewBox="0 0 288 88"
+     font-size="80">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>The last matching face supplies normal line height</title>
+  <style>
+    @font-face {font-family: Tall; src: local('Courier')}
+    @font-face {font-family: Tall; src: local('Missing Face XX'), local('AppleColorEmoji')}
+    @font-face {font-family: Short; src: local('AppleColorEmoji')}
+    @font-face {font-family: Short; src: local('Courier')}
+  </style>
+  <rect width="288" height="88" fill="#142d38"/>
+  <path d="M144 12V76" fill="none" stroke="#44616b" stroke-width="2"/>
+  <!-- Each pair should have the same length on a Mac with these fonts. -->
+  <g fill="#81dbca">
+    <rect x="16" y="16" width="1lh" height="20" font-family="Tall, Courier"/>
+    <rect x="160" y="16" width="1lh" height="20" font-family="Apple Color Emoji"/>
+  </g>
+  <g fill="#ffcd67">
+    <rect x="16" y="52" width="1lh" height="20" font-family="Short, Apple Color Emoji"/>
+    <rect x="160" y="52" width="1lh" height="20" font-family="Courier"/>
+  </g>
+</svg>

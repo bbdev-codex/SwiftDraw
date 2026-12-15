@@ -46,6 +46,8 @@ import CoreGraphics
 extension LayerTree.Builder {
     final class DocumentFonts: SVGFontMeasurements {
         typealias Font = LayerTree.TextAttributes.Font
+        private struct Choice { let font: Font? }
+        private let choices = Mutex([Int: Choice]())
         private let fontFaces: FontFaceIndex
         private let embeddedFonts = Mutex([DOM.FontFace.Source: Result<Font, any Swift.Error>]())
 
@@ -79,7 +81,28 @@ extension LayerTree.Builder {
             }
         }
 
-        private let heights = Mutex([Key: DOM.Float]())
+        private struct Heights {
+            private var values = [Key: DOM.Float]()
+            private var keys = [Key]()
+            private var next = 0
+
+            subscript(key: Key) -> DOM.Float? { values[key] }
+
+            // Rotate through a fixed-size window. Once full, repeated use of
+            // a new style still costs just one trip to the font server.
+            mutating func insert(_ height: DOM.Float, for key: Key) {
+                guard values.updateValue(height, forKey: key) == nil else { return }
+                if keys.count < 256 {
+                    keys.append(key)
+                } else {
+                    values.removeValue(forKey: keys[next])
+                    keys[next] = key
+                    next = (next + 1) % keys.count
+                }
+            }
+        }
+
+        private let heights = Mutex(Heights())
         #endif
 
         func normalLineHeight(for metrics: DOM.FontMetrics) -> DOM.Float? {
@@ -97,9 +120,7 @@ extension LayerTree.Builder {
             // Font matching, decoding and the platform lookup all run outside
             // the cache lock. Never measure a multiplied 1-point font.
             guard let height = measure(metrics), height.isFinite, height >= 0 else { return nil }
-            heights.withLock { cache in
-                if cache.count < 256 { cache[key] = height }
-            }
+            heights.withLock { $0.insert(height, for: key) }
             return height
             #else
             return nil
@@ -108,25 +129,49 @@ extension LayerTree.Builder {
 
         #if canImport(CoreText) && canImport(CoreGraphics)
         private func measure(_ metrics: DOM.FontMetrics) -> DOM.Float? {
-            func measured(_ candidate: Font) -> DOM.Float? {
-                guard SVGResourceBudget.spend(512),
+            guard
+                let (face, primary) = firstFace(
+                    in: metrics.family,
+                    weight: metrics.weight,
+                    style: metrics.style,
+                    size: CGFloat(metrics.size),
+                    lookupCost: 512
+                )
+            else { return nil }
+            let ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
+            return LayerTree.Builder.normalLineHeight(ascent: ascent, face: face)
+        }
+
+        /// `normal` and font-table metrics both need a single available face.
+        /// Stop before decoding any unused fallback data.
+        func firstFace(
+            in families: [DOM.FontFamily],
+            weight: Int,
+            style: DOM.FontStyle,
+            size: CGFloat,
+            lookupCost: Int
+        ) -> (CTFont, Font)? {
+            func resolve(_ candidate: Font) -> (CTFont, Font)? {
+                guard SVGResourceBudget.spend(lookupCost),
                     let face = CGProvider.fontForMetrics(
                         for: candidate,
-                        weight: metrics.weight,
-                        isItalic: metrics.style != .normal,
-                        size: CGFloat(metrics.size)
+                        weight: weight,
+                        isItalic: style != .normal,
+                        size: size
                     )
                 else { return nil }
-                let ascent = LayerTree.Builder.browserAscent(of: face, primary: candidate)
-                return LayerTree.Builder.normalLineHeight(ascent: ascent, face: face)
+                return (face, candidate)
             }
-            for family in metrics.family {
+            for family in families {
                 guard SVGResourceBudget.spend(64) else { return nil }
-                for candidate in makeFonts(with: family, weight: metrics.weight, style: metrics.style) {
-                    if let height = measured(candidate) { return height }
+                var result: (CTFont, Font)?
+                visitFonts(in: family, weight: weight, style: style, order: .lastRuleFirst) { candidate in
+                    result = resolve(candidate)
+                    return result == nil
                 }
+                if let result { return result }
             }
-            return measured(.name("Times"))
+            return resolve(.name("Times"))
         }
         #endif
     }
@@ -134,56 +179,75 @@ extension LayerTree.Builder {
 
 extension LayerTree.Builder.DocumentFonts {
     func makeFonts(
-        with font: DOM.FontFamily,
+        with family: DOM.FontFamily,
         weight: Int = 400,
         style: DOM.FontStyle = .normal
-    ) -> [LayerTree.TextAttributes.Font] {
-        switch font {
-        case .name(let name):
-            return makeFonts(faceName: name, weight: weight, style: style)
-        case .keyword(.serif):
-            return [.name("Times")]
-        case .keyword(.sansSerif):
-            return [.name("Helvetica")]
-        case .keyword(.systemUI):
-            return [.systemUI]
-        case .keyword(.monospace):
-            return [.name("Courier")]
-        case .keyword(.fantasy):
-            return [.name("Papyrus")]
-        case .keyword(.cursive):
-            return [.name("Apple Chancery")]
+    ) -> [Font] {
+        var fonts: [Font] = []
+        visitFonts(in: family, weight: weight, style: style, order: .document) { candidate in
+            fonts.append(candidate)
+            return true
         }
+        return SVGResourceBudget.spend(0) ? fonts : []
     }
 
-    /// The `@font-face` fonts of a family that best match the weight and style, or the family by name
-    /// when the document declares none (the renderer then picks the weight and style from the system).
-    func makeFonts(
-        faceName: String,
-        weight: Int = 400,
-        style: DOM.FontStyle = .normal
-    ) -> [LayerTree.TextAttributes.Font] {
-        let candidates = fontFaces.faces(for: faceName)
-        guard !candidates.isEmpty else { return [.name(faceName)] }
-        guard SVGResourceBudget.spend(128 * candidates.count) else { return [] }
-        let faces = LayerTree.Builder.matchFontFaces(candidates, weight: weight, style: style)
-        // Stop at the first available source for each matching face. A miss may advance the
-        // cascade, while a cancelled or exhausted lookup must stop the entire walk.
-        var fonts: [LayerTree.TextAttributes.Font] = []
-        for face in faces {
-            for source in face.src {
-                guard SVGResourceBudget.spend(128) else { return [] }
-                guard let font = try? makeFont(for: source) else { continue }
-                let synthesis = LayerTree.Builder.makeFontSynthesis(for: face, weight: weight, style: style)
-                fonts.append(synthesis.isEmpty ? font : .synthesized(font, synthesis))
+    private enum Order { case document, lastRuleFirst }
+
+    /// Resolve one family at a time. Keep looking only while the visitor
+    /// needs another candidate. A tie among CSS rules gives later rules
+    /// priority when looking up the first available font (CSS Fonts 4 §5.2).
+    private func visitFonts(
+        in family: DOM.FontFamily,
+        weight: Int,
+        style: DOM.FontStyle,
+        order: Order,
+        while visit: (Font) -> Bool
+    ) {
+        let fallback: Font
+        switch family {
+        case .keyword(.serif): fallback = .name("Times")
+        case .keyword(.sansSerif): fallback = .name("Helvetica")
+        case .keyword(.systemUI): fallback = .systemUI
+        case .keyword(.monospace): fallback = .name("Courier")
+        case .keyword(.fantasy): fallback = .name("Papyrus")
+        case .keyword(.cursive): fallback = .name("Apple Chancery")
+        case .name(let name):
+            let candidates = fontFaces.faces(for: name)
+            if !candidates.isEmpty {
+                guard SVGResourceBudget.spend(128 * candidates.count) else { return }
+                let matches = LayerTree.Builder.matchFontFaces(candidates, weight: weight, style: style, by: \.face)
+                var available = false
+                for index in matches.indices {
+                    let entry = matches[order == .document ? index : matches.count - index - 1]
+                    guard SVGResourceBudget.spend(128) else { return }
+                    guard let font = sourceFont(for: entry) else { continue }
+                    available = true
+                    let synthesis = LayerTree.Builder.makeFontSynthesis(for: entry.face, weight: weight, style: style)
+                    guard visit(synthesis.isEmpty ? font : .synthesized(font, synthesis)) else { return }
+                }
+                if available || !SVGResourceBudget.spend(0) { return }
+            }
+            fallback = .name(name)
+        }
+        _ = visit(fallback)
+    }
+
+    /// A declaration can have many sources. Remember both successful and
+    /// failed lookups by a small document-local index. Huge data URLs and
+    /// hint strings never have to be rehashed for each styled run.
+    private func sourceFont(for entry: LayerTree.Builder.FontFaceIndex.Entry) -> Font? {
+        if let hit = choices.withLock({ $0[entry.index] }) { return hit.font }
+        var result: Font?
+        for (index, source) in entry.face.src.enumerated() {
+            if index != 0, !SVGResourceBudget.spend(128) { return nil }
+            if let font = try? makeFont(for: source) {
+                result = font
                 break
             }
         }
-
-        guard !fonts.isEmpty else {
-            return [.name(faceName)]
-        }
-        return fonts
+        guard SVGResourceBudget.spend(0) else { return nil }
+        choices.withLock { $0[entry.index] = Choice(font: result) }
+        return result
     }
 
     func makeFont(for source: DOM.FontFace.Source) throws -> LayerTree.TextAttributes.Font {
@@ -203,6 +267,7 @@ extension LayerTree.Builder.DocumentFonts {
         case let .url(url: url, format: format):
             // SwiftDraw fork change. Data fonts are private to this document. Keep successes and failures
             // so a long text with many runs never repeatedly decodes the same source.
+            try SVGResourceBudget.charge(.work, (format?.utf8.count ?? 0) + url.absoluteString.utf8.count / 16)
             if let cached = embeddedFonts.withLock({ $0[source] }) { return try cached.get() }
             let result = Result { try Self.decodeEmbeddedFont(url: url, format: format) }
             embeddedFonts.withLock { $0[source] = result }

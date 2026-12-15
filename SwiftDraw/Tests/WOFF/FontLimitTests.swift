@@ -30,6 +30,41 @@ struct FontLimitTests {
     }
 
     @Test
+    func accountsForLargeFormatHintsBeforeUsingTheSourceAsACacheKey() throws {
+        let url = try #require(URL(maybeData: "data:font/ttf;base64,AQ=="))
+        let source = DOM.FontFace.Source.url(url: url, format: String(repeating: "w", count: 8192))
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 4096
+        #expect(throws: SVG.LimitError(resource: .work, limit: limits.maxWork)) {
+            try SVGExecution.run(limits: limits) {
+                _ = try? LayerTree.Builder(svg: DOM.SVG(width: 10, height: 10)).makeFont(for: source)
+            }
+        }
+    }
+
+    @Test
+    func repeatedSelectionsDoNotRehashLargeSourcesOrTheirHints() throws {
+        let format = String(repeating: "w", count: 8192)
+        let base64 = Data(repeating: 1, count: 12000).base64EncodedString()
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="100" height="100"><style>
+                  @font-face {font-family: Cache; src: url(data:font/ttf;base64,\(base64)) format('\(format)')}
+                </style></svg>
+                """
+        )
+        let builder = LayerTree.Builder(svg: svg)
+        let first = builder.makeFonts(faceName: "Cache")
+        #expect(first == [.truetype(Data(repeating: 1, count: 12000))])
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 4096
+        limits.maxFontBytes = 0
+        try SVGExecution.run(limits: limits) {
+            for _ in 0..<8 { #expect(builder.makeFonts(faceName: "Cache") == first) }
+        }
+    }
+
+    @Test
     func uncompressedDataCountsTowardsTheFontLimit() throws {
         let source = try fontSource(Data([0, 1, 2, 3]), mime: "font/otf")
         var limits = SVG.Limits.untrusted

@@ -461,6 +461,8 @@ struct CGProvider: RendererTypeProvider {
         var isItalic: Bool
         /// The faces in cascade order
         var faceFonts: [CTFont] = []
+        // SwiftDraw fork change. Rejected faces do not supply metrics for a later fallback.
+        var primaryIndex: Int?
 
         /// The face a run of shaped glyphs is in, by PostScript name: one of the faces, else an
         /// installed font CoreText fell back to
@@ -698,6 +700,7 @@ struct CGProvider: RendererTypeProvider {
     ) -> SyntheticFont {
         let cgSize = CGFloat(size)
         var faces: [(CTFont, LayerTree.FontSynthesis)] = []
+        var primaryIndex: Int?
         for (index, font) in fonts.enumerated() {
             // Repeated shaping and drawing can rebuild an already expanded cascade. Bound
             // each additional lookup before holding the font server for the entire list.
@@ -705,6 +708,7 @@ struct CGProvider: RendererTypeProvider {
             guard let ctFont = createCTFont(for: font, size: cgSize, weight: weight, isItalic: isItalic) else {
                 continue
             }
+            if faces.isEmpty { primaryIndex = index }
             faces.append((ctFont, fontSynthesis(for: font, ctFont: ctFont, weight: weight, isItalic: isItalic)))
         }
         if faces.isEmpty {
@@ -726,7 +730,8 @@ struct CGProvider: RendererTypeProvider {
             faces: faces.map { (CTFontCopyPostScriptName($0.0) as String, $0.1) },
             weight: weight,
             isItalic: isItalic,
-            faceFonts: faces.map(\.0)
+            faceFonts: faces.map(\.0),
+            primaryIndex: primaryIndex
         )
     }
 

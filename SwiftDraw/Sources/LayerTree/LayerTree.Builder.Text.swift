@@ -1500,19 +1500,13 @@ extension LayerTree.Builder {
     /// OS/2 needs only the first available face. Resolve local sources outside the
     /// font lookup lock and leave unused fallback families (including data URLs) alone.
     private func scriptFont(of state: State) -> CTFont? {
-        let italic = state.fontStyle != .normal
-        for family in state.fontFamily {
-            guard SVGResourceBudget.spend(0) else { return nil }
-            let fonts = makeFonts(with: family, weight: state.fontWeight, style: state.fontStyle)
-            for candidate in fonts {
-                guard SVGResourceBudget.spend(128) else { return nil }
-                if let face = CGProvider.fontForMetrics(for: candidate, weight: state.fontWeight, isItalic: italic) {
-                    return face
-                }
-            }
-        }
-        guard SVGResourceBudget.spend(0) else { return nil }
-        return CGProvider.createCTFont(for: [], size: 1, weight: state.fontWeight, isItalic: italic)
+        fonts.firstFace(
+            in: state.fontFamily,
+            weight: state.fontWeight,
+            style: state.fontStyle,
+            size: 1,
+            lookupCost: 128
+        )?.0
     }
 
     /// The advance width of `text` in the font of `attributes`, kerned

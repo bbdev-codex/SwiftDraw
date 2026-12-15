@@ -7,18 +7,25 @@ extension LayerTree.Builder {
     /// CSS Fonts 4 §5.1. Fold case without locale tailoring or normalization. String keys would
     /// implicitly identify canonically equivalent spellings. Keep folded bytes and document order.
     struct FontFaceIndex: Sendable {
-        private var families: [Data: [DOM.FontFace]] = [:]
+        struct Entry: Sendable {
+            let index: Int
+            let face: DOM.FontFace
+        }
+
+        private var families: [Data: [Entry]] = [:]
 
         init(_ styles: [DOM.StyleSheet]) {
+            var index = 0
             for style in styles {
                 for face in style.fonts {
                     guard SVGResourceBudget.spend(128 + face.family.utf8.count) else { return }
-                    families[Self.key(face.family), default: []].append(face)
+                    families[Self.key(face.family), default: []].append(Entry(index: index, face: face))
+                    index += 1
                 }
             }
         }
 
-        func faces(for family: String) -> [DOM.FontFace] {
+        func faces(for family: String) -> [Entry] {
             guard !families.isEmpty else { return [] }
             return families[Self.key(family)] ?? []
         }

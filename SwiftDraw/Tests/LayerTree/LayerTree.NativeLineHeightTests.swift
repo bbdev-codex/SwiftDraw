@@ -141,6 +141,64 @@ struct NativeLineHeightTests {
     }
 
     @Test
+    func repeatedNormalMeasurementStillHitsAfterManyOtherStyles() throws {
+        let provider = LayerTree.Builder.DocumentFonts(styles: [])
+        for size in 1...257 {
+            _ = try #require(provider.normalLineHeight(for: DOM.FontMetrics(size: Float(size))))
+        }
+        var limits = SVG.Limits.untrusted
+        limits.maxWork = 1024
+        try SVGExecution.run(limits: limits) {
+            for _ in 0..<16 {
+                _ = try #require(provider.normalLineHeight(for: DOM.FontMetrics(size: 257)))
+            }
+        }
+    }
+
+    @Test
+    func onlyTheFirstAvailableSourceIsNeededForMetrics() throws {
+        let (bytes, _) = try fixture()
+        let css = """
+            @font-face {font-family: Box; src: url(data:font/ttf;base64,\(bytes.base64EncodedString()))}
+            @font-face {font-family: Box; src: local('Missing Name XX'), local('Courier')}
+            """
+        var limits = SVG.Limits.untrusted
+        limits.maxFontBytes = 0
+        let image = try SVG(
+            parsingXML: """
+                <svg width="1lh" height="1rlh" style="font: 43px Box"><style>\(css)</style></svg>
+                """,
+            limits: limits
+        )
+        let expected = normal("Courier", size: 43)
+        #expect(image.size == CGSize(width: expected, height: expected))
+    }
+
+    @Test
+    func labelAndGeometryUseTheFaceThatActuallyLoaded() throws {
+        let bad = Data([0, 1, 2])
+        let attributes = LayerTree.TextAttributes(
+            color: .black,
+            font: [.truetype(bad), .name("Helvetica")],
+            size: 40,
+            anchor: .start,
+            baseline: .auto
+        )
+        let label = LayerTree.Builder.LabelLayout.Font(attributes: attributes)
+        let image = try SVG(
+            parsingXML: """
+                <svg width="1lh" height="1rlh" style="font: 40px Rejected, Helvetica">
+                  <style>@font-face {font-family: Rejected; src: url(data:font/ttf;base64,AAEC)}</style>
+                </svg>
+                """,
+            limits: .untrusted
+        )
+        let expected = normal("Helvetica", size: 40)
+        #expect(image.size.width == expected)
+        #expect(CGFloat(label.normalHeight) == expected)
+    }
+
+    @Test
     func geometryOnlyFontResolutionIsLazyAndBudgeted() throws {
         let (_, css) = try fixture()
         var limits = SVG.Limits.untrusted

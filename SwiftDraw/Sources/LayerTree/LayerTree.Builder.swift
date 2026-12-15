@@ -42,7 +42,7 @@ extension LayerTree {
         // SwiftDraw fork change. A referenced element still uses its document's root units.
         let document: DOM.DocumentLengths
         let definitions: DefinitionIndex
-        private let fonts: DocumentFonts
+        let fonts: DocumentFonts
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
         /// A disabled filter must not resolve references, consume expansion work or hide its target.
@@ -1019,19 +1019,29 @@ extension LayerTree.Builder {
     /// CSS Fonts 4 §5.2 font matching: the faces of one family closest in style, then in weight. Every face
     /// with that style and weight is kept, so faces split by `unicode-range` still cascade together.
     static func matchFontFaces(_ faces: [DOM.FontFace], weight: Int, style: DOM.FontStyle) -> [DOM.FontFace] {
+        matchFontFaces(faces, weight: weight, style: style, by: { $0 })
+    }
+
+    // SwiftDraw fork change. Keep the associated source index when matching indexed faces.
+    static func matchFontFaces<T>(
+        _ faces: [T],
+        weight: Int,
+        style: DOM.FontStyle,
+        by face: (T) -> DOM.FontFace
+    ) -> [T] {
         let stylePreference: [DOM.FontStyle]
         switch style {
         case .normal: stylePreference = [.normal, .oblique, .italic]
         case .italic: stylePreference = [.italic, .oblique, .normal]
         case .oblique: stylePreference = [.oblique, .italic, .normal]
         }
-        guard let bestStyle = stylePreference.first(where: { s in faces.contains { $0.style == s } }) else {
+        guard let bestStyle = stylePreference.first(where: { s in faces.contains { face($0).style == s } }) else {
             return []
         }
-        let candidates = faces.filter { $0.style == bestStyle }
+        let candidates = faces.filter { face($0).style == bestStyle }
         func rank(_ range: ClosedRange<Int>) -> (Int, Int) { fontWeightRank(range, for: weight) }
-        guard let best = candidates.map({ rank($0.weight) }).min(by: { $0 < $1 }) else { return [] }
-        return candidates.filter { rank($0.weight) == best }
+        guard let best = candidates.map({ rank(face($0).weight) }).min(by: { $0 < $1 }) else { return [] }
+        return candidates.filter { rank(face($0).weight) == best }
     }
 
     /// How well a face of `weights` matches the desired `weight` in CSS Fonts 4 §5.2 step 4; lower
