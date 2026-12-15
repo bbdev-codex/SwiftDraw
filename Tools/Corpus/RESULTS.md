@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [the latest raster verification](#revision-15967f1),
+See [font selection and fitted Ibex results](#revision-c156ca7),
+[the raster verification](#revision-15967f1),
 [the visibility checks](#revision-9dc19d8),
 [the earlier diagnostic controls](#revision-6a6c294),
 [the native run and sample comparisons](#revision-e67ff0e) and
@@ -942,3 +943,43 @@ improved from **90/102 to 102/102**. The CLI and bitmap passed all
 102 on both revisions.
 The four active damaged cases, including `feImage`, now report missing
 content. Hidden and unused images stay silent.
+
+## Revision c156ca7
+
+[c156ca7](https://github.com/bbdev-codex/SwiftDraw/tree/c156ca7e852f3f8a9d47ac5209b59709b6c658d4)
+improved font selection from **7/14 to 14/14** on each SwiftDraw path at
+1×, 2× and 3×. Both versions passed all 114 ink and margin checks per
+path and scale. The [five reference labels](README.md#checking-font-families)
+revealed the wrong typefaces. These runs used macOS 27.2.1 (26B131).
+They do not exercise the iOS font lookup path.
+
+The [font table](Replay/font-matches-c156ca7.tsv) lists each label's
+byte-identical matches within one engine. The SwiftDraw results agree
+across the CLI, native drawing and PDF replay at every scale. Seven
+labels changed. These cover local and embedded aliases, case folding
+with `ß` or accents, a decomposed name and the distinction between
+quoted and unquoted `serif`. The [family tests](../../SwiftDraw/Tests/LayerTree/LayerTree.FontCascadeTests.swift)
+cover Unicode folding without normalization.
+
+At 2× WebKit matched 12/14 variants. Its `RÉSUMÉ` and `STRASSE`
+outputs matched Helvetica. The declared families `Résumé` and `Straße`
+use the embedded Silkscreen font.
+In resvg, the local, embedded and plain reference PNGs were identical.
+A plus sign joins indistinguishable references in the table.
+
+A public parser probe used `.untrusted` limits with `maxWork` set to
+8,192. Twelve one-letter labels inherited Courier successfully. The
+same group inheriting eight named families, or one label with an
+8,192-byte family name, raised `SVG.LimitError` for `.work`. At 65,536
+all parsed. At 4,096 even the twelve-label Courier group hit the limit.
+These measurements include XML parsing and layer construction.
+
+Across the 23 existing groups, all 2,822 PNGs per path matched
+[15967f1](#revision-15967f1) byte for byte. PDF byte counts, scores,
+missing-content reports and rejections were unchanged. The main 3×
+Ibex request still exceeds the preview limits and leaves 17 checks
+unavailable on each native path. A [separate check](README.md#checking-the-fitted-ibex-drawing) mapped the original
+regions onto the 2,400 × 1,656 fitted images. [All 17 checks](Replay/ibex-auto-fit.tsv)
+passed on both paths and all measured percentages matched between
+`15967f1` and `c156ca7`. The separate checks leave the original totals
+unchanged.

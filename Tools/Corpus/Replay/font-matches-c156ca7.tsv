@@ -1,0 +1,20 @@
+case	expected	15967f1 result	c156ca7 result	WebKit result 2x	resvg result 2x	old CLI vs WebKit % 2x	new CLI vs WebKit % 2x	old CLI vs resvg % 2x	new CLI vs resvg % 2x
+embedded	embedded	embedded	embedded	embedded	embedded+local+plain	0.00000	0.00000	88.40100	88.40100
+embedded-accent	embedded	plain	embedded	plain	embedded+local+plain	9.32646	87.99303	0.00000	88.40100
+embedded-decomposed	plain	embedded	plain	plain	embedded+local+plain	87.99303	9.32646	88.40100	0.00000
+embedded-folded	embedded	plain	embedded	embedded	embedded+local+plain	88.16622	0.00000	0.00000	88.40100
+embedded-german	embedded	embedded	embedded	embedded	embedded+local+plain	0.00000	0.00000	88.40100	88.40100
+embedded-german-folded	embedded	plain	embedded	plain	embedded+local+plain	9.32646	87.99303	0.00000	88.40100
+embedded-missing	plain	plain	plain	plain	embedded+local+plain	9.32646	9.32646	0.00000	0.00000
+embedded-no-accent	plain	plain	plain	plain	embedded+local+plain	9.32646	9.32646	0.00000	0.00000
+generic	generic	generic	generic	generic	generic	12.98069	12.98069	0.00000	0.00000
+generic-quoted	embedded	plain	embedded	embedded	embedded+local+plain	88.16622	0.00000	0.00000	88.40100
+generic-unquoted	generic	plain	generic	generic	embedded+local+plain	81.98368	12.98069	0.00000	82.25417
+installed	installed	installed	installed	installed	installed	8.08192	8.08192	0.00000	0.00000
+installed-folded	installed	installed	installed	installed	embedded+local+plain	8.08192	8.08192	83.57083	83.57083
+installed-missing	plain	plain	plain	plain	embedded+local+plain	9.32646	9.32646	0.00000	0.00000
+local	local	local	local	local	embedded+local+plain	7.09084	7.09084	83.87459	83.87459
+local-alias	local	plain	local	local	embedded+local+plain	83.67041	7.09084	0.00000	83.87459
+local-missing	plain	plain	plain	plain	embedded+local+plain	9.32646	9.32646	0.00000	0.00000
+local-source	local	local	local	local	embedded+local+plain	7.09084	7.09084	83.87459	83.87459
+plain	plain	plain	plain	plain	embedded+local+plain	9.32646	9.32646	0.00000	0.00000

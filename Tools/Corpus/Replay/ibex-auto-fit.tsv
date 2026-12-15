@@ -1,0 +1,18 @@
+region	original rect	mapped rect	color	tolerance	expected %	bitmap %	PDF %	bitmap pass	PDF pass
+Core title	93,16,165,35	73,13,129,27	#ffffff	65	3,45	21.27476	21.28114	True	True
+Register file	462,69,141,30	361,54,110,23	#000000	120	3,45	15.10760	15.11199	True	True
+Instruction fetch	178,133,198,24	139,104,155,19	#000000	120	3,45	25.37634	25.37634	True	True
+Decode and execute	486,133,235,24	380,104,183,19	#000000	120	3,45	24.21628	24.21947	True	True
+Writeback	765,132,128,24	598,103,100,19	#000000	120	3,45	24.92982	24.92982	True	True
+Controller	542,184,117,28	423,144,92,22	#000000	120	3,45	14.61902	14.62451	True	True
+Bottom line of decoder caption	204,493,142,22	159,385,111,18	#000000	120	3,45	11.06106	11.06106	True	True
+Rotated instruction memory	10,177,32,313	8,138,25,245	#000000	120	3,45	13.71066	13.71429	True	True
+Rotated data memory	982,211,33,255	767,165,26,199	#000000	120	3,45	12.79260	12.79260	True	True
+Rotated white label	419,208,22,94	327,163,18,73	#ffffff	65	3,45	12.41333	12.42178	True	True
+Small optional feature	537,487,40,14	420,381,31,11	#ffffff	65	3,45	7.55947	7.55947	True	True
+Legend	342,572,183,32	267,447,143,25	#ffffff	65	3,45	12.63092	12.63403	True	True
+Core logo	93,556,192,54	73,435,150,42	#ffffff	46	12,62	29.51323	29.51499	True	True
+Gradient left	99,71,33,120	77,56,26,93	#e2495b	19	90,100	98.92473	98.92473	True	True
+White execution area	535,432,18,34	418,338,14,26	#ffffff	5	95,100	100.00000	100.00000	True	True
+Optional feature fill	778,178,22,135	608,139,17,106	#de3c4e	18	90,100	100.00000	100.00000	True	True
+Writeback connection port	811,258,14,13	634,202,11,10	#000000	144	9,45	21.41414	21.41414	True	True

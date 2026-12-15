@@ -368,6 +368,41 @@ done
 The [full sample run](#running-all-sample-checks-together) includes
 these 28 checks. Both legacy manifests omit them.
 
+### Checking font families
+
+The [font controls](font-controls.py) place the same label in 19 drawings.
+Fourteen requests vary the spelling, quoting or availability of a family.
+The five reference labels use Helvetica (`plain`), the generic serif
+(`generic`), Courier (`installed`), a local Courier Bold face (`local`)
+and the existing Silkscreen WOFF2 (`embedded`).
+
+Generate the inputs once. Set `cli` and `pdf_tool` to the two release
+binaries for a revision and `revision` to its short hash.
+
+```sh
+fonts=.build/font-controls
+script=Tools/Corpus/font-controls.py
+python3 "$script" generate "$fonts"
+for scale in 1 2 3; do
+  out="$fonts/$revision-$scale"
+  "$diff_tool" report --swiftdraw-path "$cli" --resvg --no-cache --jobs 1 \
+    --scale "$scale" --out "$out" "$fonts/svg"
+  "$diff_tool" check "$fonts/regions.json" "$out"
+  python3 "$script" check "$out" swiftdraw
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --regions "$fonts/regions.json" --out "$out-pdf" "$fonts/svg"
+  python3 "$script" check "$out-pdf" direct pdf
+done
+```
+
+The region checks cover label ink, margins and transparency. The
+second check compares each variant's PNG bytes to the reference labels
+from the same renderer, revision and scale. It exits with status 1 if
+two references have identical PNGs or a variant fails to match exactly.
+Use `webkit` or `resvg` as the role to inspect those engines separately.
+The [recorded comparison](RESULTS.md#revision-c156ca7) ran the independent
+engines at 2× only.
+
 ### Checking active filter images and text references
 
 The [additional generator](visibility-controls.py) creates 21 drawings
@@ -658,6 +693,33 @@ uses the system’s existing fonts. Count a blocked render as a failure.
   [Sequences](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
   includes a model with outlined labels, subscripts and small arrowheads.
   The script preserves relative paths and both projects' licenses.
+
+### Checking the fitted Ibex drawing
+
+Run the [field inputs](#external-test-suites) with the original
+manifest first. The 3,072 × 2,118 Ibex request exceeds both the edge
+and pixel limits. Expect status 1 and 17 unavailable checks per path.
+
+```sh
+regions=Tools/Corpus/field-regions.json
+"$pdf_tool" --scale 3 --filter-downsampling 4 --regions "$regions" \
+  --out .build/pdf-field-3x "$suites/field"
+```
+
+For a separate check, render the file alone without a fixed viewport.
+[Map its original regions](fit-regions.py) onto the existing fitted
+images. The mapper rounds the two edges of each axis independently to
+the nearest point, rounding ties up. It keeps the original color, matte,
+tolerance and coverage interval. A rectangle that collapses during
+rounding fails the mapping.
+
+```sh
+name=lowRISC/ibex/doc/03_reference/images/blockdiagram
+fitted=.build/pdf-ibex-fitted
+"$pdf_tool" --scale 3 --filter-downsampling 4 --out "$fitted" "$suites/field/$name.svg"
+python3 Tools/Corpus/fit-regions.py "$regions" "$name" "$fitted" "$fitted/regions.json"
+"$diff_tool" check "$fitted/regions.json" "$fitted"
+```
 
 ### Comparing separate runs
 
