@@ -540,6 +540,47 @@ open the same page twice. Draw it into one sRGB bitmap with default
 antialiasing and another with `setShouldAntialias(false)`. Compare the
 palettes with the [recorded measurements](RESULTS.md#revision-b39a85e).
 
+### Checking curves and translucent cells
+
+The [geometry control](../../Samples.bundle/crisp-geometry.svg) repeats
+five marks in a 120 × 48 viewport. Only the upper row inherits `crispEdges`.
+[Both rows should match](../../Documentation/NativeRendering.md#pixel-art-and-pdf-playback)
+because the marks include curves, an oblique line, a rotated square and
+translucent cells.
+
+Use the same fixture with the `b39a85e` and `9a946cb` builds. Set
+`revision`, `cli` and `pdf_tool` for each build. The optional
+[pixel check](check-crisp-geometry.py) uses Python 3 and ImageMagick 7.
+The checker exits with status 1 for any row mismatch. Expect this for
+the earlier direct outputs and for 2× PDF replay in both revisions.
+Inspect each output separately.
+
+```sh
+input=Samples.bundle/crisp-geometry.svg
+failed=0
+for scale in 1 2 3; do
+  output=".build/geometry-$revision-${scale}x"
+  "$cli" "$input" --format png --size 120x48 --scale "${scale}x" \
+    --output "$output.png" || failed=1
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --out "$output-pdf" "$input" || failed=1
+  python3 Tools/Corpus/check-crisp-geometry.py "$output.png" \
+    "$output-pdf/direct/crisp-geometry.png" "$output-pdf/pdf/crisp-geometry.png" || failed=1
+done
+test "$failed" -eq 0
+```
+
+The check compares every RGBA pixel within each output. It samples solid
+centers, clear white space and all three translucent cells. For the first
+four marks it estimates coverage from the green channel as `(255 − G) / 176`
+and divides summed coverage by scale squared. The expected areas in SVG
+units squared are `π × 9.5²`, `√(19² + 15.1²)`, `15.5²` and `108`. The
+quadratic arch covers two thirds of its 18 × 9 bounding rectangle.
+Each shape needs partially covered edge pixels. Allow 2% or one square
+unit of area error, whichever is larger. The diagonal must form one
+connected stroke at 25% coverage, including diagonal neighbors.
+See the [measured results](RESULTS.md#revision-9a946cb).
+
 ### Checking the filter work limit
 
 Use the [resvg inputs](#external-test-suites) and pass both files

@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [crisp edges and PDF playback](#revision-b39a85e),
+See [smoothing on mixed shapes](#revision-9a946cb),
+[crisp edges and PDF playback](#revision-b39a85e),
 [the dash panel and transparent labels](#revision-208f0d4),
 [nested and inactive viewports](#revision-c94a862),
 [composition and hidden geometry](#revision-a62413b),
@@ -1301,3 +1302,55 @@ references.
 * The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
   their previous results. All 195 images extracted from 71 raster-bearing
   pages matched the earlier decoded bytes.
+
+## Revision 9a946cb
+
+[9a946cb](https://github.com/bbdev-codex/SwiftDraw/tree/9a946cb0c491c4c994f810f83a7bd811436aca44)
+kept the [heart](#revision-b39a85e) solid and restored smoothing on
+curves, sloping edges and translucent fills. In the [geometry control](README.md#checking-curves-and-translucent-cells)
+the `crispEdges` row now matches the `auto` row pixel for pixel in the
+CLI and direct bitmaps. The lower row never changed.
+The table counts differing pixels between the two rows of each image.
+Areas are in square SVG units on `9a946cb`.
+
+| Scale | CLI or direct, `b39a85e` | CLI or direct, `9a946cb` | PDF, both | Circle area | Stroke area |
+|---|---:|---:|---:|---:|---:|
+| 1× | 274 | 0 | 0 | 281.932 | 24.489 |
+| 2× | 542 | 0 | 12 | 283.277 | 24.344 |
+| 3× | 864 | 0 | 0 | 283.220 | 24.331 |
+
+At 1× the upper circle and diagonal previously covered 324 and 20
+square units in direct drawing, without any partial pixels. Their
+geometric areas are 283.529 and 24.270. All three current outputs had
+60 partial pixels on the circle and 57 on the diagonal at 1×. At every
+scale the diagonal formed a single connected stroke. All four solid
+marks passed the area checks. The interior colors also passed, including
+the three translucent cells.
+
+Each PDF had one 240 × 96 point page. The exact row check still flags
+**12 pixels at 2×** along the rotated square. The largest channel
+difference was 2 out of 255. The page coordinates show small rounding
+differences. One pair of corresponding corners had y coordinates of
+51.40165 and 3.401646 points, a separation of 48.000004 points. The
+decoded drawing instructions and all three replay PNGs matched across
+revisions. At the default threshold the new sample scored zero
+difference between direct drawing and PDF replay on both backgrounds.
+
+### Corpus totals at 9a946cb
+
+Across [23 groups](Replay/verification-9a946cb.tsv), the [green circle](#mixed-pages)
+was the only previous drawing with changed CLI or direct PNGs. Both
+matched `208f0d4` again. Its PDF and reference comparison scores returned
+to zero. The platform badge kept its opaque join. All 2,855 previous PDF
+replay PNGs matched byte for byte. The previous PDF sizes, 49 missing-content
+reports and rejection sets were unchanged. The run verified 5,708 archived
+reference PNGs and added six WebKit and resvg renders.
+
+* The CLI rendered 2,858 of 2,870 inputs and passed **2,265/2,265** checks.
+* Native drawing with `--filter-downsampling 4` produced 2,858 pairs in
+  2,871 attempts. Of these, 2,846 scored below 1% on both backgrounds,
+  including **2,162/2,162** at 2×. Both paths passed **2,224/2,241**
+  checks. The 3× Ibex request exceeded the size limit. All 17 unmet
+  checks passed on the [separate fitted export](Replay/ibex-auto-fit.tsv).
+* The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
+  their previous results, as did the 195 images extracted from 71 pages.
