@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="338" height="122" viewBox="0 0 338 122"
+     font-family="Helvetica, sans-serif" font-size="30" fill="#193455">
+  <title>The A and B columns align below both accents and both emoji</title>
+  <rect width="338" height="122" rx="12" fill="#f4f7fd"/>
+  <path d="M70 10V112 M116 10V112 M169 10V112 M242 10V112 M288 10V112" stroke="#cad7e8"/>
+  <!-- The accent uses a separate code point in the second row. -->
+  <text x="20 70 116" y="46">éAB</text>
+  <text x="20 20 70 116" y="99" fill="#006e65">e&#x301;AB</text>
+  <!-- A single supplementary code point above a three-code-point ZWJ sequence. -->
+  <text x="186 242 288" y="46">&#x1F469;AB</text>
+  <text x="186 186 186 242 288" y="99" fill="#006e65">&#x1F469;&#x200D;&#x1F4BB;AB</text>
+</svg>

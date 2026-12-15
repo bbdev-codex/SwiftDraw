@@ -135,7 +135,7 @@ extension LayerTree.Builder {
         }
     }
 
-    /// An addressable character (a grapheme cluster) of the text, with the state of its innermost
+    /// A typographic character (a grapheme cluster) of the text, with the state of its innermost
     /// `<tspan>` and its resolved position adjustments (SVG 2 §11.5.2)
     struct TextCharacter {
         var character: Character
@@ -158,7 +158,7 @@ extension LayerTree.Builder {
         var after = ""
     }
 
-    /// The addressable characters of `text`, in order, each with the `x`, `y`, `dx`, `dy` and `rotate`
+    /// The typographic characters of `text`, in order, each with the `x`, `y`, `dx`, `dy` and `rotate`
     /// that apply to it. A list indexes the characters of its element, descendants included; a
     /// descendant's own list overrides it for the characters it covers. Characters past the end of a
     /// list take no value, except for `rotate`, whose last value repeats. A `<tspan>` with
@@ -240,12 +240,44 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. SVG 2 §11.5.1 indexes lists by Unicode code point.
+    // Only labels with a multi-scalar cluster need a map from the shaper's
+    // grapheme ranges to those positions. Include a sentinel for the last range.
+    private struct TextPositionIndex {
+        private var starts = [Int]()
+        private(set) var count = 0
+
+        mutating func append(_ character: Character) {
+            let width = character.isASCII ? 1 : character.unicodeScalars.count
+            if width > 1, starts.isEmpty { starts = Array(0...count) }
+            count += width
+            if !starts.isEmpty { starts.append(count) }
+        }
+
+        subscript(index: Int) -> Int {
+            starts.isEmpty ? index : starts[index]
+        }
+    }
+
+    /// One cursor per layout. Keep the original list lengths for bidi layout
+    /// even when a path or straight section has only one value left to apply.
+    final class TextPositionCursor {
+        let text: DOM.Text
+        var offset = 0
+        var pending = LayerTree.Point.zero
+
+        init(_ text: DOM.Text) {
+            self.text = text
+        }
+    }
+
     func collectTextCharacters(
         for text: DOM.Text,
         with state: State,
         reportMissingReferences: Bool = false,
         isClip: Bool = false,
-        positionSection: ((Int) -> Void)? = nil
+        cursor: TextPositionCursor? = nil,
+        continuation: LayerTree.Point? = nil
     ) -> TextInput {
         // Charge before any character or per-run arrays are allocated.
         guard SVGResourceBudget.spend(64 * text.value.utf8.count) else {
@@ -253,6 +285,7 @@ extension LayerTree.Builder {
         }
         struct Lists {
             var range: Range<Int>
+            var offset = 0
             var x: [DOM.Coordinate]
             var y: [DOM.Coordinate]
             var dx: [DOM.Coordinate]
@@ -262,6 +295,7 @@ extension LayerTree.Builder {
         // when an element's characters are complete: descendants first
         var lengths = [TextLength]()
         var characters = [TextCharacter]()
+        var positions = TextPositionIndex()
         var pendingControls = ""
         // in document order, so an ancestor's lists are applied before its descendants'
         var lists = [Lists]()
@@ -289,6 +323,7 @@ extension LayerTree.Builder {
                             item.controls = controls
                             pendingControls = ""
                         }
+                        positions.append(character)
                         characters.append(item)
                     }
                     if characters.count > start { finishControls() }
@@ -354,21 +389,6 @@ extension LayerTree.Builder {
         }
         collect(text.runs, state: state)
         finishControls()
-        // A path shares the parent lists with its siblings. A hidden span
-        // takes no slots, and separate nodes can join into one grapheme in
-        // the flattened DOM string. Only the collected indices are reliable.
-        positionSection?(characters.count)
-        lists.insert(
-            Lists(
-                range: 0..<characters.count,
-                x: text.xList,
-                y: text.yList,
-                dx: text.dxList,
-                dy: text.dyList,
-                rotate: text.rotateList
-            ),
-            at: 0
-        )
         if let length = text.textLength {
             lengths.append(
                 TextLength(
@@ -378,33 +398,87 @@ extension LayerTree.Builder {
                 )
             )
         }
-
-        for list in lists {
-            func apply(_ values: [DOM.Coordinate], _ keyPath: WritableKeyPath<TextCharacter, LayerTree.Float?>) {
-                for (offset, value) in zip(list.range, values) {
-                    characters[offset][keyPath: keyPath] = LayerTree.Float(value)
-                }
+        guard !characters.isEmpty else { return TextInput(characters: [], lengths: lengths) }
+        // A path's endpoint supplies only coordinates left unspecified by the
+        // enclosing text and its descendants. Each axis can be overridden.
+        characters[0].x = continuation?.x
+        characters[0].y = continuation?.y
+        let source = cursor?.text ?? text
+        lists.insert(
+            Lists(
+                range: 0..<characters.count,
+                offset: cursor?.offset ?? 0,
+                x: source.xList,
+                y: source.yList,
+                dx: source.dxList,
+                dy: source.dyList,
+                rotate: source.rotateList
+            ),
+            at: 0
+        )
+        // Only a relative shift inside a cluster needs extra storage. Resolve
+        // those shifts per code point before adding them to the next cluster,
+        // since a child can override just one entry of its parent's list.
+        var skipped = [LayerTree.Point]()
+        for list in lists where !list.range.isEmpty {
+            let first = positions[list.range.lowerBound]
+            let end = positions[list.range.upperBound]
+            let relative = max(list.dx.count, list.dy.count)
+            let explicit = max(list.x.count, list.y.count, relative)
+            let limit = list.rotate.isEmpty ? min(list.range.count, max(0, explicit - list.offset)) : list.range.count
+            guard limit > 0 else { continue }
+            // Short lists stop early. Repeated rotations and overlapping lists
+            // at many nesting levels each pay for their covered range.
+            guard SVGResourceBudget.spend(limit + min(end - first, max(0, relative - list.offset))) else {
+                return TextInput(characters: [], lengths: [])
             }
-            func apply(
-                _ values: [DOM.Coordinate],
-                _ keyPath: WritableKeyPath<TextCharacter, LayerTree.Float>,
-                _ single: WritableKeyPath<TextCharacter, Bool>
-            ) {
-                for (offset, value) in zip(list.range, values) {
-                    characters[offset][keyPath: keyPath] = LayerTree.Float(value)
-                    characters[offset][keyPath: single] = values.count == 1
+            for index in list.range.prefix(limit) {
+                let start = positions[index]
+                let offset = list.offset + start - first
+                if offset < list.x.count { characters[index].x = list.x[offset] }
+                if offset < list.y.count { characters[index].y = list.y[offset] }
+                if offset < list.dx.count {
+                    characters[index].dx = list.dx[offset]
+                    characters[index].singleDX = list.dx.count == 1
                 }
-            }
-            apply(list.x, \.x)
-            apply(list.y, \.y)
-            apply(list.dx, \.dx, \.singleDX)
-            apply(list.dy, \.dy, \.singleDY)
-            if let last = list.rotate.last {
-                for (offset, index) in list.range.enumerated() {
-                    characters[index].rotate = LayerTree.Float(offset < list.rotate.count ? list.rotate[offset] : last)
+                if offset < list.dy.count {
+                    characters[index].dy = list.dy[offset]
+                    characters[index].singleDY = list.dy.count == 1
+                }
+                if let last = list.rotate.last {
+                    characters[index].rotate = offset < list.rotate.count ? list.rotate[offset] : last
+                } else if offset >= explicit {
+                    break
+                }
+                let stop = min(positions[index + 1], first + relative - list.offset)
+                guard start + 1 < stop else { continue }
+                if skipped.isEmpty { skipped = Array(repeating: .zero, count: positions.count) }
+                for slot in (start + 1)..<stop {
+                    let entry = list.offset + slot - first
+                    if entry < list.dx.count { skipped[slot].x = list.dx[entry] }
+                    if entry < list.dy.count { skipped[slot].y = list.dy[entry] }
                 }
             }
         }
+        var pending = cursor?.pending ?? .zero
+        characters[0].dx += pending.x
+        characters[0].dy += pending.y
+        pending = .zero
+        if !skipped.isEmpty {
+            for index in characters.indices {
+                for slot in (positions[index] + 1)..<positions[index + 1] {
+                    pending.x += skipped[slot].x
+                    pending.y += skipped[slot].y
+                }
+                if index + 1 < characters.count {
+                    characters[index + 1].dx += pending.x
+                    characters[index + 1].dy += pending.y
+                    pending = .zero
+                }
+            }
+        }
+        cursor?.offset += positions.count
+        cursor?.pending = pending
         return TextInput(characters: characters, lengths: lengths)
     }
 

@@ -242,7 +242,7 @@ extension LayerTree.Builder {
         splitBaselines: Bool = false,
         visit: (TextSectionPlacement, State, [TextChunk]) -> Bool
     ) -> Bool {
-        var offset = 0
+        let cursor = TextPositionCursor(text)
         var continuation: LayerTree.Point?
         var pathY: LayerTree.Float = 0
         func style(for section: DOM.Text.Section) -> State {
@@ -282,27 +282,17 @@ extension LayerTree.Builder {
                 part.textLength = length
                 part.lengthAdjust = path.lengthAdjust
             }
+            // The collector counts only addressable code points and carries
+            // any trailing shifts inside a cluster to the next section.
+            let endpoint: LayerTree.Point? = if case .inline = section { continuation } else { nil }
             let input = collectTextCharacters(
                 for: part,
                 with: sectionState,
                 reportMissingReferences: !measuring,
-                isClip: isClip
-            ) { count in
-                func slice(_ values: [DOM.Float]) -> [DOM.Float] {
-                    Array(values.dropFirst(offset).prefix(count))
-                }
-                part.xList = slice(text.xList)
-                part.yList = slice(text.yList)
-                part.dxList = slice(text.dxList)
-                part.dyList = slice(text.dyList)
-                part.rotateList = slice(text.rotateList)
-                if part.rotateList.isEmpty, let angle = text.rotateList.last { part.rotateList = [angle] }
-                if case .inline = section, let continuation {
-                    if part.xList.isEmpty { part.xList = [continuation.x] }
-                    if part.yList.isEmpty { part.yList = [continuation.y] }
-                }
-                offset += count
-            }
+                isClip: isClip,
+                cursor: cursor,
+                continuation: endpoint
+            )
 
             guard !input.characters.isEmpty else { continue }
             switch section {
