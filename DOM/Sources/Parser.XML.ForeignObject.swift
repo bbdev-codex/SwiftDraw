@@ -63,11 +63,17 @@ extension XMLParser {
         }
 
         func appendChildren(of element: XML.Element, to parent: DOM.Label, variables: [String: String]) throws {
+            let flex = parent.display == .flex || parent.display == .inlineFlex
             for node in element.nodes {
                 guard object.unsupportedReason == nil else { return }
                 try SVGResourceBudget.check()
                 switch node {
                 case .text(let text):
+                    // Flexbox §4 omits whitespace-only text sequences, even with white-space:pre.
+                    // Keep other spaces, including NBSP, and the spacing within a text item.
+                    if flex, text.utf8.allSatisfy({ $0 == 9 || $0 == 10 || $0 == 12 || $0 == 13 || $0 == 32 }) {
+                        continue
+                    }
                     parent.children.append(.text(text))
                 case .element(let child):
                     if child.attributes["hidden"] != nil { continue }
@@ -85,6 +91,15 @@ extension XMLParser {
                     if name == "br" {
                         parent.children.append(.lineBreak)
                     } else {
+                        // Blockify only direct flex items after the cascade. An inline flex child
+                        // still establishes a flex container for its own descendants.
+                        if flex {
+                            switch label.display {
+                            case .inline, .inlineBlock, .tableCell: label.display = .block
+                            case .inlineFlex: label.display = .flex
+                            case .block, .flex, .table, .none: break
+                            }
+                        }
                         try appendChildren(of: child, to: label, variables: inherited)
                         parent.children.append(.element(label))
                     }

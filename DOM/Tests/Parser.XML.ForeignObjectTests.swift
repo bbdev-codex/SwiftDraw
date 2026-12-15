@@ -77,6 +77,57 @@ struct ParserXMLForeignObjectTests {
     }
 
     @Test
+    func flexItemsUseTheWinningDisplayAndKeepTheirOwnInlineContent() throws {
+        let svg = try parse(
+            """
+            <style>
+              #diagram .column { display:inline-flex !important }
+              .column .nested { display:inline-flex !important }
+              .column .hidden { display:none !important }
+            </style>
+            <foreignObject width="200" height="100">
+              <div xmlns="http://www.w3.org/1999/xhtml" class="column" style="display:block">
+                <span><i>A</i></span>
+                <span style="display:inline-block;width:24px">B</span>
+                <span style="display:table-cell">C</span>
+                <span class="nested" style="display:inline"><span>D</span></span>
+                <span class="hidden" style="display:flex">E</span>
+              </div>
+            </foreignObject>
+            """
+        )
+        let object = try #require(svg.childElements.first as? DOM.ForeignObject)
+        let root = try #require(object.content)
+        let column = try #require(elements(in: root).first)
+        #expect(column.display == .inlineFlex)
+        let items = elements(in: column)
+        try #require(items.count == 4)
+        #expect(items.map(\.display) == [.block, .block, .block, .flex])
+        #expect(items[1].width == .absolute(24))
+        #expect(elements(in: items[0]).first?.display == .inline)
+        #expect(elements(in: items[0]).first?.fontStyle == .italic)
+        #expect(elements(in: items[3]).first?.display == .block)
+    }
+
+    @Test
+    func onlyDocumentWhitespaceDisappearsBetweenFlexItems() throws {
+        let foreign = try object(
+            """
+            <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;white-space:pre">
+                <span>A</span>&#x9;<span>B</span>&#xa0;<span>C</span> D
+            </div>
+            """
+        )
+        let root = try #require(foreign.content)
+        let row = try #require(elements(in: root).first)
+        let text = row.children.compactMap { node -> String? in
+            if case .text(let value) = node { return value }
+            return nil
+        }
+        #expect(text == ["\u{a0}", " D\n"])
+    }
+
+    @Test
     func xhtmlDoesNotAffectSurroundingSVG() throws {
         let svg = try parse(
             """

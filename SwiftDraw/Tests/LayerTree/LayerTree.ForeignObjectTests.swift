@@ -127,6 +127,83 @@ struct ForeignObjectTests {
         )
     }
 
+    @Test(arguments: ["flex", "inline-flex"], ["nowrap", "pre"])
+    func centersEachInlineChildOfAFlexColumnAtItsOwnWidth(_ display: String, _ spacing: String) throws {
+        let tree = try label(
+            """
+            <span style="width:44px">A</span>
+            <span style="width:24px">A</span>
+            """,
+            style: """
+                display:\(display);flex-direction:column;width:100%;align-items:center;
+                font-size:14px;line-height:20px;white-space:\(spacing)
+                """
+        )
+        let positions = glyphPositions(in: tree)
+        try #require(positions.count == 2)
+        // The viewport starts at x = 10 and is 130 units wide.
+        #expect(positions[0].x.isApproximately(53, tolerance: 0.001))
+        #expect(positions[1].x.isApproximately(63, tolerance: 0.001))
+        #expect((positions[1].y - positions[0].y).isApproximately(20, tolerance: 0.001))
+    }
+
+    @Test
+    func overridingFlexWithBlockKeepsAdjacentSpansInline() throws {
+        let tree = try label(
+            """
+            <span style="width:80px;opacity:0.5">A<i>B</i></span><span>C</span>
+            """,
+            style: "display:flex;display:block;flex-direction:column;font-size:14px;line-height:20px"
+        )
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 3)
+        #expect(points[1].y.isApproximately(points[0].y, tolerance: 0.001))
+        #expect(points[2].y.isApproximately(points[0].y, tolerance: 0.001))
+        #expect(points[2].x > points[1].x && points[2].x < 45)
+        let glyphs = runs(in: tree)
+        let italic = try #require(glyphs.first { $0.attributes.isItalic })
+        #expect(italic.attributes.color == LayerTree.Color.black.withAlpha(0.5))
+        #expect(glyphs.last?.attributes.color == .black)
+    }
+
+    @Test
+    func nestedFlexItemsKeepInlineEmphasisAndApplyOpacityOnce() throws {
+        let tree = try label(
+            """
+            <span style="display:inline-flex;flex-direction:column;width:40px">
+              <span style="opacity:0.5">A<i>B</i></span><span>C</span>
+            </span><span style="width:40px">D</span>
+            """,
+            style: "display:flex;align-items:center;justify-content:center;font-size:14px;line-height:20px"
+        )
+        let positions = glyphPositions(in: tree)
+        try #require(positions.count == 4)
+        #expect(positions[0].x.isApproximately(35, tolerance: 0.001))
+        #expect(positions[3].x.isApproximately(75, tolerance: 0.001))
+        #expect(positions[1].y.isApproximately(positions[0].y, tolerance: 0.001))
+        #expect((positions[2].y - positions[0].y).isApproximately(20, tolerance: 0.001))
+        #expect((positions[3].y - positions[0].y).isApproximately(10, tolerance: 0.001))
+        let glyphs = runs(in: tree)
+        #expect(glyphs.filter(\.attributes.isItalic).flatMap(\.glyphs).count == 1)
+        #expect(glyphs.allSatisfy { $0.attributes.color.isOpaque })
+
+        func opacities(_ layer: LayerTree.Layer) -> [Float] {
+            layer.contents.flatMap { item -> [Float] in
+                switch item {
+                case .layer(let child): return opacities(child).map { $0 * layer.opacity }
+                case .glyphs(let run): return Array(repeating: layer.opacity, count: run.glyphs.count)
+                default: return []
+                }
+            }
+        }
+        let opacity = opacities(tree)
+        try #require(opacity.count == 4)
+        #expect(opacity[0].isApproximately(0.5, tolerance: 0.001))
+        #expect(opacity[1].isApproximately(0.5, tolerance: 0.001))
+        #expect(opacity[2].isApproximately(1, tolerance: 0.001))
+        #expect(opacity[3].isApproximately(1, tolerance: 0.001))
+    }
+
     @Test
     func diagramsNetUsesOnePixelCenteringBox() throws {
         let tree = try layer(

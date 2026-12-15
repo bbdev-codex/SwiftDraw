@@ -34,6 +34,26 @@ SwiftDraw renders a static XHTML subset inside SVG `foreignObject` on platforms 
 
 The embedding viewport clips by default to keep neighboring diagram nodes clear. Explicit `overflow="visible"` allows the label to extend beyond its viewport. Inline direction changes follow the [Unicode mappings in CSS Writing Modes](https://www.w3.org/TR/css-writing-modes-3/#unicode-bidi).
 
+### Direct children of a flex container
+
+Each direct child that participates in layout gets its own box after the
+display rules have been resolved. Two spans in a column can have separate
+widths and baselines. Emphasis inside either span stays in that line.
+An inline flex container used as a child still lays out its own children
+with flex. Whitespace between items creates no extra rows, even under
+`white-space: pre`. Nonbreaking spaces remain part of the content. See
+[CSS Flexbox §4](https://www.w3.org/TR/css-flexbox-1/#flex-items) and
+[CSS Display §2.7](https://www.w3.org/TR/css-display-3/#transformations).
+
+The [Gateway sample](../Samples.bundle/foreign-object-flex-items.svg)
+places a flex column on the left and fixed boxes on the right. Compare
+the two halves at a horizontal offset of 112 units. In `flex-column`
+the 88 × 24 name box starts at (12, 14) and the 64 × 24 port box starts
+at (24, 38). The `gateway-control` and `port-control` boxes must show
+the same words at (124, 14) and (136, 38), including the italic 80.
+
+### Glyphs and baselines
+
 The renderer keeps glyphs as positioned vector outlines through the existing display list. For color fonts without usable monochrome outlines, it draws each distinct glyph of a run into a small native image at up to four samples per CSS pixel. Each image is bounded to approximately one megapixel. Glyph images preserve their original baseline, scale and transparency.
 
 The local Helvetica, Courier and Times families use browser-compatible ascent metrics. Core Text reports smaller ascents for these fonts. Label layout adds 15% of the unadjusted ascent plus descent, rounded in CSS pixels, to the local ascent. It rounds the baseline after flex placement and before SVG transforms. The adjustment follows the behavior documented in [WebKit's Core Text font metrics](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/graphics/coretext/FontCoreText.cpp). SVG text outside XHTML retains its own positioning rules.
@@ -102,4 +122,4 @@ On macOS 27.2.1 with WebKit 22625.2.8.11.9, font smoothing disabled and resvg 0.
 
 The visible residuals for Mermaid 12 concentrated along the outlines of filtered nodes. Removing just the drop-shadow filter in a temporary comparison left all labels intact and reduced the 2× difference to 0.00%. Removing only the labels left 9.06% difference against WebKit and 0.00% against resvg. This isolates the discrepancy to filtered-edge rasterization. resvg does not provide an XHTML reference for these labels.
 
-All seven focused label samples were below 0.36% difference against WebKit at each scale and reported 0.00% at 2×. In the 364-case typography sweep, the mean absolute y displacement fell from 0.9408 to 0.0077 CSS px after the font and baseline correction. The largest measured residual was 0.0260 CSS px. These are observations on one system. Installed fonts, font revisions and rendering engines can change the numbers.
+The original seven focused label samples were below 0.36% difference against WebKit at each scale and reported 0.00% at 2×. In the 364-case typography sweep, the mean absolute y displacement fell from 0.9408 to 0.0077 CSS px after the font and baseline correction. The largest measured residual was 0.0260 CSS px. These are observations on one system. Installed fonts, font revisions and rendering engines can change the numbers.
