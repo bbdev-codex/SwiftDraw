@@ -129,10 +129,20 @@ An application also needs to bound deferred work and retained images.
 
 On Apple platforms, direct drawing and generated Swift honor the inherited
 [shape-rendering](https://www.w3.org/TR/SVG2/painting.html#ShapeRenderingProperty)
-hint `crispEdges` for SVG shapes. An explicit `auto` restores normal drawing.
+hint `crispEdges` on opaque, solid shapes with horizontal and vertical edges.
+Quarter turns, reflections and axis-aligned scaling preserve the grid.
+An explicit `auto` restores normal drawing.
 `optimizeSpeed` and `geometricPrecision` currently use the default path.
 The hint does not apply to text or raster images. It can eliminate seams where
 two adjoining cells meet between pixels, as in [this heart](../Samples.bundle/crisp-heart.svg).
+
+Quartz can expand hard edges to every pixel they touch. In a 24 × 24
+icon this could turn a circle with an area of 284 square pixels into 324
+filled pixels. Two separately translucent cells sharing an edge could darken
+that edge twice. The [geometry control](../Samples.bundle/crisp-geometry.svg)
+keeps curves, diagonal lines, rotated rectangles and translucent paint
+smooth in both rows. Round stroke ends and non-miter joins also use normal
+smoothing. For a faded grid, apply opacity to a group of opaque cells.
 
 PDF preserves the geometry, but has no corresponding flag for the viewer.
 For a page containing only crisp shapes, carry `svg.prefersCrispEdges` with

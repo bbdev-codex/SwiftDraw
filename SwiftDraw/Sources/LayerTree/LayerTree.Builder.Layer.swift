@@ -57,7 +57,17 @@ extension LayerTree.Builder {
         var fill = makeFillAttributes(with: state, bounds: bounds)
         stroke.boundingBox = boundingBox
         fill.boundingBox = boundingBox
-        fill.crispEdges = crispEdges
+        // Ink from two separately translucent shapes can accumulate where Quartz
+        // expands both fills to the same pixel. Opacity on an enclosing group is
+        // different: its children composite together before the group fades.
+        if crispEdges, state.opacity >= 1, case .color(let interior) = fill.fill,
+            case .color(let outline) = stroke.color
+        {
+            let solidOutline = outline.isOpaque && stroke.cap != .round && stroke.join == .miter
+            fill.crispEdges =
+                (interior == .none || interior.isOpaque)
+                && (outline == .none || stroke.width == 0 || solidOutline)
+        }
         return .shape(shape, stroke, fill)
     }
 

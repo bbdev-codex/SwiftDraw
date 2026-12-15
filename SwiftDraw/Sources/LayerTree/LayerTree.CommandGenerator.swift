@@ -68,7 +68,7 @@ extension LayerTree {
             var commands = [RendererCommand<P.Types>]()
 
             var stack: [RenderStep] = [
-                .beginLayer(l, c)
+                .beginLayer(l, c, gridAligned: true)
             ]
 
             while let step = stack.popLast() {
@@ -76,8 +76,14 @@ extension LayerTree {
                 guard SVGResourceBudget.spend() else { return [] }
                 let start = commands.count
                 switch step {
-                case let .beginLayer(layer, colorConverter):
-                    beginLayer(layer, colorConverter: colorConverter, commands: &commands, stack: &stack)
+                case let .beginLayer(layer, colorConverter, aligned):
+                    beginLayer(
+                        layer,
+                        colorConverter: colorConverter,
+                        gridAligned: aligned,
+                        commands: &commands,
+                        stack: &stack
+                    )
                 case let .contents(cmd):
                     // Already charged before holding this command array on the stack.
                     commands.append(contentsOf: cmd)
@@ -95,6 +101,7 @@ extension LayerTree {
         private func beginLayer(
             _ layer: Layer,
             colorConverter: any ColorConverter,
+            gridAligned: Bool,
             commands: inout [RendererCommand<P.Types>],
             stack: inout [RenderStep]
         ) {
@@ -156,15 +163,16 @@ extension LayerTree {
                 }
             }
 
+            let aligned = gridAligned && layer.transform.allSatisfy(\.preservesGrid)
             //push render of all of the layer contents in reverse order
             for contents in layer.contents.reversed() {
                 guard SVGResourceBudget.spend() else { return }
-                switch makeRenderContents(for: contents, colorConverter: colorConverter) {
+                switch makeRenderContents(for: contents, colorConverter: colorConverter, gridAligned: aligned) {
                 case let .simple(cmd):
                     guard SVGResourceBudget.consume(.commands, cmd.count) else { return }
                     stack.append(.contents(cmd))
                 case let .layer(layer):
-                    stack.append(.beginLayer(layer, colorConverter))
+                    stack.append(.beginLayer(layer, colorConverter, gridAligned: aligned))
                 }
             }
         }
@@ -189,7 +197,7 @@ extension LayerTree {
         }
 
         enum RenderStep {
-            case beginLayer(LayerTree.Layer, any ColorConverter)
+            case beginLayer(LayerTree.Layer, any ColorConverter, gridAligned: Bool)
             case contents([RendererCommand<P.Types>])
             case endLayer(LayerTree.Layer, CommandState)
         }
@@ -255,18 +263,20 @@ extension LayerTree {
             case layer(LayerTree.Layer)
         }
 
-        func makeRenderContents(for contents: Layer.Contents, colorConverter: any ColorConverter) -> RenderContents {
+        func makeRenderContents(
+            for contents: Layer.Contents,
+            colorConverter: any ColorConverter,
+            gridAligned: Bool = true
+        ) -> RenderContents {
             switch contents {
             case .shape(let shape, let stroke, let fill):
                 let commands = renderCommands(for: shape, stroke: stroke, fill: fill, colorConverter: colorConverter)
                 guard !commands.isEmpty else { return .simple([]) }
-                guard fill.crispEdges else {
+                guard fill.crispEdges, gridAligned, shape.followsGrid(filled: fill.fill != .color(.none)) else {
                     needsSmoothPlayback = true
                     return .simple(commands)
                 }
                 hasCrispShape = true
-                if case .pattern = fill.fill { needsSmoothPlayback = true }
-                if case .pattern = stroke.color { needsSmoothPlayback = true }
                 // The caller charges all three extra commands before stacking this fragment.
                 return .simple([.pushState, .disableAntialiasing] + commands + [.popState])
             case .image(let image):

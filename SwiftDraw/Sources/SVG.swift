@@ -48,7 +48,7 @@ public struct SVG: Hashable, Sendable {
     public private(set) var title: String?
     public private(set) var accessibilityDescription: String?
 
-    /// The drawing consists of shapes requesting crisp edges. When replaying a vector PDF of
+    /// The drawing consists of grid-aligned shapes requesting crisp edges. When replaying a vector PDF of
     /// this drawing, you can turn off antialiasing for the page. Direct Core Graphics drawing
     /// already honors the hint per shape, including in mixed artwork.
     public let prefersCrispEdges: Bool

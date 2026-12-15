@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="120" height="48">
+  <title>Curves, slopes and translucent tiles retain their shape in both rows</title>
+  <defs>
+    <g id="marks" fill="#194f68">
+      <circle cx="12" cy="12" r="9.5"/>
+      <path d="M26.5 3.2L45.5 18.3" stroke="#194f68" stroke-width="1"/>
+      <rect x="52.25" y="4.25" width="15.5" height="15.5" transform="rotate(25 60 12)"/>
+      <path d="M75 19Q83 1 93 19Z"/>
+      <g fill-opacity=".5">
+        <rect x="98" y="3" width="8.25" height="18"/>
+        <rect x="106.25" y="3" width="5.25" height="18"/>
+        <rect x="111.5" y="3" width="6.5" height="18"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="120" height="48" fill="#fff"/>
+  <use xlink:href="#marks" shape-rendering="crispEdges"/>
+  <use xlink:href="#marks" y="24" shape-rendering="auto"/>
+</svg>
