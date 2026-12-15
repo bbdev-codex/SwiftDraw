@@ -14,10 +14,12 @@ the unmodified release. The fork preserves that tag and the original history.
 For a trusted bundle asset, use `SVG(named: "logo.svg")` or
 `SVG(fileURL: file, options: .default)`. For user files use the throwing
 initializers and set resource limits. Keep file access and document
-selection in the application. The library reads regular local files and
-doesn't fetch network URLs for you. For an HTTPS image, apply your own
-request, redirect, file size and cancellation policies before passing
-the downloaded bytes to the library.
+selection in the application. The file initializers read regular local
+files. Parsing and drawing an SVG do not trigger network requests.
+For an HTTPS image, apply your request, redirect, file size and cancellation
+policies before passing the downloaded bytes to the parser. SwiftUI clients
+can also use [AsyncSVGView](ResourceLimits.md#remote-swiftui-images),
+which downloads the requested document with a URL session.
 
 ```swift
 import CoreGraphics
@@ -229,6 +231,22 @@ placement, and calculate the tile period in a transformed group.
 5. Publish the validated fork revision and update a client's package
    manifest and lockfile together. Verify that a clean application checkout
    can resolve the revision without a local path override.
+
+### Running the macOS tests locally
+
+The inherited [build workflow](../.github/workflows/build.yml) selects a
+runner labeled `xcode-27` for its coverage and optimized builds. Those jobs
+look for Xcode 27.2 in Spotlight under `/Applications`. A fork needs a runner
+with that label and a matching installation to run those jobs as written.
+On a local Mac, select Xcode through `DEVELOPER_DIR` if needed and run the
+tests in both configurations. Use a separate build directory for the
+optimized test product so an ordinary Release build stays independent.
+
+```sh
+swift --version
+swift test -j 2
+swift test -c release -j 1 --scratch-path .build/optimized-tests -Xswiftc -enable-testing
+```
 
 ### Checking compatibility with upstream
 

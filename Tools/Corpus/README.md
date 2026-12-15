@@ -12,6 +12,13 @@ The [letter and line comparisons](Review/Positions.md) check each renderer
 against controls in the same sample, including thin lines that both
 external references round to whole pixels.
 
+Use a full Git clone with the upstream tag, macOS 26 or later and Swift 6.2
+or later. The first build of the comparison package resolves swift-subprocess
+and swift-system. The library itself has no such dependencies. The tool caches
+committed binaries by Git revision. Use a new `--cache DIR` or `--no-cache`
+when changing the SDK, toolchain or installed fonts and when independently
+checking a published result.
+
 From the repository root, with resvg installed, build the CLI for the controls
 below and compare the same inputs on both revisions. An explicit `--out` path
 must be new. Without it the tool replaces its own scratch report.
@@ -1154,9 +1161,15 @@ python3 Tools/Corpus/compare-runs.py .build/resvg-0.31.0 .build/resvg-d4ec609 \
   --out .build/review.tsv
 ```
 
-For [the integrated run](RESULTS.md#revision-8ba0bbe), replace `d4ec609`
-with `8ba0bbe` in the loop and the input path to `compare-runs.py`.
-Keep a separate TSV for each revision.
+For [the integrated run](RESULTS.md#revision-8ba0bbe) in the same environment,
+reuse the baseline just created. Give the new report and TSV their own paths.
+
+```sh
+"$diff_tool" report --head 8ba0bbe --resvg --resvg-png sibling \
+  --jobs 1 --scale 2 --out .build/resvg-8ba0bbe "$inputs"
+python3 Tools/Corpus/compare-runs.py .build/resvg-0.31.0 .build/resvg-8ba0bbe \
+  --out .build/review-8ba0bbe.tsv
+```
 
 The [saved TSV](resvg-d4ec609.tsv) includes all cases in which the two
 references agreed and the baseline missed both, any candidate outside
