@@ -263,18 +263,16 @@ extension LayerTree {
 
             // A filter crops both the input (before offset) and the final merge. Skip both
             // clips only when their bounds contain the original path and its translation.
-            let region = filter.region
-            guard region.maxX.isFinite, region.maxY.isFinite,
-                SVGResourceBudget.spend(shape.geometryWork), let bounds = shape.bounds, !bounds.isEmpty,
-                bounds.minX + min(0, dx) >= region.minX, bounds.maxX + max(0, dx) <= region.maxX,
-                bounds.minY + min(0, dy) >= region.minY, bounds.maxY + max(0, dy) <= region.maxY,
-                SVGResourceBudget.spend(shape.geometryWork)
+            guard SVGResourceBudget.spend(shape.geometryWork) else { return nil }
+            let path = makeCachedPath(from: shape)
+            guard SVGResourceBudget.spend(shape.geometryWork),
+                provider.shadowFits(path: path, dx: dx, dy: dy, in: filter.region)
             else { return nil }
             return [
                 .pushState,
                 .translate(tx: provider.createFloat(from: dx), ty: provider.createFloat(from: dy)),
                 .setFill(color: provider.createColor(from: color)),
-                .fill(makeCachedPath(from: shape), rule: provider.createFillRule(from: fill.rule)),
+                .fill(path, rule: provider.createFillRule(from: fill.rule)),
                 .popState,
             ]
         }

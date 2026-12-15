@@ -112,6 +112,27 @@ struct FilterShadowDrawingTests {
         #expect(hasShadowFilter(svg))
     }
 
+    @Test(arguments: [1, -1])
+    func smallOffsetAtALargeCoordinateCannotEscapeTheFilter(_ dx: Int) throws {
+        // The Float used by the portable model absorbs a single point here.
+        // Core Graphics applies the translation in the destination's precision.
+        let origin = dx > 0 ? 16_777_216 : 16_777_264
+        let svg = try SVG(
+            parsingXML: """
+                <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">
+                  <filter id="f" filterUnits="userSpaceOnUse" x="\(origin)" y="0" width="48" height="96"
+                          color-interpolation-filters="sRGB">
+                    <feDropShadow dx="\(dx)" dy="4" stdDeviation="0" flood-color="red"/>
+                  </filter>
+                  <rect x="\(origin)" y="16" width="48" height="48" transform="translate(-\(origin) 0)"
+                        filter="url(#f)"/>
+                </svg>
+                """,
+            limits: .untrusted
+        )
+        #expect(hasShadowFilter(svg))
+    }
+
     @Test
     func bothCopiesChargeDrawingWorkAndCommands() throws {
         let xml = """

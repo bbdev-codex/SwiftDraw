@@ -52,6 +52,7 @@ protocol RendererTypeProvider {
 
     // SwiftDraw fork change. Exporters can keep filter graphs intact.
     var prefersVectorFloods: Bool { get }
+    func shadowFits(path: Types.Path, dx: LayerTree.Float, dy: LayerTree.Float, in region: LayerTree.Rect) -> Bool
 
     func createFloat(from float: LayerTree.Float) -> Types.Float
     func createPoint(from point: LayerTree.Point) -> Types.Point
@@ -90,6 +91,9 @@ protocol RendererTypeProvider {
 
 extension RendererTypeProvider {
     var prefersVectorFloods: Bool { false }
+    func shadowFits(path: Types.Path, dx: LayerTree.Float, dy: LayerTree.Float, in region: LayerTree.Rect) -> Bool {
+        false
+    }
 
     func createPath(from path: LayerTree.Path, translatedBy origin: LayerTree.Point) -> Types.Path {
         let matrix = LayerTree.Transform.translate(tx: origin.x, ty: origin.y).toMatrix()

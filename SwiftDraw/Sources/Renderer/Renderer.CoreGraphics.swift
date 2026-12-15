@@ -99,6 +99,27 @@ struct CGProvider: RendererTypeProvider {
     // SwiftDraw fork change. Keep isolated floods as fills, even on PDF pages.
     var prefersVectorFloods: Bool { true }
 
+    // The SVG model can store a large origin and a small offset separately.
+    // Check the *available space* in CGFloat before dropping the filter clip.
+    // Adding the offset to a Float bound first can erase a legitimate pixel.
+    func shadowFits(
+        path: CGPath,
+        dx: LayerTree.Float,
+        dy: LayerTree.Float,
+        in region: LayerTree.Rect
+    ) -> Bool {
+        let area = createRect(from: region)
+        let bounds = path.boundingBox
+        guard !area.isEmpty, !bounds.isEmpty,
+            area.minX.isFinite, area.minY.isFinite, area.maxX.isFinite, area.maxY.isFinite,
+            bounds.minX.isFinite, bounds.minY.isFinite, bounds.maxX.isFinite, bounds.maxY.isFinite
+        else { return false }
+        return bounds.minX - area.minX >= max(0, -CGFloat(dx))
+            && area.maxX - bounds.maxX >= max(0, CGFloat(dx))
+            && bounds.minY - area.minY >= max(0, -CGFloat(dy))
+            && area.maxY - bounds.maxY >= max(0, CGFloat(dy))
+    }
+
     func createFloat(from float: LayerTree.Float) -> CGFloat {
         return CGFloat(float)
     }
