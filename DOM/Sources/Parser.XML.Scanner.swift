@@ -299,6 +299,12 @@ package extension XMLParser {
                 return .em
             } else if scanUnit(.ex) {
                 return .ex
+            } else if let byte = scanner.string.utf8[currentIndex...].first,
+                byte == UInt8(ascii: "q") || byte == UInt8(ascii: "Q"),
+                scanUnit(.quarterMillimeter)
+            {
+                // SwiftDraw fork change. A single-letter CSS unit must abut the number.
+                return .quarterMillimeter
             } else {
                 return nil
             }

@@ -49,31 +49,45 @@ package extension XMLParser {
     /// and `ex` as half of it (CSS 2.1 §4.3.2 when the x-height is unknown).
     /// Without a viewport (an element parsed on its own) a percentage stays its raw number.
     func resolveLength(_ value: String, _ direction: LengthDirection) throws -> DOM.Coordinate {
-        var scanner = XMLParser.Scanner(text: value)
+        let side = lengthContext.viewports.last?.reference(for: direction)
+        guard let result = try resolvedDimension(value, percentageOf: side, standalone: true) else {
+            throw Error.invalid
+        }
+        return result
+    }
+
+    /// SwiftDraw fork change. Parse root, nested SVG and shape lengths identically.
+    /// A root dimension that needs an absent containing viewport stays unresolved
+    /// so the viewBox and intrinsic aspect ratio can supply it.
+    func resolvedDimension(
+        _ value: String,
+        percentageOf side: DOM.Float?,
+        standalone: Bool = false
+    ) throws -> DOM.Float? {
+        var scanner = Scanner(text: value)
         let number = try scanner.scanDouble()
-
+        if scanner.isEOF { return DOM.Float(number) }
+        let result: DOM.Float
         if scanner.scanStringIfPossible("%") {
-            guard scanner.isEOF else { throw XMLParser.Error.invalid }
-            guard let viewport = lengthContext.viewports.last else {
-                return DOM.Coordinate(number)
+            guard scanner.isEOF else { throw Error.invalid }
+            guard let side else { return standalone ? DOM.Float(number) : nil }
+            result = DOM.Float(number / 100) * side
+        } else if let unit = scanner.scanUnit() {
+            switch unit {
+            case .em: result = DOM.Float(number) * lengthContext.fontSize
+            case .ex: result = DOM.Float(number / 2) * lengthContext.fontSize
+            default: result = DOM.Float(number.apply(unit: unit))
             }
-            return DOM.Coordinate(number / 100) * viewport.reference(for: direction)
+        } else if let unit = scanner.scanDocumentUnit(), scanner.isEOF {
+            guard let scale = lengthContext.document.scale(for: unit, fontSize: lengthContext.fontSize) else {
+                return nil
+            }
+            result = DOM.Float(number * Double(scale))
+        } else {
+            throw Error.invalid
         }
-
-        let unit = scanner.scanUnit()
-        // anything after the unit (`44mmx`, or an unsupported unit such as `5cap`) is invalid
-        guard scanner.isEOF else { throw XMLParser.Error.invalid }
-
-        switch unit {
-        case .em:
-            return DOM.Coordinate(number) * lengthContext.fontSize
-        case .ex:
-            return DOM.Coordinate(number) * lengthContext.fontSize / 2
-        case let unit?:
-            return DOM.Coordinate(number.apply(unit: unit))
-        case nil:
-            return DOM.Coordinate(number)
-        }
+        guard scanner.isEOF, result.isFinite else { throw Error.invalid }
+        return result
     }
 
     /// The computed font-size `em` and `ex` of an element resolve against: its specified font-size,
@@ -92,7 +106,7 @@ package extension XMLParser {
             ?? style.normal.fontSize
             ?? matched?.attributes.fontSize
             ?? attributes.fontSize
-        return specified?.resolved(inheriting: parent) ?? parent
+        return specified?.resolved(inheriting: parent, document: lengthContext.document) ?? parent
     }
 
     func parseLength(_ att: any AttributeParser, _ key: String, _ direction: LengthDirection) throws -> DOM.Coordinate {
@@ -114,7 +128,7 @@ extension XMLParser.Viewport {
         case .vertical:
             return height
         case .other:
-            return ((width * width + height * height) / 2).squareRoot()
+            return DOM.DocumentLengths.normalizedDiagonal(width, height)
         }
     }
 }

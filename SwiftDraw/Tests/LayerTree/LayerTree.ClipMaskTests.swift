@@ -492,6 +492,22 @@ struct LayerTreeClipMaskTests {
         assertRect(clips(c).first?.bounds, 5, 10, 20, 50)
     }
 
+    // SwiftDraw fork change. The region and mask contents share their own font.
+    @Test
+    func maskRegionUsesTheDefinitionsFont() throws {
+        let c = try commands(
+            """
+            <defs font-size="60">
+              <mask id="m" maskUnits="userSpaceOnUse" x="0.5em" y="10vh" font-size="50%" width="2ch" height="1ic">
+                <rect width="100" height="100" fill="white"/>
+              </mask>
+            </defs>
+            <rect width="80" height="80" font-size="10" mask="url(#m)"/>
+            """
+        )
+        assertRect(clips(c).first?.bounds, 15, 10, 30, 30)
+    }
+
     @Test
     func maskContentUnitsObjectBoundingBox() throws {
         let c = try commands(

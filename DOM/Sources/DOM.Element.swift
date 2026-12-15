@@ -143,6 +143,9 @@ package extension DOM {
     }
 
     final class Group: GraphicsElement, ContainerElement {
+        // SwiftDraw fork change. Inherited styles inside a definition also have
+        // a root. Its relative font metrics must only be computed once.
+        package var representsDocumentRoot = false
         package var childElements = [GraphicsElement]()
     }
 }

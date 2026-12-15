@@ -367,8 +367,16 @@ extension XMLParser {
         switch scanner.scanUnit() {
         case .em: length = .em(Float(number))
         case .ex: length = .em(Float(number / 2))
-        case let unit?: length = .absolute(Float(number.apply(unit: unit)))
-        case nil: length = .absolute(Float(number))
+        case let unit?:
+            let pixels = Float(number.apply(unit: unit))
+            guard pixels.isFinite else { return nil }
+            length = .absolute(pixels)
+        case nil:
+            if let unit = scanner.scanDocumentUnit() {
+                length = .document(.init(value: Float(number), unit: unit))
+            } else {
+                length = .absolute(Float(number))
+            }
         }
         return scanner.isEOF ? length : nil
     }

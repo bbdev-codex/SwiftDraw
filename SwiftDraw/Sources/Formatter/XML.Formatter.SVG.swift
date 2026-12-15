@@ -292,6 +292,7 @@ extension XML.Formatter {
             case .absolute(let v): return formatter.format(v)
             case .percentage(let v): return formatter.format(v) + "%"
             case .em(let v): return formatter.format(v) + "em"
+            case .document(let length): return formatter.format(length.value) + length.unit.rawValue
             }
         }
 
@@ -314,6 +315,7 @@ extension XML.Formatter {
             case .length(let value): return formatter.format(value)
             case .relative(let factor): return formatter.format(factor * 100) + "%"
             case .ex(let factor): return formatter.format(factor) + "ex"
+            case .document(let length): return formatter.format(length.value) + length.unit.rawValue
             case .keyword(let keyword): return keyword.rawValue
             case .larger: return "larger"
             case .smaller: return "smaller"

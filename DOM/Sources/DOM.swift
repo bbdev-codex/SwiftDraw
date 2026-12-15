@@ -52,10 +52,12 @@ extension DOM {
         case percentage(Float)
         /// A multiple of the font-size; `ex` is stored as half an `em` (CSS 2.1 §4.3.2)
         case em(Float)
+        case document(DocumentLength)
 
         var isNegative: Bool {
             switch self {
             case .absolute(let v), .percentage(let v), .em(let v): return v < 0
+            case .document(let length): return length.value < 0
             }
         }
     }
@@ -332,6 +334,8 @@ extension DOM {
         case inch
         case centimeter
         case millimeter
+        // SwiftDraw fork change. One CSS quarter-millimeter is 1/40 cm.
+        case quarterMillimeter
         case point
         case pica
         case em
@@ -354,6 +358,8 @@ package extension DOM.Unit {
             return "cm"
         case .millimeter:
             return "mm"
+        case .quarterMillimeter:
+            return "q"
         case .point:
             return "pt"
         case .pica:
@@ -377,6 +383,8 @@ package extension Double {
             return self * 96 / 2.54
         case .millimeter:
             return self * 96 / 25.4
+        case .quarterMillimeter:
+            return self * 96 / 101.6
         case .point:
             return self * 96 / 72
         case .pica:

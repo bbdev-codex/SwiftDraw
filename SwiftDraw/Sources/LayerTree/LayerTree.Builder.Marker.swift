@@ -182,7 +182,8 @@ extension LayerTree.Builder {
                 var markerState = Self.createState(
                     for: attributes,
                     inheriting: makeInheritedState(from: marker.ancestors, context: context),
-                    viewportDiagonal: viewportDiagonal
+                    viewportDiagonal: viewportDiagonal,
+                    document: document
                 )
                 markerState.display = .inline
                 let l = LayerTree.Layer()

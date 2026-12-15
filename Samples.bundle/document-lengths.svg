@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120" font-size="20">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Three identical rows of three blue bars</title>
+  <desc>The lower two rows should cover the red guides and match the top row exactly.</desc>
+  <rect width="240" height="120" fill="#ecf4f8"/>
+  <path fill="#155e83" d="M24 12h48v16H24Z M96 12h48v16H96Z M168 12h48v16H168Z"/>
+  <path fill="#cc342a" d="M24 52h48v16H24Z M96 52h48v16H96Z M168 52h48v16H168Z
+                         M24 92h48v16H24Z M96 92h48v16H96Z M168 92h48v16H168Z"/>
+  <path d="M24 60H216" stroke="#155e83" stroke-width=".8rem" stroke-dasharray="20vw 20vh"/>
+  <!-- Percentages use the inner 100 × 20 box. Viewport units still use the outer 240 × 120 drawing. -->
+  <svg x="20" y="80" width="200" height="40" viewBox="0 0 100 20" fill="#155e83" font-size=".5rem">
+    <rect x="2%" y=".3rem" width="10vw" height=".8em"/>
+    <rect x="38%" y="5vh" width="2.4em" height="40%"/>
+    <rect x="74%" y="30%" width="1.2rem" height=".8em"/>
+  </svg>
+</svg>

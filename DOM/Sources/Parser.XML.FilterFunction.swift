@@ -188,6 +188,8 @@ package extension XMLParser {
     }
 
     private static let units: [String: DOM.Unit] = [
+        // SwiftDraw fork change. parseNumber folds CSS unit names to lowercase.
+        "q": .quarterMillimeter,
         "px": .pixel, "in": .inch, "cm": .centimeter, "mm": .millimeter,
         "pt": .point, "pc": .pica, "em": .em, "ex": .ex,
     ]

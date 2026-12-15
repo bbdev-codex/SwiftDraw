@@ -53,6 +53,8 @@ package struct XMLParser {
     let lengthContext = LengthContext()
 
     final class LengthContext {
+        // SwiftDraw fork change. Shared by every element in a single SVG document.
+        var document = DOM.DocumentLengths()
         // the nearest viewport (in user units) is last; empty outside an <svg>
         var viewports = [Viewport]()
         // the computed font-size of the element being parsed, for `em` and `ex`

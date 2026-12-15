@@ -8,9 +8,32 @@ import Testing
 @testable import SwiftDraw
 
 struct LayerTreeTextRangeTests {
+    @Test
+    func overridingUnrepresentableInheritedMetricsRecoversOnlyTheValidLabel() throws {
+        let xml = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="200" height="80">
+              <g letter-spacing="1e38em" word-spacing="1e38rem" font-size="1e38ic">
+                <text x="10" y="20" font-size="12" letter-spacing="0">Lost word</text>
+                <text x="10" y="50" font-size="12" letter-spacing="0" word-spacing="0">Valid</text>
+              </g>
+            </svg>
+            """
+        let issues = Mutex([SVG.Diagnostic]())
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted) { issue in
+            issues.withLock { $0.append(issue) }
+        }
+        #expect(issues.copy() == [.missingContent("SVG text layout exceeded the coordinate range")])
+        #expect(svg.commands.allPaths.count == 1)
+        #expect(svg.commands.allPaths.first?.boundingBox.minY ?? 0 > 30)
+    }
+
     @Test(
         arguments: [
             #"<text letter-spacing="1e38em" textLength="100">ABC</text>"#,
+            #"<text letter-spacing="1e38rem">ABC</text>"#,
+            #"<text font-size="1e38ic">ABC</text>"#,
+            #"<text><tspan baseline-shift="1e38rem">A</tspan></text>"#,
+            #"<g word-spacing="1e38rem"><text>A B</text></g>"#,
             #"<text letter-spacing="2e38" textLength="100">ABCD</text>"#,
             #"<text font-size="1" textLength="3e38" lengthAdjust="spacingAndGlyphs">.</text>"#,
             #"<g font-size="1e30"><text font-size="1e10em">ABC</text></g>"#,

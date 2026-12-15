@@ -171,6 +171,10 @@ enum StrokeWidthScaler {
         case .absolute(let v): return .absolute(multiply(v))
         case .percentage(let v): return .percentage(multiply(v))
         case .em(let v): return .em(multiply(v))
+        // SwiftDraw fork change. Preserve the authored relative unit.
+        case .document(var length):
+            length.value = multiply(length.value)
+            return .document(length)
         }
     }
 }

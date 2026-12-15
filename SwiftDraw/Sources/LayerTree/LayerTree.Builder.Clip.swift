@@ -278,39 +278,35 @@ extension LayerTree.Builder {
 
     /// The region outside which a `<mask>` is zero (SVG 1.1 §14.4): nil when it cannot be resolved
     /// (an objectBoundingBox region on an element whose bounding box is unknown).
-    func makeMaskRegion(for mask: DOM.Mask, bounds: LayerTree.Rect?) -> LayerTree.Rect? {
+    func makeMaskRegion(
+        for mask: DOM.Mask,
+        bounds: LayerTree.Rect?,
+        fontSize: LayerTree.Float
+    ) -> LayerTree.Rect? {
         let x = mask.x ?? .percentage(-10)
         let y = mask.y ?? .percentage(-10)
         let width = mask.width ?? .percentage(120)
         let height = mask.height ?? .percentage(120)
 
+        // SwiftDraw fork change. Keep the mask's font and the outer drawing's
+        // viewport even when the region uses object bounding box coordinates.
+        func length(_ length: DOM.DashLength, _ reference: LayerTree.Float) -> LayerTree.Float {
+            Self.resolve(length, fontSize: fontSize, viewportDiagonal: reference, document: document) ?? 0
+        }
+
         switch mask.maskUnits ?? .objectBoundingBox {
         case .objectBoundingBox:
             guard let bounds else { return nil }
-            func fraction(_ length: DOM.DashLength) -> LayerTree.Float {
-                switch length {
-                case .absolute(let value): return value
-                case .percentage(let value): return value / 100
-                case .em(let value): return value * DOM.FontSize.initial
-                }
-            }
             return LayerTree.Rect(
-                x: bounds.x + fraction(x) * bounds.width,
-                y: bounds.y + fraction(y) * bounds.height,
-                width: fraction(width) * bounds.width,
-                height: fraction(height) * bounds.height
+                x: bounds.x + length(x, 1) * bounds.width,
+                y: bounds.y + length(y, 1) * bounds.height,
+                width: length(width, 1) * bounds.width,
+                height: length(height, 1) * bounds.height
             )
         case .userSpaceOnUse:
             let viewport =
                 svg.viewBox.map { LayerTree.Size($0.width, $0.height) }
                 ?? LayerTree.Size(LayerTree.Float(svg.width), LayerTree.Float(svg.height))
-            func length(_ length: DOM.DashLength, _ reference: LayerTree.Float) -> LayerTree.Float {
-                switch length {
-                case .absolute(let value): return value
-                case .percentage(let value): return value / 100 * reference
-                case .em(let value): return value * DOM.FontSize.initial
-                }
-            }
             return LayerTree.Rect(
                 x: length(x, viewport.width),
                 y: length(y, viewport.height),

@@ -1,0 +1,18 @@
+{
+  "document-lengths": {
+    "size": [240, 120],
+    "checks": [
+      {"label": "Numeric left", "rect": [24, 12, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric middle", "rect": [96, 12, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric right", "rect": [168, 12, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stroke left", "rect": [24, 52, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stroke middle", "rect": [96, 52, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Stroke right", "rect": [168, 52, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested left", "rect": [24, 92, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested middle", "rect": [96, 92, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Nested right", "rect": [168, 92, 48, 16], "color": "#155e83", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "No uncovered red guides", "rect": [0, 0, 240, 120], "color": "#cc342a", "tolerance": 2, "coverage": [0, 0]},
+      {"label": "Nine bars cover 24 percent", "rect": [0, 0, 240, 120], "color": "#155e83", "tolerance": 2, "coverage": [24, 24]}
+    ]
+  }
+}

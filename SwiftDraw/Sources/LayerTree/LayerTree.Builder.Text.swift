@@ -549,7 +549,8 @@ extension LayerTree.Builder {
         }
         guard initialY.isFinite,
             characters.allSatisfy({
-                $0.state.fontSize.isFinite && $0.state.letterSpacing.isFinite && $0.state.wordSpacing.isFinite
+                $0.state.textOverflow.isEmpty && $0.state.fontSize.isFinite
+                    && $0.state.letterSpacing.isFinite && $0.state.wordSpacing.isFinite
             })
         else { return invalidLayout() }
         let vertical = state.writingMode != .horizontal
@@ -1560,12 +1561,8 @@ extension LayerTree.Builder {
             return -(makeScriptOffsets(font: font, fontSize: fontSize)?.sub ?? fontSize * 0.2)
         case .super:
             return makeScriptOffsets(font: font, fontSize: fontSize)?.super ?? fontSize / 3
-        case .length(.absolute(let value)):
-            return value
-        case .length(.em(let value)):
-            return value * fontSize
-        case .length(.percentage(let value)):
-            return value / 100 * fontSize
+        case .length(let length):
+            return shiftLength(length, at: fontSize)
         }
     }
 
@@ -1598,14 +1595,19 @@ extension LayerTree.Builder {
     }
     #endif
 
+    // SwiftDraw fork change. The cascade has already converted document units
+    // to absolute shifts. Percentages refer to the declaring span's font size.
+    private static func shiftLength(_ length: DOM.DashLength, at size: LayerTree.Float) -> LayerTree.Float {
+        resolve(length, fontSize: size, viewportDiagonal: size, document: .init()) ?? 0
+    }
+
     /// Shared by coordinate validation, rendering and bounds. Each entry uses the
     /// size of the span declaring it, even inside a differently sized descendant.
     private static func lengthOffset(_ shifts: [BaselineShiftEntry]) -> LayerTree.Float {
         shifts.reduce(0) { offset, entry in
             switch entry.shift {
-            case .length(.absolute(let value)): offset - value
-            case .length(.em(let value)): offset - value * entry.fontSize
-            case .length(.percentage(let value)): offset - value / 100 * entry.fontSize
+            case .length(let length):
+                offset - shiftLength(length, at: entry.fontSize)
             case .baseline, .inherit, .sub, .super: offset
             }
         }

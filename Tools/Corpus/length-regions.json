@@ -1,0 +1,31 @@
+{
+  "geometry": {
+    "size": [400, 240],
+    "checks": [
+      {"label": "Numeric shaft", "rect": [12, 48, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric shaft area", "rect": [0, 0, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "Numeric tip", "rect": [76, 57, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Q and q shaft", "rect": [112, 48, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Q and q shaft area", "rect": [100, 0, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "Q and q tip", "rect": [176, 57, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "rem shaft", "rect": [212, 48, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "rem shaft area", "rect": [200, 0, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "rem tip", "rect": [276, 57, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vw and vh shaft", "rect": [312, 48, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vw and vh shaft area", "rect": [300, 0, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "vw and vh tip", "rect": [376, 57, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vi and vb shaft", "rect": [12, 168, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vi and vb shaft area", "rect": [0, 120, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "vi and vb tip", "rect": [76, 177, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vmin and vmax shaft", "rect": [112, 168, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "vmin and vmax shaft area", "rect": [100, 120, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "vmin and vmax tip", "rect": [176, 177, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "ch shaft", "rect": [212, 168, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "ch shaft area", "rect": [200, 120, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "ch tip", "rect": [276, 177, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "ic shaft", "rect": [312, 168, 60, 24], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "ic shaft area", "rect": [300, 120, 100, 120], "color": "#1462a3", "tolerance": 2, "coverage": [12, 12]},
+      {"label": "ic tip", "rect": [376, 177, 6, 6], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

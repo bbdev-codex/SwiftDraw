@@ -302,20 +302,25 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 470 checks across 38 drawings. The CLI adds
+The native sample run uses 481 checks across 39 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
 [mask](mask-regions.json), [pattern](pattern-regions.json),
 [replay](replay-regions.json), [visibility](visibility-regions.json),
 [composition](compositing-regions.json), [viewport](viewport-regions.json),
-[label and dash](label-dash-regions.json) and [pixel heart](heart-regions.json)
+[label and dash](label-dash-regions.json), [pixel heart](heart-regions.json)
+and [document lengths](document-regions.json)
 expectations before rendering.
 Separate manifests preserve the 249 checks before `9dc19d8`, the 277
 checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b`, the
-366 at `c94a862` and the 449 at `208f0d4`.
+366 at `c94a862`, the 449 at `208f0d4` and the 470 at `4a7b390`.
 
-For the full set of 42 local preview inputs, include the harbor lights
+The [arrow ruler](LengthUnits/README.md) checks absolute, type and viewport
+units separately. Follow its instructions for the additional 24 checks.
+
+For the original set of 42 local preview inputs, use the 470 checks in
+`heart-sample-regions.json` and include the harbor lights
 as well as the two [arrow and line drawings](Review/Context.md#arrow-and-line-checks-at-three-scales)
 and the [spaces before a path](#spaces-before-a-path) sample. The
 combined set has 526 checks per scale. Each section below or in the
@@ -346,7 +351,8 @@ paint = combine("paint-sample-regions.json", (*groups, "visibility", "compositin
 groups = (*groups, "visibility", "compositing", "viewport")
 viewports = combine("viewport-sample-regions.json", groups)
 labels = combine("label-sample-regions.json", (*groups, "label-dash"))
-current = combine("all-sample-regions.json", (*groups, "label-dash", "heart"))
+heart = combine("heart-sample-regions.json", (*groups, "label-dash", "heart"))
+current = combine("all-sample-regions.json", (*groups, "label-dash", "heart", "document"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -357,7 +363,7 @@ for record in [sample, *sample["checks"]]:
     record[key] = [3 * v // 4 for v in record[key]]
 for prefix, checks in [("legacy-", legacy), ("previous-", previous),
                        ("paint-", paint), ("viewport-", viewports),
-                       ("label-", labels), ("", current)]:
+                       ("label-", labels), ("heart-", heart), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="400" height="240" viewBox="0 0 400 240" font-family="Times, serif" font-size="20">
+  <title>Eight lengths on the same scale</title>
+  <desc>Each blue shaft should meet its orange arrowhead and span the ruler below it.</desc>
+  <defs>
+    <g id="guide">
+      <path fill="#b34b23" d="M72 38 94 60 72 82Z"/>
+      <path fill="none" stroke="#6d879a" stroke-width="2" d="M12 84v10m0-5h60m0-5v10"/>
+    </g>
+  </defs>
+
+  <!-- Each 100 × 120 cell has a 60 × 24 shaft at (12, 48). -->
+  <g font-size="32" fill="#1462a3">
+    <g id="control">
+      <use xlink:href="#guide"/>
+      <rect x="12" y="48" width="60" height="24"/>
+    </g>
+    <g id="quarter-mm" transform="translate(100 0)">
+      <use xlink:href="#guide"/>
+      <rect x="12.7Q" y="50.8q" width="63.5Q" height="25.4q"/>
+    </g>
+    <g id="root-font" transform="translate(200 0)">
+      <use xlink:href="#guide"/>
+      <rect x="0.6rem" y="2.4rem" width="3rem" height="1.2rem"/>
+    </g>
+    <g id="viewport" transform="translate(300 0)">
+      <use xlink:href="#guide"/>
+      <rect x="3vw" y="20vh" width="15vw" height="10vh"/>
+    </g>
+
+    <!-- Use the block dimension for horizontal lengths and the inline dimension for vertical ones. -->
+    <g id="logical-axes" transform="translate(0 120)">
+      <use xlink:href="#guide"/>
+      <rect x="5vb" y="12vi" width="25vb" height="6vi"/>
+    </g>
+    <g id="viewport-extremes" transform="translate(100 120)">
+      <use xlink:href="#guide"/>
+      <rect x="5vmin" y="12vmax" width="25vmin" height="6vmax"/>
+    </g>
+    <g id="zero-width" transform="translate(200 120)">
+      <use xlink:href="#guide"/>
+      <rect x="0.75ch" y="3ch" width="3.75ch" height="1.5ch"/>
+    </g>
+    <g id="ideograph-width" transform="translate(300 120)">
+      <use xlink:href="#guide"/>
+      <rect x="0.375ic" y="1.5ic" width="1.875ic" height="0.75ic"/>
+    </g>
+  </g>
+</svg>

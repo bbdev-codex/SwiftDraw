@@ -158,6 +158,8 @@ extension XMLParser {
         var next = ancestry
         while let current = next {
             let holder = DOM.Group()
+            // SwiftDraw fork change. A nested svg is not the document root.
+            holder.representsDocumentRoot = current.parent == nil && lengthContext.viewports.count == 1
             holder.class = current.element.attributes["class"]
             holder.attributes = (try? parsePresentationAttributes(current.element)) ?? DOM.PresentationAttributes()
             // SwiftDraw fork change. An explicit inheritance chain can reach a viewport with

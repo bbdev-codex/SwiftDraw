@@ -42,6 +42,8 @@ package extension DOM {
         case relative(Float)
         /// A multiple of the parent's x-height, taken as half its font-size (CSS 2.1 §4.3.2)
         case ex(Float)
+        // SwiftDraw fork change. Resolve document units at the point of use.
+        case document(DocumentLength)
         case keyword(Keyword)
         case larger
         case smaller
@@ -102,23 +104,40 @@ package extension DOM {
                 switch scanner.scanUnit() {
                 case .em: self = .relative(Float(number))
                 case .ex: self = .ex(Float(number))
-                case let unit?: self = .length(Float(number.apply(unit: unit)))
-                case nil: self = .length(Float(number))
+                case let unit?:
+                    let size = Float(number.apply(unit: unit))
+                    guard size.isFinite else { return nil }
+                    self = .length(size)
+                case nil:
+                    if let unit = scanner.scanDocumentUnit() {
+                        self = .document(DocumentLength(value: Float(number), unit: unit))
+                    } else {
+                        self = .length(Float(number))
+                    }
                 }
             }
             guard scanner.isEOF else { return nil }
         }
 
         /// The computed font-size in px, given the parent's computed font-size.
-        package func resolved(inheriting parent: Float) -> Float {
-            switch self {
-            case .length(let size): return size
-            case .relative(let factor): return factor * parent
-            case .ex(let factor): return factor * parent / 2
-            case .keyword(let keyword): return keyword.size
-            case .larger: return parent * Self.scale
-            case .smaller: return parent / Self.scale
-            }
+        package func resolved(inheriting parent: Float, document: DocumentLengths = .init()) -> Float {
+            checkedSize(inheriting: parent, document: document) ?? parent
+        }
+
+        /// A failed computation may use the inherited size for geometry. Text
+        /// layout needs to distinguish that failure from an explicit size.
+        package func checkedSize(inheriting parent: Float, document: DocumentLengths) -> Float? {
+            let value: Float =
+                switch self {
+                case .length(let size): size
+                case .relative(let factor): factor * parent
+                case .ex(let factor): factor * (parent / 2)
+                case .document(let length): length.resolve(in: document, fontSize: parent) ?? .infinity
+                case .keyword(let keyword): keyword.size
+                case .larger: parent * Self.scale
+                case .smaller: parent / Self.scale
+                }
+            return value.isFinite ? value : nil
         }
     }
 }

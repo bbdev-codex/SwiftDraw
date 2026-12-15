@@ -46,21 +46,27 @@ package extension XMLParser {
         let isRoot = lengthContext.viewports.isEmpty
         var metadata = SVGRootMetadata<XML.Element>()
         let styles = parseStyleSheetElements(within: e)
-        if isRoot {
-            try metadata.readReferences(in: e, using: .xml)
-            // selectors are matched against the whole document tree before its elements are parsed
-            styleContext.matcher = DOM.StyleSheet.Matcher(sheets: styles, root: e)
-            lengthContext.fontSize = rootFontSize(e)
-            lengthContext.symbolViewports = makeSymbolUseSizes(within: e)
-            referenceContext.firstWithID = try Self.firstElementsWithID(within: e, metadata: &metadata)
-        }
+        // SwiftDraw fork change. Reset document units even if indexing a root fails.
         defer {
             if isRoot {
                 styleContext.matcher = nil
+                lengthContext.document = .init()
+                lengthContext.fontSize = DOM.FontSize.initial
                 lengthContext.symbolViewports = [:]
                 referenceContext.firstWithID = [:]
                 referenceContext.elements = [:]
             }
+        }
+        var rootAttributes: DOM.PresentationAttributes?
+        if isRoot {
+            try metadata.readReferences(in: e, using: .xml)
+            // selectors are matched against the whole document tree before its elements are parsed
+            styleContext.matcher = DOM.StyleSheet.Matcher(sheets: styles, root: e)
+            let attributes = cascadedAttributes(e)
+            rootAttributes = attributes
+            lengthContext.document = .init(root: attributes, viewport: defaultViewport)
+            lengthContext.fontSize = lengthContext.document.rootFontSize
+            referenceContext.firstWithID = try Self.firstElementsWithID(within: e, metadata: &metadata)
         }
 
         let svg: DOM.SVG
@@ -79,9 +85,9 @@ package extension XMLParser {
             // replaced elements with an intrinsic ratio), as in Chrome and Safari
             if let viewBox, viewBox.width > 0, viewBox.height > 0 {
                 if let w = width, height == nil {
-                    height = w * viewBox.height / viewBox.width
+                    height = DOM.Float(Double(w) * Double(viewBox.height) / Double(viewBox.width))
                 } else if let h = height, width == nil {
-                    width = h * viewBox.width / viewBox.height
+                    width = DOM.Float(Double(h) * Double(viewBox.width) / Double(viewBox.height))
                 }
             }
 
@@ -101,10 +107,10 @@ package extension XMLParser {
 
             // fractional sizes are kept, but a size past Int (or infinite or NaN) is rejected:
             // callers make pixel buffers from it, and Int(size) traps
-            guard DOM.Length(exactly: w.rounded(.towardZero)) != nil else {
+            guard w >= 0, DOM.Length(exactly: w.rounded(.towardZero)) != nil else {
                 throw Error.invalidAttribute(name: "width", value: widthRaw ?? "\(w)")
             }
-            guard DOM.Length(exactly: h.rounded(.towardZero)) != nil else {
+            guard h >= 0, DOM.Length(exactly: h.rounded(.towardZero)) != nil else {
                 throw Error.invalidAttribute(name: "height", value: heightRaw ?? "\(h)")
             }
             // SwiftDraw fork change. Constrain the resolved viewport, including a side inferred from the viewBox.
@@ -120,6 +126,12 @@ package extension XMLParser {
             svg.y = try att.parseCoordinate("y")
         }
 
+        if let rootAttributes {
+            let viewport = Viewport(width: svg.width, height: svg.height)
+            lengthContext.document = .init(root: rootAttributes, viewport: viewport)
+            lengthContext.fontSize = lengthContext.document.rootFontSize
+            lengthContext.symbolViewports = makeSymbolUseSizes(within: e)
+        }
         lengthContext.viewports.append(Self.contentViewport(viewBox: viewBox, width: svg.width, height: svg.height))
         defer { lengthContext.viewports.removeLast() }
 
@@ -229,59 +241,26 @@ package extension XMLParser {
         return DOM.SVG.ViewBox(x: x, y: y, width: width, height: height)
     }
 
-    // Returns nil when raw is missing, or when a percent value has no viewport to resolve against
+    // Returns nil when the dimension or its containing viewport is absent.
     func resolveRootDimension(_ raw: String?, viewport: DOM.Coordinate?, attribute: String) throws -> DOM.Coordinate? {
         guard let raw, !raw.isEmpty else { return nil }
-        var scanner = XMLParser.Scanner(text: raw)
-        scanner.scanner.currentIndex = scanner.currentIndex
-        guard let number = scanner.scanner.scanDoubleCompatibly() else {
+        do {
+            return try resolvedDimension(raw, percentageOf: viewport)
+        } catch {
             throw Error.invalidAttribute(name: attribute, value: raw)
         }
-        scanner.currentIndex = scanner.scanner.currentIndex
-
-        if scanner.scanStringIfPossible("%") {
-            guard let viewport else { return nil }
-            return DOM.Coordinate(number / 100) * viewport
-        }
-        if let unit = scanner.scanUnit() {
-            guard scanner.isEOF else {
-                throw Error.invalidAttribute(name: attribute, value: raw)
-            }
-            switch unit {
-            case .em:
-                return DOM.Coordinate(number) * lengthContext.fontSize
-            case .ex:
-                return DOM.Coordinate(number) * lengthContext.fontSize / 2
-            default:
-                return DOM.Coordinate(number.apply(unit: unit))
-            }
-        }
-        guard scanner.isEOF else {
-            throw Error.invalidAttribute(name: attribute, value: raw)
-        }
-        return DOM.Coordinate(number)
     }
 
-    // the font-size of the root <svg> for its own `em` sizes and those of its contents
-    func rootFontSize(_ e: XML.Element) -> DOM.Float {
-        fontSize(
-            attributes: (try? parsePresentationAttributes(e)) ?? DOM.PresentationAttributes(),
-            style: parseStyleDeclarations(e),
-            matched: styleContext.matcher?.match(e),
-            inheriting: DOM.FontSize.initial
-        )
-    }
-
-    private func finite(_ value: DOM.Coordinate) -> DOM.Coordinate? {
-        value.isFinite ? value : nil
+    private func validSide(_ value: DOM.Coordinate) -> DOM.Coordinate? {
+        value.isFinite && value >= 0 ? value : nil
     }
 
     /// The size of a nested `<svg>` (SVG 1.1 §7.9): percentages resolve against the enclosing
     /// viewport, and a missing (or invalid) width or height is 100%.
     private func nestedSize(widthRaw: String?, heightRaw: String?, parent: Viewport) -> (DOM.Coordinate, DOM.Coordinate)
     {
-        let width = widthRaw.flatMap { try? resolveLength($0, .horizontal) }.flatMap(finite) ?? parent.width
-        let height = heightRaw.flatMap { try? resolveLength($0, .vertical) }.flatMap(finite) ?? parent.height
+        let width = widthRaw.flatMap { try? resolveLength($0, .horizontal) }.flatMap(validSide) ?? parent.width
+        let height = heightRaw.flatMap { try? resolveLength($0, .vertical) }.flatMap(validSide) ?? parent.height
         return (width, height)
     }
 

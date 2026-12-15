@@ -40,6 +40,8 @@ extension LayerTree {
     struct Builder {
 
         let svg: DOM.SVG
+        // SwiftDraw fork change. A referenced element still uses its document's root units.
+        let document: DOM.DocumentLengths
         let definitions: DefinitionIndex
         private let fontFaces: FontFaceIndex
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
@@ -91,6 +93,10 @@ extension LayerTree {
             self.ancestorDepth = ancestorDepth
             self.filtersEnabled = filtersEnabled
             self.svg = svg
+            self.document = DOM.DocumentLengths(
+                root: DOM.presentationAttributes(for: svg, styles: svg.styles),
+                viewport: .init(width: svg.width, height: svg.height)
+            )
             self.definitions = DefinitionIndex(svg.defs)
             self.fontFaces = FontFaceIndex(svg.styles)
             self.languages = languages
@@ -606,12 +612,12 @@ extension LayerTree {
                         ]
                     }
 
-                    // An empty region masks everything away without drawing the mask's children.
-                    let region = makeMaskRegion(for: mask, bounds: bounds)
+                    // SwiftDraw fork change. Both the region and its contents
+                    // inherit the font metrics of the mask's own ancestors.
+                    var maskState = createState(for: mask, inheriting: makeInheritedState(from: mask.ancestors))
+                    let region = makeMaskRegion(for: mask, bounds: bounds, fontSize: maskState.fontSize)
                     if let region, !(region.width > 0 && region.height > 0) { return l }
 
-                    // the contents inherit from the mask's ancestors, not from the masked element
-                    var maskState = createState(for: mask, inheriting: makeInheritedState(from: mask.ancestors))
                     // SVG 1.1 §11.5: `display` does not apply to `<mask>`; only its children can be hidden
                     maskState.display = .inline
                     for child in mask.childElements {
@@ -800,24 +806,28 @@ extension LayerTree.Builder {
             w = LayerTree.Float(svg.width)
             h = LayerTree.Float(svg.height)
         }
-        return ((w * w + h * h) / 2).squareRoot()
+        return DOM.DocumentLengths.normalizedDiagonal(w, h)
     }
 
     func makeDashLength(_ length: DOM.DashLength, fontSize: LayerTree.Float) -> LayerTree.Float {
-        Self.resolve(length, fontSize: fontSize, viewportDiagonal: viewportDiagonal)
+        Self.resolve(length, fontSize: fontSize, viewportDiagonal: viewportDiagonal, document: document) ?? 0
     }
 
     /// A length in user units: `em` against the font-size, a percentage against the viewport diagonal.
     static func resolve(
         _ length: DOM.DashLength,
         fontSize: LayerTree.Float,
-        viewportDiagonal: LayerTree.Float
-    ) -> LayerTree.Float {
+        viewportDiagonal: LayerTree.Float,
+        document: DOM.DocumentLengths
+    ) -> LayerTree.Float? {
+        let result: LayerTree.Float
         switch length {
-        case .absolute(let value): return value
-        case .percentage(let value): return value / 100 * viewportDiagonal
-        case .em(let value): return value * fontSize
+        case .absolute(let value): result = value
+        case .percentage(let value): result = value / 100 * viewportDiagonal
+        case .em(let value): result = value * fontSize
+        case .document(let length): return length.resolve(in: document, fontSize: fontSize)
         }
+        return result.isFinite ? result : nil
     }
 
     // SwiftDraw fork change. Calibrate absolute lengths in local coordinates (SVG 2 §9.6.1).
@@ -1520,6 +1530,16 @@ extension LayerTree.Builder {
         }
     }
 
+    // SwiftDraw fork change. Keep all coordinates finite for drawing. A text run
+    // that inherits an unrepresentable length must still report missing content.
+    struct TextOverflow: OptionSet, Sendable {
+        let rawValue: UInt8
+        static let font = Self(rawValue: 1)
+        static let letter = Self(rawValue: 2)
+        static let word = Self(rawValue: 4)
+        static let shift = Self(rawValue: 8)
+    }
+
     //current state of the render tree, updated as builder traverses child nodes
     struct State {
         // SwiftDraw fork change. A marker's style still comes from its definition.
@@ -1549,6 +1569,7 @@ extension LayerTree.Builder {
 
         var fontFamily: [DOM.FontFamily]
         var fontSize: DOM.Float
+        var textOverflow: TextOverflow = []
         /// The numeric weight, with `bolder` and `lighter` already resolved
         var fontWeight: Int
         var fontStyle: DOM.FontStyle
@@ -1666,16 +1687,30 @@ extension LayerTree.Builder {
     static func createState(
         for attributes: DOM.PresentationAttributes,
         inheriting existing: State,
-        viewportDiagonal: LayerTree.Float
+        viewportDiagonal: LayerTree.Float,
+        document: DOM.DocumentLengths
     ) -> State {
         var state = State()
         // `em`, `%`, keywords, `larger` and `smaller` resolve against the parent (CSS Fonts 4 §2.5);
         // the `em` lengths below resolve against this computed size
-        state.fontSize = attributes.fontSize?.resolved(inheriting: existing.fontSize) ?? existing.fontSize
+        state.textOverflow = existing.textOverflow
+        state.fontSize = existing.fontSize
+        if let specified = attributes.fontSize {
+            if let size = specified.checkedSize(inheriting: existing.fontSize, document: document) {
+                state.fontSize = size
+                state.textOverflow.remove(.font)
+            } else {
+                state.textOverflow.insert(.font)
+            }
+        }
         // an `em` is computed where it is declared and inherited as an absolute length (CSS Values 4 §6.1)
-        func computed(_ length: DOM.DashLength) -> DOM.DashLength {
-            guard case .em(let value) = length else { return length }
-            return .absolute(value * state.fontSize)
+        func computed(_ length: DOM.DashLength) -> DOM.DashLength? {
+            switch length {
+            case .em, .document:
+                return resolve(length, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal, document: document)
+                    .map(DOM.DashLength.absolute)
+            default: return length
+            }
         }
 
         state.opacity = attributes.opacity ?? 1.0
@@ -1695,8 +1730,8 @@ extension LayerTree.Builder {
             from: existing.strokeSource
         )
         state.strokeWidth =
-            attributes.strokeWidth.map {
-                resolve($0, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal)
+            attributes.strokeWidth.flatMap {
+                resolve($0, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal, document: document)
             } ?? existing.strokeWidth
         state.strokeOpacity = attributes.strokeOpacity ?? existing.strokeOpacity
         state.strokeLineCap = attributes.strokeLineCap ?? existing.strokeLineCap
@@ -1708,11 +1743,12 @@ extension LayerTree.Builder {
         // even without a visible stroke. Inherited lengths already carry absolute em values.
         if let dashes = attributes.strokeDashArray {
             guard SVGResourceBudget.spend(dashes.count) else { return State() }
-            state.strokeDashArray = dashes.map(computed)
+            let resolved = dashes.compactMap(computed)
+            state.strokeDashArray = resolved.count == dashes.count ? resolved : existing.strokeDashArray
         } else {
             state.strokeDashArray = existing.strokeDashArray
         }
-        state.strokeDashOffset = attributes.strokeDashOffset.map(computed) ?? existing.strokeDashOffset
+        state.strokeDashOffset = attributes.strokeDashOffset.flatMap(computed) ?? existing.strokeDashOffset
 
         (state.fill, state.fillSource) = existing.paint(
             attributes.fill,
@@ -1741,17 +1777,24 @@ extension LayerTree.Builder {
         case let baseline?: state.alignmentBaseline = baseline
         }
         state.baselineShift = attributes.baselineShift == .inherit ? existing.baselineShift : attributes.baselineShift
+        if case .length(let length) = state.baselineShift, case .document = length {
+            state.baselineShift = computed(length).map(DOM.BaselineShift.length)
+            if state.baselineShift == nil { state.textOverflow.insert(.shift) }
+        }
         state.baselineShifts = existing.baselineShifts
         // `em` is of the element's computed font-size; the parser resolves percentages of the viewport
-        func spacing(_ length: DOM.DashLength) -> DOM.Float {
-            switch length {
-            case .absolute(let value): return value
-            case .em(let value): return value * state.fontSize
-            case .percentage(let value): return value / 100 * state.fontSize
+        func spacing(_ length: DOM.DashLength?, _ property: TextOverflow, inheriting prior: DOM.Float) -> DOM.Float {
+            guard let length else { return prior }
+            let size = state.fontSize
+            guard let value = resolve(length, fontSize: size, viewportDiagonal: size, document: document) else {
+                state.textOverflow.insert(property)
+                return prior
             }
+            state.textOverflow.remove(property)
+            return value
         }
-        state.letterSpacing = attributes.letterSpacing.map(spacing) ?? existing.letterSpacing
-        state.wordSpacing = attributes.wordSpacing.map(spacing) ?? existing.wordSpacing
+        state.letterSpacing = spacing(attributes.letterSpacing, .letter, inheriting: existing.letterSpacing)
+        state.wordSpacing = spacing(attributes.wordSpacing, .word, inheriting: existing.wordSpacing)
 
         state.markerStart = attributes.markerStart ?? existing.markerStart
         state.markerMid = attributes.markerMid ?? existing.markerMid
@@ -1877,7 +1920,7 @@ private extension DOM.Fill {
 private extension LayerTree.Size {
     /// √(w² + h²) / √2, the reference for lengths that are neither horizontal nor vertical (SVG 1.1 §7.10).
     var normalizedDiagonal: LayerTree.Float {
-        ((width * width + height * height) / 2).squareRoot()
+        DOM.DocumentLengths.normalizedDiagonal(width, height)
     }
 }
 

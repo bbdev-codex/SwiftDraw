@@ -23,6 +23,7 @@ extension LayerTree.Builder {
         func layer(for object: DOM.ForeignObject, content: DOM.Label, state: State) throws -> LayerTree.Layer {
             let available = LayerTree.Size(object.width, object.height)
             let style = Style(
+                document: builder.document,
                 family: state.fontFamily,
                 size: state.fontSize,
                 weight: state.fontWeight,
@@ -38,6 +39,7 @@ extension LayerTree.Builder {
         }
 
         struct Style {
+            let document: DOM.DocumentLengths
             var family: [DOM.FontFamily]
             var size: Float
             var weight: Int
@@ -62,7 +64,7 @@ extension LayerTree.Builder {
             func inheriting(_ label: DOM.Label) throws -> Style {
                 var style = self
                 if let family = label.fontFamily { style.family = family }
-                if let size = label.fontSize { style.size = size.resolved(inheriting: self.size) }
+                if let size = label.fontSize { style.size = size.resolved(inheriting: self.size, document: document) }
                 guard style.size.isFinite, (0...4096).contains(style.size) else {
                     throw LabelIssue("label exceeds the font size limit")
                 }
@@ -107,6 +109,11 @@ extension LayerTree.Builder {
                 case .em(let em): result = em * size
                 case .absolute(let length): result = length
                 case .percentage(let percent): result = percent * basis / 100
+                case .document(let length):
+                    guard let resolved = length.resolve(in: document, fontSize: size) else {
+                        throw LabelIssue("invalid label dimension")
+                    }
+                    result = resolved
                 }
                 guard result.isFinite, abs(result) <= 1_048_576 else {
                     throw LabelIssue("invalid label dimension")
