@@ -252,6 +252,13 @@ region and device limits. The work and surface budgets include that expanded are
   and reconstructed font before growing buffers. A separate 64 MiB per-font ceiling applies to compressed
   fonts even when `maxFontBytes` is higher. The [WOFF2 header](https://www.w3.org/TR/WOFF2/#woff20Header)
   gives a size estimate, so the decoder also accounts for actual reconstruction.
+- Font-family and source lists spend work as each entry is parsed. The builder indexes
+  embedded families once per document. Reusing a long list in multiple runs, matching
+  many faces in one family, testing sources and rebuilding a native font cascade all
+  spend additional work. The line setup charge includes a single ordinary name up to
+  64 UTF-8 bytes. Longer names spend work for the additional bytes. Creating a native
+  graphics font from cached bytes also has a size-dependent work charge. The byte
+  limit on decoded fonts applies separately.
 - Work charges include extra gradient stops for linear-light interpolation and the path elements
   in glyph outlines. A cached glyph count is reused within a font run, and each copy of the outline
   is charged before being added to the final drawing.

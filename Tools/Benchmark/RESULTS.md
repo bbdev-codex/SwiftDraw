@@ -1,7 +1,7 @@
 # SwiftDraw performance on macOS
 
 We measured upstream [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0)
-and [15967f1](https://github.com/bbdev-codex/SwiftDraw/tree/15967f1795add9a45291ea22bbeae2df154abb9e)
+and [c156ca7](https://github.com/bbdev-codex/SwiftDraw/tree/c156ca7e852f3f8a9d47ac5209b59709b6c658d4)
 on the same Apple M2 with 24 GiB, macOS 27.2.1, Xcode 27.2 and Swift 6.4.2.
 The largest reductions in time to first draw were on the embedded font
 and PNG samples. International text required more work and memory.
@@ -17,22 +17,24 @@ First parse + draw is the median of three first iterations. The next
 four columns are medians of the 45 remaining iterations. Peak MiB is
 the median high-water mark across the three processes. Small changes
 can reflect system load. Use the [method and commands](README.md) and
-[raw samples](measurements-15967f1.json) to repeat the comparison.
+[raw samples](measurements-c156ca7.json) to repeat the comparison. The
+[earlier measurements](measurements-15967f1.json) predate the changes
+to family matching and work limits.
 
 | SVG | First parse + draw | Parse | Draw | Redraw | PDF | Peak MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| chart.svg | 4.877 → 4.851 | 0.177 → 0.184 | 0.509 → 0.512 | 0.496 → 0.501 | 0.142 → 0.146 | 15.109 → 15.438 |
-| p5.js.svg | 99.356 → 91.576 | 87.011 → 79.871 | 7.908 → 8.079 | 7.736 → 7.787 | 5.347 → 5.357 | 24.766 → 26.250 |
-| bike.svg | 23.284 → 18.500 | 17.134 → 12.690 | 2.021 → 2.018 | 1.967 → 1.965 | 1.977 → 1.956 | 18.219 → 18.547 |
-| base64-image.svg | 60.660 → 15.529 | 7.065 → 2.884 | 7.799 → 6.822 | 6.507 → 6.484 | 4.106 → 4.138 | 54.516 → 51.109 |
-| marker-mid-chart.svg | 6.464 → 6.558 | 1.468 → 1.548 | 0.749 → 0.734 | 0.724 → 0.710 | 0.399 → 0.390 | 15.734 → 16.000 |
-| filter-feDropShadow.svg | 11.712 → 11.914 | 0.506 → 0.503 | 6.775 → 6.850 | 6.639 → 7.027 | 2.174 → 2.304 | 20.078 → 19.859 |
-| font-weight.svg | 177.478 → 68.221 | 166.357 → 57.772 | 1.664 → 1.651 | 1.590 → 1.620 | 2.602 → 2.618 | 22.281 → 20.547 |
-| badges/coverage.svg | 8.901 → 9.385 | 0.620 → 0.696 | 0.459 → 0.466 | 0.445 → 0.451 | 0.639 → 0.640 | 16.750 → 16.938 |
-| diagrams/graphviz.svg | 11.904 → 11.337 | 2.688 → 2.616 | 0.820 → 0.808 | 0.774 → 0.778 | 0.846 → 0.837 | 17.344 → 17.641 |
-| publication/chart.svg | 15.008 → 15.425 | 2.232 → 2.355 | 4.204 → 4.251 | 4.163 → 4.199 | 1.169 → 1.172 | 19.266 → 19.672 |
-| text/international.svg | 16.593 → 22.603 | 1.482 → 3.857 | 1.346 → 1.788 | 1.335 → 1.606 | 1.841 → 3.037 | 24.484 → 28.984 |
-| visual/filters.svg | 19.352 → 20.336 | 0.585 → 0.615 | 14.392 → 14.843 | 14.297 → 14.803 | 6.570 → 3.673 | 21.922 → 23.406 |
+| chart.svg | 4.427 → 4.993 | 0.180 → 0.213 | 0.562 → 0.588 | 0.545 → 0.577 | 0.151 → 0.168 | 15.062 → 15.391 |
+| p5.js.svg | 98.167 → 90.293 | 85.348 → 78.773 | 7.912 → 8.090 | 7.827 → 7.786 | 5.377 → 5.342 | 24.578 → 25.312 |
+| bike.svg | 23.369 → 18.302 | 16.962 → 12.530 | 2.045 → 2.021 | 2.020 → 1.985 | 1.988 → 1.956 | 18.344 → 18.562 |
+| base64-image.svg | 56.903 → 15.438 | 6.959 → 2.920 | 7.808 → 6.914 | 6.534 → 6.583 | 4.102 → 4.156 | 54.844 → 51.188 |
+| marker-mid-chart.svg | 6.482 → 6.517 | 1.456 → 1.553 | 0.751 → 0.762 | 0.734 → 0.725 | 0.397 → 0.397 | 15.750 → 16.016 |
+| filter-feDropShadow.svg | 11.777 → 12.006 | 0.493 → 0.546 | 6.755 → 7.249 | 6.679 → 6.937 | 2.219 → 2.256 | 19.781 → 20.594 |
+| font-weight.svg | 179.063 → 69.339 | 167.394 → 58.533 | 1.655 → 1.664 | 1.602 → 1.622 | 2.624 → 2.662 | 22.500 → 20.609 |
+| badges/coverage.svg | 9.327 → 8.924 | 0.612 → 0.677 | 0.463 → 0.459 | 0.447 → 0.445 | 0.629 → 0.628 | 16.828 → 17.031 |
+| diagrams/graphviz.svg | 11.408 → 10.907 | 2.615 → 2.618 | 0.804 → 0.807 | 0.752 → 0.757 | 0.822 → 0.821 | 17.297 → 17.391 |
+| publication/chart.svg | 14.456 → 14.903 | 2.169 → 2.293 | 4.189 → 4.233 | 4.154 → 4.151 | 1.149 → 1.153 | 19.281 → 19.703 |
+| text/international.svg | 15.851 → 22.271 | 1.488 → 3.903 | 1.367 → 1.800 | 1.353 → 1.607 | 1.850 → 3.020 | 24.484 → 29.078 |
+| visual/filters.svg | 19.004 → 20.022 | 0.567 → 0.588 | 14.158 → 14.742 | 14.146 → 14.541 | 6.490 → 3.815 | 21.969 → 23.719 |
 
 ## Explaining the changes
 
@@ -45,8 +47,8 @@ can reflect system load. Use the [method and commands](README.md) and
   [defers decoding](https://developer.apple.com/documentation/imageio/kcgimagesourceshouldcacheimmediately)
   through the pixel and byte checks, then requests the rows once.
   The provider check caught [four damaged controls](../Corpus/RESULTS.md#revision-15967f1).
-  On the valid sample warm parse costs about 0.50 ms more than in that
-  earlier fork run. Export is back within 0.04 ms of the paired upstream
+  On the valid sample warm parse costs about 0.53 ms more than in that
+  earlier fork run. Export is back within 0.06 ms of the paired upstream
   measurement, with the same 25,199-byte PDF. A temporary read can still
   increase the peak working set for large frames.
 - **International text.** Upstream lost three color glyphs and clipped
@@ -54,9 +56,13 @@ can reflect system load. Use the [method and commands](README.md) and
   [region checks](../Corpus/regions.json) on this input. Its PDF grew from
   24,092 to 67,801 bytes. Color and alpha streams for the three extra
   glyphs account for 42,237 of those 43,709 additional bytes.
-- **Embedded font.** First parse and draw fell by about 109 ms. Most
+- **Embedded font.** First parse and draw fell by about 110 ms. Most
   of the change is in parsing. The median subsequent draw and the size
   of the 34,478-byte PDF were effectively unchanged.
+
+The [font controls](../Corpus/RESULTS.md#revision-c156ca7) compare the
+shapes of labels with alternate spellings of a family name. A color or
+coverage test alone missed seven font substitutions in the previous run.
 
 These results exercise the public API common to the two revisions.
 The checked parser and bounded PDF exporter have additional work.

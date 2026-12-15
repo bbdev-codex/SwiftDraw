@@ -37,6 +37,28 @@ Set [`lang` or `xml:lang`](https://www.w3.org/TR/SVG2/struct.html#LangSpaceAttrs
 
 The [regional forms sample](../Samples.bundle/text-language.svg) repeats the same six characters with Simplified Chinese, Japanese and Traditional Chinese tags. Compare the diagonal stroke in 刃 and the upper part of 骨. The renderer supplies [the Core Text language attribute](https://developer.apple.com/documentation/coretext/kctlanguageattributename) during measurement, glyph selection and outline creation. Exact glyphs depend on the selected font and available fallback faces. A language tag does not select a conditional `switch` branch or change the system language.
 
+### Matching families and faces
+
+Font selection follows [CSS family name matching](https://www.w3.org/TR/css-fonts-4/#localized-name-matching).
+In an SVG stylesheet, `Gauge` and `gAuGe` select the same declared family. Folded
+names preserve the original Unicode normalization. Multiple faces of a family
+stay in document order. An unquoted `SERIF` selects a generic family, while
+`"SERIF"` can select a declared face with that name.
+
+For installed fonts, the renderer verifies the name returned by Core Text before
+accepting a substitution. It uses the system's spelling to choose the face that
+matches the requested slant and weight. A named PostScript face keeps its style.
+On iOS, Core Text supplies Times New Roman for the default Times alias. An
+unavailable first choice still allows the next installed family in the list.
+Installed faces, metrics, shaping and fallback glyphs can differ between platforms.
+Embed a suitable font when the exact face is important.
+
+The macOS regression checks use Times. The iOS metric checks use known tables
+from the packaged Silkscreen font and the shaping test uses Roboto. Other tests
+check all four installed Times variants on iOS, including the absence of
+synthetic bold and italic. The renderer disables automatic font activation and, where the option exists,
+automatic downloads.
+
 ### Repeated color glyphs
 
 SwiftDraw rasterizes an emoji once and reuses its PNG across rotations, changes of paint, line breaks and path sections in a single `text` element or XHTML label. A horizontal stretch changes the displayed width. A new glyph or font size needs a separate bitmap. The cache keeps up to eight Core Text faces, then starts over. It lasts only for that label.
