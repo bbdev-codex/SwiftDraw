@@ -110,6 +110,86 @@ A standalone XML `line-height="50"` does not set it. For geometry the
 parser approximates `normal` with a factor of 1.2 before a font is
 available. A native XHTML label uses metrics from its actual face.
 
+## The same shadow in two units
+
+In [filter-lengths.svg](../../../../Samples.bundle/filter-lengths.svg)
+the top row uses relative lengths. On the bottom row the author
+specifies the same lengths directly in pixels. The left shadow moves
+half the root font size to the right and half the root line height down.
+The middle shadow moves 3.125% of the 256-unit viewport width to the
+right and 75% of a 16-unit line down. Both offsets are (8, 12). The
+blur on the right uses 1.25% of the 160-unit viewport height, or 2.
+
+| Before, `5deb826` | After, `ffe8a22` |
+| --- | --- |
+| ![Shadows and blur missing from the first row](filter-before.png) | ![Two rows with matching shadows and blur](filter-after.png) |
+| **WebKit 22625.2.8.11.9** | **resvg 0.51.0** |
+| ![Six sharp squares with no shadows](filter-webkit.png) | ![Only the lower row has filters](filter-resvg.png) |
+
+The sample comparison at a channel threshold of 32 reported a regression.
+The new drawing moved from 5.60% to 11.19% different from WebKit and
+from 0% to 5.60% different from resvg. WebKit missed even the numeric
+shadows. The [28 checks](../../filter-length-regions.json) require the
+sources, the exposed strips of shadow, clear margins and softened edges.
+The [filter functions](https://www.w3.org/TR/filter-effects-1/#FilterFunctions)
+accept [CSS lengths](https://www.w3.org/TR/css-values-4/#relative-lengths).
+An independent image render confirms the result.
+
+![Chrome 159 renders both rows identically](filter-chrome.png)
+
+| Checks at 1×, 2×, 3× | Before | After resolving units, `8ab515d` | After keeping hard edges, `ffe8a22` |
+| --- | ---: | ---: | ---: |
+| CLI and direct drawing | 22, 22, 22 | 28, 28, 28 | 28, 28, 28 |
+| PDF playback | 18, 22, 22 | 20, 28, 28 | 28, 28, 28 |
+| WebKit | 16, 16, 16 | 16, 16, 16 | 16, 16, 16 |
+| resvg | 22, 22, 22 | 22, 22, 22 | 22, 22, 22 |
+| Chrome 159.0.8154.59 in an image | 28, 28, 28 | 28, 28, 28 | 28, 28, 28 |
+
+At each scale, the two rows have identical RGB pixels in the new CLI,
+direct output and Chrome. Comparing the final PDF rows found 549, 818
+and 998 changed pixels. All were in the blur. The largest channel changes
+were 2, 1 and 1 respectively.
+
+### Checking the viewport
+
+Use Chrome in a separate development environment with an empty profile.
+Keep the sample next to a local HTML file with this content.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<style>body { margin: 0 } img { display: block }</style>
+<img src="filter-lengths.svg" width="256" height="160" alt="">
+```
+
+Capture just the 256 × 160 image to `filter-lengths.png` at each device
+scale. Run `swiftdraw-diff check-png --scale 2 Tools/Corpus/filter-length-regions.json DIR`
+on the 512 × 320 PNG directory, adjusting scale and directory for each
+run. Opening the standalone SVG in a headless browser window set to
+256 × 160 gave 26/28 at every scale. It shifted the middle shadow to
+the right on the first row. Setting an explicit image viewport matters
+when a drawing refers to the width of its viewport.
+
+### Playing back hard edges
+
+The [original PDF capture](filter-ringing.png) looked almost right.
+A 1× render of the 2× page reduced a 384-pixel intermediate to
+96 pixels. The source bitmap had only flat colors and transparency,
+but playback introduced ringing. The first orange side measured
+RGB (253, 161, 88) at x = 70 instead of (245, 156, 85).
+[Vector playback](filter-vector.png) preserves both edges. For a single
+opaque fill with zero blur, the shadow can use its translated outline
+with the resolved flood paint. Strokes, partial source alpha, chains,
+masks, clips, compositing groups and potentially cropped shadows keep
+the original filter path. The renderer checks the available clearance
+in the destination's precision, so even a one-unit offset near
+16,777,216 can trigger clipping.
+
+As for any two ordinary vector fills, a caller's preexisting graphics
+context alpha acts on each paint. Use a transparency layer around a
+drawing to fade the whole result. SVG opacity is handled within the
+drawing.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines
