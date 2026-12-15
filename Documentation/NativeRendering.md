@@ -350,16 +350,16 @@ successfully. A module import failure can leave an empty declaration list.
 Swap the directories as a control. The check should then report the new
 public APIs as missing.
 
-From upstream `0.31.0` to the library in `c835f81`, the digester reported
-no breaking changes in either SDK. Both dumps were byte-identical to the
-corresponding `4a5e656` dumps. Reversing the comparison produced 23
+From upstream `0.31.0` to the library in [`2bb053e`](https://github.com/bbdev-codex/SwiftDraw/tree/2bb053eff09edb2e7f9b2902dcf3a4036652dc23),
+the digester reported no breaking changes in either SDK. Both dumps were
+byte-identical to the corresponding `fd17514` dumps. Reversing the comparison produced 25
 diagnostics in each. Counting distinct combinations of `usr`, `declKind`
 and `printedName` across declared nodes under `ABIRoot` gave these results.
 
 | Module | Upstream | Fork | Added | Removed |
 | --- | ---: | ---: | ---: | ---: |
-| macOS | 220 | 335 | 115 | 0 |
-| iOS Simulator | 227 | 342 | 115 | 0 |
+| macOS | 220 | 348 | 128 | 0 |
+| iOS Simulator | 227 | 355 | 128 | 0 |
 
 A Swift 6 client also compiled against both versions for both platforms.
 It used the XML, data and file initializers both directly and as function
