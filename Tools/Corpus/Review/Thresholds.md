@@ -1,5 +1,23 @@
 # How the comparison changes with sensitivity
 
+## Flex columns in diagram labels
+
+The [264-sample table](thresholds-c835f81.tsv) compares upstream
+`0.31.0` with [`c835f81`](https://github.com/bbdev-codex/SwiftDraw/tree/c835f81c8baa7461d501cb72d9bfa23243022cfd)
+on the same system as the preceding run. Both thresholds used identical
+PNGs. The original 263 rows, including the rejected input, are unchanged.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 187 | 40 | 11 | 15 | 11 | 207 → 244 of 263 |
+| 8 | 187 | 42 | 10 | 15 | 10 | 181 → 206 of 263 |
+
+The extra mixed result is the [Gateway label pair](Positions.md#a-name-above-a-port-number).
+At 32, upstream matches resvg because both omit all the text. The fork
+scores zero against WebKit. At eight, the difference from WebKit falls
+from 65.36% to 3.18%. Inspecting each row independently shows that the
+fork retains the name, port and italic number at all three scales.
+
 ## Counting code points and covering fractional pixels
 
 The [263-sample table](thresholds-4a5e656.tsv) compares

@@ -79,11 +79,51 @@ def labels(path):
     return min(overlap) >= 0.85 and min(accents) >= 6 and faces[0] >= 250 and faces[1] >= 100
 
 
+def flex_items(path):
+    s, raw = load(path, 224, 76)
+    # Compare the full flex column with its fixed twin, including background,
+    # antialiasing and clipping. The PDF path may round a few channels by one.
+    half = 112 * s * 4
+    differences = 0
+    maximum = 0
+    for row in range(0, len(raw), 2 * half):
+        for a, b in zip(raw[row:row + half], raw[row + half:row + 2 * half]):
+            if a != b:
+                differences += 1
+                maximum = max(maximum, abs(a - b))
+
+    # An engine that omits all foreign objects also produces identical panels.
+    # Require the two backgrounds and the three pieces of text independently.
+    def area(x, y, width, height, color, tolerance):
+        target = bytes.fromhex(color + "ff")
+        count = 0
+        for j in range(y * s, (y + height) * s):
+            start = (j * 224 + x) * s * 4
+            for p in range(start, start + width * s * 4, 4):
+                if all(abs(a - b) <= tolerance for a, b in zip(raw[p:p + 4], target)):
+                    count += 1
+        return count / s**2
+
+    gateway = area(12, 14, 88, 24, "103e54", 34)
+    port = area(24, 38, 38, 24, "663312", 34)
+    number = area(62, 38, 26, 24, "663312", 34)
+    top = area(12, 14, 88, 24, "d8efec", 2)
+    bottom = area(24, 38, 64, 24, "fae5ca", 2)
+    print(f"{path}  {differences} channel differences, max {maximum}  "
+          f"Gateway {gateway:.1f}  Port {port:.1f}  80 {number:.1f}  fills {top:.1f} / {bottom:.1f}")
+    return (maximum <= 1 and differences <= 12 * s**2 and gateway >= 60 and port >= 24
+            and number >= 18 and top >= 1600 and bottom >= 1100)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folders", nargs="+", type=Path, help="Folders containing both rendered PNGs")
+    parser.add_argument("folders", nargs="+", type=Path, help="Folders containing the rendered PNGs")
+    parser.add_argument("--flex-items", action="store_true", help="Also check the two Gateway cards")
+    args = parser.parse_args()
     checks = []
-    for folder in parser.parse_args().folders:
+    for folder in args.folders:
         checks.append(rules(folder / "filter-flood-hairlines.png"))
         checks.append(labels(folder / "text-scalar-positions.png"))
+        if args.flex_items:
+            checks.append(flex_items(folder / "foreign-object-flex-items.png"))
     raise SystemExit(0 if all(checks) else 1)

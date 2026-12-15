@@ -78,6 +78,39 @@ emoji. The thresholds assume Helvetica and Apple Color Emoji. Check
 installed fonts when reproducing on another machine. System emoji images
 are omitted from this archive.
 
+## A name above a port number
+
+The [Gateway drawing](../../../Samples.bundle/foreign-object-flex-items.svg)
+uses a flex column with two spans on the left and fixed boxes on the
+right. The second span contains an italic number. The parser now applies
+the [flex item rules](https://www.w3.org/TR/css-flexbox-1/#flex-items)
+after the CSS cascade. Direct children get separate boxes. The number stays
+with its prefix. See [supported label layout](../../../Documentation/ForeignObject.md#direct-children-of-a-flex-container).
+
+| Previous fork at `4a5e656` | Fork at [`c835f81`](https://github.com/bbdev-codex/SwiftDraw/tree/c835f81c8baa7461d501cb72d9bfa23243022cfd) |
+| --- | --- |
+| ![Gateway and Port 80 clipped on the same line at left](Gateway/previous.png) | ![Two matching cards with the port under the name](Gateway/swiftdraw.png) |
+| WebKit 22625.2.8.11.9 | resvg 0.51.0 |
+| ![WebKit shows the same two labels in both cards](Gateway/webkit.png) | ![resvg draws two empty cards](Gateway/resvg.png) |
+
+The [check](../check-positions.py) compares the RGBA panels at a horizontal
+offset of 112 units. It also measures the name, the word “Port”, the
+number and each background independently to catch identical but empty
+cards. On macOS 27.2.1, SwiftDraw and WebKit passed at every scale.
+The previous fork and resvg failed at each scale. Removing the same text
+or filled region on both sides triggered the check in all 15 trials.
+
+| Scale | Different channel values in previous CLI | Current CLI and direct | Current PDF | CLI vs WebKit at 32 | CLI vs resvg at 32 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 11,009 | 0 | 3 | 0.017% | 34.29% |
+| 2× | 43,000 | 0 | 4 | 0.000% | 34.21% |
+| 3× | 96,094 | 0 | 4 | 0.000% | 34.35% |
+
+The largest previous channel change within a pair was 234 of 255. Every
+remaining difference in the PDF pair is one level. Direct and PDF replay
+scored zero against one another after the standard blur and threshold on
+black and white at all three scales. Each exported PDF was 15,218 bytes.
+
 ## Reproduction
 
 Use the [Release binaries](../README.md) on macOS, with Python 3 and
@@ -87,7 +120,7 @@ ImageMagick 7. From the repository root run
 set -eu
 root=$(mktemp -d)
 mkdir "$root/input"
-for sample in filter-flood-hairlines text-scalar-positions
+for sample in filter-flood-hairlines text-scalar-positions foreign-object-flex-items
 do
   cp "Samples.bundle/$sample.svg" "$root/input"
 done
@@ -102,7 +135,7 @@ do
     "$cli" "$svg" --format png --scale "${s}x" --output "$root/cli-$s/$name.png"
   done
   "$pdf_tool" --scale "$s" --filter-downsampling 4 --out "$root/pdf-$s" "$root/input"
-  python3 -B Tools/Corpus/check-positions.py "$root/cli-$s" \
+  python3 -B Tools/Corpus/check-positions.py --flex-items "$root/cli-$s" \
     "$root/pdf-$s/direct" "$root/pdf-$s/pdf"
 done
 ```
@@ -110,4 +143,5 @@ done
 For a reference, pass `$root/input` to [`swiftdraw-diff report`](../../swiftdraw-diff)
 with the same scale, `--resvg` and a fresh output directory. Inspect each
 reference with the same script. Nonzero exits for the two references
-are expected on this host.
+are expected on this host. For older runs with only the first two
+samples, omit `--flex-items`.
