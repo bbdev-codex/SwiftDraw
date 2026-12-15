@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="24" fill="#295579">
+  <title>Matching half-opacity seams and an overlapping group that fades once</title>
+  <rect width="11.5" height="24" opacity=".5"/>
+  <rect x="11.5" width="12.5" height="24" opacity=".5"/>
+  <g fill-opacity=".5">
+    <rect x="24" width="11.5" height="24"/>
+    <rect x="35.5" width="12.5" height="24"/>
+  </g>
+  <g opacity=".5">
+    <rect x="48" width="16" height="24"/>
+    <rect x="56" width="16" height="24"/>
+  </g>
+</svg>

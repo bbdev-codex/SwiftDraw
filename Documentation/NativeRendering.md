@@ -160,6 +160,21 @@ For a mixed badge or a page with clipping, masks, patterns or filters,
 the hint conservatively stays off at page level. A label should retain
 smooth outlines. Use direct drawing for per-shape control in mixed artwork.
 
+## Opacity and fractional edges
+
+In [opacity-cells.svg](../Samples.bundle/opacity-cells.svg), the first two
+pairs of rectangles should have matching edges. Quartz can clip a PDF
+transparency group to the bounds of its painted content. At a fractional
+edge this counts partial coverage twice. SwiftDraw applies the enclosing
+opacity directly to a lone solid fill. Both PDF APIs, bitmap drawing and
+generated Swift use the same rule. The checked path still charges the full
+surface and work budgets.
+
+The last pair overlaps. The two paints must composite together before the
+group fades. Strokes, multiple paints, masks, filters, clips and isolated
+or blended layers retain their groups. PDF viewers can still vary in
+coverage at the edges of those groups.
+
 ## Maintaining the fork
 
 1. Keep the original zlib notices. Mark changes in altered files. Keep the

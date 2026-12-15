@@ -389,9 +389,11 @@ struct SVGCheckedDrawingTests {
         #expect(try !svg.pdfData(limits: .untrusted).isEmpty)
     }
 
-    @Test
-    func aMidDrawFailurePreservesCallerStateAndPath() throws {
+    // Interrupt both before and after reserving the single fill's work and surface.
+    @Test(arguments: [4, 8])
+    func aMidDrawFailurePreservesCallerStateAndPath(maxWork: Int) throws {
         let ctx = try Self.bitmap()
+        ctx.setAlpha(0.25)
         ctx.translateBy(x: 2, y: 3)
         ctx.addRect(CGRect(x: 1, y: 1, width: 3, height: 4))
         let start = ctx.ctm
@@ -399,8 +401,8 @@ struct SVGCheckedDrawingTests {
         let path = ctx.path
         let svg = try image(#"<g transform="translate(1,2)" opacity="0.6">\#(rect)</g>"#)
         var limits = SVG.Limits.untrusted
-        limits.maxWork = 4
-        #expect(throws: SVG.LimitError(resource: .work, limit: 4)) {
+        limits.maxWork = maxWork
+        #expect(throws: SVG.LimitError(resource: .work, limit: maxWork)) {
             try ctx.draw(svg, limits: limits)
         }
         #expect(ctx.ctm == start)
@@ -409,6 +411,11 @@ struct SVGCheckedDrawingTests {
         try ctx.draw(svg, limits: .untrusted)
         #expect(ctx.ctm == start)
         #expect(ctx.path == path)
+        // Filling the caller's clip consumes its path. Sample outside the translated SVG
+        // after checking both restores to confirm the caller still draws at quarter alpha.
+        ctx.fill(clip)
+        let bytes = try #require(ctx.data?.assumingMemoryBound(to: UInt8.self))
+        #expect(abs(Int(bytes[3]) - 64) <= 1)
     }
 
     @Test

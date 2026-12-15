@@ -138,7 +138,7 @@ extension LayerTree {
                 if layer.opacity < 1 {
                     commands.append(.setAlpha(provider.createFloat(from: layer.opacity)))
                 }
-                commands.append(.pushTransparencyLayer)
+                commands.append(state.singleFillOpacity ? .beginSingleFill : .pushTransparencyLayer)
             }
             commands.append(contentsOf: renderCommands(forClip: layer.clip, using: layer.clipRule))
 
@@ -177,6 +177,20 @@ extension LayerTree {
             }
         }
 
+        // SwiftDraw fork change. Quartz bounds PDF forms to their painted edges. At fractional
+        // coordinates the form's clip applies antialias coverage a second time. A single solid
+        // fill already receives the enclosing alpha, so draw it without a transparency form.
+        // Strokes can split into multiple paths, including isolated point caps.
+        // Keep normal compositing when converting mask colours to luminance or alpha.
+        private func isSingleFillOpacity(_ layer: Layer, colorConverter: any ColorConverter) -> Bool {
+            guard layer.opacity < 1, layer.blend == .normal, !layer.isolated, colorConverter is DefaultColorConverter,
+                layer.clip.isEmpty, layer.mask == nil, layer.filters.isEmpty, layer.backdropFilter == nil,
+                layer.contents.count == 1, case .shape(_, let stroke, let fill) = layer.contents[0],
+                stroke.color == .none, case .color(let color) = fill.fill, color != .none
+            else { return false }
+            return true
+        }
+
         private func endLayer(_ state: CommandState, commands: inout [RendererCommand<P.Types>]) {
             if state.filterLayer != nil {
                 commands.append(.popFilterLayer)
@@ -188,7 +202,7 @@ extension LayerTree {
             }
 
             if state.hasCompositingGroup {
-                commands.append(.popTransparencyLayer)
+                commands.append(state.singleFillOpacity ? .endSingleFill : .popTransparencyLayer)
             }
 
             if state.hasCompositingGroup || state.hasTransform || state.hasClip || state.hasMask {
@@ -204,6 +218,7 @@ extension LayerTree {
 
         struct CommandState {
             var hasCompositingGroup: Bool
+            var singleFillOpacity: Bool
             var hasTransform: Bool
             var hasClip: Bool
             var hasContents: Bool
@@ -230,6 +245,7 @@ extension LayerTree {
 
             return CommandState(
                 hasCompositingGroup: layer.opacity < 1.0 || layer.blend != .normal || layer.isolated,
+                singleFillOpacity: isSingleFillOpacity(layer, colorConverter: colorConverter),
                 hasTransform: !layer.transform.isEmpty,
                 hasClip: !layer.clip.isEmpty,
                 hasContents: hasContents,

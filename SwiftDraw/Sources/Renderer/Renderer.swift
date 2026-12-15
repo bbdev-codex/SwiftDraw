@@ -156,6 +156,8 @@ extension Renderer {
             popState()
         case .disableAntialiasing:
             disableAntialiasing()
+        case .beginSingleFill, .endSingleFill:
+            break
         case .pushTransparencyLayer:
             pushTransparencyLayer()
         case .popTransparencyLayer:
@@ -265,6 +267,10 @@ enum RendererCommand<Types: RendererTypes>: @unchecked Sendable {
         endRadius: Types.Float
     )
 
+    // SwiftDraw fork change. Retain the budget boundaries of a single-fill opacity group.
+    // No native layer is needed. The enclosing state already sets and restores alpha.
+    case beginSingleFill
+    case endSingleFill
     case pushTransparencyLayer
     case popTransparencyLayer
 

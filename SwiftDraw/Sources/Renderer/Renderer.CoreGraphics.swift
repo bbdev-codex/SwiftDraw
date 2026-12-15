@@ -793,6 +793,7 @@ struct CGRenderer: Renderer {
     private enum DrawingScope {
         case state(maskCount: Int, stroke: CGDrawingWork.Stroke)
         case transparency(SVGExecution.SurfaceReservation)
+        case singleFill(SVGExecution.SurfaceReservation)
         case filter
     }
 
@@ -806,6 +807,7 @@ struct CGRenderer: Renderer {
                 switch scope {
                 case .state: popState()
                 case .transparency: popTransparencyLayer()
+                case .singleFill: break
                 case .filter: popFilterLayer()
                 }
             }
@@ -824,16 +826,21 @@ struct CGRenderer: Renderer {
                     return true
                 }
                 continue
-            case .pushTransparencyLayer:
+            case .pushTransparencyLayer, .beginSingleFill:
                 // Sibling groups reuse surface memory but each one composites the full clip.
                 let pixels = ctx.visiblePaintPixels()
                 guard let hold = SVGExecution.SurfaceReservation(pixels: pixels),
                     SVGExecution.spend(pixels / 64)
                 else { return }
-                scopes.append(.transparency(hold))
+                // Keep the same conservative resource policy when one paint can skip the group.
+                if case .beginSingleFill = command {
+                    scopes.append(.singleFill(hold))
+                } else {
+                    scopes.append(.transparency(hold))
+                }
             case .pushFilterLayer:
                 scopes.append(.filter)
-            case .popState, .popTransparencyLayer, .popFilterLayer:
+            case .popState, .popTransparencyLayer, .endSingleFill, .popFilterLayer:
                 guard let scope = scopes.last else { return }
                 perform(command)
                 if case .state(let count, let stroke) = scope {

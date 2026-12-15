@@ -232,12 +232,15 @@ struct CGCompositingTests {
         }
     }
 
-    @Test
-    func manyTransparencyGroupsSurviveVectorReplay() throws {
+    @Test(arguments: [1, 2])
+    func manyTransparencyGroupsSurviveVectorReplay(paints: Int) throws {
         let cells = (0..<60).map { x in
-            "<g opacity='.5'><rect x='\(x)' width='1' height='40' fill='blue'/></g>"
+            let rect = "<rect x='\(x)' width='1' height='40' fill='blue'/>"
+            return "<g opacity='.5'>\(String(repeating: rect, count: paints))</g>"
         }
         let svg = try painting(cells.joined())
+        let groups = svg.commands.count { if case .pushTransparencyLayer = $0 { return true } else { return false } }
+        #expect(groups == (paints == 1 ? 0 : 60))
         for x in [0, 24, 59] {
             try expectColor(pixel(svg, x, 13, pdf: true), [128, 96, 128, 255], tolerance: 2)
         }
@@ -261,6 +264,25 @@ struct CGCompositingTests {
         }
     }
     #endif
+
+    @Test
+    func generatedSingleFillRestoresAlphaBeforeItsSibling() throws {
+        let xml = """
+            <svg width="60" height="40">
+              <rect width="11.5" height="40" fill="blue" opacity=".5"/>
+              <rect x="20" width="40" height="40" fill="red"/>
+            </svg>
+            """
+        let code = try CGTextRenderer.render(data: Data(xml.utf8), options: .default, api: .uiKit, precision: 2)
+        let alpha = try #require(code.range(of: "ctx.setAlpha(0.5)"))
+        let first = try #require(code.range(of: "ctx.fill("))
+        let restore = try #require(code[first.upperBound...].range(of: "ctx.restoreGState()"))
+        let last = try #require(code.range(of: "ctx.fill(", options: .backwards))
+        #expect(alpha.upperBound < first.lowerBound)
+        #expect(restore.upperBound < last.lowerBound)
+        #expect(!code.contains("beginTransparencyLayer"))
+        #expect(!code.contains("endTransparencyLayer"))
+    }
 
     @Test
     func blendingObeysSurfaceLimitsAndSwiftCodeGeneration() throws {
