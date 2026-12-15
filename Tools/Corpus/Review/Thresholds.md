@@ -1,5 +1,31 @@
 # How the comparison changes with sensitivity
 
+## Spaces between straight and curved labels
+
+The [270-sample run](thresholds-2bb053e.tsv) compares upstream
+`0.31.0` with `2bb053e` at 2×. All 269 rendered PNGs per engine
+matched byte for byte between runs. One intentionally invalid input
+counts only in the unchanged column.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 187 | 42 | 11 | 16 | 14 | 209 → 248 of 269 |
+| 8 | 187 | 44 | 11 | 16 | 12 | 183 → 210 of 269 |
+
+Only one of the previous 268 valid drawings changed. At the default
+threshold, the difference for `textpath-mixed` fell from 6.81% to
+zero against WebKit and from 7.00% to 0.007% against resvg. At eight
+it fell from 1.15% to 0.17% and from 1.74% to 0.60%, respectively.
+All four engines used the same inputs. The upstream and reference PNGs
+matched the previous run.
+
+The new `textpath-separator` scored zero against both references at
+the default threshold. At eight it differed by 1.335% from WebKit
+and 0.277% from resvg. The two references differed by 1.543%.
+See the [label positions and annotated comparisons](Positions.md#a-space-shared-by-two-labels).
+Both runs exited with status 1. The flagged and mixed lists at each
+threshold were the same as at `fd17514`.
+
 ## Accessible names
 
 The [269-sample run](thresholds-fd17514.tsv) adds a
