@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [the dash panel and transparent labels](#revision-208f0d4),
+See [crisp edges and PDF playback](#revision-b39a85e),
+[the dash panel and transparent labels](#revision-208f0d4),
 [nested and inactive viewports](#revision-c94a862),
 [composition and hidden geometry](#revision-a62413b),
 [font selection and fitted Ibex results](#revision-c156ca7),
@@ -1198,3 +1199,105 @@ reference PNGs. WebKit and resvg rendered 12 fresh images of the additions.
 * The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
   their previous results. All 195 images extracted from 71 raster-bearing
   pages reproduced the earlier decoded bytes.
+
+## Revision b39a85e
+
+[b39a85e](https://github.com/bbdev-codex/SwiftDraw/tree/b39a85e7f0badd3f546a2acc6928f5e666875edc)
+removed the seams between the [heart](../../Samples.bundle/crisp-heart.svg)
+cells. The CLI, native bitmap and native PDF replay each went from **12/21**
+to **21/21** on the [same checks](README.md#checking-the-pixel-heart) at
+1×, 2×, 3× and two fitted sizes. Each pixel was opaque coral or navy.
+Both reference engines passed all 21 checks at all three integer scales.
+See the [paired scores](Replay/heart-b39a85e.tsv).
+
+| PDF replay at 2× on `208f0d4` | PDF replay at 2× on `b39a85e` |
+|---|---|
+| [![Earlier heart with seams between cells](Replay/before/crisp-heart.png)](Replay/before/crisp-heart.png) | [![Current heart with solid cells](Replay/pdf/crisp-heart.png)](Replay/pdf/crisp-heart.png) |
+
+### Replaying one heart page
+
+Reopening the same 192 × 176 point PDF from `b39a85e` with default Core
+Graphics antialiasing restored the seams. Turning antialiasing off for
+that page restored the solid color. The [pixel counts](Replay/heart-playback-b39a85e.tsv)
+matched the earlier and current builds respectively across all three
+SwiftDraw paths.
+
+| Bitmap | Pixels outside the palette by default | With the playback hint |
+|---|---:|---:|
+| 60 × 55 | 552 | 0 |
+| 96 × 88 | 670 | 0 |
+| 132 × 121 | 1,269 | 0 |
+| 192 × 176 | 962 | 0 |
+| 288 × 264 | 2,052 | 0 |
+
+All three current paths agreed pixel for pixel at every size. Each pixel
+that overlapped any part of a cell was coral, including every interior
+join. This can extend the outline beyond a pixel-center rule. At 60 × 55,
+105 coral pixels had centers outside the shape. Apply the [playback hint](../../Documentation/NativeRendering.md#pixel-art-and-pdf-playback)
+when opening an all-crisp page. A standalone PDF cannot request it.
+
+### Differences at half-pixel edges
+
+The [2× comparisons](Replay/thresholds-b39a85e.tsv) against `0.31.0` use
+the 257 samples with both [channel thresholds](README.md#checking-pale-fills).
+At the default 32 the heart and [effigy](../../Samples.bundle/effigy.svg)
+both scored as regressions against resvg. At 8 both scored as
+improvements. Of the previous 256 samples, only the effigy changed
+at either threshold.
+
+| Threshold | Unchanged | Improved | Mixed | Changed within tolerance | Regressed |
+|---|---:|---:|---:|---:|---:|
+| 32 | 186 | 38 | 12 | 10 | 11 |
+| 8 | 186 | 41 | 12 | 9 | 9 |
+
+SwiftDraw matched WebKit **exactly** on both images. The following
+counts use unblurred RGBA pixels.
+
+| Drawing and bitmap | Changed from `0.31.0` | Different from WebKit | Different from resvg |
+|---|---:|---:|---:|
+| Heart, 192 × 176 | 962 | 0 | 184 |
+| Effigy, 300 × 300 | 1,866 | 0 | 562 |
+
+Every differing pixel lay on a cell edge at a half-pixel position.
+With zero-based indices, either coordinate was in {21, 54, 87, 120, 153}
+for the heart or {37, 112, 187, 262} for the effigy. The CLI comparison
+fits the effigy to 150 × 150 before scaling. Native rendering uses its
+32 × 32 viewBox and places every edge on an integer at 2×. Both 64 × 64
+native images were unchanged.
+
+### Mixed pages
+
+The [circle](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/painting/shape-rendering/crispEdges-on-circle.svg)
+has a crisp green disk inside an ordinary black frame. Direct drawing
+now hardens the circle edge. Replay retains default smoothing across
+this mixed page. All 1,204 changed native bitmap pixels at 400 × 400 and
+all 940 changed CLI pixels at 300 × 300 were within 0.68 pixels of the
+circle outline. The native replay difference rose from zero to **1.96242%**
+on white and **0.00964%** on black. The CLI difference rose from zero
+to 3.75601% against WebKit and 3.28839% against resvg.
+
+The [four-line comparison](https://github.com/linebender/resvg/blob/v0.51.0/crates/resvg/tests/tests/painting/shape-rendering/on-horizontal-line.svg)
+changed only on its `crispEdges` line. The [platform badge](Fixtures/badges/platform.svg)
+changed only at the join between its rectangles. The single column at
+x = 87 times the scale became opaque `#6343a8`, matching both references.
+
+### Corpus totals at b39a85e
+
+The [23 groups](Replay/verification-b39a85e.tsv) repeat the
+[previous comparison](#revision-208f0d4). All 2,852 earlier PDF replay
+PNGs matched byte for byte, as did 2,847 direct bitmaps and 2,844 CLI
+PNGs. Earlier PDF byte counts, the 49 missing-content reports and all
+rejections were unchanged. The run verified the hashes of inputs and
+5,702 archived reference PNGs. WebKit and resvg rendered six new heart
+references.
+
+* The CLI rendered 2,855 of 2,867 inputs and passed **2,265/2,265** checks.
+* With `--filter-downsampling 4` the native run produced 2,855 pairs
+  from 2,868 attempts. Of these, 2,842 scored below 1% on both backgrounds.
+  The circle was the only exception at 2×, where 2,160 of 2,161 pairs
+  passed that threshold. Each path passed **2,224/2,241** checks. The
+  3× Ibex request exceeded the size limit, leaving 17 checks unmet.
+  All 17 passed on the [separate fitted export](Replay/ibex-auto-fit.tsv).
+* The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
+  their previous results. All 195 images extracted from 71 raster-bearing
+  pages matched the earlier decoded bytes.

@@ -234,17 +234,18 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 449 checks across 37 drawings. The CLI adds
+The native sample run uses 470 checks across 38 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
 [mask](mask-regions.json), [pattern](pattern-regions.json),
 [replay](replay-regions.json), [visibility](visibility-regions.json),
-[composition](compositing-regions.json), [viewport](viewport-regions.json)
-and [label and dash](label-dash-regions.json) expectations before rendering.
+[composition](compositing-regions.json), [viewport](viewport-regions.json),
+[label and dash](label-dash-regions.json) and [pixel heart](heart-regions.json)
+expectations before rendering.
 Separate manifests preserve the 249 checks before `9dc19d8`, the 277
-checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b` and the
-366 at `c94a862`.
+checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b`, the
+366 at `c94a862` and the 449 at `208f0d4`.
 
 ```sh
 python3 - <<'PY'
@@ -270,7 +271,8 @@ previous = combine("previous-sample-regions.json", (*groups, "visibility"))
 paint = combine("paint-sample-regions.json", (*groups, "visibility", "compositing"))
 groups = (*groups, "visibility", "compositing", "viewport")
 viewports = combine("viewport-sample-regions.json", groups)
-current = combine("all-sample-regions.json", (*groups, "label-dash"))
+labels = combine("label-sample-regions.json", (*groups, "label-dash"))
+current = combine("all-sample-regions.json", (*groups, "label-dash", "heart"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -280,7 +282,8 @@ for record in [sample, *sample["checks"]]:
     assert all(v % 4 == 0 for v in record[key])
     record[key] = [3 * v // 4 for v in record[key]]
 for prefix, checks in [("legacy-", legacy), ("previous-", previous),
-                       ("paint-", paint), ("viewport-", viewports), ("", current)]:
+                       ("paint-", paint), ("viewport-", viewports),
+                       ("label-", labels), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
@@ -471,6 +474,71 @@ PY
 Inspect `pdf-scores.json` even if the tool requests review. At `208f0d4`
 only `faint` and `visible` should report missing content. The original
 `zero` control should retain its green status and report none.
+
+### Checking the pixel heart
+
+The [21 checks](heart-regions.json) on the [pixel heart](../../Samples.bundle/crisp-heart.svg)
+require exact color at every tested pixel. Ten coral regions cross the
+joins between cells, cover both shoulders and follow the taper to the tip.
+Eleven navy regions check the notch, exterior and steps. The drawing
+places 49 cells on an 8.25-unit grid starting at (10.75, 10.75).
+
+Use the [paired sample commands](#checking-composition-and-hidden-geometry)
+at 1×, 2× and 3× with the same input on `208f0d4` and `b39a85e`.
+Use a fresh output directory for every run. Replace the manifest and file
+list with the following.
+
+```sh
+regions=Tools/Corpus/heart-regions.json
+set -- Samples.bundle/crisp-heart.svg
+```
+
+For two additional fitted bitmaps, remap the rectangles while keeping
+their color and coverage requirements. Set `revision`, `cli` and
+`pdf_tool` for each build. The CLI takes an explicit size. The native
+tool reads that size from the manifest. Compare the CLI PNG with the
+checked direct image to verify the same pixels on both paths.
+
+```sh
+python3 - <<'PY'
+import json
+from pathlib import Path
+import runpy
+
+fit = runpy.run_path("Tools/Corpus/fit-regions.py")["fit"]
+fixture = json.loads(Path("Tools/Corpus/heart-regions.json").read_text())["crisp-heart"]
+Path(".build").mkdir(exist_ok=True)
+for w, h in [(60, 55), (132, 121)]:
+    Path(f".build/heart-{w}x{h}.json").write_text(
+        json.dumps({"crisp-heart": fit(fixture, [w, h])})
+    )
+PY
+
+for size in 60x55 132x121; do
+  output=".build/heart-$revision-$size"
+  regions=".build/heart-$size.json"
+  "$cli" Samples.bundle/crisp-heart.svg --format png --size "$size" \
+    --scale 1x --output "$output.png"
+  "$pdf_tool" --scale 1 --filter-downsampling 4 --regions "$regions" \
+    --out "$output-pdf" Samples.bundle/crisp-heart.svg
+  cmp "$output.png" "$output-pdf/direct/crisp-heart.png"
+done
+```
+
+Count every pixel on the three SwiftDraw paths. A clean render uses
+only opaque `#ff5363` and `#16334b`. For a geometry check, the eight rows
+contain 6, 9, 9, 9, 7, 5, 3 and 1 cells. Center each row and leave a
+one-cell gap between the two groups of three in the top row. At bitmap
+width `w` the cell edges on both axes are `(10.75 + 8.25 * i) * w / 96`.
+For the measured Core Graphics output, round the left and top edges
+down and the right and bottom edges up. The union of those rectangles
+should be coral, with navy everywhere else. This includes a pixel even
+if only a sliver of it lies inside a cell.
+
+To isolate [PDF playback](../../Documentation/NativeRendering.md#pixel-art-and-pdf-playback),
+open the same page twice. Draw it into one sRGB bitmap with default
+antialiasing and another with `setShouldAntialias(false)`. Compare the
+palettes with the [recorded measurements](RESULTS.md#revision-b39a85e).
 
 ### Checking the filter work limit
 

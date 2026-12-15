@@ -1,0 +1,5 @@
+sample	threshold	0.31.0 vs WebKit %	b39a85e vs WebKit %	0.31.0 vs resvg %	b39a85e vs resvg %	category	changed from 0.31.0	different from WebKit	different from resvg	off half-pixel edges
+crisp-heart	32	0.19235	0.00000	0.05919	2.57457	regressed	962	0	184	0
+effigy	32	0.00222	0.00000	0.00333	1.77333	regressed	1866	0	562	0
+crisp-heart	8	13.64228	0.00000	13.36115	3.01847	improved	962	0	184	0
+effigy	8	10.08444	0.00000	9.97222	3.14889	improved	1866	0	562	0
