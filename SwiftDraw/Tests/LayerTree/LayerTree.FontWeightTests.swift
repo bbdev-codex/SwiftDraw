@@ -158,9 +158,28 @@ struct CGProviderFontWeightTests {
         #expect(postScriptName("Helvetica-Light", weight: 700) == "Helvetica-Light")
     }
 
+    // SwiftDraw fork change. CSS Fonts 4 §5.1 requires caseless family matching.
+    @Test(
+        arguments: [
+            ("heLVetiCa", "Helvetica-Bold"),
+            ("aRiAl", "Arial-BoldMT"),
+            ("helvetica neue", "HelveticaNeue-Bold"),
+            ("TiMeS NeW RoMAN", "TimesNewRomanPS-BoldMT"),
+            ("hElVeTiCa-LiGhT", "Helvetica-Light"),
+        ]
+    )
+    func familyCaseDoesNotChangeFaceSelection(family: String, expected: String) {
+        let font = CGProvider.createCTFont(for: [.name(family), .name("Courier")], size: 18, weight: 700)
+        #expect(CTFontCopyPostScriptName(font) as String == expected)
+    }
+
     @Test
     func unknownFamilyFallsBackToTimesWithWeight() {
+        #if os(iOS)
+        #expect(postScriptName("NoSuchFamily", weight: 700) == "TimesNewRomanPS-BoldMT")
+        #else
         #expect(postScriptName("NoSuchFamily", weight: 700) == "Times-Bold")
+        #endif
     }
 
     // CSS Fonts 4 §5.2 over the installed faces, not CoreText's nearest weight trait
@@ -181,8 +200,45 @@ struct CGProviderFontWeightTests {
     func systemFamilyFaceKeepsSlantBeforeWeight() {
         #expect(postScriptName("Helvetica Neue", weight: 550, italic: true) == "HelveticaNeue-BoldItalic")
         // Times has no light face: 300 has nothing lighter, so the regular
+        #if os(iOS)
+        #expect(postScriptName("Times", weight: 300) == "TimesNewRomanPSMT")
+        #else
         #expect(postScriptName("Times", weight: 300) == "Times-Roman")
+        #endif
     }
+
+    #if os(iOS)
+    // SwiftDraw fork change. A real second family prevents the default fallback from masking
+    // a rejected first family. Verify the installed face and the absence of synthetic styling.
+    @Test(
+        arguments: [
+            (400, false, "TimesNewRomanPSMT"),
+            (400, true, "TimesNewRomanPS-ItalicMT"),
+            (700, false, "TimesNewRomanPS-BoldMT"),
+            (700, true, "TimesNewRomanPS-BoldItalicMT"),
+        ] as [(Int, Bool, String)]
+    )
+    func timesAliasSelectsTheStyledFaceBeforeTheNextFamily(weight: Int, italic: Bool, expected: String) {
+        let result = CGProvider.createFont(
+            for: [.name("Times"), .name("Helvetica")],
+            size: 18,
+            weight: weight,
+            isItalic: italic
+        )
+        #expect(CTFontCopyFamilyName(result.font) as String == "Times New Roman")
+        #expect(CTFontCopyPostScriptName(result.font) as String == expected)
+        let traits = CTFontGetSymbolicTraits(result.font)
+        #expect(traits.contains(.traitBold) == (weight == 700))
+        #expect(traits.contains(.traitItalic) == italic)
+        #expect(result.synthesis(for: result.font).isEmpty)
+    }
+
+    @Test
+    func unknownFamilyCannotDisplaceAnInstalledAlternative() {
+        let face = CGProvider.createCTFont(for: [.name("NoSuchFamily"), .name("Arial")], size: 18, weight: 700)
+        #expect(CTFontCopyPostScriptName(face) as String == "Arial-BoldMT")
+    }
+    #endif
 
     @Test
     func cssWeightInvertsCoreTextWeight() {

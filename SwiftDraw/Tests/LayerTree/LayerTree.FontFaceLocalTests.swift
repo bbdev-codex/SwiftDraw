@@ -81,6 +81,21 @@ struct LayerTreeFontFaceLocalTests {
         )
     }
 
+    #if os(iOS)
+    // SwiftDraw fork change. Case folding a full name must preserve the requested face,
+    // and never accept the system substitute for a missing style.
+    @Test
+    func mixedCaseLocalNamesKeepTheCorrectSource() throws {
+        let fallback = "url(data:font/truetype;base64,AAAA) format('truetype')"
+        #expect(try fonts("local('hELveTica lIghT'), \(fallback)") == [.postScript("Helvetica-Light")])
+        #expect(
+            try fonts("local('HELVETICA MISSING STYLE'), \(fallback)") == [
+                .truetype(Data(base64Encoded: "AAAA")!)
+            ]
+        )
+    }
+    #endif
+
     @Test
     func noLoadableSourceFallsBackToTheFamilyName() throws {
         // the renderer then moves on to the next family in font-family

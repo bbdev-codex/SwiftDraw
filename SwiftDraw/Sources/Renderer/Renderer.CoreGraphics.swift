@@ -373,11 +373,23 @@ struct CGProvider: RendererTypeProvider {
             else { return nil }
             return CTFontCreateWithGraphicsFont(cgFont, size, nil, nil)
         case .name(let name):
+            #if os(iOS)
+            // SwiftDraw fork change. The system "Times" alias is case-sensitive on iOS.
+            // A name descriptor accepts families as well as PostScript and display names.
+            let requested = name.caseInsensitiveCompare("Times") == .orderedSame ? "Times" : name
+            let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontNameAttribute: requested] as CFDictionary)
+            let ctFont = localFont(descriptor: descriptor, size: size)
+            let family = CTFontCopyFamilyName(ctFont) as String
+            let isAlias = requested == "Times" && family == "Times New Roman"
+            #else
             let ctFont = localFont(named: name, size: size)
-            // a family ("Helvetica", also the PostScript name of its regular face): pick the face by weight and slant
-            if CTFontCopyFamilyName(ctFont) as String == name {
+            let family = CTFontCopyFamilyName(ctFont) as String
+            let isAlias = false
+            #endif
+            // Compare without regard to case, then enumerate the canonical family to match weight and slant.
+            if isAlias || family.compare(name, options: [.literal, .caseInsensitive]) == .orderedSame {
                 guard weight != 400 || isItalic else { return ctFont }
-                return createCTFont(family: name, size: size, weight: weight, isItalic: isItalic) ?? ctFont
+                return createCTFont(family: family, size: size, weight: weight, isItalic: isItalic) ?? ctFont
             }
             // a specific face by PostScript name ("Helvetica-Bold"): used as named
             let postScriptName = CTFontCopyPostScriptName(ctFont) as String
@@ -471,16 +483,28 @@ struct CGProvider: RendererTypeProvider {
     }
 
     private static func makeInstalledFontPostScriptName(_ name: String) -> String? {
-        let font = localFont(named: name, size: 12)
-        let postScriptName = CTFontCopyPostScriptName(font) as String
-        let fullName = CTFontCopyFullName(font) as String
-        guard
-            postScriptName.caseInsensitiveCompare(name) == .orderedSame
-                || fullName.caseInsensitiveCompare(name) == .orderedSame
-        else {
-            return nil
+        func match(_ spelling: String) -> String? {
+            let font = localFont(named: spelling, size: 12)
+            let postScriptName = CTFontCopyPostScriptName(font) as String
+            let fullName = CTFontCopyFullName(font) as String
+            guard
+                postScriptName.caseInsensitiveCompare(name) == .orderedSame
+                    || fullName.caseInsensitiveCompare(name) == .orderedSame
+            else {
+                return nil
+            }
+            return postScriptName
         }
-        return postScriptName
+        if let face = match(name) { return face }
+        #if os(iOS)
+        // iOS can match "Helvetica Light" but miss "HELVETICA LIGHT". Verify the result against
+        // the original local() argument so an unrelated substitute still falls through.
+        if name.contains(" ") {
+            let spelling = name.capitalized
+            if spelling != name { return match(spelling) }
+        }
+        #endif
+        return nil
     }
 
     /// The face of a system font family closest to a CSS weight and slant (e.g. Helvetica 700 is
