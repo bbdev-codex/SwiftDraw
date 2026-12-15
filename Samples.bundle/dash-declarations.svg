@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80" font-size="8">
+  <title>Three matching rows of eleven dashes on one pale panel</title>
+  <style>.row { stroke-dasharray: 1em .5em }</style>
+  <defs>
+    <path id="row" d="M16 0H144" stroke-dasharray="8,4"/>
+  </defs>
+  <rect x="4" y="4" width="152" height="72" rx="8" style="--note:'row; width:4; end'; fill:#e0f4f2"/>
+  <g stroke="#145653" stroke-width="4">
+    <path d="M16 20H144" class="row"/>
+    <use href="#row" y="40"/>
+    <g stroke-dasharray="8, 4"><path d="M16 60H144"/></g>
+  </g>
+</svg>

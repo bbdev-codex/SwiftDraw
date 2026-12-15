@@ -98,6 +98,30 @@ struct SVGLayerLimitsTests {
         }
     }
 
+    @Test(arguments: ["style", "use"])
+    func reusedDashDeclarationsCostWorkEvenOnFillOnlyShapes(_ source: String) throws {
+        let list = String(repeating: "1em 2 ", count: 32)
+        let rect = #"<rect width="8" height="8"/>"#
+        func build(_ body: String, work: Int) throws -> LayerTree.Layer {
+            let xml = #"<svg width="8" height="8">\#(body)</svg>"#
+            let document = try DOM.SVG.parse(data: Data(xml.utf8))
+            var limits = SVG.Limits.untrusted
+            limits.maxWork = work
+            return try SVGExecution.run(limits: limits) { LayerTree.Builder(svg: document).makeLayer() }
+        }
+        let inherited = #"<g stroke-dasharray="\#(list)">\#(String(repeating: rect, count: 24))</g>"#
+        #expect(try !build(inherited, work: 1_024).contents.isEmpty)
+        let body =
+            source == "style"
+            ? "<style>rect { stroke-dasharray:\(list) }</style>" + String(repeating: rect, count: 24)
+            : #"<defs><g id="base" stroke-dasharray="\#(list)">\#(rect)</g></defs>"#
+                + String(repeating: "<use href='#base'/>", count: 24)
+        #expect(try !build(body, work: 20_000).contents.isEmpty)
+        #expect(throws: SVG.LimitError(resource: .work, limit: 1_024)) {
+            _ = try build(body, work: 1_024)
+        }
+    }
+
     enum MarkerContent: CaseIterable {
         case path, polygon, clip, pattern, dash
 

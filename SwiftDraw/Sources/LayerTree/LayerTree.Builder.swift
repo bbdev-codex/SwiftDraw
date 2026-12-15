@@ -1657,7 +1657,14 @@ extension LayerTree.Builder {
         // SwiftDraw fork change. SVG 2 accepts any nonnegative miter limit. The shortest
         // possible miter ratio is 1, so lower values bevel the same joins at the native minimum.
         state.strokeLineMiterLimit = max(1, attributes.strokeMiterLimit ?? existing.strokeLineMiterLimit)
-        state.strokeDashArray = attributes.strokeDashArray?.map(computed) ?? existing.strokeDashArray
+        // A rule or a referenced group can recompute the same lengths thousands of times,
+        // even without a visible stroke. Inherited lengths already carry absolute em values.
+        if let dashes = attributes.strokeDashArray {
+            guard SVGResourceBudget.spend(dashes.count) else { return State() }
+            state.strokeDashArray = dashes.map(computed)
+        } else {
+            state.strokeDashArray = existing.strokeDashArray
+        }
         state.strokeDashOffset = attributes.strokeDashOffset.map(computed) ?? existing.strokeDashOffset
 
         state.fill = attributes.fill ?? existing.fill

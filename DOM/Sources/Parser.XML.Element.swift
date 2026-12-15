@@ -313,21 +313,39 @@ extension XMLParser {
 
     /// SVG 1.1 §11.4: `none` or a list of non-negative lengths / percentages; returns nil when invalid.
     static func parseDashArray(_ text: String) -> [DOM.DashLength]? {
+        guard SVGResourceBudget.spend(1 + text.utf8.count / 16) else { return nil }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "none" {
             return []
         }
-        let tokens =
-            trimmed
-            .split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\r" })
-            .map(String.init)
-        guard !tokens.isEmpty else { return nil }
-        var lengths = [DOM.DashLength]()
-        for token in tokens {
-            guard let length = parseDashLength(token), !length.isNegative else { return nil }
-            lengths.append(length)
+        func isSeparator(_ c: Character) -> Bool {
+            c == "," || c == " " || c == "\t" || c == "\n" || c == "\r"
         }
-        return lengths
+        return try? parseList(trimmed, separating: isSeparator) { token in
+            guard let length = parseDashLength(token), !length.isNegative else { throw Error.invalid }
+            return length
+        }
+    }
+
+    // SwiftDraw fork change. Share one bounded scanner for dash lengths and text
+    // positioning lists. Charge before turning each slice into a standalone string.
+    static func parseList<T>(
+        _ value: String,
+        separating isSeparator: (Character) -> Bool = { $0 == "," || $0.isWhitespace },
+        transform: (String) throws -> T
+    ) throws -> [T] {
+        var result = [T]()
+        var rest = value[...]
+        while !rest.isEmpty {
+            rest = rest.drop(while: isSeparator)
+            if rest.isEmpty { break }
+            try SVGResourceBudget.charge(.work, 8)
+            let end = rest.firstIndex(where: isSeparator) ?? rest.endIndex
+            result.append(try transform(String(rest[..<end])))
+            rest = rest[end...]
+        }
+        guard !result.isEmpty else { throw XMLParser.Error.invalid }
+        return result
     }
 
     /// `letter-spacing` and `word-spacing`: `normal` (0) or a length; `em` and `%` are of the font-size
@@ -488,14 +506,21 @@ extension XMLParser {
     func parseStyleAttributes(_ data: String) throws -> [String: String] {
         var style = [String: String]()
 
+        // Count the scan even for whitespace, comments or an invalid declaration.
+        try SVGResourceBudget.charge(.work, 16 + data.utf8.count / 16)
         let data = Self.removeCSSComments(from: data)
-        for declaration in data.split(separator: ";", omittingEmptySubsequences: true) {
-            guard let colon = declaration.firstIndex(of: ":") else { continue }
+        let complete = DOM.StyleSheet.ComplexSelector.forEachTopLevel(
+            data,
+            separator: ";",
+            separatorWork: 16
+        ) { declaration in
+            guard let colon = declaration.firstIndex(of: ":") else { return }
             let key = declaration[declaration.startIndex..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
             let value = declaration[declaration.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty, !value.isEmpty else { continue }
+            guard !key.isEmpty, !value.isEmpty else { return }
             style[key] = value
         }
+        if !complete { try SVGResourceBudget.check() }
         return style
     }
 

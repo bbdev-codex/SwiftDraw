@@ -199,11 +199,24 @@ package extension DOM.StyleSheet.ComplexSelector {
     // Splits on `separator` outside strings, brackets and parentheses.
     static func splitTopLevel(_ text: String, separator: Character) -> [String] {
         var parts = [String]()
-        var current = ""
+        let complete = forEachTopLevel(text, separator: separator, separatorWork: 64) { parts.append(String($0)) }
+        return complete ? parts : []
+    }
+
+    // SwiftDraw fork change. The attribute dictionary can consume slices directly. Only
+    // callers retaining a separate string for every component pay for that extra storage.
+    static func forEachTopLevel(
+        _ text: String,
+        separator: Character,
+        separatorWork: Int,
+        _ body: (Substring) -> Void
+    ) -> Bool {
+        var start = text.startIndex
         var depth = 0
         var quote: Character?
         var escaped = false
-        for ch in text {
+        for index in text.indices {
+            let ch = text[index]
             if escaped {
                 escaped = false
             } else if ch == "\\" {
@@ -218,15 +231,13 @@ package extension DOM.StyleSheet.ComplexSelector {
             } else if ch == ")" || ch == "]" {
                 depth = max(0, depth - 1)
             } else if ch == separator && depth == 0 {
-                guard SVGResourceBudget.spend(64) else { return [] }
-                parts.append(current)
-                current = ""
-                continue
+                guard SVGResourceBudget.spend(separatorWork) else { return false }
+                body(text[start..<index])
+                start = text.index(after: index)
             }
-            current.append(ch)
         }
-        parts.append(current)
-        return parts
+        body(text[start...])
+        return true
     }
 }
 

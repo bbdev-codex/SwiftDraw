@@ -136,6 +136,15 @@ corners contribute an ellipse measured with
 [Ramanujan's second approximation](https://mathworld.wolfram.com/EllipsePerimeter.html).
 An unrepresentable component count exceeds any integer limit.
 
+Inline styles and dash lists also spend parsing work. The initial attribute
+pass reads one CSS declaration at a time, keeping semicolons inside strings
+and functions intact. Dash lengths are charged as they are read, even when
+a later invalid token would discard the list. Each element that computes a
+list from a rule or reference pays for the length conversions. Descendants
+can inherit the resolved values without converting them again.
+The [dash example](../Samples.bundle/dash-declarations.svg) shows the same
+pattern set by a rule, a reused path and an enclosing group.
+
 Sharing the contents of a marker saves storage. Each placement still visits
 its paths, clips and dashes, so command generation charges that geometry to
 `maxWork` each time. Filter bounds count the geometry they traverse. Checks

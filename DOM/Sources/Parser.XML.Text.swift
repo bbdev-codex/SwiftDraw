@@ -302,7 +302,7 @@ extension XMLParser {
     /// A `<list-of-numbers>` such as `rotate`; nil when missing or any value is invalid (`5mm`).
     func parseNumberList(_ att: any AttributeParser, _ key: String) -> [DOM.Float]? {
         guard let value = try? att.parseString(key) else { return nil }
-        return try? parseList(value) { token in
+        return try? Self.parseList(value) { token in
             var scanner = XMLParser.Scanner(text: token)
             let number = try scanner.scanDouble()
             guard scanner.isEOF else { throw XMLParser.Error.invalid }
@@ -311,24 +311,7 @@ extension XMLParser {
     }
 
     func parseLengthList(_ value: String, _ direction: LengthDirection) throws -> [DOM.Coordinate] {
-        try parseList(value) { try resolveLength($0, direction) }
-    }
-
-    // SwiftDraw fork change. Read one token at a time rather than allocating all the substrings up front.
-    private func parseList<T>(_ value: String, transform: (String) throws -> T) throws -> [T] {
-        var result = [T]()
-        var rest = value[...]
-        func isSeparator(_ c: Character) -> Bool { c == "," || c.isWhitespace }
-        while !rest.isEmpty {
-            rest = rest.drop(while: isSeparator)
-            if rest.isEmpty { break }
-            try SVGResourceBudget.charge(.work, 8)
-            let end = rest.firstIndex(where: isSeparator) ?? rest.endIndex
-            result.append(try transform(String(rest[..<end])))
-            rest = rest[end...]
-        }
-        guard !result.isEmpty else { throw XMLParser.Error.invalid }
-        return result
+        try Self.parseList(value) { try resolveLength($0, direction) }
     }
 }
 
