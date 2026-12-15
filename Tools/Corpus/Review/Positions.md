@@ -160,6 +160,41 @@ All 20 regions passed for the CLI, direct drawing and PDF replay at
 [measurements and unblurred edges](../RESULTS.md#revision-49437cc)
 and [sensitivity to the comparison threshold](Thresholds.md#curved-labels-and-right-to-left-keys).
 
+## Parent fonts and nested lengths
+
+The [script sample](../../../Samples.bundle/text-script-metrics.svg)
+uses [Silkscreen](../Notices/Silkscreen-OFL.txt) with offsets of 450 up
+and 140 down per 1,000 units. At a parent size of 40 the **N** rises
+18, the next exponent rises a further 9 and the subscript in H₂O drops
+5.6. The **m** stays on the same baseline as the **N** even though its
+face changes. The right side specifies those positions directly.
+See [script placement](../../../Documentation/SVGText.md#script-placement).
+
+| Before at `49437cc` | After at `e3c83b3` |
+| --- | --- |
+| ![The upper letters and subscript crowd the main baseline](Scripts/previous.png) | ![All seven glyphs align with their controls](Scripts/swiftdraw.png) |
+| WebKit 22625.2.8.11.9 | resvg 0.51.0 |
+| ![WebKit drops the nested power and the m](Scripts/webkit.png) | ![resvg uses a fallback face and smaller offsets](Scripts/resvg.png) |
+
+In the [nested length sample](../../../Samples.bundle/text-length-nested-spans.svg)
+the two green letters keep a combined width of 56. That leaves 112
+for the outer letters and gaps. Each pair of rows has a fitted first
+row and a control 32 units below. The vertical rules are 56 units apart.
+See [fitting nested spans](../../../Documentation/SVGText.md#fitting-nested-spans).
+
+| Before at `49437cc` | After at `e3c83b3` |
+| --- | --- |
+| ![The top row ends early and the lower outer letters stay narrow](TextLength/previous.png) | ![All ten letters match the rows directly below them](TextLength/swiftdraw.png) |
+| WebKit 22625.2.8.11.9 | resvg 0.51.0 |
+| ![WebKit puts A over C and makes the lower group too wide](TextLength/webkit.png) | ![resvg clips the outer letters of the lower group](TextLength/resvg.png) |
+
+The earlier CLI missed four of seven script regions and seven of ten
+length regions at each of 1×, 2× and 3×. At `e3c83b3` all 17 passed
+at each scale in the CLI, direct drawing and PDF replay. The check
+requires a minimum ink area for every glyph before measuring overlap.
+The [full replay](../RESULTS.md#revision-e3c83b3) also checks the four
+positions changed in the existing Times sample.
+
 ## Reproduction
 
 Use the [Release binaries](../README.md) on macOS, with Python 3 and
@@ -170,7 +205,7 @@ set -eu
 root=$(mktemp -d)
 mkdir "$root/input"
 for sample in filter-flood-hairlines text-scalar-positions foreign-object-flex-items \
-              textpath-bounds foreign-object-flex-rtl
+              textpath-bounds foreign-object-flex-rtl text-script-metrics text-length-nested-spans
 do
   cp "Samples.bundle/$sample.svg" "$root/input"
 done
@@ -185,7 +220,7 @@ do
     "$cli" "$svg" --format png --scale "${s}x" --output "$root/cli-$s/$name.png"
   done
   "$pdf_tool" --scale "$s" --filter-downsampling 4 --out "$root/pdf-$s" "$root/input"
-  python3 -B Tools/Corpus/check-positions.py --flex-items --label-bounds "$root/cli-$s" \
+  python3 -B Tools/Corpus/check-positions.py --flex-items --label-bounds --fitted-text "$root/cli-$s" \
     "$root/pdf-$s/direct" "$root/pdf-$s/pdf"
 done
 ```
@@ -193,6 +228,5 @@ done
 For a reference, pass `$root/input` to [`swiftdraw-diff report`](../../swiftdraw-diff)
 with the same scale, `--resvg` and a fresh output directory. Inspect each
 reference with the same script. Nonzero exits for the two references
-are expected on this host. For earlier runs omit `--label-bounds` if
-the last two samples are missing and `--flex-items` if the Gateway
-sample is missing.
+are expected on this host. For historical checkouts use the matching
+fixture list and flags from that revision.

@@ -10,6 +10,10 @@ The [Gateway controls](Positions.md#a-name-above-a-port-number) check the
 presence and position of each label in a flex column.
 The [path label and legend](Positions.md#a-clip-and-a-mask-on-a-curved-label)
 also check for stray colors, leaked letters and reversed keys.
+The [type samples](Positions.md#parent-fonts-and-nested-lengths)
+compare individual powers, subscripts and fitted spans to controls
+in the same image. These examples also show when both reference scores
+can get worse as the placement improves.
 
 These are the unmodified PNGs from a direct comparison of [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0)
 and [the fork at 024aff1](https://github.com/bbdev-codex/SwiftDraw/tree/024aff191f410f1f5f31ed6d1d12ee29ef0990c1).

@@ -1,5 +1,29 @@
 # How the comparison changes with sensitivity
 
+## Nested text and script placement
+
+In the [268-sample comparison](thresholds-e3c83b3.tsv), the 267 valid
+PNGs from each renderer were byte-identical between the two thresholds.
+The malformed sample contributes to the unchanged column only.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 186 | 41 | 11 | 16 | 14 | 208 → 245 of 267 |
+| 8 | 186 | 43 | 11 | 16 | 12 | 182 → 207 of 267 |
+
+The new flags at 32 are the two [position controls](Positions.md#parent-fonts-and-nested-lengths)
+and the older `text-baselines.svg`. At eight the Silkscreen example
+falls within the comparison tolerance of 0.5 percentage points. The
+CLI uses resvg as its text reference. Neither reference matches the
+fixed controls in both samples.
+
+We also replaced the four script keywords in the older sample with
+lengths calculated independently from the Times-Roman OS/2 table. At
+1×, 2× and 3× the new rendering and that control had identical pixels.
+The previous revision of the fork differed in 316, 952 and 1,847 pixels.
+See [PDF path measurements](../RESULTS.md#revision-e3c83b3). The other
+264 previously rendered files have identical PNGs and unchanged scores.
+
 ## Curved labels and right-to-left keys
 
 The [266-sample comparison](thresholds-49437cc.tsv) includes two new

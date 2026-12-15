@@ -1713,3 +1713,76 @@ the trailer IDs. The six new PDFs added 74,214 bytes.
   from 71 PDFs matched their previous decoded bytes. The 49 reports of
   missing content, rejections and the 12-pixel difference in the 2×
   crisp geometry replay were unchanged.
+
+## Revision e3c83b3
+
+[e3c83b3](https://github.com/bbdev-codex/SwiftDraw/tree/e3c83b325b88d8de17afa7117479c952a659e596)
+keeps a fitted child span's width when adjusting the surrounding text.
+It also uses the parent's font to place subscripts and superscripts.
+
+In the [nested length sample](../../Samples.bundle/text-length-nested-spans.svg),
+**BC** keeps its 56 units inside a 168-unit line. At 2× WebKit placed
+the last **A** over the **C** in the top row. resvg clipped most of the
+outer letters in the scaled row. In the
+[script sample](../../Samples.bundle/text-script-metrics.svg), WebKit
+left the nested power below the **N** and resvg used a different face
+from the embedded Silkscreen. The fixed controls show the intended
+spacing and baselines in the same drawing.
+
+We compared each row with its fixed control at 1×, 2× and 3×.
+For the nested spans, compare the full width over the 32 units
+starting at y = 6 and 82 with the rows 32 units below. For the
+scripts, compare x = 18–140 over y = 42–91 and 111–154 with the
+same regions 170 units to the right. Across these 12 comparisons,
+25,668 pixels differed by more than one channel level in the
+`49437cc` CLI. At `e3c83b3`, none did in the CLI, direct drawing
+or PDF replay. The two script regions matched their controls exactly.
+The [position checks](check-positions.py) with `--fitted-text` also
+check for visible ink in each region.
+
+### Why the earlier reference scores changed
+
+The only earlier drawing to change was
+[text-baselines.svg](../../Samples.bundle/text-baselines.svg).
+At 2× its CLI difference increased from 30.45% to 31.24% against
+WebKit and from 0.47% to 3.50% against resvg. We checked the positions
+against the actual font metrics and the PDF paths.
+
+Times on this Mac uses 2,048 units per em. Its OS/2 offset is 477
+font units up for superscripts and 140 down for subscripts. Using
+the parent's 28-unit size in place of 18 raises the **2** in **E = mc²**
+and the **x** in the nested exponent by another 2.3291 SVG units.
+It lowers the **2** in **H₂O** by 0.6836. The nested **2** rises 3.4937
+units in total because its own shift also changes from a 13-unit
+basis to 18.
+
+At each scale, all 2,038 PDF operators stayed the same. Only 240 vertical
+coordinates changed. Each movement matched the expected adjustment to
+within 0.0001 SVG units. All changed PNG pixels in the CLI, direct
+drawing and PDF replay fell within the old or new bounds of these four
+glyphs. The explicit percentage and length shifts stayed in place.
+
+### Corpus totals at e3c83b3
+
+The [23 groups](Replay/verification-e3c83b3.tsv) include 268 samples.
+Of the 2,882 previous outputs on each path, 2,879 matched byte for byte.
+The same 2,879 PDFs matched after normalizing Quartz timestamps and
+trailer IDs. Each of the three changed PDFs grew by 19 bytes. Replacing
+the page stream and updating the cross-reference offsets reproduced
+all three normalized files exactly. The six new exports added 68,721
+bytes and contained no image objects.
+
+* The CLI rendered 2,888 of 2,900 inputs and passed all 2,265 original
+  checks. We verified 5,762 archived reference images and captured
+  12 fresh WebKit and resvg renders.
+* With `--filter-downsampling 4`, native drawing produced 2,888 pairs
+  from 2,901 attempts. Of these, 2,877 scored below 1% on both black and
+  white, including all 2,172 at 2×. Each native path passed 2,224 of
+  2,241 original checks. The other 17 passed on the
+  [fitted 3× Ibex export](Replay/ibex-auto-fit.tsv).
+* Each path passed all 234 additional [context](context-regions.json)
+  and [routing](routing-regions.json) checks. Diagnostics, font, page
+  budget and raster controls retained their results. All 195 images
+  extracted from 71 PDFs matched their previous decoded bytes. The
+  49 missing-content reports, rejections and 12-pixel difference in
+  the 2× crisp geometry replay were unchanged.
