@@ -1,6 +1,9 @@
 # Visual comparison results
 
-See [path labels and RTL flex layout](#revision-49437cc),
+See [spacing before a text path](#revision-2bb053e),
+[accessible badge names](#revision-fd17514),
+[script metrics and nested text](#revision-e3c83b3),
+[path labels and RTL flex layout](#revision-49437cc),
 [separate flex items](#revision-c835f81),
 [Unicode positioning and thin lines](#revision-4a5e656),
 [marker colors and geometry](#revision-fe65e87),
@@ -1786,6 +1789,59 @@ bytes and contained no image objects.
   extracted from 71 PDFs matched their previous decoded bytes. The
   49 missing-content reports, rejections and 12-pixel difference in
   the 2× crisp geometry replay were unchanged.
+
+## Revision 2bb053e
+
+[2bb053e](https://github.com/bbdev-codex/SwiftDraw/tree/2bb053eff09edb2e7f9b2902dcf3a4036652dc23)
+corrects the placement of a label before a `textPath`. The
+[before and after images](Review/Positions.md#a-space-shared-by-two-labels)
+show why even a small shift matters. The straight label in a transit
+diagram moved by 2.778 units. The other two labels followed the same
+two curves as before.
+
+* At 1×, 2× and 3× the difference from WebKit for `textpath-mixed`
+  fell from 4.74%, 6.81% and 7.26% to zero at the default threshold.
+  The difference from resvg fell from 4.65%, 7.00% and 7.66% to zero,
+  0.0072% and 0.0066%. The two pixels at 2× and four at 3× are on
+  the unchanged south arc. No alpha values changed.
+* On `textpath-separator`, only the first HUB moved. Its 109 PDF
+  coordinates moved left by 10.002 units. The three Gate 3 labels
+  stayed in place. The largest remaining difference from WebKit was
+  192 of 67,339 ink pixels at 3× (0.285%). These are edges of all
+  three HUB labels, including the unchanged controls. Resvg scored
+  zero at all three scales.
+* In the CLI, direct drawing and PDF replay the
+  [ten edge and label checks](path-space-regions.json) went from
+  72/90 to 90/90. Each reference passed all 30. The
+  [sensitivity comparison](Review/Thresholds.md#spaces-between-straight-and-curved-labels)
+  reports all 270 samples, including the existing review flags.
+
+### Corpus totals at 2bb053e
+
+The [23 groups](Replay/verification-2bb053e.tsv) include the original
+`textpath-mixed` and the new `textpath-separator`. Excluding just
+the new fixture reproduced 104 of 113 [previous hashes](Replay/verification-fd17514.tsv).
+Each remaining digest covered one of the three sample renderers at
+one scale. The only changed input to each digest was the rendered
+`textpath-mixed` PNG.
+
+* Of the 2,891 previous outputs, 2,888 matched byte for byte in each
+  of the CLI, direct drawing and replay. The full PDF comparison
+  flagged the same three pages after normalizing Quartz timestamps
+  and trailer identifiers. The changed x coordinates and the resulting
+  offsets and lengths accounted for every difference. Each changed
+  PDF was 18 bytes smaller.
+* The CLI produced 2,894 images from 2,906 inputs. All 2,265 original
+  checks passed. Direct drawing and replay produced 2,894 pairs from
+  2,907 attempts at `--filter-downsampling 4`. Of these, 2,883 scored
+  below 1% on both black and white, including all 2,174 pairs at 2×.
+  Four pairs remained [empty on both paths](#checking-empty-replays).
+  The tool now flags those pairs even with matching scores.
+* Each native path passed 2,224 of 2,241 original checks. The
+  remaining 17 passed on the [fitted Ibex page](Replay/ibex-auto-fit.tsv).
+  All three paths passed 234 additional context and routing checks.
+  The 49 missing-content reports were unchanged. All 195 embedded
+  raster images in 71 PDFs retained their decoded bytes.
 
 ### Checking empty replays
 
