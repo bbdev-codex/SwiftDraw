@@ -70,6 +70,56 @@ struct CGRendererMaskTests {
         #expect(bitmap.alpha(x: 75, y: 50).isClose(to: 1))
     }
 
+    // SwiftDraw fork change. A union of overlapping clip shapes can require a second mask.
+    enum MaskMode: String, CaseIterable {
+        case alpha = "mask-type='alpha'"
+        case luminance = "mask-type='luminance'"
+        case linear = "mask-type='luminance' color-interpolation='linearRGB'"
+    }
+
+    @Test(arguments: MaskMode.allCases, [false, true])
+    func overlappingClipsPreserveTheOriginalMask(mode: MaskMode, pdf: Bool) throws {
+        let xml = """
+            <svg width="100" height="100" xmlns="http://www.w3.org/2000/svg">
+                <mask id="m" \(mode.rawValue)>
+                    <rect width="100" height="50" fill="black"/>
+                    <rect y="50" width="100" height="50" fill="#808080"/>
+                </mask>
+                <clipPath id="c">
+                    <rect width="50" height="100"/>
+                    <rect x="30" width="50" height="100"/>
+                </clipPath>
+                <rect width="100" height="100" fill="red" mask="url(#m)" clip-path="url(#c)"/>
+            </svg>
+            """
+        let bitmap: Bitmap
+        if pdf {
+            let svg = try SVG(parsingXML: xml, limits: .untrusted)
+            let data = try svg.pdfData(limits: .untrusted)
+            let provider = try #require(CGDataProvider(data: data as CFData))
+            let document = try #require(CGPDFDocument(provider))
+            let page = try #require(document.page(at: 1))
+            bitmap = draw(width: 100, height: 100) { $0.drawPDFPage(page) }
+        } else {
+            bitmap = try render(xml)
+        }
+
+        let black: Double = mode == .alpha ? 1 : 0
+        let gray: Double =
+            switch mode {
+            case .alpha: 1
+            case .luminance: 128.0 / 255
+            case .linear: 0.21586
+            }
+        // Both exclusive parts and the overlap must have the same coverage.
+        for x in [15, 40, 65] {
+            #expect(bitmap.alpha(x: x, y: 25).isApproximately(black, tolerance: 0.005))
+            #expect(bitmap.alpha(x: x, y: 75).isApproximately(gray, tolerance: 0.005))
+        }
+        #expect(bitmap.alpha(x: 90, y: 25) == 0)
+        #expect(bitmap.alpha(x: 90, y: 75) == 0)
+    }
+
     @Test
     func groupOpacityFlattensOverlap() throws {
         let bitmap = try render(

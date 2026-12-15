@@ -269,6 +269,8 @@ extension LayerTree.Builder {
             inner.mask = mask
             existing.contents.forEach(inner.appendContents)
             let combined = LayerTree.Layer()
+            // Only the clip uses a white silhouette. Keep the authored mask's color conversion.
+            combined.maskType = existing.maskType
             combined.appendContents(.layer(inner))
             layer.mask = combined
         }
