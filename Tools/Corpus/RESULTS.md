@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [spacing before a text path](#revision-2bb053e),
+See [drawings with rejected shapes](#revision-987b005),
+[spacing before a text path](#revision-2bb053e),
 [accessible badge names](#revision-fd17514),
 [script metrics and nested text](#revision-e3c83b3),
 [path labels and RTL flex layout](#revision-49437cc),
@@ -1789,6 +1790,34 @@ bytes and contained no image objects.
   extracted from 71 PDFs matched their previous decoded bytes. The
   49 missing-content reports, rejections and 12-pixel difference in
   the 2× crisp geometry replay were unchanged.
+
+## Revision 987b005
+
+[987b005](https://github.com/bbdev-codex/SwiftDraw/tree/987b005a813364f01a53518a9b32ccfa166a281a)
+exposes [whether any painting operation remains](../../Documentation/NativeRendering.md#reviewing-recovered-content)
+after loading. This lets a reader distinguish a malformed path on its own
+from the same path next to a usable shape.
+
+We repeated the 270-sample comparisons against WebKit and resvg on macOS
+at the 32 and 8 channel cutoffs. At each cutoff all 269 PNGs from each
+of the four renderers, including the upstream control and this fork, were
+byte-identical to the corresponding capture in the [previous comparison](#revision-2bb053e).
+The invalid sample stayed rejected. All scores and flags matched, including
+the 14 and 12 differences flagged against upstream.
+
+Separately we loaded each `.svg` in Samples.bundle, the offline core and
+the field, W3C and resvg download directories, including support files.
+We used `.untrusted` and retried unresolved dimensions with a 300 × 150
+viewport. Of 2,167 files, 7 threw, 40 reported missing content and 2,117
+had at least one painting operation without that diagnostic. Among those
+2,117, **85 also reported a skipped invalid or unsupported element**.
+Rejecting every skipped element would discard useful drawings.
+
+Three remaining resvg cases had no paint commands and no skipped elements.
+These were `none-on-svg`, `no-children` and `systemLanguage/on-svg`.
+The transparent `preserveAspectRatio=xMaxYMax-slice` example still issued
+paint commands outside the viewport. This illustrates why checking the
+command list cannot replace inspecting the pixels.
 
 ## Revision 2bb053e
 
