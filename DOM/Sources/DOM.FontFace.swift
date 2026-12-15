@@ -40,6 +40,8 @@ package extension DOM {
         package enum Keyword: String {
             case serif
             case sansSerif = "sans-serif"
+            // SwiftDraw fork change. This generic is distinct from a quoted family name.
+            case systemUI = "system-ui"
             case monospace
             case cursive
             case fantasy

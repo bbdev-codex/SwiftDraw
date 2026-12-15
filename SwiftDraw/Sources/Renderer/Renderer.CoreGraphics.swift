@@ -34,6 +34,13 @@ import Foundation
 import CoreText
 import Accelerate
 import SwiftDrawDOM
+#if canImport(UIKit)
+import UIKit
+private typealias SystemFont = UIFont
+#elseif canImport(AppKit)
+import AppKit
+private typealias SystemFont = NSFont
+#endif
 
 struct CGTypes: RendererTypes, Sendable {
     typealias Float = CGFloat
@@ -390,6 +397,21 @@ struct CGProvider: RendererTypeProvider {
         isItalic: Bool
     ) -> CTFont? {
         switch font {
+        case .systemUI:
+            // SwiftDraw fork change. The system face can vary by size. Keep the actual face
+            // for shaping and metrics instead of reopening a private PostScript name.
+            guard size.isFinite, size > 0 else { return nil }
+            #if canImport(UIKit) || canImport(AppKit)
+            // CSS Fonts 4 §5.2 prefers lighter below 400 and heavier above it.
+            let bounded = min(900, max(100, weight))
+            let grade = (bounded + (bounded < 400 ? 0 : 99)) / 100 * 100
+            let trait = SystemFont.Weight(rawValue: coreTextWeight(for: grade))
+            let face = SystemFont.systemFont(ofSize: size, weight: trait) as CTFont
+            #else
+            guard let face = CTFontCreateUIFontForLanguage(.system, size, nil) else { return nil }
+            #endif
+            guard isItalic else { return face }
+            return CTFontCreateCopyWithSymbolicTraits(face, size, nil, .traitItalic, .traitItalic) ?? face
         case .truetype(let data):
             // Even a cached payload creates a new provider and graphics font at each resolution.
             guard SVGResourceBudget.spend(128 + data.count / 512) else { return nil }
@@ -485,7 +507,7 @@ struct CGProvider: RendererTypeProvider {
         switch font {
         case .synthesized(_, let synthesis):
             return synthesis
-        case .name:
+        case .name, .systemUI:
             return fontSynthesis(for: ctFont, weight: weight, isItalic: isItalic)
         case .truetype, .postScript:
             // an @font-face face that has the weight and slant it was matched for

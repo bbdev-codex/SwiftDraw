@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="110" font-size="22">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Generic and literal system font names</title>
+  <rect width="320" height="110" fill="#fff"/>
+  <text x="12" y="29" font-family="MissingFace, SyStEm-UI, Courier">System 0123</text>
+  <text x="12" y="62" font-family="system-ui" font-weight="700" font-style="italic">Bold italic 0123</text>
+  <text x="12" y="95" font-family="'system-ui', Courier">Literal 0123</text>
+</svg>

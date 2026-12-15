@@ -274,6 +274,8 @@ extension LayerTree {
         var language: String?
 
         enum Font: Hashable {
+            /// CSS system-ui is distinct from a quoted family, even without Core Text.
+            case systemUI
             case truetype(Data)
             /// A family name ("Helvetica"), or a face's PostScript name ("Helvetica-Bold")
             case name(String)

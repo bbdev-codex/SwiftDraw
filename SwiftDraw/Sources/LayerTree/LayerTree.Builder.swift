@@ -1007,6 +1007,8 @@ extension LayerTree.Builder {
             return [.name("Times")]
         case .keyword(.sansSerif):
             return [.name("Helvetica")]
+        case .keyword(.systemUI):
+            return [.systemUI]
         case .keyword(.monospace):
             return [.name("Courier")]
         case .keyword(.fantasy):

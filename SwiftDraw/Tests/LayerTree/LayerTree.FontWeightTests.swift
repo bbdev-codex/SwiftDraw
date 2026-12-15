@@ -144,6 +144,27 @@ struct CGProviderFontWeightTests {
         return CTFontCopyPostScriptName(font) as String
     }
 
+    @Test(arguments: [(400, false), (700, true)] as [(Int, Bool)])
+    func systemUIUsesThePlatformFaceForMetricsAndShaping(weight: Int, italic: Bool) throws {
+        let reference = try #require(CTFontCreateUIFontForLanguage(.system, 16, nil))
+        let family = CTFontCopyFamilyName(reference) as String
+        let result = CGProvider.createFont(
+            for: [.name("SwiftDrawNoSuchFamily"), .systemUI, .name("Courier")],
+            size: 16,
+            weight: weight,
+            isItalic: italic
+        )
+        let metrics = try #require(CGProvider.fontForMetrics(for: .systemUI, weight: weight, isItalic: italic))
+        #expect(result.faces.count == 2)
+        #expect(CTFontCopyFamilyName(result.font) as String == family)
+        #expect(CTFontCopyFamilyName(metrics) as String == family)
+        #expect(CTFontGetSize(result.font).isApproximately(16, tolerance: 0.001))
+        let traits = CTFontGetSymbolicTraits(result.font)
+        #expect(traits.contains(.traitBold) == (weight == 700))
+        #expect(traits.contains(.traitItalic) == italic)
+        #expect(result.synthesis(for: result.font).isEmpty)
+    }
+
     @Test
     func systemFamilyFaceFollowsWeightAndStyle() {
         #expect(postScriptName("Helvetica", weight: 400) == "Helvetica")

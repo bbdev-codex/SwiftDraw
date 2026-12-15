@@ -55,6 +55,17 @@ struct XMLFormatterTests {
         #expect(formatter.encodeElement(element) == expected)
     }
 
+    // SwiftDraw fork change. Keep generic and literal family names distinct.
+    @Test
+    func aQuotedSystemFamilySurvivesSerialization() throws {
+        let families: [DOM.FontFamily] = [.keyword(.systemUI), .name("SYSTEM-UI"), .name("serif")]
+        let encoded = try #require(XML.Formatter.SVG().encodeFontFamily(families))
+        #expect(encoded == "system-ui, 'SYSTEM-UI', 'serif'")
+        let source = #"<svg width="4" height="4" font-family="\#(encoded)"/>"#
+        let svg = try DOM.SVG.parse(data: Data(source.utf8))
+        #expect(svg.attributes.fontFamily == families)
+    }
+
     @Test
     func encodesGradientDocument() throws {
         let url = try Bundle.test.url(forResource: "gradient-gratification.svg")

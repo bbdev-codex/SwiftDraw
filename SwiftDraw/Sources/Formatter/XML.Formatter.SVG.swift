@@ -349,11 +349,13 @@ extension XML.Formatter {
         }
 
         func encodeFont(_ font: DOM.FontFamily) -> String {
-            if font.name.contains(" ") {
-                return "'\(font.name)'"
-            } else {
-                return font.name
+            // SwiftDraw fork change. Keep a literal generic name distinct after a round trip.
+            if case .name(let name) = font,
+                name.contains(" ") || name.contains(",") || DOM.FontFamily.Keyword(rawValue: name.lowercased()) != nil
+            {
+                return "'\(name)'"
             }
+            return font.name
         }
 
         func encodeURL(_ url: URL) -> String {

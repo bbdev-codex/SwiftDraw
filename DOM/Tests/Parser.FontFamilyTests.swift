@@ -19,6 +19,12 @@ struct ParserFontFamilyTests {
     }
 
     @Test
+    func onlyUnquotedSystemUIIsGeneric() throws {
+        let list = try XMLParser.ValueParser().parseFontFamily(#"SyStEm-UI, "system-ui", 'SYSTEM-UI', serif"#)
+        #expect(list == [.keyword(.systemUI), .name("system-ui"), .name("SYSTEM-UI"), .keyword(.serif)])
+    }
+
+    @Test
     func commasInAQuotedNameDoNotSpendExtraFamilySlots() throws {
         var limits = SVGResourceLimits.untrusted
         limits.maxWork = 2048

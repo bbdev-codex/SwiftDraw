@@ -45,6 +45,19 @@ struct LayerTreeFontCascadeTests {
         #expect(builder.makeFonts(with: .keyword(.serif)) == [.name("Times")])
     }
 
+    @Test
+    func systemUIAndTheEmbeddedFamilyOfThatNameKeepTheirPlaces() throws {
+        let svg = try document("@font-face {font-family:'system-ui'; src:url(data:font/ttf;base64,Bg==)}")
+        let builder = LayerTree.Builder(svg: svg)
+        var state = LayerTree.Builder.State()
+        state.fontFamily = [.name("Missing"), .keyword(.systemUI), .name("SYSTEM-UI"), .keyword(.serif)]
+        #expect(
+            builder.makeTextAttributes(with: state).font == [
+                .name("Missing"), .systemUI, .truetype(Data([6])), .name("Times"),
+            ]
+        )
+    }
+
     private func checkBudget(_ operation: () -> Void) {
         var limits = SVG.Limits.untrusted
         limits.maxWork = 4096

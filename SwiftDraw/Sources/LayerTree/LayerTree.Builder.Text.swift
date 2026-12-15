@@ -1675,6 +1675,8 @@ extension DOM.FontFamily {
             return "Times"
         case .keyword(.sansSerif):
             return "Helvetica"
+        case .keyword(.systemUI):
+            return name
         case .keyword(.monospace):
             return "Courier"
         case .keyword(.fantasy):
