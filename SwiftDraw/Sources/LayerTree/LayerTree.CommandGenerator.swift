@@ -76,7 +76,7 @@ extension LayerTree {
             var paintLayers = inheritedPaintLayers
 
             var stack: [RenderStep] = [
-                .beginLayer(l, c, gridAligned: true)
+                .beginLayer(l, c, gridAligned: true, insideEffect: false)
             ]
 
             while let step = stack.popLast() {
@@ -84,11 +84,12 @@ extension LayerTree {
                 guard SVGResourceBudget.spend() else { return [] }
                 let start = commands.count
                 switch step {
-                case let .beginLayer(layer, colorConverter, aligned):
+                case let .beginLayer(layer, colorConverter, aligned, insideEffect):
                     beginLayer(
                         layer,
                         colorConverter: colorConverter,
                         gridAligned: aligned,
+                        insideEffect: insideEffect,
                         paintLayers: &paintLayers,
                         commands: &commands,
                         stack: &stack
@@ -112,11 +113,12 @@ extension LayerTree {
             _ layer: Layer,
             colorConverter: any ColorConverter,
             gridAligned: Bool,
+            insideEffect: Bool,
             paintLayers: inout [Layer],
             commands: inout [RendererCommand<P.Types>],
             stack: inout [RenderStep]
         ) {
-            let state = makeCommandState(for: layer, colorConverter: colorConverter)
+            var state = makeCommandState(for: layer, colorConverter: colorConverter)
             if state.hasClip || state.hasMask || state.hasFilters {
                 needsSmoothPlayback = true
             }
@@ -178,6 +180,16 @@ extension LayerTree {
                 return
             }
 
+            // SwiftDraw fork change. Splitting one filtered composite into two paints can apply
+            // an ancestor's antialiased clip twice. Also leave nested filter inputs intact.
+            let grouped = insideEffect || state.hasClip || state.hasMask || state.hasCompositingGroup
+            if !grouped, provider.prefersVectorFloods, let filter = state.filterLayer,
+                let shadow = vectorShadow(for: layer, filter: filter, colorConverter: colorConverter)
+            {
+                commands.append(contentsOf: shadow)
+                state.filterLayer = nil
+            }
+
             stack.append(.endLayer(layer, state))
             // filter is applied before clipping, masking and opacity
             if let filterLayer = state.filterLayer {
@@ -215,9 +227,56 @@ extension LayerTree {
                     guard SVGResourceBudget.consume(.commands, cmd.count) else { return }
                     stack.append(.contents(cmd))
                 case let .layer(layer):
-                    stack.append(.beginLayer(layer, colorConverter, gridAligned: aligned))
+                    stack.append(
+                        .beginLayer(
+                            layer,
+                            colorConverter,
+                            gridAligned: aligned,
+                            insideEffect: grouped || state.filterLayer != nil
+                        )
+                    )
                 }
             }
+        }
+
+        // SwiftDraw fork change. With no blur, the alpha of one opaque fill is just its path
+        // coverage. Paint the resolved flood through that translated path, then let the normal
+        // source commands paint over it. This avoids resampling hard edges in a replayed PDF.
+        private func vectorShadow(
+            for layer: Layer,
+            filter: FilterLayer,
+            colorConverter: any ColorConverter
+        ) -> [RendererCommand<P.Types>]? {
+            // Only the standalone effect expanded by makeDropShadow, never a similar-looking graph.
+            let steps = filter.primitives
+            guard colorConverter is DefaultColorConverter, layer.backdropFilter == nil,
+                layer.filters.count == 1, case .dropShadow = layer.filters[0].effect,
+                steps.count == 5, steps[0].inputs == [.sourceGraphic], steps[0].colorInterpolation == .sRGB,
+                case .gaussianBlur(0, 0) = steps[0].effect,
+                case .offset(let dx, let dy) = steps[1].effect, dx.isFinite, dy.isFinite,
+                case .flood(let color) = steps[2].effect, case .rgba(_, _, _, _, .srgb) = color,
+                steps[4].subregion == filter.region,
+                layer.contents.count == 1, case .shape(let shape, let stroke, let fill) = layer.contents[0],
+                stroke.color == .none, stroke.paintSpace == nil, fill.paintSpace == nil, !fill.crispEdges,
+                case .color(.rgba(_, _, _, 1, .srgb)) = fill.fill
+            else { return nil }
+
+            // A filter crops both the input (before offset) and the final merge. Skip both
+            // clips only when their bounds contain the original path and its translation.
+            let region = filter.region
+            guard region.maxX.isFinite, region.maxY.isFinite,
+                SVGResourceBudget.spend(shape.geometryWork), let bounds = shape.bounds, !bounds.isEmpty,
+                bounds.minX + min(0, dx) >= region.minX, bounds.maxX + max(0, dx) <= region.maxX,
+                bounds.minY + min(0, dy) >= region.minY, bounds.maxY + max(0, dy) <= region.maxY,
+                SVGResourceBudget.spend(shape.geometryWork)
+            else { return nil }
+            return [
+                .pushState,
+                .translate(tx: provider.createFloat(from: dx), ty: provider.createFloat(from: dy)),
+                .setFill(color: provider.createColor(from: color)),
+                .fill(makeCachedPath(from: shape), rule: provider.createFillRule(from: fill.rule)),
+                .popState,
+            ]
         }
 
         // SwiftDraw fork change. Quartz bounds PDF forms to their painted edges. At fractional
@@ -254,7 +313,7 @@ extension LayerTree {
         }
 
         enum RenderStep {
-            case beginLayer(LayerTree.Layer, any ColorConverter, gridAligned: Bool)
+            case beginLayer(LayerTree.Layer, any ColorConverter, gridAligned: Bool, insideEffect: Bool)
             case contents([RendererCommand<P.Types>])
             case endLayer(LayerTree.Layer, CommandState)
         }
