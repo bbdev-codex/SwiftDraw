@@ -204,14 +204,15 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 277 checks across 27 drawings. The CLI adds
+The native sample run uses 314 checks across 32 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
 [mask](mask-regions.json), [pattern](pattern-regions.json),
-[replay](replay-regions.json) and [visibility](visibility-regions.json)
-expectations before rendering. Keep the earlier 249 checks in a separate
-file for comparisons before `9dc19d8`.
+[replay](replay-regions.json), [visibility](visibility-regions.json) and
+[composition](compositing-regions.json) expectations before rendering.
+Separate manifests preserve the 249 checks before `9dc19d8` and the 277
+checks from `9dc19d8` through `c156ca7`.
 
 ```sh
 python3 - <<'PY'
@@ -233,7 +234,8 @@ def combine(target, names):
 
 groups = ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "replay")
 legacy = combine("legacy-sample-regions.json", groups)
-current = combine("all-sample-regions.json", (*groups, "visibility"))
+previous = combine("previous-sample-regions.json", (*groups, "visibility"))
+current = combine("all-sample-regions.json", (*groups, "visibility", "compositing"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -242,7 +244,7 @@ for record in [sample, *sample["checks"]]:
     key = "rect" if "rect" in record else "size"
     assert all(v % 4 == 0 for v in record[key])
     record[key] = [3 * v // 4 for v in record[key]]
-for prefix, checks in [("legacy-", legacy), ("", current)]:
+for prefix, checks in [("legacy-", legacy), ("previous-", previous), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
@@ -275,6 +277,53 @@ comparison. The full set contains deliberately invalid inputs.
   --regions .build/all-resvg-regions.json \
   .build/corpus-inputs/resvg/tests
 ```
+
+### Checking composition and hidden geometry
+
+The [37 composition checks](compositing-regions.json) cover five drawings.
+
+* In [overlapping clips](../../Samples.bundle/clip-overlap-mask-types.svg),
+  each bar spans two overlapping rectangles. The overlap should have no gap.
+  The alpha mask preserves both halves. The luminance masks remove the black
+  upper halves and apply different opacities to the lower halves.
+* In [embedded images](../../Samples.bundle/image-embedded-blends.svg), the
+  three squares should match their swatches. Only the middle image multiplies
+  with the yellow field. The third lightens the green inside its own document.
+* The [local filter images](../../Samples.bundle/filter-local-image.svg)
+  paint two blue dots. One unused image and another outside the filter bounds
+  contain unresolved references. Neither should trigger a missing-content report.
+* The [root filter](../../Samples.bundle/filter-root-background.svg) covers
+  a red CSS background. SwiftDraw treats that background as viewport paint.
+  The replacement image leaves the left half blue and the right half clear.
+* In [transparent references](../../Samples.bundle/transparent-reference.svg),
+  the invisible instance extends the flood to 80 units. An invisible missing
+  link and malformed image should stay silent.
+
+To compare `c156ca7` and `a62413b` on identical inputs, keep the five files
+and region manifest fixed. Set `revision`, `cli` and `pdf_tool` for each build.
+Use a single copy of the comparison tool for both. Inspect the region results
+even when a command exits with status 1. The earlier version misses checks.
+
+```sh
+regions=Tools/Corpus/compositing-regions.json
+set -- Samples.bundle/clip-overlap-mask-types.svg Samples.bundle/filter-local-image.svg \
+  Samples.bundle/filter-root-background.svg Samples.bundle/image-embedded-blends.svg \
+  Samples.bundle/transparent-reference.svg
+for scale in 1 2 3; do
+  output=".build/compositing-$revision-${scale}x"
+  "$diff_tool" report --swiftdraw-path "$cli" --resvg --jobs 1 \
+    --scale "$scale" --out "$output" "$@"
+  "$diff_tool" check "$regions" "$output"
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --regions "$regions" --out "$output-pdf" "$@"
+done
+```
+
+Check `missingContent`, `directTransparent` and `pdfTransparent` in
+`pdf-scores.json`. All three should be `false` on each drawing at
+`a62413b`. The clear interior regions use both mattes. WebKit and resvg
+save white backgrounds, so their black-matte counts reflect that
+limitation. See the [paired measurements](RESULTS.md#revision-a62413b).
 
 ### Checking the filter work limit
 
