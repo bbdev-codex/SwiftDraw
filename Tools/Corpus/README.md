@@ -645,7 +645,7 @@ own region too.
 ## External test suites
 
 The optional [fetcher](fetch.py) uses Python 3 and curl. It verifies each
-download against a pinned SHA-256 and writes new inputs under the ignored
+input against a pinned SHA-256 and writes new inputs under the ignored
 `.build` directory. It never updates or runs any third-party code. Keep
 `.build/corpus-downloads` to reproduce the same files without network access,
 for example with `python3 Tools/Corpus/fetch.py --offline --output .build/offline`.
@@ -693,6 +693,65 @@ uses the system’s existing fonts. Count a blocked render as a failure.
   [Sequences](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
   includes a model with outlined labels, subscripts and small arrowheads.
   The script preserves relative paths and both projects' licenses.
+
+### Worked example from SVG 2
+
+Use `--specification` to fetch only the
+[PreserveAspectRatio example in §8.7](https://www.w3.org/TR/2026/CR-SVG2-20261006/coords.html#ExamplePreserveAspectRatio)
+of the 6 October 2026 [SVG 2 snapshot](https://www.w3.org/TR/2026/CR-SVG2-20261006/).
+Its results are separate from the SVG 1.1 tests and all earlier totals.
+The [original SVG](https://www.w3.org/TR/2026/CR-SVG2-20261006/images/coords/PreserveAspectRatio.svg)
+stays byte-for-byte unchanged in the local output directory.
+
+Copyright © 2026 World Wide Web Consortium. Keep `NOTICE.html` with the
+downloaded example. It contains the
+[W3C short notice](https://www.w3.org/Consortium/Legal/2023/copyright-software-short-notice.html)
+with the example's title, URL and year, and the full
+[W3C Software and Document License](https://www.w3.org/copyright/software-license-2023/).
+The fetcher pins the SVG bytes and both notices independently. The notice
+hashes exclude the web pages' navigation and footers.
+
+```sh
+python3 -B Tools/Corpus/fetch.py --specification
+spec=.build/corpus-specification
+regions=Tools/Corpus/specification-regions.json
+for scale in 1 2 3; do
+  output=".build/specification-${scale}x"
+  "$diff_tool" --resvg --jobs 1 --scale "$scale" --out "$output" "$spec"
+  "$diff_tool" check "$regions" "$output"
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 --regions "$regions" \
+    --out "$output-pdf" "$spec"
+done
+```
+
+The [34 checks](specification-regions.json) use the authored 450 × 300
+viewport. The source face spans 30 × 40 units. For `meet` it scales to
+22.5 × 30 inside a 50 × 30 frame and to 30 × 40 inside a 30 × 60 frame.
+The gaps reveal whether each face aligns at the start, middle or end.
+For `slice` the same frames crop a 50 × 66⅔ or 45 × 60 face. Check the
+visible cheeks, forehead and chin as well as the clear space outside
+the clips. The source label, each eye, the smile and an empty frame have
+their own checks.
+
+At `c156ca7` all 34 checks passed at 1×, 2× and 3× in SwiftDraw's CLI,
+Core Graphics bitmap, PDF replay, WebKit and resvg. Geometry alone
+doesn't explain the whole-image scores. The original stylesheet uses
+`font-size: 9` without a length unit. WebKit drew larger labels.
+
+| Scale | SwiftDraw vs WebKit | SwiftDraw vs resvg | With explicit px vs WebKit |
+| --- | ---: | ---: | ---: |
+| 1× | 22.44% | 0.00% | 0.00% |
+| 2× | 21.27% | 0.00% | 0.00% |
+| 3× | 20.93% | 0.00% | 0.00% |
+
+To isolate the font size, duplicate the downloaded folder, mark the
+copy as modified in its notice, and change only `font-size: 9;` to
+`font-size: 9px;` in the copy. Rerun the same scale loop on the copy,
+using fresh output paths. In this control the SwiftDraw and resvg PNGs
+each matched their respective originals byte for byte. Only WebKit's
+PNGs changed. Keep the original as the reference. In a CSS declaration
+[a nonzero length normally needs a unit](https://www.w3.org/TR/css-values-4/#lengths).
+SwiftDraw accepts this unitless value as an authoring convention.
 
 ### Checking the fitted Ibex drawing
 

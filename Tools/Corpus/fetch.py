@@ -58,7 +58,7 @@ PROJECTS = {
 }
 
 
-def download(url, digest, offline):
+def download(url, digest, offline, *, section=None):
     cached = CACHE / digest
     if not cached.is_file():
         if offline:
@@ -69,12 +69,42 @@ def download(url, digest, offline):
                 "curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
                 "--retry", "2", "--max-time", "180", "--max-filesize", "24000000", url, "--output", target,
             ], check=True)
+            if section:
+                # Pin the complete notice rather than W3C's changing site navigation and footer.
+                data = target.read_bytes()
+                start = data.index(section[0])
+                target.write_bytes(data[start:data.index(section[1], start)])
             if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
                 raise RuntimeError(f"Unexpected SHA-256 for {url}")
             target.replace(cached)
     if hashlib.sha256(cached.read_bytes()).hexdigest() != digest:
         raise RuntimeError(f"Cached file does not match {url}: {cached}")
     return cached
+
+
+def acquire_specification(destination, offline):
+    """Keep the SVG 2 worked example and its W3C notice separate from the SVG 1.1 test suite."""
+    source = "https://www.w3.org/TR/2026/CR-SVG2-20261006/images/coords/PreserveAspectRatio.svg"
+    notice = download(
+        "https://www.w3.org/Consortium/Legal/2023/copyright-software-short-notice.html",
+        "567facafa2445a00381d523ea42d030a36a96e5971fb0ccb47528294082fc8a1", offline,
+        section=(b"<h1>$name_of_software", b"</body>"),
+    ).read_text(encoding="utf-8")
+    terms = download(
+        "https://www.w3.org/copyright/software-license-2023/",
+        "d895a1cdfd6125c1884c34b841f0c9b278afadac5c1ff24e8bd640d8e29c4457", offline,
+        section=(b"<p>This work is being provided", b'<h2 id="versions">'),
+    ).read_text(encoding="utf-8")
+    notice = (notice.replace("$name_of_software", "SVG 2, Example PreserveAspectRatio")
+              .replace("$distribution_URI", source).replace("[$year-of-software]", "2026"))
+    destination.mkdir()
+    (destination / "NOTICE.html").write_text(
+        '<!doctype html><meta charset="utf-8"><base href="https://www.w3.org/"><title>W3C notice</title>\n'
+        + notice + "<p>The SVG is unchanged. The short notice and license are collected here.</p>\n" + terms,
+        encoding="utf-8",
+    )
+    svg = download(source, "f6d8bcb14165dde0389c46b347c7fcfe9d816e9b22f62cfc3944eb938b5421c6", offline)
+    (destination / "PreserveAspectRatio.svg").write_bytes(svg.read_bytes())
 
 
 def resvg_path(path):
@@ -146,14 +176,20 @@ def acquire(destination, offline):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="only use verified local downloads")
-    parser.add_argument("--output", type=Path, default=OUTPUT, help="new directory to create")
+    parser.add_argument("--specification", action="store_true", help="only fetch the SVG 2 viewport example")
+    parser.add_argument("--output", type=Path, help="new directory to create")
     args = parser.parse_args()
+    if args.output is None:
+        args.output = ROOT / "corpus-specification" if args.specification else OUTPUT
     CACHE.mkdir(parents=True, exist_ok=True)
     if args.output.exists():
         parser.error(f"{args.output} already exists. Use --output for a fresh directory.")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         folder = Path(tmp) / "inputs"
-        acquire(folder, args.offline)
+        if args.specification:
+            acquire_specification(folder, args.offline)
+        else:
+            acquire(folder, args.offline)
         folder.rename(args.output)
     print("Extracted to", args.output)

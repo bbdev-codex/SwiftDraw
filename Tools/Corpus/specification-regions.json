@@ -1,0 +1,41 @@
+{
+  "PreserveAspectRatio": {
+    "size": [450, 300],
+    "checks": [
+      {"label": "Source label", "rect": [10, 15, 48, 16], "color": "#000000", "tolerance": 150, "coverage": [2, 50]},
+      {"label": "Left eye", "rect": [30, 55, 4, 4], "color": "#000000", "tolerance": 64, "coverage": [20, 60]},
+      {"label": "Right eye", "rect": [35, 55, 4, 4], "color": "#000000", "tolerance": 64, "coverage": [20, 60]},
+      {"label": "Smile", "rect": [29, 63, 12, 5], "color": "#000000", "tolerance": 64, "coverage": [25, 75]},
+      {"label": "Empty viewport outline", "rect": [14, 120, 42, 1], "color": "#0000ff", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet xMin face", "rect": [108, 75, 6, 2], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet xMin right gap", "rect": [132, 64, 13, 21], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet xMid face", "rect": [192, 75, 6, 2], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet xMid left gap", "rect": [172, 64, 8, 21], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet xMid right gap", "rect": [210, 64, 8, 21], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet xMax face", "rect": [136, 145, 6, 2], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet xMax left gap", "rect": [103, 134, 20, 21], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet YMin face", "rect": [262, 80, 6, 3], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet YMin lower gap", "rect": [255, 105, 20, 10], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet YMid face", "rect": [312, 90, 6, 3], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet YMid upper gap", "rect": [305, 62, 20, 6], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet YMid lower gap", "rect": [305, 112, 20, 6], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Meet YMax face", "rect": [362, 100, 6, 3], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Meet YMax upper gap", "rect": [355, 65, 20, 10], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Slice xMin left margin", "rect": [102, 248, 4, 4], "color": "#000000", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMin right cheek", "rect": [125, 250, 4, 4], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMin right clip", "rect": [132, 232, 11, 36], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Slice xMid left cheek", "rect": [152, 249, 3, 3], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMid right cheek", "rect": [175, 249, 3, 3], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMax left cheek", "rect": [201, 250, 4, 4], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMax right margin", "rect": [224, 248, 4, 4], "color": "#000000", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice xMax left clip", "rect": [188, 232, 10, 36], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Slice YMin top margin", "rect": [265, 223, 20, 10], "color": "#000000", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice YMin forehead", "rect": [269, 240, 12, 4], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice YMin lower clip", "rect": [260, 254, 30, 21], "color": "#ffffff", "tolerance": 4, "coverage": [99, 100]},
+      {"label": "Slice YMid forehead", "rect": [341, 223, 8, 4], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice YMid face", "rect": [341, 235, 8, 4], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice YMax chin", "rect": [411, 229, 8, 2], "color": "#ffff00", "tolerance": 16, "coverage": [95, 100]},
+      {"label": "Slice YMax lower margin", "rect": [402, 237, 24, 10], "color": "#000000", "tolerance": 16, "coverage": [95, 100]}
+    ]
+  }
+}
