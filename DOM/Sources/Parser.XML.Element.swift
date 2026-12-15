@@ -734,12 +734,19 @@ extension XMLParser {
     }
 
     func parseFontFace(_ att: any AttributeParser) throws -> DOM.FontFace {
-        try DOM.FontFace(
+        var face = try DOM.FontFace(
             family: att.parseString("font-family").unquoted,
             src: att.parseFontSource("src"),
             weight: (try? att.parseString("font-weight")).flatMap(Self.parseFontFaceWeight) ?? 400...400,
             style: (try? att.parseString("font-style")).flatMap(DOM.FontStyle.init) ?? .normal
         )
+        // SwiftDraw fork change. An invalid range invalidates only this descriptor.
+        if let text: String = try? att.parseString("unicode-range"),
+            let range = DOM.FontFace.UnicodeRange(text)
+        {
+            face.unicodeRange = range
+        }
+        return face
     }
 
     /// Splits a `src` list at its top-level commas. Commas inside `url(…)` (data URLs) or quotes are kept.

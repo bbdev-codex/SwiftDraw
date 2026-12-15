@@ -56,6 +56,8 @@ package extension DOM {
         package var weight: ClosedRange<Int>
         /// The `font-style` descriptor. Defaults to normal.
         package var style: FontStyle
+        /// SwiftDraw fork change. The initial unicode-range includes every codepoint.
+        package var unicodeRange = UnicodeRange.all
 
         package enum Source: Hashable, Sendable {
             case url(url: DOM.URL, format: String?)

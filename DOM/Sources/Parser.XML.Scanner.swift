@@ -117,7 +117,8 @@ package extension XMLParser {
 
         package mutating func scanString(
             upTo characters: Foundation.CharacterSet,
-            preservingStrings: Bool = false
+            preservingStrings: Bool = false,
+            skippingWhitespace: Bool = true
         ) throws -> String {
             let location = currentIndex
 
@@ -136,8 +137,8 @@ package extension XMLParser {
             scanner.charactersToBeSkipped = nil
             defer { scanner.charactersToBeSkipped = savedSkip }
 
-            // skip leading whitespace once before scanning
-            _ = scanner.scanCharacters(from: .whitespacesAndNewlines)
+            // SwiftDraw fork change. Some CSS descriptors accept only ASCII whitespace.
+            if skippingWhitespace { _ = scanner.scanCharacters(from: .whitespacesAndNewlines) }
 
             while !scanner.isAtEnd {
                 if let text = scanner.scanUpToCharacters(from: terminatorsAndQuotes) {

@@ -353,7 +353,7 @@ extension XMLParser {
             return .failure(XMLParser.Error.invalid)
         }
         var descriptors = XMLParser.Scanner(text: block + "}")
-        return Result { try descriptors.scanAtttributes() }
+        return Result { try descriptors.scanAtttributes(fontFace: true) }
     }
 
     static func hasBadString(_ text: String) -> Bool {
@@ -458,7 +458,7 @@ extension XMLParser.Scanner {
             return .failure(XMLParser.Error.invalid)
         }
         var descriptors = XMLParser.Scanner(text: block + "}")
-        return Result { try descriptors.scanAtttributes() }
+        return Result { try descriptors.scanAtttributes(fontFace: true) }
     }
 
     /// Consumes a `{ … }` block, including nested braces and quoted strings, and returns its contents
@@ -551,15 +551,29 @@ extension XMLParser.Scanner {
         }
     }
 
-    mutating func scanAtttributes() throws -> [String: String] {
+    mutating func scanAtttributes(fontFace: Bool = false) throws -> [String: String] {
         _ = doScanString("{")
         var attributes = [String: String]()
         var last: String?
         repeat {
             last = try scanNextAttributeKey()
             if let last = last {
-                let val = try scanNextAttributeValue()
-                attributes[last] = val
+                // SwiftDraw fork change. Range lists can span lines. Keep the preceding
+                // valid descriptor when a later declaration is empty or malformed.
+                if fontFace, last.utf8.count == 13, last.lowercased() == "unicode-range" {
+                    try SVGResourceBudget.charge(.work, 64)
+                    let value = try? scanString(
+                        upTo: .init(charactersIn: ";}"),
+                        preservingStrings: true,
+                        skippingWhitespace: false
+                    )
+                    _ = doScanString(";")
+                    if let value, attributes["unicode-range"] == nil || DOM.FontFace.UnicodeRange(value) != nil {
+                        attributes["unicode-range"] = value
+                    }
+                } else {
+                    attributes[last] = try scanNextAttributeValue()
+                }
             }
         } while last != nil
         return attributes
