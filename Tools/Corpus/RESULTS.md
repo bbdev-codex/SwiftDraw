@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [smoothing on mixed shapes](#revision-9a946cb),
+See [opacity at fractional edges](#revision-aa55743),
+[smoothing on mixed shapes](#revision-9a946cb),
 [crisp edges and PDF playback](#revision-b39a85e),
 [the dash panel and transparent labels](#revision-208f0d4),
 [nested and inactive viewports](#revision-c94a862),
@@ -1354,3 +1355,85 @@ reference PNGs and added six WebKit and resvg renders.
   checks passed on the [separate fitted export](Replay/ibex-auto-fit.tsv).
 * The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
   their previous results, as did the 195 images extracted from 71 pages.
+
+## Revision aa55743
+
+[aa55743](https://github.com/bbdev-codex/SwiftDraw/tree/aa5574311694b209c2ea4da32e3c7d957efa6c4c)
+restored the half-pixel seams in [opacity-cells.svg](../../Samples.bundle/opacity-cells.svg).
+The [alpha check](README.md#checking-opacity-at-fractional-edges) compared
+every pixel before compositing. CLI and direct drawing passed in both
+versions. PDF replay now matches both. The earlier replay lost opacity
+at x = 11.5, even though the default comparison scored zero difference.
+
+| Scale | Earlier PDF seam alpha | Current PDF seam alpha | Current pixels at 112 | Current pixels at 128 |
+|---|---:|---:|---:|---:|
+| 1× | 60 | 112 | 48 | 1,680 |
+| 2× | 128 | 128 | 0 | 6,912 |
+| 3× | 60 | 112 | 144 | 15,408 |
+
+The seam at x = 35.5 used `fill-opacity` and kept the expected alpha
+throughout. The overlapping group stayed at 128. Each 144 × 48 point
+page went from three Form XObjects to one and from 6,409 to 5,598 bytes.
+
+### Changes to earlier drawings
+
+Of 2,858 earlier outputs per path, 48 CLI PNGs, 33 direct PNGs and 41
+replay PNGs changed. The largest change in any RGB channel over white
+or black was 4 out of 255 in the CLI and direct drawings and 31 in PDF
+replay. For each changed native pair, summing absolute RGB differences
+between the direct bitmap and replay on both backgrounds gave 36 smaller
+errors, one tie and four increases.
+
+* [stylesheet-ring](../../Samples.bundle/stylesheet-ring.svg) dropped from
+  36 forms to zero. Replay now matches direct drawing exactly, down from
+  497, 72 and 1,374 differing pixels at 1×, 2× and 3×. Both
+  `painting/marker/orient=1.5rad` and `orient=9999` lost their 70 mismatches
+  at 2×. These markers had the largest channel changes.
+* In the two `painting/marker/target-with-subpaths` tests at 2×, exact
+  native matches became differences of at most 2 levels per channel.
+  The other two increases, on `filter-feConvolveMatrix` and
+  `gradient-alpha-overlay` at 2×, added 9 and 2 levels respectively
+  across all pixels and channels combined.
+* Only the [convolution sample](#convolution-spacing) changed native
+  scores. At 1× the white score went from 16.14% to 16.10% and black
+  from 12.59% to 12.66%. At 3× they fell from 2.85% and 2.50% to 2.75%
+  and 2.49%. Setting `kernelUnitLength="1"` restored both 3× scores to
+  zero. Of five changed CLI comparisons against independent references,
+  four improved. At 3× `filter-feMorphology` went from 0.90583% to
+  0.90769% against WebKit.
+
+To isolate the opacity change, replace `opacity` with `fill-opacity` on
+individual solid shapes, including the stylesheet for the ring. Keep
+gradients and group opacity intact. At all three scales, the check covered
+`stylesheet-ring`, `gradient-alpha-overlay`, `recursive-references`,
+`filter-feConvolveMatrix`, `filter-feMorphology`, the W3C test
+`masking-opacity-01-b` and the resvg case `painting/marker/on-ArcTo`. The resvg
+`filters/filter/content-outside-the-canvas-2` and
+`structure/use/opacity-inheritance` cases were checked at 2×. All 46
+current native PNGs matched these controls byte for byte. The 2×
+`opacity-inheritance` center stayed at alpha 64 in all three paths,
+consistent with applying half-opacity twice.
+
+### Corpus totals at aa55743
+
+The [23 groups](Replay/verification-aa55743.tsv) include 259 samples.
+The last seven columns compare previously exported pages only. The run
+read stream payloads in object order, inflated Flate streams and compared
+JPEG payloads as stored. It excluded file dates and trailer IDs.
+Of the 82 changed stream sets, 75 used fewer forms and seven changed
+only image streams. Three `filter-feMorphology` exports changed streams
+while keeping the same byte count. Form XObjects fell from 2,111 to 1,759
+and combined size from 118,599,569 to 118,371,482 bytes.
+
+* The CLI rendered 2,861 of 2,873 inputs and passed **2,265/2,265** checks.
+  The run verified 5,714 archived reference images and added six new
+  WebKit and resvg renders.
+* Native drawing with `--filter-downsampling 4` produced 2,861 pairs in
+  2,874 attempts. Of those, 2,849 scored below 1% on both backgrounds,
+  including **2,163/2,163** at 2×. Each path passed **2,224/2,241**
+  checks. The 3× Ibex request exceeded the size limit. All 17 unmet
+  checks passed on the [separate fitted export](Replay/ibex-auto-fit.tsv).
+* All rejections and 49 missing-content reports were unchanged. The 47
+  diagnostic, 12 page budget, 12 raster and 19 font controls kept their
+  previous results. The 195 images extracted from 71 raster-bearing pages
+  matched the earlier decoded bytes.

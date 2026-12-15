@@ -581,6 +581,40 @@ unit of area error, whichever is larger. The diagonal must form one
 connected stroke at 25% coverage, including diagonal neighbors.
 See the [measured results](RESULTS.md#revision-9a946cb).
 
+### Checking opacity at fractional edges
+
+The [opacity sample](../../Samples.bundle/opacity-cells.svg) places two
+half-opacity rectangles beside another pair using `fill-opacity`, then
+overlaps two opaque rectangles inside a half-opacity group. Use the same
+sample on `9a946cb` and `aa55743`. Set `revision`, `cli` and `pdf_tool` for
+each build. The [alpha check](check-opacity-cells.py) needs Python 3 and
+ImageMagick 7. It checks the original transparent PNGs before any
+background or blur is applied.
+
+```sh
+input=Samples.bundle/opacity-cells.svg
+failed=0
+for scale in 1 2 3; do
+  output=".build/opacity-$revision-${scale}x"
+  "$cli" "$input" --format png --size 72x24 --scale "${scale}x" \
+    --output "$output.png" || failed=1
+  "$pdf_tool" --scale "$scale" --filter-downsampling 4 \
+    --out "$output-pdf" "$input" || failed=1
+  python3 Tools/Corpus/check-opacity-cells.py "$output.png" \
+    "$output-pdf/direct/opacity-cells.png" "$output-pdf/pdf/opacity-cells.png" || failed=1
+done
+test "$failed" -eq 0
+```
+
+At 1× and 3× each rectangle covers half of the seam pixel at x = 11.5
+and x = 35.5. Each contributes 25% opacity. Compositing the two gives
+`1 − 0.75²` or 112 on an 8-bit scale. All other pixels must have alpha 128,
+including the overlap from x = 56 to x = 64. At 2× every edge lands
+on a pixel boundary, so every pixel must have alpha 128. The checker
+returns status 1 for either mismatch. The earlier PDF replay fails at
+1× and 3×. See the [pixel counts](RESULTS.md#revision-aa55743) and
+[compositing rules](../../Documentation/NativeRendering.md#opacity-and-fractional-edges).
+
 ### Checking the filter work limit
 
 Use the [resvg inputs](#external-test-suites) and pass both files
