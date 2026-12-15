@@ -57,13 +57,13 @@ package struct XMLParser {
         var document = DOM.DocumentLengths()
         // the nearest viewport (in user units) is last; empty outside an <svg>
         var viewports = [Viewport]()
-        // the computed font-size of the element being parsed, for `em` and `ex`
-        var fontSize: DOM.Float = DOM.FontSize.initial
+        // Font-relative units use the current element's computed values.
+        var font = DOM.FontMetrics()
         // the size the <use> elements of the document give each <symbol>, by id
         var symbolViewports = [String: (width: DOM.Coordinate?, height: DOM.Coordinate?)]()
         // SwiftDraw fork change. Separate definition walks revisit these nodes
         // without the enclosing groups on their parsing stack.
-        var definitionFonts = [ObjectIdentifier: DOM.Float]()
+        var definitionFonts = [ObjectIdentifier: DOM.FontMetrics]()
         var reportedCoordinates = [ObjectIdentifier: Set<String>]()
     }
 

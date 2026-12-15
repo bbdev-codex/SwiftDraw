@@ -77,12 +77,12 @@ package extension XMLParser {
             result = DOM.Float(number / 100) * side
         } else if let unit = scanner.scanUnit() {
             switch unit {
-            case .em: result = DOM.Float(number) * lengthContext.fontSize
-            case .ex: result = DOM.Float(number / 2) * lengthContext.fontSize
+            case .em: result = DOM.Float(number) * lengthContext.font.size
+            case .ex: result = DOM.Float(number / 2) * lengthContext.font.size
             default: result = DOM.Float(number.apply(unit: unit))
             }
         } else if let unit = scanner.scanDocumentUnit(), scanner.isEOF {
-            guard let scale = lengthContext.document.scale(for: unit, fontSize: lengthContext.fontSize) else {
+            guard let scale = lengthContext.document.scale(for: unit, font: lengthContext.font) else {
                 return nil
             }
             result = DOM.Float(number * Double(scale))
@@ -125,23 +125,26 @@ package extension XMLParser {
         report(.warning(message()))
     }
 
-    /// The computed font-size `em` and `ex` of an element resolve against: its specified font-size,
-    /// in the order LayerTree applies them (`DOM.presentationAttributes(for:styles:)`): presentation
-    /// attribute < matched stylesheet rules < style="" < `!important` rules < `!important` style="",
-    /// resolved against the parent's computed font-size. The parent's when none sets it.
-    func fontSize(
+    /// CSS declarations cascade in the same order as LayerTree. Each property
+    /// is chosen independently before either font size or line height is computed.
+    func fontMetrics(
         attributes: DOM.PresentationAttributes,
         style: (normal: DOM.PresentationAttributes, important: DOM.PresentationAttributes),
         matched: DOM.StyleSheet.Matched?,
-        inheriting parent: DOM.Float
-    ) -> DOM.Float {
-        let specified =
+        inheriting parent: DOM.FontMetrics
+    ) -> DOM.FontMetrics {
+        let size =
             style.important.fontSize
             ?? matched?.importantAttributes.fontSize
             ?? style.normal.fontSize
             ?? matched?.attributes.fontSize
             ?? attributes.fontSize
-        return specified?.resolved(inheriting: parent, document: lengthContext.document) ?? parent
+        let height =
+            style.important.lineHeight
+            ?? matched?.importantAttributes.lineHeight
+            ?? style.normal.lineHeight
+            ?? matched?.attributes.lineHeight
+        return parent.applying(size: size, lineHeight: height, in: lengthContext.document)
     }
 
     func parseLength(_ att: any AttributeParser, _ key: String, _ direction: LengthDirection) throws -> DOM.Coordinate {

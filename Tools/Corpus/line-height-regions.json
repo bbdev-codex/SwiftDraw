@@ -1,0 +1,17 @@
+{
+  "line-height-units": {
+    "size": [240, 160],
+    "checks": [
+      {"label": "Inherited multiplier", "rect": [28, 104, 24, 24], "color": "#19afa6", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Inherited percentage", "rect": [68, 80, 24, 48], "color": "#6ad9bd", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Local height and root width", "rect": [108, 32, 24, 96], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root height and width", "rect": [148, 80, 24, 48], "color": "#6ad9bd", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Numeric control", "rect": [188, 104, 24, 24], "color": "#19afa6", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "No exposed guides", "rect": [0, 0, 240, 160], "color": "#e64c55", "tolerance": 2, "coverage": [0, 0]},
+      {"label": "Short bars area", "rect": [0, 0, 240, 160], "color": "#19afa6", "tolerance": 2, "coverage": [3, 3]},
+      {"label": "Medium bars area", "rect": [0, 0, 240, 160], "color": "#6ad9bd", "tolerance": 2, "coverage": [6, 6]},
+      {"label": "Center bar area", "rect": [0, 0, 240, 160], "color": "#ffcd67", "tolerance": 2, "coverage": [6, 6]},
+      {"label": "Unbroken baseline", "rect": [16, 128, 208, 2], "color": "#8aa6b6", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

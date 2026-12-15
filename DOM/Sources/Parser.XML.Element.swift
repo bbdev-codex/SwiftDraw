@@ -120,11 +120,11 @@ extension XMLParser {
         let style = parseStyleDeclarations(e)
         let matched = styleContext.matcher?.match(e)
         // `em` and `ex` lengths of this element (and font-size inherited by its children)
-        lengthContext.fontSize = fontSize(
+        lengthContext.font = fontMetrics(
             attributes: attributes,
             style: style,
             matched: matched,
-            inheriting: lengthContext.fontSize
+            inheriting: lengthContext.font
         )
 
         switch e.name {
@@ -186,18 +186,18 @@ extension XMLParser {
 
     func parseGraphicsElements(_ elements: [XML.Element]) throws -> [DOM.GraphicsElement] {
         var result = [DOM.GraphicsElement]()
-        // each element inherits the font-size of its parent for `em` and `ex` lengths
-        let fontSize = lengthContext.fontSize
-        defer { lengthContext.fontSize = fontSize }
-        var stack: [(XML.Element, parent: (any ContainerElement)?, fontSize: DOM.Float)] =
+        // Preserve both computed font size and line height across siblings.
+        let font = lengthContext.font
+        defer { lengthContext.font = font }
+        var stack: [(XML.Element, parent: (any ContainerElement)?, font: DOM.FontMetrics)] =
             elements
             .reversed()
-            .map { ($0, parent: nil, fontSize: fontSize) }
+            .map { ($0, parent: nil, font: font) }
 
-        while let (element, parent, inheritedFontSize) = stack.popLast() {
+        while let (element, parent, inheritedFont) = stack.popLast() {
             // SwiftDraw fork change. A tolerant attribute parser may already have exceeded a budget.
             try SVGResourceBudget.check()
-            lengthContext.fontSize = inheritedFontSize
+            lengthContext.font = inheritedFont
 
             // not routed through skippingInvalid(_:_:): nested <svg> recurses through here and
             // the extra generic/closure frames overflow the small stacks of test threads
@@ -223,8 +223,8 @@ extension XMLParser {
             // a nested <svg> has already parsed its own children (with its own defs and styles),
             // and a <symbol> in its own viewport
             if let container = ge as? any ContainerElement, !(ge is DOM.SVG), !(ge is DOM.Symbol) {
-                let fontSize = lengthContext.fontSize
-                stack.append(contentsOf: element.children.reversed().map { ($0, container, fontSize) })
+                let font = lengthContext.font
+                stack.append(contentsOf: element.children.reversed().map { ($0, container, font) })
             }
 
         }
@@ -355,6 +355,24 @@ extension XMLParser {
         return parseDashLength(text)
     }
 
+    /// Only stylesheet and inline declarations participate. SVG 2 does not
+    /// define line-height as a presentation attribute.
+    static func parseLineHeight(_ text: String) -> DOM.Label.LineHeight? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        switch value {
+        case "normal", "initial": return .normal
+        case "inherit", "unset": return .inherit
+        default:
+            if let scale = parseNonnegativeNumber(value) { return .multiplier(scale) }
+            if value.hasSuffix("%") {
+                guard let amount = parseNonnegativeNumber(String(value.dropLast())) else { return nil }
+                return .length(.percentage(amount))
+            }
+            guard let length = parseDashLength(value), !length.isNegative else { return nil }
+            return .length(length)
+        }
+    }
+
     static func parseDashLength(_ text: String) -> DOM.DashLength? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasSuffix("%") {
@@ -417,7 +435,7 @@ extension XMLParser {
         }
         var declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText))
         if fontOnly {
-            declarations.removeAll { $0.name != "font-size" && $0.name != "font" }
+            declarations.removeAll { $0.name != "font-size" && $0.name != "font" && $0.name != "line-height" }
             if declarations.isEmpty { return (.init(), .init()) }
         }
         let important = declarations.filter(\.important)
@@ -435,7 +453,7 @@ extension XMLParser {
     // validated one at a time, so an invalid later value (`fill: red; fill: var(--x)`)
     // leaves the earlier valid one in place.
     func parsePresentationAttributes(_ declarations: [CSSDeclaration]) -> DOM.PresentationAttributes {
-        let declarations = Self.expandingShorthands(declarations)
+        let declarations = Self.expandingShorthands(declarations, includingLineHeight: true)
         var counts = [String: Int]()
         for d in declarations {
             counts[d.name, default: 0] += 1
@@ -454,6 +472,8 @@ extension XMLParser {
         // Resolve the solid-color shorthand and longhand together in authored order.
         for declaration in declarations {
             switch declaration.name {
+            case "line-height":
+                if let height = Self.parseLineHeight(declaration.value) { result.lineHeight = height }
             case "mix-blend-mode":
                 if let mode = DOM.MixBlendMode(css: declaration.value) { result.mixBlendMode = mode }
             case "isolation":
@@ -842,6 +862,7 @@ extension DOM.PresentationAttributes {
         fillRule = attributes.fillRule
         fontFamily = attributes.fontFamily
         fontSize = attributes.fontSize
+        lineHeight = attributes.lineHeight
         transform = attributes.transform
         clipPath = attributes.clipPath
         clipRule = attributes.clipRule

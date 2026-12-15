@@ -281,7 +281,7 @@ extension LayerTree.Builder {
     func makeMaskRegion(
         for mask: DOM.Mask,
         bounds: LayerTree.Rect?,
-        fontSize: LayerTree.Float
+        font: DOM.FontMetrics
     ) -> LayerTree.Rect? {
         let x = mask.x ?? .percentage(-10)
         let y = mask.y ?? .percentage(-10)
@@ -291,7 +291,7 @@ extension LayerTree.Builder {
         // SwiftDraw fork change. Keep the mask's font and the outer drawing's
         // viewport even when the region uses object bounding box coordinates.
         func length(_ length: DOM.DashLength, _ reference: LayerTree.Float) -> LayerTree.Float {
-            Self.resolve(length, fontSize: fontSize, viewportDiagonal: reference, document: document) ?? 0
+            Self.resolve(length, font: font, viewportDiagonal: reference, document: document) ?? 0
         }
 
         switch mask.maskUnits ?? .objectBoundingBox {

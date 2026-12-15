@@ -391,11 +391,13 @@ extension XMLParser {
             let important = stripped != value
             value = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { return nil }
-            // SwiftDraw fork change. Keep explicit inheritance for overflow and shape-rendering.
+            // SwiftDraw fork change. Preserve the global keywords supported by each property.
             // Other unsupported CSS-wide keywords still allow a lower rule to apply.
             let property = name.hasPrefix("--") ? name : name.lowercased()
             let keyword = value.lowercased()
-            if keyword == "inherit", property == "overflow" {
+            if (keyword == "inherit" && property == "overflow")
+                || (property == "line-height" && ["initial", "inherit", "unset"].contains(keyword))
+            {
                 value = keyword
             } else if property != "shape-rendering",
                 ["inherit", "initial", "unset", "revert", "revert-layer"].contains(keyword)

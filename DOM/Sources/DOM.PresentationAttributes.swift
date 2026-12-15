@@ -102,6 +102,7 @@ package extension DOM {
 
         package var fontFamily: [DOM.FontFamily]?
         package var fontSize: FontSize?
+        package var lineHeight: Label.LineHeight?
         package var fontWeight: FontWeight?
         package var fontStyle: FontStyle?
         package var textAnchor: TextAnchor?
@@ -272,6 +273,7 @@ extension DOM.PresentationAttributes {
 
         merged.fontFamily = att.fontFamily ?? fontFamily
         merged.fontSize = att.fontSize ?? fontSize
+        merged.lineHeight = att.lineHeight ?? lineHeight
         merged.fontWeight = att.fontWeight ?? fontWeight
         merged.fontStyle = att.fontStyle ?? fontStyle
         merged.textAnchor = att.textAnchor ?? textAnchor

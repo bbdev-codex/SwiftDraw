@@ -63,7 +63,7 @@ extension XMLParser {
         }
 
         let prior = useDefinitionFont(of: e)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.Filter(id: try nodeAtt.parseString("id"))
 

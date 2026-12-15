@@ -112,9 +112,9 @@ extension XMLParser {
     /// A `<textPath>` with its runs of text and `<tspan>`, or nil when it has no characters to draw.
     func parseTextPath(_ e: XML.Element, inheriting whiteSpace: DOM.WhiteSpace = .collapse) throws -> DOM.TextPath? {
         let att = try parseAttributes(e)
-        let inheritedSize = lengthContext.fontSize
-        defer { lengthContext.fontSize = inheritedSize }
-        lengthContext.fontSize = try textFontSize(e)
+        let inheritedFont = lengthContext.font
+        defer { lengthContext.font = inheritedFont }
+        lengthContext.font = try textFont(e)
         let runs = DOM.TextRun.collapsingWhitespace(
             try parseTextRuns(e),
             whiteSpace: parseWhiteSpace(e, att: att) ?? whiteSpace
@@ -169,20 +169,20 @@ extension XMLParser {
         }
     }
 
-    private func textFontSize(_ e: XML.Element) throws -> DOM.Float {
-        fontSize(
+    private func textFont(_ e: XML.Element) throws -> DOM.FontMetrics {
+        fontMetrics(
             attributes: try parsePresentationAttributes(e),
             style: parseStyleDeclarations(e),
             matched: styleContext.matcher?.match(e),
-            inheriting: lengthContext.fontSize
+            inheriting: lengthContext.font
         )
     }
 
     func parseTextSpan(_ e: XML.Element) throws -> DOM.TextSpan {
         let att = try parseAttributes(e)
-        let inheritedSize = lengthContext.fontSize
-        defer { lengthContext.fontSize = inheritedSize }
-        lengthContext.fontSize = try textFontSize(e)
+        let inheritedFont = lengthContext.font
+        defer { lengthContext.font = inheritedFont }
+        lengthContext.font = try textFont(e)
 
         let span = DOM.TextSpan()
         try applyTextContentAttributes(of: e, att: att, to: span)

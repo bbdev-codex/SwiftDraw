@@ -72,6 +72,7 @@ package extension DOM {
         package typealias UnicodeBidi = DOM.UnicodeBidi
 
         package enum LineHeight {
+            case inherit
             case normal
             case multiplier(Float)
             case length(DashLength)

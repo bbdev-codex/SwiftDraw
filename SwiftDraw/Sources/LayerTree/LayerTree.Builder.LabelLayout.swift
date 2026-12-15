@@ -25,7 +25,7 @@ extension LayerTree.Builder {
             let style = Style(
                 document: builder.document,
                 family: state.fontFamily,
-                size: state.fontSize,
+                metrics: state.metrics,
                 weight: state.fontWeight,
                 slant: state.fontStyle,
                 color: state.color,
@@ -41,14 +41,14 @@ extension LayerTree.Builder {
         struct Style {
             let document: DOM.DocumentLengths
             var family: [DOM.FontFamily]
-            var size: Float
+            var metrics: DOM.FontMetrics
+            var size: Float { metrics.size }
             var weight: Int
             var slant: DOM.FontStyle
             var color: DOM.Color
             var spacing: Float
             var visible: Bool
             var language: String?
-            var lineHeight = DOM.Label.LineHeight.normal
             var align = DOM.Label.Alignment.start
             var direction = DOM.Label.Direction.ltr
             var whiteSpace = DOM.Label.WhiteSpace.normal
@@ -64,8 +64,8 @@ extension LayerTree.Builder {
             func inheriting(_ label: DOM.Label) throws -> Style {
                 var style = self
                 if let family = label.fontFamily { style.family = family }
-                if let size = label.fontSize { style.size = size.resolved(inheriting: self.size, document: document) }
-                guard style.size.isFinite, (0...4096).contains(style.size) else {
+                style.metrics = metrics.applying(size: label.fontSize, lineHeight: label.lineHeight, in: document)
+                guard !style.metrics.sizeOverflow, style.size.isFinite, (0...4096).contains(style.size) else {
                     throw LabelIssue("label exceeds the font size limit")
                 }
                 if let weight = label.fontWeight { style.weight = weight.resolved(inheriting: self.weight) }
@@ -75,12 +75,8 @@ extension LayerTree.Builder {
                 guard style.spacing.isFinite, abs(style.spacing) <= 1_048_576 else {
                     throw LabelIssue("invalid label letter spacing")
                 }
-                if let lineHeight = label.lineHeight {
-                    if case .length(let length) = lineHeight {
-                        style.lineHeight = .length(.absolute(try style.length(length, basis: style.size)))
-                    } else {
-                        style.lineHeight = lineHeight
-                    }
+                if case .points(let height) = style.metrics.height, !height.isFinite || height > 1_048_576 {
+                    throw LabelIssue("invalid label dimension")
                 }
                 if let visible = label.visible { style.visible = visible }
                 if let align = label.align { style.align = align }
@@ -110,7 +106,7 @@ extension LayerTree.Builder {
                 case .absolute(let length): result = length
                 case .percentage(let percent): result = percent * basis / 100
                 case .document(let length):
-                    guard let resolved = length.resolve(in: document, fontSize: size) else {
+                    guard let resolved = length.resolve(in: document, font: metrics) else {
                         throw LabelIssue("invalid label dimension")
                     }
                     result = resolved

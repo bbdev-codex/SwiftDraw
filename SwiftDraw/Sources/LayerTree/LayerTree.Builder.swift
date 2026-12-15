@@ -615,7 +615,7 @@ extension LayerTree {
                     // SwiftDraw fork change. Both the region and its contents
                     // inherit the font metrics of the mask's own ancestors.
                     var maskState = createState(for: mask, inheriting: makeInheritedState(from: mask.ancestors))
-                    let region = makeMaskRegion(for: mask, bounds: bounds, fontSize: maskState.fontSize)
+                    let region = makeMaskRegion(for: mask, bounds: bounds, font: maskState.metrics)
                     if let region, !(region.width > 0 && region.height > 0) { return l }
 
                     // SVG 1.1 §11.5: `display` does not apply to `<mask>`; only its children can be hidden
@@ -809,14 +809,14 @@ extension LayerTree.Builder {
         return DOM.DocumentLengths.normalizedDiagonal(w, h)
     }
 
-    func makeDashLength(_ length: DOM.DashLength, fontSize: LayerTree.Float) -> LayerTree.Float {
-        Self.resolve(length, fontSize: fontSize, viewportDiagonal: viewportDiagonal, document: document) ?? 0
+    func makeDashLength(_ length: DOM.DashLength, font: DOM.FontMetrics) -> LayerTree.Float {
+        Self.resolve(length, font: font, viewportDiagonal: viewportDiagonal, document: document) ?? 0
     }
 
     /// A length in user units: `em` against the font-size, a percentage against the viewport diagonal.
     static func resolve(
         _ length: DOM.DashLength,
-        fontSize: LayerTree.Float,
+        font: DOM.FontMetrics,
         viewportDiagonal: LayerTree.Float,
         document: DOM.DocumentLengths
     ) -> LayerTree.Float? {
@@ -824,8 +824,8 @@ extension LayerTree.Builder {
         switch length {
         case .absolute(let value): result = value
         case .percentage(let value): result = value / 100 * viewportDiagonal
-        case .em(let value): result = value * fontSize
-        case .document(let length): return length.resolve(in: document, fontSize: fontSize)
+        case .em(let value): result = value * font.size
+        case .document(let length): return length.resolve(in: document, font: font)
         }
         return result.isFinite ? result : nil
     }
@@ -844,7 +844,7 @@ extension LayerTree.Builder {
         let measured = measure?.length ?? 0
         let scale = pathLength.map { measured > 0 ? measured / Double($0) : 1 } ?? 1
         func calibrated(_ length: DOM.DashLength) -> LayerTree.Float {
-            let value = makeDashLength(length, fontSize: state.fontSize)
+            let value = makeDashLength(length, font: state.metrics)
             if case .percentage = length { return value }
             guard scale != 1, value != 0 else { return value }
             // A native dash must be finite. An infinite component extends beyond the entire path.
@@ -1568,7 +1568,8 @@ extension LayerTree.Builder {
         var fillRule: DOM.FillRule
 
         var fontFamily: [DOM.FontFamily]
-        var fontSize: DOM.Float
+        var metrics = DOM.FontMetrics()
+        var fontSize: DOM.Float { metrics.size }
         var textOverflow: TextOverflow = []
         /// The numeric weight, with `bolder` and `lighter` already resolved
         var fontWeight: Int
@@ -1643,7 +1644,6 @@ extension LayerTree.Builder {
             self.textBaseline = .auto
 
             self.fontFamily = [.keyword(.serif)]
-            self.fontSize = DOM.FontSize.initial
             self.fontWeight = 400
             self.fontStyle = .normal
             self.paintOrder = .normal
@@ -1688,26 +1688,31 @@ extension LayerTree.Builder {
         for attributes: DOM.PresentationAttributes,
         inheriting existing: State,
         viewportDiagonal: LayerTree.Float,
-        document: DOM.DocumentLengths
+        document: DOM.DocumentLengths,
+        isRoot: Bool = false
     ) -> State {
         var state = State()
-        // `em`, `%`, keywords, `larger` and `smaller` resolve against the parent (CSS Fonts 4 §2.5);
-        // the `em` lengths below resolve against this computed size
+        // Resolve the outermost element once. In a descendant, a unitless
+        // line-height follows a newly computed font size.
+        state.metrics =
+            isRoot
+            ? document.root
+            : existing.metrics.applying(
+                size: attributes.fontSize,
+                lineHeight: attributes.lineHeight,
+                in: document
+            )
         state.textOverflow = existing.textOverflow
-        state.fontSize = existing.fontSize
-        if let specified = attributes.fontSize {
-            if let size = specified.checkedSize(inheriting: existing.fontSize, document: document) {
-                state.fontSize = size
-                state.textOverflow.remove(.font)
-            } else {
-                state.textOverflow.insert(.font)
-            }
+        if state.metrics.sizeOverflow {
+            state.textOverflow.insert(.font)
+        } else {
+            state.textOverflow.remove(.font)
         }
         // an `em` is computed where it is declared and inherited as an absolute length (CSS Values 4 §6.1)
         func computed(_ length: DOM.DashLength) -> DOM.DashLength? {
             switch length {
             case .em, .document:
-                return resolve(length, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal, document: document)
+                return resolve(length, font: state.metrics, viewportDiagonal: viewportDiagonal, document: document)
                     .map(DOM.DashLength.absolute)
             default: return length
             }
@@ -1731,7 +1736,7 @@ extension LayerTree.Builder {
         )
         state.strokeWidth =
             attributes.strokeWidth.flatMap {
-                resolve($0, fontSize: state.fontSize, viewportDiagonal: viewportDiagonal, document: document)
+                resolve($0, font: state.metrics, viewportDiagonal: viewportDiagonal, document: document)
             } ?? existing.strokeWidth
         state.strokeOpacity = attributes.strokeOpacity ?? existing.strokeOpacity
         state.strokeLineCap = attributes.strokeLineCap ?? existing.strokeLineCap
@@ -1786,7 +1791,7 @@ extension LayerTree.Builder {
         func spacing(_ length: DOM.DashLength?, _ property: TextOverflow, inheriting prior: DOM.Float) -> DOM.Float {
             guard let length else { return prior }
             let size = state.fontSize
-            guard let value = resolve(length, fontSize: size, viewportDiagonal: size, document: document) else {
+            guard let value = resolve(length, font: state.metrics, viewportDiagonal: size, document: document) else {
                 state.textOverflow.insert(property)
                 return prior
             }

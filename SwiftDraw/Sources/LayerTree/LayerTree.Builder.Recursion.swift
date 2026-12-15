@@ -136,19 +136,16 @@ extension LayerTree.Builder {
 
     /// The state of an element before invalid references are dropped.
     func createReferencedState(for element: DOM.GraphicsElement, inheriting existing: State) -> State {
-        var attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
-        // SwiftDraw fork change. Never resolve rem a second time on the root itself.
+        let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
+        // Never resolve root-relative units a second time on the root itself.
         let isRoot = element === svg || (element as? DOM.Group)?.representsDocumentRoot == true
-        if isRoot {
-            attributes.fontSize = .length(document.rootFontSize)
-        }
         var state = Self.createState(
             for: attributes,
             inheriting: existing,
             viewportDiagonal: viewportDiagonal,
-            document: document
+            document: document,
+            isRoot: isRoot
         )
-        if isRoot && document.rootFontSizeOverflow { state.textOverflow.insert(.font) }
         // A normal inline span stays in its enclosing directional context. A
         // separate text element starts a new paragraph under the SVG defaults.
         if (element is DOM.TextSpan || element is DOM.TextPath), state.unicodeBidi == .normal {
@@ -161,7 +158,7 @@ extension LayerTree.Builder {
         {
             let resolved = resolveScriptShift(shift, inheriting: existing)
             if case .length(let length) = resolved,
-                Self.resolve(length, fontSize: state.fontSize, viewportDiagonal: state.fontSize, document: document)
+                Self.resolve(length, font: state.metrics, viewportDiagonal: state.fontSize, document: document)
                     == nil
             {
                 state.textOverflow.insert(.shift)

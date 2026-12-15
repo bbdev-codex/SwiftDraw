@@ -51,7 +51,7 @@ package extension XMLParser {
             if isRoot {
                 styleContext.matcher = nil
                 lengthContext.document = .init()
-                lengthContext.fontSize = DOM.FontSize.initial
+                lengthContext.font = .init()
                 lengthContext.symbolViewports = [:]
                 lengthContext.definitionFonts = [:]
                 lengthContext.reportedCoordinates = [:]
@@ -68,7 +68,7 @@ package extension XMLParser {
             let attributes = cascadedAttributes(e)
             rootAttributes = attributes
             lengthContext.document = .init(root: attributes, viewport: defaultViewport)
-            lengthContext.fontSize = lengthContext.document.rootFontSize
+            lengthContext.font = lengthContext.document.root
             referenceContext.firstWithID = try Self.firstElementsWithID(
                 within: e,
                 metadata: &metadata,
@@ -136,7 +136,7 @@ package extension XMLParser {
         if let rootAttributes {
             let viewport = Viewport(width: svg.width, height: svg.height)
             lengthContext.document = .init(root: rootAttributes, viewport: viewport)
-            lengthContext.fontSize = lengthContext.document.rootFontSize
+            lengthContext.font = lengthContext.document.root
             if needsDefinitionLengths { try indexDefinitionLengths(in: e, hasStyles: !styles.isEmpty) }
         }
         lengthContext.viewports.append(Self.contentViewport(viewBox: viewBox, width: svg.width, height: svg.height))
@@ -294,7 +294,7 @@ package extension XMLParser {
             return false
         }
         let prior = useDefinitionFont(of: e)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         let (width, height) = nestedSize(
             widthRaw: try? att.parseString("width"),
             heightRaw: try? att.parseString("height"),
@@ -363,7 +363,7 @@ package extension XMLParser {
         }
 
         let prior = useDefinitionFont(of: e)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         var defs = Dictionary<String, DOM.GraphicsElement>()
         let elements = try parseGraphicsElements(e.children)
 

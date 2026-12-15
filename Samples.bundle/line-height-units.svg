@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160"
+     style="font-size:16px; line-height:1.5">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Five bars on a 24-unit scale</title>
+  <desc>The bars rise one, two, four, two and one steps from the baseline. No red should be visible.</desc>
+  <style>
+    .factor { line-height: 2 }
+    .percent { line-height: 200% }
+  </style>
+  <rect width="240" height="160" fill="#132b3d"/>
+  <path fill="#385365" d="M16 32h208v2H16Z M16 56h208v2H16Z M16 80h208v2H16Z M16 104h208v2H16Z"/>
+  <path fill="#8aa6b6" d="M16 128h208v2H16Z"/>
+  <path fill="#e64c55" d="M28 104h24v24H28Z M68 80h24v48H68Z M108 32h24v96H108Z M148 80h24v48H148Z"/>
+  <!-- The child inherits a multiplier on the left and a computed length on the right. -->
+  <g class="factor" font-size="24">
+    <rect x="28" y="104" width="1rlh" height="1lh" font-size="12" fill="#19afa6"/>
+  </g>
+  <g class="percent" font-size="24">
+    <rect x="68" y="80" width="1rlh" height="1lh" font-size="12" fill="#6ad9bd"/>
+  </g>
+  <!-- A local 32-unit line height sets the height. The root still supplies the width. -->
+  <rect x="108" y="32" width="1rlh" height="3lh" style="font-size:18px; line-height:32px" fill="#ffcd67"/>
+  <!-- The last pair repeats the first pair in reverse using only root units and numbers. -->
+  <rect x="148" y="80" width="1rlh" height="2rlh" style="font-size:30px; line-height:36px" fill="#6ad9bd"/>
+  <rect x="188" y="104" width="24" height="24" fill="#19afa6"/>
+</svg>

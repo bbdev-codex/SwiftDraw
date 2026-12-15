@@ -58,7 +58,7 @@ extension XMLParser {
         }
 
         let prior = useDefinitionFont(of: e)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.LinearGradient(id: try nodeAtt.parseString("id"))
         // SwiftDraw fork change. Recover each invalid coordinate using the initial percentage.

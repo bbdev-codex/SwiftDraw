@@ -56,7 +56,7 @@ extension XMLParser {
         }
 
         let prior = useDefinitionFont(of: e)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         let nodeAtt: any AttributeParser = try parseAttributes(e)
         let node = DOM.RadialGradient(id: try nodeAtt.parseString("id"))
         // SwiftDraw fork change. Recover malformed coordinates without inheriting the template's values.

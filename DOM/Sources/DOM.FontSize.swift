@@ -122,21 +122,21 @@ package extension DOM {
 
         /// The computed font-size in px, given the parent's computed font-size.
         package func resolved(inheriting parent: Float, document: DocumentLengths = .init()) -> Float {
-            checkedSize(inheriting: parent, document: document) ?? parent
+            checkedSize(inheriting: .init(size: parent), document: document) ?? parent
         }
 
         /// A failed computation may use the inherited size for geometry. Text
         /// layout needs to distinguish that failure from an explicit size.
-        package func checkedSize(inheriting parent: Float, document: DocumentLengths) -> Float? {
+        package func checkedSize(inheriting parent: FontMetrics, document: DocumentLengths) -> Float? {
             let value: Float =
                 switch self {
                 case .length(let size): size
-                case .relative(let factor): factor * parent
-                case .ex(let factor): factor * (parent / 2)
-                case .document(let length): length.resolve(in: document, fontSize: parent) ?? .infinity
+                case .relative(let factor): factor * parent.size
+                case .ex(let factor): factor * (parent.size / 2)
+                case .document(let length): length.resolve(in: document, font: parent) ?? .infinity
                 case .keyword(let keyword): keyword.size
-                case .larger: parent * Self.scale
-                case .smaller: parent / Self.scale
+                case .larger: parent.size * Self.scale
+                case .smaller: parent.size / Self.scale
                 }
             return value.isFinite ? value : nil
         }

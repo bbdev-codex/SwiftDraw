@@ -29,7 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
-// SwiftDraw fork change. Preserve line height when parsing label fonts.
+// SwiftDraw fork change. Preserve line height for geometry and label fonts.
 
 import Foundation
 
@@ -37,9 +37,9 @@ extension XMLParser {
 
     /// The longhands of the CSS `font` shorthand (CSS Fonts 4 §2.8):
     /// `[ <font-style> || <font-variant-css2> || <font-weight> || <font-stretch-css3> ]? <font-size> [ / <line-height> ]? <font-family>`,
-    /// or a system font keyword. The parts it leaves out are reset to their initial values. Only the
-    /// longhands SwiftDraw draws are returned (`font-variant`, `font-stretch` and `line-height` are
-    /// checked but dropped). nil when the value is invalid, so the declaration is ignored.
+    /// or a system font keyword. Missing parts reset to their initial values. Style and label
+    /// parsing request the line-height longhand. The font-variant and font-stretch components
+    /// are checked and omitted. An invalid shorthand leaves earlier declarations in effect.
     static func parseFontShorthand(
         _ value: String,
         includingLineHeight: Bool = false
@@ -49,7 +49,9 @@ extension XMLParser {
 
         // system fonts: the platform's UI font, approximated by 13px sans-serif as macOS draws it
         if systemFontKeywords.contains(lowercased) {
-            return longhands(style: "normal", weight: "normal", size: "13px", family: "sans-serif")
+            var result = longhands(style: "normal", weight: "normal", size: "13px", family: "sans-serif")
+            if includingLineHeight { result.append(("line-height", "normal")) }
+            return result
         }
 
         var style: String?
@@ -114,6 +116,11 @@ extension XMLParser {
             }
         }
 
+        // A malformed line height invalidates the shorthand, including the
+        // font size. A global keyword cannot be one component of a font.
+        guard !["inherit", "unset", "initial"].contains(lineHeight.lowercased()),
+            parseLineHeight(lineHeight) != nil
+        else { return nil }
         let family = tokens.remainder.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !family.isEmpty else { return nil }
 

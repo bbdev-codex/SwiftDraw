@@ -1598,7 +1598,7 @@ extension LayerTree.Builder {
     // SwiftDraw fork change. The cascade has already converted document units
     // to absolute shifts. Percentages refer to the declaring span's font size.
     private static func shiftLength(_ length: DOM.DashLength, at size: LayerTree.Float) -> LayerTree.Float {
-        resolve(length, fontSize: size, viewportDiagonal: size, document: .init()) ?? 0
+        resolve(length, font: .init(size: size), viewportDiagonal: size, document: .init()) ?? 0
     }
 
     /// Shared by coordinate validation, rendering and bounds. Each entry uses the

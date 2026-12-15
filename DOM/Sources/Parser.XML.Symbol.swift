@@ -89,23 +89,23 @@ extension XMLParser {
     // Carry the enclosing font in the existing iterative walk so separately
     // collected definitions need no repeated walk up to the root.
     func indexDefinitionLengths(in root: XML.Element, hasStyles: Bool) throws {
-        let rootSize = lengthContext.fontSize
-        defer { lengthContext.fontSize = rootSize }
+        let rootFont = lengthContext.font
+        defer { lengthContext.font = rootFont }
         var sizes = [String: (width: DOM.Coordinate?, height: DOM.Coordinate?)]()
         var ambiguous = Set<String>()
-        var stack = root.children.map { ($0, rootSize) }
+        var stack = root.children.map { ($0, rootFont) }
         while let (e, parent) = stack.popLast() {
             try SVGResourceBudget.check()
             let definition = e.name == "svg" || Self.indexesFont(of: e.name)
             if !definition && e.name != "use" && e.children.isEmpty { continue }
-            let size = indexedFont(of: e, inheriting: parent, hasStyles: hasStyles)
-            if definition { lengthContext.definitionFonts[ObjectIdentifier(e)] = size }
-            for child in e.children { stack.append((child, size)) }
+            let font = indexedFont(of: e, inheriting: parent, hasStyles: hasStyles)
+            if definition { lengthContext.definitionFonts[ObjectIdentifier(e)] = font }
+            for child in e.children { stack.append((child, font)) }
             guard e.name == "use",
                 let href = e.attributes["href"] ?? e.attributes["xlink:href"],
                 href.hasPrefix("#")
             else { continue }
-            lengthContext.fontSize = size
+            lengthContext.font = font
             let id = String(href.dropFirst())
             // Match parseUse's inline CSS precedence without allocating an
             // attribute parser for ordinary, unstyled use elements.
@@ -136,15 +136,16 @@ extension XMLParser {
         lengthContext.symbolViewports = sizes.filter { !ambiguous.contains($0.key) }
     }
 
-    private func indexedFont(of e: XML.Element, inheriting parent: DOM.Float, hasStyles: Bool) -> DOM.Float {
+    private func indexedFont(of e: XML.Element, inheriting parent: DOM.FontMetrics, hasStyles: Bool) -> DOM.FontMetrics
+    {
         let specified = e.attributes["font-size"].flatMap(DOM.FontSize.init)
         let matched = hasStyles ? styleContext.matcher?.match(e) : nil
         guard matched != nil || e.attributes["style"] != nil else {
-            return specified?.resolved(inheriting: parent, document: lengthContext.document) ?? parent
+            return parent.applying(size: specified, lineHeight: nil, in: lengthContext.document)
         }
         var attributes = DOM.PresentationAttributes()
         attributes.fontSize = specified
-        return fontSize(
+        return fontMetrics(
             attributes: attributes,
             style: parseStyleDeclarations(e, fontOnly: true),
             matched: matched,
@@ -153,10 +154,10 @@ extension XMLParser {
     }
 
     /// The caller restores the returned value after parsing the definition.
-    func useDefinitionFont(of e: XML.Element) -> DOM.Float {
-        let previous = lengthContext.fontSize
+    func useDefinitionFont(of e: XML.Element) -> DOM.FontMetrics {
+        let previous = lengthContext.font
         if let indexed = lengthContext.definitionFonts[ObjectIdentifier(e)] {
-            lengthContext.fontSize = indexed
+            lengthContext.font = indexed
         }
         return previous
     }

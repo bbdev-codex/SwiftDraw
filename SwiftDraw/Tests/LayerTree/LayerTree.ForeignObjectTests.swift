@@ -37,6 +37,24 @@ struct ForeignObjectTests {
     }
 
     #if canImport(CoreText) && canImport(ImageIO)
+    @Test(arguments: [("2", "", Float(24)), ("150%", "", 30), ("1.5", ";line-height:1.25lh", 37.5)])
+    func lineHeightInheritsAcrossTheNamespaceBoundary(_ inherited: String, _ local: String, _ height: Float) throws {
+        let tree = try layer(
+            """
+            <foreignObject width="140" height="132" style="font-size:20px;line-height:\(inherited)">
+              <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:12px\(local)">X<br/>X<br/>X</div>
+            </foreignObject>
+            """
+        )
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 3)
+        // WebKit rounds each baseline after layout. A 37.5px pitch advances
+        // by 37 and then 38 pixels here. The two-line distance retains the fraction.
+        #expect((points[1].y - points[0].y).isApproximately(height.rounded(.down), tolerance: 0.001))
+        #expect((points[2].y - points[1].y).isApproximately(height.rounded(.up), tolerance: 0.001))
+        #expect(((points[2].y - points[0].y) / 2).isApproximately(height, tolerance: 0.001))
+    }
+
     @Test
     func labelLanguageInheritsAcrossTheNamespaceBoundary() throws {
         let tree = try layer(

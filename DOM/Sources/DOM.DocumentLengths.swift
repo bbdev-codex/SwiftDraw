@@ -4,7 +4,7 @@ package extension DOM {
     /// CSS Values 4 §6.1. Keep these separate from absolute units. A scanner
     /// without the document and the cascade cannot convert them to pixels.
     enum DocumentUnit: String, Sendable {
-        case rem, rex, ch, rch, ic, ric
+        case rem, rex, ch, rch, ic, ric, lh, rlh
         case vw, vh, vi, vb, vmin, vmax
     }
 
@@ -14,10 +14,81 @@ package extension DOM {
         package var value: Float
         package let unit: DocumentUnit
 
-        package func resolve(in document: DocumentLengths, fontSize: Float) -> Float? {
-            guard let scale = document.scale(for: unit, fontSize: fontSize) else { return nil }
+        package func resolve(in document: DocumentLengths, font: FontMetrics) -> Float? {
+            guard let scale = document.scale(for: unit, font: font) else { return nil }
             let length = value * scale
             return length.isFinite ? length : nil
+        }
+    }
+
+    /// Geometry is parsed before fonts are loaded. Keep the two CSS properties
+    /// together so numbers follow a new font size while computed lengths do not.
+    struct FontMetrics: Sendable {
+        package enum Height: Sendable {
+            case normal, multiplier(Float), points(Float)
+        }
+
+        package var size: Float
+        package private(set) var sizeOverflow = false
+        package private(set) var height = Height.normal
+
+        package init(size: Float = DOM.FontSize.initial) {
+            self.size = size
+        }
+
+        /// CSS 2.2 §10.8.1. Use a portable estimate of normal in the DOM.
+        /// Label layout with an actual face uses that font's own metrics.
+        package var lineSize: Float {
+            switch height {
+            case .normal: return size * 1.2
+            case .multiplier(let scale): return size * scale
+            case .points(let length): return length
+            }
+        }
+
+        package func applying(
+            size specified: DOM.FontSize?,
+            lineHeight: DOM.Label.LineHeight?,
+            in document: DocumentLengths,
+            isRoot: Bool = false
+        ) -> Self {
+            var result = self
+            if let specified {
+                let computed = specified.checkedSize(inheriting: self, document: document)
+                result.sizeOverflow = computed == nil
+                result.size = computed ?? size
+            }
+            if let lineHeight {
+                // rem in the root's line-height uses its new font size. Both lh
+                // and rlh there still use the initial line height.
+                var basis = document
+                if isRoot {
+                    basis.root = result
+                    basis.root.height = .points(lineSize)
+                }
+                result.height = result.computedHeight(lineHeight, parent: self, document: basis)
+            }
+            return result
+        }
+
+        /// In line-height itself, lh refers to the parent, even though em and
+        /// percentages already use this element's new computed font size.
+        private func computedHeight(
+            _ specified: DOM.Label.LineHeight,
+            parent: Self,
+            document: DocumentLengths
+        ) -> Height {
+            switch specified {
+            case .inherit: return parent.height
+            case .normal: return .normal
+            case .multiplier(let factor): return .multiplier(factor)
+            case .length(.absolute(let length)): return .points(length)
+            case .length(.percentage(let percent)): return .points(percent / 100 * size)
+            case .length(.em(let multiple)): return .points(multiple * size)
+            case .length(.document(let length)):
+                let basis = length.unit == .lh ? parent : self
+                return .points(length.resolve(in: document, font: basis) ?? .infinity)
+            }
         }
     }
 
@@ -32,40 +103,36 @@ package extension DOM {
             return Float(((w * w + h * h) / 2).squareRoot())
         }
 
-        package var rootFontSize: Float
-        package private(set) var rootFontSizeOverflow = false
+        package fileprivate(set) var root = FontMetrics()
         package var viewport: XMLParser.Viewport?
         package var vertical: Bool
 
-        package init(
-            rootFontSize: Float = DOM.FontSize.initial,
-            viewport: XMLParser.Viewport? = nil,
-            vertical: Bool = false
-        ) {
-            self.rootFontSize = rootFontSize
+        package init(viewport: XMLParser.Viewport? = nil, vertical: Bool = false) {
             self.viewport = viewport
             self.vertical = vertical
         }
 
         package init(root: DOM.PresentationAttributes, viewport: XMLParser.Viewport?) {
             self.init(viewport: viewport, vertical: (root.writingMode ?? .horizontal) != .horizontal)
-            // rem in the root font-size itself refers to the initial size.
-            if let specified = root.fontSize {
-                let size = specified.checkedSize(inheriting: DOM.FontSize.initial, document: self)
-                self.rootFontSizeOverflow = size == nil
-                self.rootFontSize = size ?? DOM.FontSize.initial
-            }
+            self.root = self.root.applying(
+                size: root.fontSize,
+                lineHeight: root.lineHeight,
+                in: self,
+                isRoot: true
+            )
         }
 
         /// The DOM has no font engine. Use the CSS metric fallbacks for the
         /// x-height, the zero advance and the full-width ideograph advance.
-        package func scale(for unit: DocumentUnit, fontSize: Float) -> Float? {
+        package func scale(for unit: DocumentUnit, font: FontMetrics) -> Float? {
             let side: Float?
             switch unit {
-            case .rem, .ric: return rootFontSize
-            case .rex, .rch: return rootFontSize / 2
-            case .ch: return fontSize / 2
-            case .ic: return fontSize
+            case .rem, .ric: return root.size
+            case .rex, .rch: return root.size / 2
+            case .ch: return font.size / 2
+            case .ic: return font.size
+            case .lh: return font.lineSize
+            case .rlh: return root.lineSize
             case .vw: side = viewport?.width
             case .vh: side = viewport?.height
             case .vi: side = vertical ? viewport?.height : viewport?.width

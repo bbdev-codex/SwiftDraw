@@ -80,7 +80,7 @@ extension XMLParser {
     ) throws {
         guard n.name == "clipPath" || n.name == "marker" || n.name == "pattern" || n.name == "mask" else { return }
         let prior = useDefinitionFont(of: n)
-        defer { lengthContext.fontSize = prior }
+        defer { lengthContext.font = prior }
         switch n.name {
         case "clipPath":
             let count = containers.clipPaths.count

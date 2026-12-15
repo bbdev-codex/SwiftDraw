@@ -1,4 +1,4 @@
-// SwiftDraw • Native labels in foreignObject. See LICENSE.txt.
+// SwiftDraw fork • Native labels in foreignObject. See LICENSE.txt.
 
 #if canImport(CoreText) && canImport(ImageIO)
 import CoreText
@@ -85,13 +85,13 @@ extension LayerTree.Builder.LabelLayout {
         mutating func include(_ style: Style, font: Font) throws {
             guard style.size > 0 else { return }
             let specifiedHeight: Float
-            switch style.lineHeight {
+            switch style.metrics.height {
             case .normal:
                 specifiedHeight = font.normalHeight
             case .multiplier(let scale):
                 specifiedHeight = style.size * scale
-            case .length(let length):
-                specifiedHeight = try style.length(length, basis: style.size)
+            case .points(let length):
+                specifiedHeight = length
             }
             guard specifiedHeight.isFinite, specifiedHeight <= 1_048_576 else {
                 throw LabelIssue("invalid label line height")

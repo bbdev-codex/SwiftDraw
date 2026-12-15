@@ -148,13 +148,7 @@ extension XMLParser.LabelParser {
         case "white-space":
             if let whiteSpace = DOM.Label.WhiteSpace(rawValue: value.lowercased()) { label.whiteSpace = whiteSpace }
         case "line-height":
-            if value == "normal" {
-                label.lineHeight = .normal
-            } else if let scale = Float(value), scale.isFinite, scale >= 0 {
-                label.lineHeight = .multiplier(scale)
-            } else if let length = XMLParser.parseDashLength(value), !length.isNegative {
-                label.lineHeight = .length(length)
-            }
+            if let parsed = XMLParser.parseLineHeight(value) { label.lineHeight = parsed }
         case "direction":
             if let direction = DOM.Label.Direction(rawValue: value.lowercased()) { label.direction = direction }
         case "word-wrap", "overflow-wrap", "word-break":
