@@ -315,6 +315,12 @@ Separate manifests preserve the 249 checks before `9dc19d8`, the 277
 checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b`, the
 366 at `c94a862` and the 449 at `208f0d4`.
 
+For the full set of 42 local preview inputs, include the harbor lights
+as well as the two [arrow and line drawings](Review/Context.md#arrow-and-line-checks-at-three-scales)
+and the [spaces before a path](#spaces-before-a-path) sample. The
+combined set has 526 checks per scale. Each section below or in the
+linked review gives the viewport and commands to reproduce its checks.
+
 ```sh
 python3 - <<'PY'
 import json
