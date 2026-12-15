@@ -253,8 +253,9 @@ successfully. A module import failure can leave an empty declaration list.
 Swap the directories as a control. The check should then report the new
 public APIs as missing.
 
-From upstream `0.31.0` to the library in `4a5e656`, the digester reported
-no breaking changes in either SDK. Reversing the comparison produced 23
+From upstream `0.31.0` to the library in `c835f81`, the digester reported
+no breaking changes in either SDK. Both dumps were byte-identical to the
+corresponding `4a5e656` dumps. Reversing the comparison produced 23
 diagnostics in each. Counting distinct combinations of `usr`, `declKind`
 and `printedName` across declared nodes under `ABIRoot` gave these results.
 

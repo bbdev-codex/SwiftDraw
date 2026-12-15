@@ -12,11 +12,13 @@ The [letter and line comparisons](Review/Positions.md) check each renderer
 against controls in the same sample, including thin lines that both
 external references round to whole pixels.
 
-From the repository root, with resvg installed, compare the same inputs on both
-revisions. Pick a new output directory for each run. The renderer replaces its
-entire output directory.
+From the repository root, with resvg installed, build the CLI for the controls
+below and compare the same inputs on both revisions. An explicit `--out` path
+must be new. Without it the tool replaces its own scratch report.
 
 ```sh
+swift build -c release -j 1 --product swiftdrawcli
+cli=.build/release/swiftdrawcli
 swift build --package-path Tools/swiftdraw-diff -c release -j 2
 diff_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-diff
 "$diff_tool" compare --base 0.31.0 --resvg --scale 2 --jobs 2 --out .build/corpus-2x Tools/Corpus/Fixtures
