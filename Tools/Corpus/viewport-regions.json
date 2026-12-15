@@ -1,0 +1,69 @@
+{
+  "viewport-containers": {
+    "size": [240, 100],
+    "checks": [
+      {"label": "Switch bar spans the scaled viewport", "rect": [20, 14, 20, 56], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Switch swatch", "rect": [20, 82, 20, 4], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Switch clips right overflow over white", "rect": [44, 14, 8, 56], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Switch clips right overflow over black", "rect": [44, 14, 8, 56], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Switch clips bottom overflow over white", "rect": [20, 74, 20, 4], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Switch clips bottom overflow over black", "rect": [20, 74, 20, 4], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Switch leaves local origin clear over white", "rect": [2, 2, 12, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Switch leaves local origin clear over black", "rect": [2, 2, 12, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Pattern bar spans the scaled viewport", "rect": [80, 14, 20, 56], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Pattern swatch", "rect": [80, 82, 20, 4], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Pattern clips right overflow over white", "rect": [104, 14, 8, 56], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Pattern clips right overflow over black", "rect": [104, 14, 8, 56], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Pattern clips bottom overflow over white", "rect": [80, 74, 20, 4], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Pattern clips bottom overflow over black", "rect": [80, 74, 20, 4], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Mask bar spans the scaled viewport", "rect": [140, 14, 20, 56], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Mask swatch", "rect": [140, 82, 20, 4], "color": "#b34b23", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Mask clips right overflow over white", "rect": [164, 14, 8, 56], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Mask clips right overflow over black", "rect": [164, 14, 8, 56], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Mask clips bottom overflow over white", "rect": [140, 74, 20, 4], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Mask clips bottom overflow over black", "rect": [140, 74, 20, 4], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Marker bar spans the scaled viewport", "rect": [200, 14, 20, 56], "color": "#7546ab", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Marker swatch", "rect": [200, 82, 20, 4], "color": "#7546ab", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Marker clips right overflow over white", "rect": [224, 14, 8, 56], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Marker clips right overflow over black", "rect": [224, 14, 8, 56], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Marker clips bottom overflow over white", "rect": [200, 74, 20, 4], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Marker clips bottom overflow over black", "rect": [200, 74, 20, 4], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Marker leaves local origin clear over white", "rect": [182, 2, 12, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Marker leaves local origin clear over black", "rect": [182, 2, 12, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  },
+  "viewport-inactive-paint": {
+    "size": [240, 100],
+    "checks": [
+      {"label": "Pattern width override", "rect": [20, 14, 20, 20], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Inherited zero-width pattern over white", "rect": [14, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Inherited zero-width pattern over black", "rect": [14, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Active alpha mask", "rect": [80, 14, 20, 20], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Empty mask region over white", "rect": [74, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Empty mask region over black", "rect": [74, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Fixed marker on zero-width stroke", "rect": [140, 14, 20, 20], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Marker scaled by zero stroke over white", "rect": [134, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Marker scaled by zero stroke over black", "rect": [134, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Reference square", "rect": [200, 14, 20, 20], "color": "#087f75", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Symbol without an instance in a switch over white", "rect": [194, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Symbol without an instance in a switch over black", "rect": [194, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  },
+  "viewport-instances": {
+    "size": [240, 100],
+    "checks": [
+      {"label": "Symbol width override", "rect": [20, 14, 20, 20], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Zero-width symbol instance over white", "rect": [14, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Zero-width symbol instance over black", "rect": [14, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "SVG height override", "rect": [80, 14, 20, 20], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Zero-height SVG instance over white", "rect": [74, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Zero-height SVG instance over black", "rect": [74, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Zero dimensions on a group instance", "rect": [140, 14, 20, 20], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Inline SVG with no width over white", "rect": [134, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Inline SVG with no width over black", "rect": [134, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"},
+      {"label": "Visible switch branch", "rect": [200, 14, 20, 20], "color": "#1462a3", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Inactive viewport in selected switch branch over white", "rect": [194, 60, 32, 32], "color": "#ffffff", "tolerance": 0, "coverage": [100, 100]},
+      {"label": "Inactive viewport in selected switch branch over black", "rect": [194, 60, 32, 32], "color": "#000000", "tolerance": 0, "coverage": [100, 100], "matte": "black"}
+    ]
+  }
+}

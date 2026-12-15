@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="100" viewBox="0 0 240 100">
+  <title>Active and disabled paint resources</title>
+  <desc>Four teal squares above a clear lower row. Unused symbols and disabled resources should stay silent.</desc>
+  <defs>
+    <pattern id="tile" width="0" height="24" patternUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="#087f75"/>
+      <symbol id="tileSymbol"><use href="#missing"/></symbol>
+    </pattern>
+    <pattern id="active" href="#tile" width="24"/>
+    <pattern id="zero" width="0" height="1">
+      <rect width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </pattern>
+    <pattern id="disabled" href="#zero"/>
+    <mask id="window" mask-type="alpha">
+      <rect width="240" height="100" fill="white"/>
+      <symbol id="maskSymbol"><use href="#missing"/></symbol>
+    </mask>
+    <mask id="closed" width="0">
+      <rect width="240" height="100" fill="white"/>
+      <use href="#missing"/>
+    </mask>
+    <marker id="fixed" markerUnits="userSpaceOnUse" markerWidth="24" markerHeight="24">
+      <rect width="24" height="24" fill="#087f75"/>
+      <symbol id="markerSymbol"><use href="#missing"/></symbol>
+    </marker>
+    <marker id="scaled" markerUnits="strokeWidth" markerWidth="24" markerHeight="24">
+      <rect width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </marker>
+  </defs>
+
+  <rect x="18" y="12" width="24" height="24" fill="url(#active)"/>
+  <rect x="78" y="12" width="24" height="24" fill="#087f75" mask="url(#window)"/>
+  <line x1="110" y1="12" x2="138" y2="12" stroke-width="0" marker-end="url(#fixed)"/>
+  <rect x="198" y="12" width="24" height="24" fill="#087f75"/>
+
+  <rect x="18" y="64" width="24" height="24" fill="url(#disabled)"/>
+  <rect x="78" y="64" width="24" height="24" fill="red" mask="url(#closed)"/>
+  <line x1="110" y1="64" x2="138" y2="64" stroke-width="0" marker-end="url(#scaled)"/>
+  <switch>
+    <symbol id="switchSymbol">
+      <rect x="198" y="64" width="24" height="24" fill="red"/>
+      <use href="#missing"/>
+    </symbol>
+  </switch>
+</svg>
