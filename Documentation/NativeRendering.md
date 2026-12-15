@@ -19,7 +19,7 @@ The `0.31.0` tag still points to the unmodified upstream release.
 ```swift
 .package(
     url: "https://github.com/bbdev-codex/SwiftDraw.git",
-    revision: "c835f81c8baa7461d501cb72d9bfa23243022cfd"
+    revision: "987b005a813364f01a53518a9b32ccfa166a281a"
 )
 ```
 
@@ -323,6 +323,13 @@ placement, and calculate the tile period in a transformed group.
 5. Publish the validated fork revision and update a client's package
    manifest and lockfile together. Verify that a clean application checkout
    can resolve the revision without a local path override.
+
+On Mac, set the installation example above to that published revision,
+then run `python3 -B Tools/Documentation/check.py` from the repository
+root. This builds a temporary client using the package and product
+entries in this guide. It checks the resolved commit, the pixels drawn
+by both guides, the PDF size and replay, and the error for skipped
+content. SwiftPM may need network access to resolve the published package.
 
 ### Running the macOS tests locally
 
