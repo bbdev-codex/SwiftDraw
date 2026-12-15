@@ -5,6 +5,9 @@ The [fixtures](Fixtures) are inputs for the developer-only
 session. The committed SVGs work offline once the tools have been built. No
 browser libraries, network access or fixture downloads are needed by SwiftDraw.
 See the [comparison results](RESULTS.md) for measured differences and their causes.
+The [context paint review](Review/Context.md) includes a worked example where
+the reference renderers disagree. It also shows how to use the offline
+[connector and marker checks](routing-regions.json) at three scales.
 
 From the repository root, with resvg installed, compare the same inputs on both
 revisions. Pick a new output directory for each run. The renderer replaces its

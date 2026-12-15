@@ -1,5 +1,31 @@
 # How the comparison changes with sensitivity
 
+## Including the connector samples
+
+The [261-sample table](thresholds-fe65e87.tsv) compares
+[0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0) with
+[fe65e87](https://github.com/bbdev-codex/SwiftDraw/tree/fe65e87dccdfa0b178baaeae3a5e286781a9a034).
+All 259 previous rows stayed identical, including the rejected input
+and the flags described below. Each renderer produced 260 PNGs at 2×.
+The two scoring passes used the same bytes.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 188 | 38 | 10 | 14 | 11 | 206 → 242 of 260 |
+| 8 | 188 | 41 | 9 | 14 | 9 | 180 → 206 of 260 |
+
+Both new rows are mixed at both thresholds. At the default threshold
+`context-signal` changed from 0.00% to 69.73% against WebKit and from
+69.77% to 0.00% against resvg. The upper arrow should be teal and the
+lower one orange. In `marker-leading-points` three pairs of arrows should
+point in matching directions. Its score against WebKit rose from 0.78%
+to 2.87% while the score against resvg fell from 2.08% to 0.00%. For
+these two drawings either SwiftDraw revision matched at least one
+reference. The [individual checks](Context.md#arrow-and-line-checks-at-three-scales)
+identify which one has the right colors and geometry.
+
+## Earlier run at aa55743
+
 The [paired table](thresholds-aa55743.tsv) covers SwiftDraw [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0)
 and [aa55743](https://github.com/bbdev-codex/SwiftDraw/tree/aa5574311694b209c2ea4da32e3c7d957efa6c4c).
 We used WebKit 22625.2.8.11.9 and resvg 0.51.0 on macOS 27.2.1 at 2× with

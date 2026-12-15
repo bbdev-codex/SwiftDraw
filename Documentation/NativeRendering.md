@@ -175,6 +175,34 @@ group fades. Strokes, multiple paints, masks, filters, clips and isolated
 or blended layers retain their groups. PDF viewers can still vary in
 coverage at the edges of those groups.
 
+## Reusing paint in diagrams
+
+[Signal routing](../Samples.bundle/context-signal.svg) uses one connector
+for two routes and one arrow for both ends. The route supplies the color
+to the line through `context-fill`. The arrow then takes the line's stroke
+through `context-stroke`. A use instance can also supply a gradient or
+pattern. All three blocks in the bottom row sample a single ramp, including
+the gaps between them.
+
+SwiftDraw binds these [SVG 2 paints](https://www.w3.org/TR/SVG2/painting.html#SpecifyingPaint)
+at each instance. A gradient across a connector continues into its arrow
+in the connector's coordinates. The receiving element controls opacity.
+Without a context element either keyword means no paint. A repeated first
+point still lets the start marker face the first segment with a direction.
+
+Measuring a shared ramp includes transformed geometry, text on paths and the
+intrinsic dimensions of embedded pictures. The geometry pass stops at depth
+32 or after 250,000 visits per document. When it cannot measure every child,
+SwiftDraw reports a warning once and uses the geometry available. If the
+entire box is unknown, an object-relative server uses the receiving shape's
+box. A known box of zero width or height still disables an object-relative
+server. User-space paints keep their coordinate system. Application resource
+limits and cancellation still apply throughout this pass.
+
+The [comparison notes](../Tools/Corpus/Review/Context.md) explain how to
+check colors at individual vertices, distinguish missing text from underline
+placement, and calculate the tile period in a transformed group.
+
 ## Maintaining the fork
 
 1. Keep the original zlib notices. Mark changes in altered files. Keep the

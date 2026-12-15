@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [opacity at fractional edges](#revision-aa55743),
+See [marker colors and geometry](#revision-fe65e87),
+[opacity at fractional edges](#revision-aa55743),
 [smoothing on mixed shapes](#revision-9a946cb),
 [crisp edges and PDF playback](#revision-b39a85e),
 [the dash panel and transparent labels](#revision-208f0d4),
@@ -1445,7 +1446,8 @@ changed 19 of the 2,861 previous renders on each path. All 19 were
 in the 2× resvg suite. Sixteen use context paints, two pass colors
 through successive instances and one repeats the start of a path.
 Each CLI result moved closer to resvg and further from WebKit.
-[Per-file results](Review/paint-fe65e87.tsv) include the two unchanged
+[Per-file results](Review/paint-fe65e87.tsv) and the
+[regional checks](Review/Context.md) include the two unchanged
 context fixtures as well. Percentages compare CLI output with each
 reference at a channel threshold of 32 after blur. A dash means the
 file has no region manifest.
