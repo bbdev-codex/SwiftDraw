@@ -204,16 +204,17 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 366 checks across 35 drawings. The CLI adds
+The native sample run uses 449 checks across 37 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
 [mask](mask-regions.json), [pattern](pattern-regions.json),
 [replay](replay-regions.json), [visibility](visibility-regions.json),
-[composition](compositing-regions.json) and [viewport](viewport-regions.json)
-expectations before rendering.
+[composition](compositing-regions.json), [viewport](viewport-regions.json)
+and [label and dash](label-dash-regions.json) expectations before rendering.
 Separate manifests preserve the 249 checks before `9dc19d8`, the 277
-checks from `9dc19d8` through `c156ca7` and the 314 at `a62413b`.
+checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b` and the
+366 at `c94a862`.
 
 ```sh
 python3 - <<'PY'
@@ -237,7 +238,9 @@ groups = ("sample", "filter", "paint", "gradient-recovery", "mask", "pattern", "
 legacy = combine("legacy-sample-regions.json", groups)
 previous = combine("previous-sample-regions.json", (*groups, "visibility"))
 paint = combine("paint-sample-regions.json", (*groups, "visibility", "compositing"))
-current = combine("all-sample-regions.json", (*groups, "visibility", "compositing", "viewport"))
+groups = (*groups, "visibility", "compositing", "viewport")
+viewports = combine("viewport-sample-regions.json", groups)
+current = combine("all-sample-regions.json", (*groups, "label-dash"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -247,7 +250,7 @@ for record in [sample, *sample["checks"]]:
     assert all(v % 4 == 0 for v in record[key])
     record[key] = [3 * v // 4 for v in record[key]]
 for prefix, checks in [("legacy-", legacy), ("previous-", previous),
-                       ("paint-", paint), ("", current)]:
+                       ("paint-", paint), ("viewport-", viewports), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
@@ -380,6 +383,64 @@ for row in rows:
     assert not row["directTransparent"] and not row["pdfTransparent"], row
 PY
 ```
+
+### Checking labels and dash declarations
+
+The [83 checks](label-dash-regions.json) exercise two samples.
+
+* The [dash panel](../../Samples.bundle/dash-declarations.svg) is 152 × 72
+  units with a four-unit margin. A quoted custom property contains
+  `width:4` as part of a string. The three paths get the same dash pattern
+  from stylesheet lengths in em, a reused path and an inherited attribute.
+  Each row has eleven eight-unit dashes separated by ten four-unit gaps.
+  The 71 checks cover each dash and gap, all four panel margins and
+  transparency on both sides.
+* The [status label](../../Samples.bundle/transparent-labels.svg) has
+  12 checks for the green disk, both checkmark strokes, the letters in
+  **Ready** and the clear panel around them. Its zero-opacity group
+  contains an unresolved text reference, an unavailable path and
+  unsupported foreign content.
+
+Use the [paired sample commands](#checking-composition-and-hidden-geometry)
+with builds of `c94a862` and `208f0d4`. Use a fresh output prefix for each
+run and replace the region file and input list with the following.
+
+```sh
+regions=Tools/Corpus/label-dash-regions.json
+set -- Samples.bundle/dash-declarations.svg Samples.bundle/transparent-labels.svg
+```
+
+To check the panel dimensions on a transparent SwiftDraw PNG, scan
+across y = 40 and down x = 12. Scale the coordinates to the image.
+Alpha above 50% should span [4, 156) and [4, 76) respectively in SVG
+units. Scan the teal stroke at y = 20, 40 and 60. Each run should start
+at x = 16 + 12i for i from 0 through 10 and span eight units.
+
+Check all three native reports for `missingContent` independently of
+the visible pixels. Neither sample should report missing content at
+`208f0d4`. To test that issues still surface as soon as the alternate
+content can paint, use these additional 2× controls.
+
+```sh
+labels=.build/status-placements
+mkdir -p "$labels"
+python3 - "$labels" <<'PY'
+from pathlib import Path
+import sys
+
+folder = Path(sys.argv[1])
+svg = Path("Samples.bundle/transparent-labels.svg").read_text()
+target = '<g opacity="0">'
+assert svg.count(target) == 1
+for name, group in [("zero", target), ("faint", '<g opacity=".001">'), ("visible", "<g>")]:
+    (folder / f"{name}.svg").write_text(svg.replace(target, group))
+PY
+"$pdf_tool" --scale 2 --filter-downsampling 4 --out "$labels-pdf" "$labels"
+```
+
+Inspect `pdf-scores.json` even if the tool requests review. At `208f0d4`
+only `faint` and `visible` should report missing content. The original
+`zero` control should retain its green status and report none.
 
 ### Checking the filter work limit
 

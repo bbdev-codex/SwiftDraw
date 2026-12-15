@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [nested and inactive viewports](#revision-c94a862),
+See [the dash panel and transparent labels](#revision-208f0d4),
+[nested and inactive viewports](#revision-c94a862),
 [composition and hidden geometry](#revision-a62413b),
 [font selection and fitted Ibex results](#revision-c156ca7),
 [the raster verification](#revision-15967f1),
@@ -1119,3 +1120,81 @@ fresh offline images from WebKit and resvg.
 * All 47 diagnostic, 12 page budget, 12 raster and 19 font controls
   retained their earlier results. All 195 images extracted from the
   71 raster-bearing pages reproduced the earlier decoded bytes.
+
+## Revision 208f0d4
+
+[208f0d4](https://github.com/bbdev-codex/SwiftDraw/tree/208f0d4c7e43de869ae7df0f02c21f1ffded18d0)
+passed **83/83** [label and dash checks](README.md#checking-labels-and-dash-declarations),
+up from **49/83** on `c94a862`. The [paired measurements](Replay/label-dash-208f0d4.tsv)
+use the same two files on both revisions. Each count applies to the CLI,
+direct bitmap and PDF replay at 1×, 2× and 3×.
+
+### Dash panel
+
+Using the [sample comparison workflow](Review/README.md#how-to-reproduce-this-comparison)
+at 2×, the tool counted **38,388 changed pixels** between SwiftDraw
+0.31.0 and `208f0d4` in this 320 × 160 image. The baseline PNG is
+byte-identical to the `c94a862` capture. Each image links to its original.
+
+| SwiftDraw 0.31.0 | SwiftDraw `208f0d4` |
+|---|---|
+| [![Three dash rows and a narrow strip on the left](Review/base/dash-declarations.png)](Review/base/dash-declarations.png) | [![Three dash rows on the restored pale panel](Review/head/dash-declarations.png)](Review/head/dash-declarations.png) |
+| **WebKit** | **resvg** |
+| [![Teal dashes on a pale panel](Review/webkit/dash-declarations.png)](Review/webkit/dash-declarations.png) | [![Teal dashes on a black panel](Review/resvg/dash-declarations.png)](Review/resvg/dash-declarations.png) |
+
+The [panel](../../Samples.bundle/dash-declarations.svg) improved from
+**37/71 to 71/71**. The earlier parser treated `width:4` inside a quoted
+custom property as a separate declaration. Only a four-unit strip
+remained. All 33 dashes were present, but the 30 gaps and four panel
+margins were missing their pale background.
+
+Both revisions scored **0% difference from WebKit** at every scale.
+The largest channel difference between `#e0f4f2` and white is 31.
+The [comparison tool](../swiftdraw-diff/Sources/SwiftDrawDiffCore/Diff.swift)
+counts a pixel when a channel differs by more than 32 after blurring.
+The region checks use a tolerance of two on the fill.
+
+A scan across the middle row and down the left margin measured the
+repaired panel at **152 × 72** units, starting at (4, 4). Across all
+three paths and scales, each row started at x = 16 and contained eleven
+eight-unit dashes separated by four-unit gaps. WebKit matched the pale
+panel. The resvg output had a black panel with the same dash positions.
+At 2× that color difference produced a 96.34% score against SwiftDraw.
+Of the 69 checks on white, WebKit passed 69 and resvg passed 35.
+Both reference images are opaque, so the two black-background checks
+also fail on those images.
+
+### Transparent alternate labels
+
+The [status label](../../Samples.bundle/transparent-labels.svg) passed all
+12 checks in both revisions. All nine SwiftDraw PNGs matched their earlier
+counterparts byte for byte. The change corrected a false missing-content
+report for the hidden group. The [2× controls](README.md#checking-labels-and-dash-declarations)
+changed only the group opacity. Both native paths retained the visible
+checkmark and **Ready** label in all three cases.
+
+| Group opacity | `c94a862` reports missing content | `208f0d4` reports missing content |
+|---|---|---|
+| 0 | Yes | No |
+| 0.001 | Yes | Yes |
+| 1 | Yes | Yes |
+
+### Repeat comparison of all groups
+
+The [23 groups](Replay/verification-208f0d4.tsv) repeat the
+[previous comparison](#revision-c94a862) with 256 samples. All 2,846
+prior PNGs per path matched byte for byte. The earlier PDF byte counts,
+scores, 49 missing-content reports and rejections were unchanged. The
+comparison verified source and image hashes before reusing 5,690
+reference PNGs. WebKit and resvg rendered 12 fresh images of the additions.
+
+* The CLI rendered 2,852 of 2,864 inputs and passed **2,202/2,202** checks.
+* With `--filter-downsampling 4`, the native run produced 2,852 pairs
+  from 2,865 attempts, including the fitted Ibex drawing. Of those pairs,
+  2,840 scored below 1% on both backgrounds, including all 2,160 at 2×.
+  Each path passed **2,161/2,178** checks. All 17 checks unavailable on
+  the oversized 3× Ibex request passed on the [separate fitted
+  export](Replay/ibex-auto-fit.tsv).
+* The 47 diagnostic, 12 page budget, 12 raster and 19 font controls kept
+  their previous results. All 195 images extracted from 71 raster-bearing
+  pages reproduced the earlier decoded bytes.
