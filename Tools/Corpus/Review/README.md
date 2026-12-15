@@ -1,5 +1,9 @@
 # What changed at 2×
 
+The [Mermaid comparison](Mermaid/) shows how a perfect match between
+two renderers hid seven missing labels. It follows the same diagram
+through three exporters and both direct drawing and PDF playback.
+
 For runs with 259 to 270 samples see [comparison at two thresholds](Thresholds.md).
 It includes individual scores and links the review flags to the affected shapes and labels.
 The [connector review](Context.md) includes a separate set of checks for marker

@@ -46,6 +46,9 @@ denominator. Only selected images in the external suites have region checks.
 
 ## Interpreting differences
 
+See the [Mermaid images and per-label measurements](Review/Mermaid/)
+for the original and current behavior across all three scales.
+
 * On the core set, WebKit passed all 153 checks at each scale. SwiftDraw and
   resvg both omitted **all 21** Mermaid labels and agreed to within 0.01% of
   each other on the three diagrams at 2×. A check for each label reveals the
