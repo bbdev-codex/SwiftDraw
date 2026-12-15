@@ -192,7 +192,9 @@ extension LayerTree.Builder {
         flush()
         guard let first = fonts.first, let typesetter = CTTypesetterCreateWithAttributedStringAndOptions(line, nil)
         else {
-            LogSink.missingContent("Core Text declined to shape an SVG text chunk")
+            if chunk.contains(where: { !$0.state.fullyTransparent }) {
+                LogSink.missingContent("Core Text declined to shape an SVG text chunk")
+            }
             return nil
         }
         let shaped = CTTypesetterCreateLine(typesetter, CFRange(location: 0, length: line.length))

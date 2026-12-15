@@ -181,7 +181,7 @@ extension LayerTree.Builder {
                 isClip: isClip
             )
             if case .path = section, input.hasVisibleText, SVGResourceBudget.spend(0) {
-                LogSink.missingContent("Missing SVG text path geometry")
+                sectionState.reportMissingLabel("Missing SVG text path geometry")
             }
         }
         for section in text.sections {
@@ -237,7 +237,7 @@ extension LayerTree.Builder {
             case .path(let path):
                 guard let geometry = resolveTextPath(path) else {
                     if input.hasVisibleText, SVGResourceBudget.spend(0) {
-                        LogSink.missingContent("Unresolved SVG text path")
+                        sectionState.reportMissingLabel("Unresolved SVG text path")
                     }
                     continuation = nil
                     continue
@@ -464,7 +464,7 @@ extension LayerTree.Builder {
                             ink.appendContents(.layer(image))
                         }
                     } catch {
-                        LogSink.missingContent("Could not place an SVG color glyph")
+                        state.reportMissingLabel("Could not place an SVG color glyph")
                         return false
                     }
                     continue

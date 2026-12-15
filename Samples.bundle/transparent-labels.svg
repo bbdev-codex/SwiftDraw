@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="64" font-family="Helvetica" font-size="20">
+  <title>The green status and its label remain available</title>
+  <defs>
+    <text id="alternate" x="60" y="40"><tref href="#absent"/></text>
+  </defs>
+  <rect width="172" height="64" rx="10" fill="#edf8f5"/>
+  <circle cx="32" cy="32" r="20" fill="#15645b"/>
+  <path d="M22 32l7 7 13-15" fill="none" stroke="white" stroke-width="4"/>
+  <text x="64" y="39" fill="#153d38">Ready</text>
+  <g opacity="0">
+    <use href="#alternate"/>
+    <text fill="red" opacity="1"><textPath href="#unavailable">Unused</textPath></text>
+    <switch>
+      <foreignObject width="172" height="64">
+        <video xmlns="http://www.w3.org/1999/xhtml">Inactive</video>
+      </foreignObject>
+    </switch>
+  </g>
+</svg>

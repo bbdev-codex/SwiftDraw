@@ -41,6 +41,13 @@ struct LayerTreeTextDiagnosticTests {
             "<text visibility='hidden' opacity='0'><tref visibility='visible' href='#lost'/></text>",
             "<text visibility='hidden'><tspan display='none'><tref visibility='visible' href='#lost'/></tspan></text>",
             "<text><tspan opacity='0'><tref visibility='visible' href='#lost'/></tspan></text>",
+            "<g opacity='0'><text><tref href='#lost'/></text></g>",
+            "<g style='opacity:0'><g><text opacity='1'><tref visibility='visible' href='#lost'/></text></g></g>",
+            "<g opacity='0'><text><textPath>Unused</textPath></text></g>",
+            "<g opacity='0'><text><textPath href='#lost'>Unused</textPath></text></g>",
+            "<g opacity='0'><text><textPath path='M0 10H80'><tref href='#lost'/></textPath></text></g>",
+            "<g opacity='0'><text dy='2e38 2e38'>AB</text></g>",
+            "<defs><text id='unused'><tref href='#lost'/></text></defs><use href='#unused' opacity='0'/>",
             "<text visibility='hidden'><textPath><tref href='#lost'/></textPath></text>",
             "<text><textPath visibility='hidden'>Hidden</textPath></text>",
             "<text><textPath><tspan display='none'>Hidden</tspan></textPath></text>",
@@ -67,6 +74,17 @@ struct LayerTreeTextDiagnosticTests {
             "<g visibility='hidden'><text><tspan><tref style='visibility:visible' href='#lost'/></tspan></text></g>",
             "<text visibility='collapse'><textPath visibility='visible'><tref href='#lost'/></textPath></text>",
             "<defs><text id='label'><tref href='#lost'/></text></defs><use href='#label'/>",
+            "<g opacity='.001'><text><tref href='#lost'/></text></g>",
+            "<defs><g opacity='0'><text id='label'><tref href='#lost'/></text></g></defs><use href='#label'/>",
+            """
+            <defs><text id="label"><tref href="#lost"/></text></defs>
+            <use href="#label" opacity="0"/>
+            <use href="#label"/>
+            """,
+            """
+            <clipPath id="letters"><text opacity="0"><tref opacity="0" href="#lost"/></text></clipPath>
+            <rect width="10" height="10" clip-path="url(#letters)"/>
+            """,
         ]
     )
     func missingReferenceIsReportedOnceWhenSelected(_ body: String) throws {
@@ -90,6 +108,57 @@ struct LayerTreeTextDiagnosticTests {
     func missingPathTargetStillReportsContentLoss() throws {
         let issues = try diagnostics(for: "<text><textPath href='#lost'>Missing</textPath></text>")
         #expect(issues == [.missingContent("Unresolved SVG text path")])
+    }
+
+    @Test(arguments: ["g", "switch"], ["0", ".001"])
+    func unsupportedLabelsReportOnlyAtVisiblePlacements(parent: String, opacity: String) throws {
+        let issues = try diagnostics(
+            for: """
+                <\(parent) opacity="\(opacity)">
+                <foreignObject width="80" height="16">
+                  <video xmlns="http://www.w3.org/1999/xhtml">Unavailable</video>
+                </foreignObject>
+                </\(parent)>
+                """
+        )
+        #expect(issues.count == (opacity == "0" ? 0 : 1))
+        #expect(issues.allSatisfy { if case .missingContent = $0 { true } else { false } })
+    }
+
+    @Test(arguments: ["0", ".001"])
+    func switchedLabelsUseTheirOwnOpacity(_ opacity: String) throws {
+        let issues = try diagnostics(
+            for: """
+                <switch>
+                  <foreignObject width="80" height="16" opacity="\(opacity)">
+                    <video xmlns="http://www.w3.org/1999/xhtml">Unavailable</video>
+                  </foreignObject>
+                </switch>
+                """
+        )
+        #expect(issues.count == (opacity == "0" ? 0 : 1))
+        #expect(issues.allSatisfy { if case .missingContent = $0 { true } else { false } })
+    }
+
+    @Test
+    func anInvisibleSwitchAlternativeDoesNotHideAnEarlierMissingLabel() throws {
+        let issues = try diagnostics(
+            for: """
+                <switch>
+                  <foreignObject width="80" height="16">
+                    <video xmlns="http://www.w3.org/1999/xhtml"/>
+                  </foreignObject>
+                  <foreignObject opacity="0" width="80" height="16">
+                    <video xmlns="http://www.w3.org/1999/xhtml"/>
+                  </foreignObject>
+                </switch>
+                """
+        )
+        #expect(issues.count == 1)
+        guard case .missingContent? = issues.first else {
+            Issue.record("The active alternative must report its missing label")
+            return
+        }
     }
 
     @Test
@@ -117,6 +186,7 @@ struct LayerTreeTextDiagnosticTests {
         arguments: [
             "<text><tref href='#lost'/></text>",
             "<text display='none'><tref href='#lost'/></text>",
+            "<g opacity='0'><text><tref href='#lost'/></text></g>",
             "<text><textPath href='#lost'>Label</textPath></text>",
         ]
     )
@@ -192,12 +262,30 @@ struct LayerTreeTextDiagnosticTests {
     }
 
     @Test
+    func transparentTextStillSizesAnEnclosingFilter() throws {
+        let pixels = try paintedPixels(
+            """
+            <filter id="paint" x="0" y="0" width="1" height="1">
+              <feFlood flood-color="red"/>
+            </filter>
+            <g filter="url(#paint)"><g opacity="0"><text y="30">BB</text></g></g>
+            """
+        )
+        #expect(pixels.count > 400)
+        #expect(pixels.allSatisfy { $0 % 96 < 42 })
+    }
+
+    @Test
     func hiddenBrokenLabelsLeaveTheVisibleDrawingAvailable() throws {
         let counts = SVG.DiagnosticCounts()
         let xml = """
             <svg width="16" height="16">
               <rect width="16" height="16" fill="red"/>
               <text display="none"><textPath>Unused</textPath><tref href="#lost"/></text>
+              <g opacity="0">
+                <text><textPath href="#gone">Unused</textPath><tref href="#lost"/></text>
+                <foreignObject width="16" height="16"><video xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>
+              </g>
             </svg>
             """
         let svg = try SVG(parsingXML: xml, limits: .untrusted, diagnostics: counts.record)

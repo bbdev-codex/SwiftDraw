@@ -20,8 +20,12 @@ part or all of a label. SwiftDraw reports `.missingContent` when the
 affected text is selected for drawing and visible. An unused definition,
 an unselected `switch` branch or a hidden label does not trigger this
 diagnostic. An empty reference to an existing element contributes no
-characters. The parser still enforces [resource limits](ResourceLimits.md)
-while resolving references.
+characters. [Labels behind a zero-opacity group](../Samples.bundle/transparent-labels.svg)
+can still contribute geometry to an enclosing filter. Their missing text
+and unsupported XHTML do not count as lost paint. Each visible use of
+the same label is checked separately. Opacity has no effect on a text
+silhouette used as a clip. The parser still enforces
+[resource limits](ResourceLimits.md) while resolving references.
 
 ## Text on a closed path
 

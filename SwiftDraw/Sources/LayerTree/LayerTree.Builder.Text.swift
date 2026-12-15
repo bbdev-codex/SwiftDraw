@@ -213,7 +213,10 @@ extension LayerTree.Builder {
     /// but cannot undo a transparent ancestor. Keep the hidden characters for positioning.
     func textChildState(for element: DOM.GraphicsElement, inheriting parent: State, isClip: Bool) -> State {
         var state = createState(for: element, inheriting: parent)
-        if !isClip, state.opacity == 0 || parent.opacity == 0 {
+        if isClip {
+            // A clip uses the text's shape even if the corresponding paint has zero opacity.
+            state.fullyTransparent = false
+        } else if state.opacity == 0 || parent.opacity == 0 {
             state.opacity = 0
             state.visibility = .hidden
         }
@@ -291,7 +294,7 @@ extension LayerTree.Builder {
                         // visit it too, but only selected paint content reports an omission.
                         guard SVGResourceBudget.spend() else { return }
                         if reportMissingReferences, spanState.visibility == .visible {
-                            LogSink.missingContent("Unresolved or external SVG text reference")
+                            spanState.reportMissingLabel("Unresolved or external SVG text reference")
                         }
                         continue
                     }
@@ -425,7 +428,7 @@ extension LayerTree.Builder {
         // SwiftDraw fork change. Finite inputs can overflow after resolving em lengths
         // or fitting a textLength. A NaN cannot be used to construct a ClosedRange.
         func invalidLayout() -> [TextChunk] {
-            LogSink.missingContent("SVG text layout exceeded the coordinate range")
+            state.reportMissingLabel("SVG text layout exceeded the coordinate range")
             return []
         }
         guard initialY.isFinite,
@@ -849,6 +852,8 @@ extension LayerTree.Builder {
         isClip: Bool = false,
         filteredLayer: LayerTree.Layer? = nil
     ) -> LayerTree.Layer.Contents? {
+        var state = state
+        if isClip { state.fullyTransparent = false }
         if !text.sections.isEmpty || !text.omittedSections.isEmpty {
             return makeTextSections(from: text, with: state, isClip: isClip)
         }
@@ -1108,7 +1113,7 @@ extension LayerTree.Builder {
                         layer.appendContents(.glyphs(run))
                     }
                 } catch {
-                    LogSink.missingContent("Could not draw a color glyph run.")
+                    state.reportMissingLabel("Could not draw a color glyph run.")
                     return nil
                 }
             }

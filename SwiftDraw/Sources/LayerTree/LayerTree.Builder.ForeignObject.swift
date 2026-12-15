@@ -17,7 +17,7 @@ extension LayerTree.Builder {
         do {
             return .layer(try labelLayer(for: object, with: state))
         } catch {
-            LogSink.missingContent("Missing foreignObject content: \(LabelIssue.message(for: error))")
+            state.reportMissingLabel("Missing foreignObject content: \(LabelIssue.message(for: error))")
             return nil
         }
     }
@@ -41,7 +41,8 @@ extension LayerTree.Builder {
                     resolveLocalFilterImages(in: localImages)
                     layer = base.layer
                 } catch {
-                    reason = LabelIssue.message(for: error)
+                    // An invisible alternative cannot lose paint or clear an earlier visible failure.
+                    if !childState.fullyTransparent { reason = LabelIssue.message(for: error) }
                     if !SVGResourceBudget.spend() { break }
                     continue
                 }

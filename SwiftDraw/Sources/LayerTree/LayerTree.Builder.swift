@@ -1494,6 +1494,7 @@ extension LayerTree.Builder {
         var opacity: DOM.Float
         // Opacity is applied per group. Keep its geometry even when it contributes no visible paint.
         var fullyTransparent = false
+
         var display: DOM.DisplayMode
         var visibility: DOM.Visibility
         var color: DOM.Color
@@ -1553,6 +1554,12 @@ extension LayerTree.Builder {
         var markerMid: DOM.URL?
         var markerEnd: DOM.URL?
         var paintOrder: DOM.PaintOrder
+
+        /// Transparent labels can still size an enclosing filter. Layout and resource checks
+        /// continue, but a missing label in this instance cannot remove any visible paint.
+        func reportMissingLabel(_ message: @autoclosure () -> String) {
+            if !fullyTransparent { LogSink.missingContent(message()) }
+        }
 
         init() {
             //default root SVG element state
