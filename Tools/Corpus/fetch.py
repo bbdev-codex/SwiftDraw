@@ -44,6 +44,7 @@ W3C_FILES.update(f"{kind}/{name}.{kind}" for kind in ("svg", "png") for name in 
 PROJECTS = {
     "lowRISC/ibex": ("9e035cd6f950fd7481bffec9ddc61727295c1fdf", {
         "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE": "21b2cb02046e122bfb3671adb532f1a237110864ac060ae434b8228fd3f13d9d",
         "doc/03_reference/images/blockdiagram.svg": "bb73fd3a06ea9a230a228795cae3d34ed1adfc351931f37c6e75c0c10476cf86",
     }),
     "d2l-ai/d2l-en": ("23d7a5aecceee57d1292c56e90cce307f183bb0a", {
@@ -151,6 +152,16 @@ def copy_probes(destination, manifest, folder):
             target.write_bytes(source.read_bytes())
 
 
+def acquire_project(destination, project, offline):
+    revision, files = PROJECTS[project]
+    for path, digest in files.items():
+        url = f"https://raw.githubusercontent.com/{project}/{revision}/{path}"
+        source = download(url, digest, offline)
+        output = destination / "field" / project / path
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(source.read_bytes())
+
+
 def acquire(destination, offline):
     extract(download(*RESVG, offline), resvg_path, destination / "resvg")
     extract(download(*W3C, offline), lambda name: name if name in W3C_FILES else None, destination / "w3c")
@@ -159,13 +170,8 @@ def acquire(destination, offline):
     for name in W3C_FILES:
         if not (destination / "w3c" / name).is_file():
             raise FileNotFoundError(name)
-    for project, (revision, files) in PROJECTS.items():
-        for path, digest in files.items():
-            url = f"https://raw.githubusercontent.com/{project}/{revision}/{path}"
-            source = download(url, digest, offline)
-            output = destination / "field" / project / path
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_bytes(source.read_bytes())
+    for project in PROJECTS:
+        acquire_project(destination, project, offline)
     for path, expected in [("resvg/tests", 1820), ("w3c/svg", len(STATIC_CASES)), ("field", 3)]:
         count = len(list((destination / path).rglob("*.svg")))
         if count != expected:
@@ -173,14 +179,19 @@ def acquire(destination, offline):
         print(path, count, "SVGs")
 
 
-if __name__ == "__main__":
+def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="only use verified local downloads")
-    parser.add_argument("--specification", action="store_true", help="only fetch the SVG 2 viewport example")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--specification", action="store_true", help="only fetch the SVG 2 viewport example")
+    subset.add_argument("--project", choices=PROJECTS, help="only fetch the pinned files for one field project")
     parser.add_argument("--output", type=Path, help="new directory to create")
-    args = parser.parse_args()
+    args = parser.parse_args(arguments)
     if args.output is None:
-        args.output = ROOT / "corpus-specification" if args.specification else OUTPUT
+        if args.project:
+            args.output = ROOT / ("corpus-" + args.project.replace("/", "-"))
+        else:
+            args.output = ROOT / "corpus-specification" if args.specification else OUTPUT
     CACHE.mkdir(parents=True, exist_ok=True)
     if args.output.exists():
         parser.error(f"{args.output} already exists. Use --output for a fresh directory.")
@@ -189,7 +200,13 @@ if __name__ == "__main__":
         folder = Path(tmp) / "inputs"
         if args.specification:
             acquire_specification(folder, args.offline)
+        elif args.project:
+            acquire_project(folder, args.project, args.offline)
         else:
             acquire(folder, args.offline)
         folder.rename(args.output)
     print("Extracted to", args.output)
+
+
+if __name__ == "__main__":
+    main()

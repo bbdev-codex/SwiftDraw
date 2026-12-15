@@ -1133,7 +1133,24 @@ uses the system’s existing fonts. Count a blocked render as a failure.
   illustrates polygons inscribed in circles.
   [Sequences](https://github.com/d2l-ai/d2l-en/blob/23d7a5aecceee57d1292c56e90cce307f183bb0a/chapter_recurrent-neural-networks/sequence.md)
   includes a model with outlined labels, subscripts and small arrowheads.
-  The script preserves relative paths and both projects' licenses.
+  The script preserves relative paths, both projects' licenses and
+  the [Ibex attribution notice](https://github.com/lowRISC/ibex/blob/9e035cd6f950fd7481bffec9ddc61727295c1fdf/NOTICE).
+
+To review one project, use `--project` with its repository name.
+The paths below `field/` match a full download. For example, this
+fetches the Ibex drawing and its two notices without fetching
+the other suites, then verifies that the cached copies work offline.
+If you downloaded the drawing with an older version of this script,
+run the first command once to add the attribution notice to the cache.
+
+```sh
+python3 -B Tools/Corpus/fetch.py --project lowRISC/ibex --output .build/ibex
+python3 -B Tools/Corpus/fetch.py --project lowRISC/ibex --offline --output .build/ibex-repeat
+diff -r .build/ibex .build/ibex-repeat
+```
+
+Use `--project d2l-ai/d2l-en` for the two Markdown chapters and their
+linked files. Use a fresh output directory for each command.
 
 ### Worked example from SVG 2
 
