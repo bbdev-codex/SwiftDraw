@@ -195,6 +195,53 @@ requires a minimum ink area for every glyph before measuring overlap.
 The [full replay](../RESULTS.md#revision-e3c83b3) also checks the four
 positions changed in the existing Times sample.
 
+## A space shared by two labels
+
+The [mixed example](../../../Samples.bundle/textpath-mixed.svg) has
+three labels in one text element. The station name sits on its own
+straight baseline at `x="190"`. The indentation after its closing
+`tspan` contributes one [space before the next path](../../../Documentation/SVGText.md#spaces-before-a-text-path).
+At 20 units the parent font's space advances by 5.557 units. Centering
+that whole chunk moves the lettering 2.778 units left.
+
+The [HUB sample](../../../Samples.bundle/textpath-separator.svg)
+makes this easier to see. The parent size is 72, with a 24-unit span.
+The top row uses a newline and six spaces, the second preserves one
+space and the third has none. The first two rows should line up
+ten units left of the third. Gate 3 should stay put.
+
+| At 2× | Central Station | HUB |
+| --- | --- | --- |
+| SwiftDraw `fd17514` | ![The center label is too far right](PathLabels/station-fd17514.png) | ![The first HUB is aligned with the last](PathLabels/hub-fd17514.png) |
+| [SwiftDraw `2bb053e`](https://github.com/bbdev-codex/SwiftDraw/tree/2bb053eff09edb2e7f9b2902dcf3a4036652dc23) | ![The center label has moved left](PathLabels/station-2bb053e.png) | ![The top two labels now align](PathLabels/hub-2bb053e.png) |
+| WebKit | ![WebKit station label](PathLabels/station-webkit.png) | ![WebKit aligns the first two rows](PathLabels/hub-webkit.png) |
+| resvg | ![resvg station label](PathLabels/station-resvg.png) | ![resvg aligns the first two rows](PathLabels/hub-resvg.png) |
+
+We tried removing just the whitespace before Central Station, just
+the whitespace after it, and both. For independent controls, separate
+the three labels into their own text elements. In one copy put a
+preserved parent space after the station span. In the other omit it.
+Compare the station pixels **within** each renderer. Use the band from
+90 to 114 units with red below 168. The two curved labels have
+their own bands. These bounds exclude the guide and the rounded corners.
+
+* At all three scales the original station matched the preserved-space
+  control exactly. Removing only the leading gap kept the same mask.
+  Removing the trailing gap reproduced the no-space control. In the
+  earlier SwiftDraw version every variant of the original matched the
+  no-space control. Both references matched the corrected behavior.
+* At 2× SwiftDraw's center moved from 190 to 187. The old and new
+  masks differ at 1,591 pixels. In the PDF, only the horizontal
+  coordinates in the station changed. The shifts of all 673 numbers
+  matched the expected half-space within Quartz's rounding.
+* The [ten HUB checks](../README.md#spaces-before-a-path) passed at
+  1×, 2× and 3× in the CLI, direct bitmap, PDF replay and both references.
+  The previous native renders failed two edge checks per scale.
+
+The PNGs show original fork samples under the [project license](../../../LICENSE.txt).
+The position check below uses Helvetica on macOS. It checks all three
+ink areas, the width of the station and its midpoint within 0.9 units.
+
 ## Reproduction
 
 Use the [Release binaries](../README.md) on macOS, with Python 3 and
@@ -205,7 +252,7 @@ set -eu
 root=$(mktemp -d)
 mkdir "$root/input"
 for sample in filter-flood-hairlines text-scalar-positions foreign-object-flex-items \
-              textpath-bounds foreign-object-flex-rtl text-script-metrics text-length-nested-spans
+              textpath-bounds foreign-object-flex-rtl text-script-metrics text-length-nested-spans textpath-mixed
 do
   cp "Samples.bundle/$sample.svg" "$root/input"
 done
@@ -220,7 +267,7 @@ do
     "$cli" "$svg" --format png --scale "${s}x" --output "$root/cli-$s/$name.png"
   done
   "$pdf_tool" --scale "$s" --filter-downsampling 4 --out "$root/pdf-$s" "$root/input"
-  python3 -B Tools/Corpus/check-positions.py --flex-items --label-bounds --fitted-text "$root/cli-$s" \
+  python3 -B Tools/Corpus/check-positions.py --flex-items --label-bounds --fitted-text --path-spacing "$root/cli-$s" \
     "$root/pdf-$s/direct" "$root/pdf-$s/pdf"
 done
 ```

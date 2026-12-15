@@ -247,12 +247,40 @@ def nested_lengths(path):
     return paired_labels(path, 200, 156, (0, 32), checks)
 
 
+def station(path):
+    s, raw = load(path, 380, 200)
+
+    def band(top, bottom):
+        # The guide has red 175 and the paper 245. Ignore the rounded corners.
+        count, left, right = 0, 380 * s, 0
+        for y in range(top * s, bottom * s):
+            for x in range(6 * s, 374 * s):
+                i = 4 * (y * 380 * s + x)
+                if raw[i] < 168 and raw[i + 3] == 255:
+                    count += 1
+                    left = min(left, x)
+                    right = max(right, x + 1)
+        return count / s**2, left / s, right / s
+
+    north, _, _ = band(6, 90)
+    middle, left, right = band(90, 114)
+    south, _, _ = band(114, 194)
+    # One space in the 20-unit Helvetica parent belongs to the middle chunk.
+    center = (left + right) / 2
+    expected = 190 - 0.5 * 20 * 569 / 2048
+    print(f"{path}  areas {north:.1f}, {middle:.1f}, {south:.1f}  "
+          f"station width {right - left:.2f}  center {center:.2f}")
+    return (600 <= north <= 1100 and 600 <= south <= 1100 and 210 <= middle <= 390
+            and 87 <= right - left <= 95 and abs(center - expected) <= 0.9)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folders", nargs="+", type=Path, help="Folders containing the rendered PNGs")
     parser.add_argument("--flex-items", action="store_true", help="Also check the two Gateway cards")
     parser.add_argument("--label-bounds", action="store_true", help="Also check text paths and RTL flex boxes")
     parser.add_argument("--fitted-text", action="store_true", help="Also check script baselines and nested lengths")
+    parser.add_argument("--path-spacing", action="store_true", help="Also check Central Station and both curved labels")
     args = parser.parse_args()
     checks = []
     for folder in args.folders:
@@ -266,4 +294,6 @@ if __name__ == "__main__":
         if args.fitted_text:
             checks.append(script_metrics(folder / "text-script-metrics.png"))
             checks.append(nested_lengths(folder / "text-length-nested-spans.png"))
+        if args.path_spacing:
+            checks.append(station(folder / "textpath-mixed.png"))
     raise SystemExit(0 if all(checks) else 1)
