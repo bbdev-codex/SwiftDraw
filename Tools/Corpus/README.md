@@ -1127,9 +1127,17 @@ python3 Tools/Corpus/fit-regions.py "$regions" "$name" "$fitted" "$fitted/region
 [compare-runs.py](compare-runs.py) compares two saved `scores.json`
 directories made with both references. It requires identical SVG inputs,
 reference PNGs, dimensions, engine versions, smoothing, thresholds and
-resolution. Keep the original report folders intact. Set a new path for
-the optional TSV output. The following commands reproduce the comparison
-at [d4ec609](RESULTS.md#revision-d4ec609).
+resolution. A missing `channelThreshold` means 32 in historical reports.
+For a [pale fill comparison](#checking-pale-fills), pass
+`--channel-threshold 8` to **both** report commands. Thresholds 8 and 32
+use different cutoffs for detecting ink and scoring differences.
+
+Keep the original report folders intact. The script rejects duplicate
+JSON fields or case names and checks score availability against the saved
+references and render errors. It uses the recorded scores without
+rescoring PNGs. Run `python3 Tools/Corpus/test_compare_runs.py` to exercise
+these checks offline. Set a new path for the optional TSV output. The
+following commands reproduce the comparison at [d4ec609](RESULTS.md#revision-d4ec609).
 
 ```sh
 inputs=.build/corpus-inputs/resvg/tests
@@ -1152,8 +1160,10 @@ flagged for review. A match means less than 1% difference against either
 renderer. When SwiftDraw differs from both, the table distinguishes
 agreement of the two references from three distinct results. A row with
 one reference can still count as a match against that reference. A dash
-in a numeric column means no score was available. Percentages are rounded
-after classification.
+in a numeric column means no score was available. `no reference` means
+SwiftDraw produced an image but neither reference could be scored.
+`no output` means SwiftDraw failed. Percentages are rounded after
+classification.
 
 The `farther` flag identifies moves away from either reference by more
 than 0.5 percentage points without a corresponding improvement of more

@@ -7,15 +7,83 @@ import json
 from pathlib import Path
 
 
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON field {key}")
+        result[key] = value
+    return result
+
+
 def load(folder):
-    report = json.loads((folder / "scores.json").read_text(encoding="utf-8"))
-    files = {item["name"]: item for item in report["results"]}
-    if not files or len(files) != len(report["results"]):
-        raise ValueError(f"Missing or duplicate file names in {folder}")
-    for name in files:
-        if Path(name).is_absolute() or ".." in Path(name).parts:
-            raise ValueError(f"Unexpected file name in {folder}")
+    with (folder / "scores.json").open(encoding="utf-8") as stream:
+        report = json.load(stream, object_pairs_hook=unique_fields)
+    if not isinstance(report, dict) or not isinstance(report.get("results"), list) or not report["results"]:
+        raise ValueError(f"Expected a nonempty scores report in {folder}")
+
+    # Before --channel-threshold existed, every report used 32. Explicit null
+    # or false is invalid, and zero is a valid threshold in its own right.
+    threshold = report.setdefault("channelThreshold", 32)
+    if type(threshold) is not int or not 0 <= threshold <= 32:
+        raise ValueError(f"Invalid channelThreshold in {folder}")
+    for key in ("os", "engine", "resvg"):
+        if not isinstance(report.get(key), str) or not report[key].strip():
+            raise ValueError(f"Missing or invalid {key} in {folder}")
+    if report.get("textReference") != "resvg":
+        raise ValueError(f"Expected textReference resvg in {folder}")
+    if type(report.get("fontSmoothing")) is not bool:
+        raise ValueError(f"Invalid fontSmoothing in {folder}")
+    if type(report.get("scale")) is not int or report["scale"] not in (1, 2, 3):
+        raise ValueError(f"Invalid scale in {folder}")
+    if type(report.get("match")) not in (int, float) or not 0 < report["match"] <= 100:
+        raise ValueError(f"Invalid match in {folder}")
+
+    files = {}
+    for item in report["results"]:
+        name = item.get("name") if isinstance(item, dict) else None
+        if (not isinstance(name, str) or not name.strip() or Path(name).is_absolute()
+                or any(part in ("", ".", "..") for part in name.split("/"))):
+            raise ValueError(f"Unexpected file name {name!r} in {folder}")
+        if name in files:
+            raise ValueError(f"Duplicate file name {name} in {folder}")
+        files[name] = item
     return report, files
+
+
+def validate_scores(folder, item):
+    """Return the set of usable references, independently of SwiftDraw success."""
+    name, status = item["name"], item.get("status")
+    if status not in ("scored", "no-reference", "swiftdraw-failed"):
+        raise ValueError(f"Unknown status for {name} in {folder}")
+    scores = {"score", "resvg", "webkitResvg"} & item.keys()
+    for key in scores:
+        if type(item[key]) not in (int, float) or not 0 <= item[key] <= 1:
+            raise ValueError(f"Invalid {key} for {name} in {folder}")
+    if scores or "size" in item:
+        size = item.get("size")
+        if not isinstance(size, dict) or any(
+                type(size.get(k)) is not int or size[k] <= 0 for k in ("width", "height")):
+            raise ValueError(f"Invalid size for {name} in {folder}")
+    if "text" in item and type(item["text"]) is not bool:
+        raise ValueError(f"Invalid text flag for {name} in {folder}")
+
+    # A reference can fail to load even if its PNG exists. A SwiftDraw
+    # failure still leaves an independent WebKit vs resvg score.
+    errors = item.get("errors", {})
+    if not isinstance(errors, dict):
+        raise ValueError(f"Invalid errors for {name} in {folder}")
+    available = {key for group, key in (("webkit", "score"), ("resvg", "resvg"))
+                 if group not in errors and (folder / group / (name + ".png")).is_file()}
+    if ("resvg" in available or "resvgSource" in item) and item.get("resvgSource") not in ("cli", "png"):
+        raise ValueError(f"Invalid resvgSource for {name} in {folder}")
+    expected = available.copy() if status == "scored" else set()
+    if len(available) == 2:
+        expected.add("webkitResvg")
+    if (scores != expected or (status == "scored" and not available)
+            or (status == "no-reference" and available)):
+        raise ValueError(f"Scores inconsistent with status or reference PNGs for {name} in {folder}")
+    return available
 
 
 def paired(base, head):
@@ -23,11 +91,11 @@ def paired(base, head):
     # reference render can otherwise make a change look like an improvement.
     before, left = load(base)
     after, right = load(head)
-    for key in ("os", "engine", "resvg", "fontSmoothing", "scale", "match", "textReference"):
-        if before.get(key) != after.get(key):
+    # Include future scoring options by default. Only the run identity and
+    # the results themselves may change.
+    for key in sorted((before.keys() | after.keys()) - {"results", "generated", "swiftdraw"}):
+        if key not in before or key not in after or before[key] != after[key]:
             raise ValueError(f"Reports differ in {key}")
-    if not after.get("resvg"):
-        raise ValueError("Two reference renderers are required")
     if left.keys() != right.keys():
         raise ValueError("Reports cover different files")
     for name, old in left.items():
@@ -35,12 +103,12 @@ def paired(base, head):
         for key in ("size", "text", "resvgSource", "webkitResvg"):
             if old.get(key) != new.get(key):
                 raise ValueError(f"{name} differs in {key}")
-        for group, ext, score in (("svg", ".svg", None), ("resvg", ".png", "resvg"), ("webkit", ".png", "score")):
+        if validate_scores(base, old) != validate_scores(head, new):
+            raise ValueError(f"{name} differs in available references")
+        for group, ext in (("svg", ".svg"), ("resvg", ".png"), ("webkit", ".png")):
             path = Path(group) / (name + ext)
             a, b = base / path, head / path
-            if score and not a.exists() and not b.exists():
-                if any(key in old or key in new for key in (score, "webkitResvg")):
-                    raise ValueError(f"Missing reference {path}")
+            if group != "svg" and not a.exists() and not b.exists():
                 continue
             if a.read_bytes() != b.read_bytes():
                 raise ValueError(f"Different inputs or reference images at {path}")
@@ -48,7 +116,9 @@ def paired(base, head):
 
 
 def classify(item, limit):
-    if item["status"] != "scored":
+    if item["status"] == "no-reference":
+        return "no reference"
+    if item["status"] == "swiftdraw-failed":
         return "no output"
     if "score" not in item or "resvg" not in item:
         return "one reference"
