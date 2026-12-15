@@ -125,6 +125,31 @@ filter effects and color glyphs can require pixel data inside a PDF.
 Check [the resource policy](ResourceLimits.md) for per-operation budgets.
 An application also needs to bound deferred work and retained images.
 
+## Pixel art and PDF playback
+
+On Apple platforms, direct drawing and generated Swift honor the inherited
+[shape-rendering](https://www.w3.org/TR/SVG2/painting.html#ShapeRenderingProperty)
+hint `crispEdges` for SVG shapes. An explicit `auto` restores normal drawing.
+`optimizeSpeed` and `geometricPrecision` currently use the default path.
+The hint does not apply to text or raster images. It can eliminate seams where
+two adjoining cells meet between pixels, as in [this heart](../Samples.bundle/crisp-heart.svg).
+
+PDF preserves the geometry, but has no corresponding flag for the viewer.
+For a page containing only crisp shapes, carry `svg.prefersCrispEdges` with
+the data and apply the hint **when replaying** the page. Keep the graphics
+state local to that page.
+
+```swift
+context.saveGState()
+if svg.prefersCrispEdges { context.setShouldAntialias(false) }
+context.drawPDFPage(page)
+context.restoreGState()
+```
+
+For a mixed badge or a page with clipping, masks, patterns or filters,
+the hint conservatively stays off at page level. A label should retain
+smooth outlines. Use direct drawing for per-shape control in mixed artwork.
+
 ## Maintaining the fork
 
 1. Keep the original zlib notices. Mark changes in altered files. Keep the

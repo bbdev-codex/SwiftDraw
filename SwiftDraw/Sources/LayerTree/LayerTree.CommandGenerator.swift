@@ -51,6 +51,12 @@ extension LayerTree {
         private var dashedRectangles: [LayerTree.Shape: P.Types.Path] = [:]
         private var images: [LayerTree.Image: P.Types.Image?] = [:]
 
+        // Quartz PDF has no per-shape smoothing hint. Keep a conservative summary
+        // during the budgeted document walk for clients that later replay the page.
+        private var hasCrispShape = false
+        private var needsSmoothPlayback = false
+        var prefersCrispEdges: Bool { hasCrispShape && !needsSmoothPlayback }
+
         init(provider: P, size: LayerTree.Size, scale: LayerTree.Float = 3.0, options: SVG.Options) {
             self.provider = provider
             self.size = size
@@ -93,6 +99,9 @@ extension LayerTree {
             stack: inout [RenderStep]
         ) {
             let state = makeCommandState(for: layer, colorConverter: colorConverter)
+            if state.hasClip || state.hasMask || state.hasFilters {
+                needsSmoothPlayback = true
+            }
 
             //guard state.hasContents else { continue }
             if let filterLayer = state.filterLayer, filterLayer.region.isEmpty {
@@ -249,12 +258,25 @@ extension LayerTree {
         func makeRenderContents(for contents: Layer.Contents, colorConverter: any ColorConverter) -> RenderContents {
             switch contents {
             case .shape(let shape, let stroke, let fill):
-                return .simple(renderCommands(for: shape, stroke: stroke, fill: fill, colorConverter: colorConverter))
+                let commands = renderCommands(for: shape, stroke: stroke, fill: fill, colorConverter: colorConverter)
+                guard !commands.isEmpty else { return .simple([]) }
+                guard fill.crispEdges else {
+                    needsSmoothPlayback = true
+                    return .simple(commands)
+                }
+                hasCrispShape = true
+                if case .pattern = fill.fill { needsSmoothPlayback = true }
+                if case .pattern = stroke.color { needsSmoothPlayback = true }
+                // The caller charges all three extra commands before stacking this fragment.
+                return .simple([.pushState, .disableAntialiasing] + commands + [.popState])
             case .image(let image):
+                needsSmoothPlayback = true
                 return .simple(renderCommands(for: image))
             case .text(let text, let point, let att):
+                needsSmoothPlayback = true
                 return .simple(renderCommands(for: text, at: point, attributes: att, colorConverter: colorConverter))
             case .glyphs(let run):
+                needsSmoothPlayback = true
                 return .simple(renderCommands(for: run, colorConverter: colorConverter))
             case .layer(let layer):
                 return .layer(layer)

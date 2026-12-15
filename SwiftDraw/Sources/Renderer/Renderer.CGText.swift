@@ -483,6 +483,11 @@ public final class CGTextRenderer: Renderer {
         lines.append("ctx.saveGState()")
     }
 
+    // SwiftDraw fork change. The enclosing save and restore keep this local to the shape.
+    func disableAntialiasing() {
+        lines.append("ctx.setShouldAntialias(false)")
+    }
+
     func popState() {
         lines.append("ctx.restoreGState()")
     }

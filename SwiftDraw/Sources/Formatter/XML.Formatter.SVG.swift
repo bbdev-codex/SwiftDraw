@@ -139,6 +139,7 @@ extension XML.Formatter {
             attributes["fill"] = graphic.fill.map(encodeFill)
             attributes["fill-rule"] = graphic.fillRule?.rawValue
             attributes["paint-order"] = graphic.paintOrder?.value
+            attributes["shape-rendering"] = graphic.shapeRendering?.rawValue
 
             attributes["font-family"] = encodeFontFamily(graphic.fontFamily)
             attributes["font-size"] = graphic.fontSize.map(encodeFontSize)

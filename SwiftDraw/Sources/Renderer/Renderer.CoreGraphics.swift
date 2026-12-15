@@ -946,6 +946,10 @@ struct CGRenderer: Renderer {
         ctx.setStrokeColor(color)
     }
 
+    func disableAntialiasing() {
+        ctx.setShouldAntialias(false)
+    }
+
     func setLine(width: CGFloat) {
         ctx.setLineWidth(width)
     }

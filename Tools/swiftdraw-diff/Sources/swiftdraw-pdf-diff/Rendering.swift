@@ -171,6 +171,7 @@ struct NativeDrawing {
         else { throw Options.Error("PDF media box differs from the requested page") }
         return try Raster(size: pixels) { context in
             context.scaleBy(x: CGFloat(pixels.width) / box.width, y: CGFloat(pixels.height) / box.height)
+            if svg.prefersCrispEdges { context.setShouldAntialias(false) }
             context.drawPDFPage(page)
         }
     }

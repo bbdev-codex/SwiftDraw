@@ -41,6 +41,11 @@ final class MockRenderer: Renderer {
         operations.append("pushState")
     }
 
+    // SwiftDraw fork change. Capture scoped shape hints as well as state boundaries.
+    func disableAntialiasing() {
+        operations.append("disableAntialiasing")
+    }
+
     func popState() {
         operations.append("popState")
     }

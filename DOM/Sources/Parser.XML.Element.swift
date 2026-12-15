@@ -664,6 +664,8 @@ extension XMLParser {
         el.paintOrder = lenient { try att.parseString("paint-order") as String? }.flatMap {
             DOM.PaintOrder(XMLParser.Attributes.removingImportant(from: $0))
         }
+        el.shapeRendering = lenient { try att.parseString("shape-rendering") as String? }
+            .flatMap(DOM.ShapeRendering.init(css:))
 
         el.stopColor = lenient { try att.parseFill("stop-color").getColor() }
         el.stopOpacity = opacity(att, "stop-opacity")

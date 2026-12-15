@@ -106,6 +106,7 @@ protocol Renderer {
 
     func pushState()
     func popState()
+    func disableAntialiasing()
     func pushTransparencyLayer()
     func popTransparencyLayer()
 
@@ -153,6 +154,8 @@ extension Renderer {
             pushState()
         case .popState:
             popState()
+        case .disableAntialiasing:
+            disableAntialiasing()
         case .pushTransparencyLayer:
             pushTransparencyLayer()
         case .popTransparencyLayer:
@@ -226,6 +229,7 @@ extension Renderer {
 enum RendererCommand<Types: RendererTypes>: @unchecked Sendable {
     case pushState
     case popState
+    case disableAntialiasing
 
     case concatenate(transform: Types.Transform)
     case translate(tx: Types.Float, ty: Types.Float)

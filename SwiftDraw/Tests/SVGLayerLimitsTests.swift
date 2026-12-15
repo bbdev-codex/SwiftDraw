@@ -73,6 +73,19 @@ struct SVGLayerLimitsTests {
     }
 
     @Test
+    func crispShapeChargesItsScopedAntialiasingCommands() throws {
+        let body = #"<rect width="2" height="2"/>"#
+        let sharp = #"<g shape-rendering="crispEdges">\#(body)</g>"#
+        let count = try commands(body)
+        #expect(try commands(sharp) == count + 3)
+        var limits = SVG.Limits.untrusted
+        limits.maxCommands = count + 2
+        #expect(throws: SVG.LimitError(resource: .commands, limit: count + 2)) {
+            _ = try commands(sharp, limits: limits)
+        }
+    }
+
+    @Test
     func maskContentsAlsoCountTowardsCommands() throws {
         let body = """
             <mask id="m"><rect width="2" height="2" fill="white"/></mask>

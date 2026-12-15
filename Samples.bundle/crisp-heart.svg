@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="96" height="88" style="shape-rendering: crispEdges">
+  <title>Pixel heart built from adjoining cells</title>
+  <defs>
+    <rect id="cell" width="1" height="1"/>
+    <g id="three">
+      <use xlink:href="#cell"/>
+      <use xlink:href="#cell" x="1"/>
+      <use xlink:href="#cell" x="2"/>
+    </g>
+    <g id="row">
+      <use xlink:href="#three"/>
+      <use xlink:href="#three" x="3"/>
+      <use xlink:href="#three" x="6"/>
+    </g>
+  </defs>
+  <rect width="96" height="88" fill="#16334b"/>
+  <g fill="#ff5363" transform="translate(10.75 10.75) scale(8.25)">
+    <use xlink:href="#three" x="1"/>
+    <use xlink:href="#three" x="5"/>
+    <use xlink:href="#row" y="1"/>
+    <use xlink:href="#row" y="2"/>
+    <use xlink:href="#row" y="3"/>
+    <use xlink:href="#three" x="1" y="4"/>
+    <use xlink:href="#cell" x="4" y="4"/>
+    <use xlink:href="#three" x="5" y="4"/>
+    <use xlink:href="#cell" x="2" y="5"/>
+    <use xlink:href="#three" x="3" y="5"/>
+    <use xlink:href="#cell" x="6" y="5"/>
+    <use xlink:href="#three" x="3" y="6"/>
+    <use xlink:href="#cell" x="4" y="7"/>
+  </g>
+</svg>

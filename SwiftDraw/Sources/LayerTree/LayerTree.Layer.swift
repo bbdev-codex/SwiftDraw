@@ -176,6 +176,9 @@ extension LayerTree {
 
     struct FillAttributes: Hashable {
         var fill: Fill = .color(.none)
+        // SwiftDraw fork change. The hint covers both paints. A stroke-only fragment
+        // retains these attributes even when paint-order replaces its fill with none.
+        var crispEdges = false
         var opacity: Float = 1.0
         var rule: FillRule
         /// The box objectBoundingBox paint servers resolve against, when it is not the shape's own

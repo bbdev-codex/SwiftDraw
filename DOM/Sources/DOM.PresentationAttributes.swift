@@ -29,7 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
-// SwiftDraw fork change. Represent blending and text presentation attributes.
+// SwiftDraw fork change. Represent blending, text and shape presentation attributes.
 
 import Foundation
 
@@ -51,6 +51,28 @@ package extension DOM {
             case let token:
                 guard let mode = Filter.BlendMode(rawValue: token) else { return nil }
                 self = .blend(mode)
+            }
+        }
+    }
+
+    /// SVG 2 §13.10.1. Keep explicit inheritance distinct from a missing
+    /// declaration so it can override an earlier hint on the same element.
+    enum ShapeRendering: String, Sendable {
+        case auto
+        case optimizeSpeed
+        case crispEdges
+        case geometricPrecision
+        case inherit
+
+        init?(css: String) {
+            switch css.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "auto", "initial": self = .auto
+            case "optimizespeed": self = .optimizeSpeed
+            case "crispedges": self = .crispEdges
+            case "geometricprecision": self = .geometricPrecision
+            // Only author styles participate in this cascade.
+            case "inherit", "unset", "revert": self = .inherit
+            default: return nil
             }
         }
     }
@@ -115,6 +137,7 @@ package extension DOM {
         package var markerMid: DOM.URL?
         package var markerEnd: DOM.URL?
         package var paintOrder: DOM.PaintOrder?
+        package var shapeRendering: DOM.ShapeRendering?
 
         package var stopColor: DOM.Color?
         package var stopOpacity: DOM.Float?
@@ -278,6 +301,7 @@ extension DOM.PresentationAttributes {
         merged.markerMid = att.markerMid ?? markerMid
         merged.markerEnd = att.markerEnd ?? markerEnd
         merged.paintOrder = att.paintOrder ?? paintOrder
+        merged.shapeRendering = att.shapeRendering ?? shapeRendering
 
         merged.stopColor = att.stopColor ?? stopColor
         merged.stopOpacity = att.stopOpacity ?? stopOpacity

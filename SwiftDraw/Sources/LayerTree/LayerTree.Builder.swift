@@ -444,7 +444,14 @@ extension LayerTree {
             let isVisible = state.visibility == .visible
             if let shape = Builder.makeShape(from: element) {
                 guard isVisible else { return nil }
-                let contents = makeShapeContents(from: shape, with: state, pathLength: element.pathLength)
+                // SwiftDraw fork change. Shape rendering applies to authored shapes, not to the
+                // outlines or decorations that the text and label builders turn into paths.
+                let contents = makeShapeContents(
+                    from: shape,
+                    with: state,
+                    pathLength: element.pathLength,
+                    crispEdges: state.shapeRendering == .crispEdges
+                )
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
                 return makeTextContents(from: text, with: state, filteredLayer: filteredLayer)
@@ -1554,6 +1561,7 @@ extension LayerTree.Builder {
         var markerMid: DOM.URL?
         var markerEnd: DOM.URL?
         var paintOrder: DOM.PaintOrder
+        var shapeRendering: DOM.ShapeRendering = .auto
 
         /// Transparent labels can still size an enclosing filter. Layout and resource checks
         /// continue, but a missing label in this instance cannot remove any visible paint.
@@ -1706,6 +1714,10 @@ extension LayerTree.Builder {
         state.markerMid = attributes.markerMid ?? existing.markerMid
         state.markerEnd = attributes.markerEnd ?? existing.markerEnd
         state.paintOrder = attributes.paintOrder ?? existing.paintOrder
+        state.shapeRendering = existing.shapeRendering
+        if let hint = attributes.shapeRendering, hint != .inherit {
+            state.shapeRendering = hint
+        }
 
         return state
     }

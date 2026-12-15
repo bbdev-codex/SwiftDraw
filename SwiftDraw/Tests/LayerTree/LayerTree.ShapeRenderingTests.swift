@@ -1,0 +1,179 @@
+// SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
+
+import Foundation
+import SwiftDrawDOM
+import Testing
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+
+@testable import SwiftDraw
+
+struct LayerTreeShapeRenderingTests {
+    private let grid = """
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="8" shape-rendering="crispEdges">
+          <rect width="16" height="8" fill="red"/>
+          <rect width="7.5" height="8" fill="lime"/>
+          <rect x="7.5" width="8.5" height="8" fill="lime"/>
+        </svg>
+        """
+
+    @Test
+    func swiftCodeKeepsTheHintLocalToEachShape() throws {
+        let xml = """
+            <svg width="16" height="8">
+              <path style="shape-rendering:crispEdges" d="M0 0L8 8L8 0Z"/>
+              <rect x="9.5" width="4" height="8"/>
+            </svg>
+            """
+        let code = try CGTextRenderer.render(data: Data(xml.utf8), options: .default, api: .uiKit, precision: 2)
+        let parts = code.components(separatedBy: "ctx.setShouldAntialias(false)")
+        try #require(parts.count == 2)
+        #expect(parts[0].contains("ctx.saveGState()"))
+        #expect(parts[1].contains("ctx.restoreGState()"))
+    }
+
+    @Test
+    func strokeAndFillRetainTheHintWhenASeparateMarkerPaintsBetweenThem() throws {
+        let xml = """
+            <svg width="16" height="8">
+              <defs>
+                <marker id="m" markerWidth="2" markerHeight="2">
+                  <circle cx="1" cy="1" r="1"/>
+                </marker>
+              </defs>
+              <path shape-rendering="crispEdges" d="M0 0L8 8L8 0Z" fill="red" stroke="black"
+                    marker-end="url(#m)" paint-order="stroke markers fill"/>
+            </svg>
+            """
+        let svg = try DOM.SVG.parse(xml: xml)
+        let renderer = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
+        let layer = LayerTree.Builder(svg: svg).makeDocumentLayer()
+        let commands = renderer.renderCommands(for: layer, colorConverter: .default)
+        var states = [false]
+        var paints = [Bool]()
+        for command in commands {
+            switch command {
+            case .pushState: states.append(try #require(states.last as Bool?))
+            case .popState: _ = states.popLast()
+            case .disableAntialiasing: states[states.count - 1] = true
+            case .fill, .stroke: paints.append(try #require(states.last as Bool?))
+            default: break
+            }
+        }
+        #expect(paints == [true, false, true])
+        #expect(states == [false])
+        #expect(!renderer.prefersCrispEdges)
+    }
+
+    @Test(
+        arguments: [
+            ("auto", false), ("optimizeSpeed", false), ("geometricPrecision", false),
+            ("inherit", true), ("unset", true), ("initial", false), ("crispedges", true),
+        ]
+    )
+    func onlyTheCrispHintDisablesAntialiasing(_ hint: String, _ sharp: Bool) throws {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="16" height="8" shape-rendering="crispEdges">
+                  <g shape-rendering="auto" style="shape-rendering: \(hint)">
+                    <line x1="0" y1="0" x2="16" y2="8" stroke="red"/>
+                  </g>
+                </svg>
+                """
+        )
+        let renderer = LayerTree.CommandGenerator(provider: LayerTreeProvider(), size: .zero, options: .default)
+        let layer = LayerTree.Builder(svg: svg).makeDocumentLayer()
+        let commands = renderer.renderCommands(for: layer, colorConverter: .default)
+        #expect(
+            commands.contains {
+                if case .disableAntialiasing = $0 { return true }
+                return false
+            } == sharp
+        )
+        #expect(renderer.prefersCrispEdges == sharp)
+    }
+
+    #if canImport(CoreGraphics)
+    @Test
+    func aShapeHintOnAnAncestorNeverDisablesSmoothingForTextOutlines() throws {
+        let xml = """
+            <svg width="64" height="32" shape-rendering="crispEdges">
+              <text x="1" y="18" text-decoration="underline">type</text>
+            </svg>
+            """
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+        #expect(!svg.commands.isEmpty)
+        for command in svg.commands {
+            if case .disableAntialiasing = command {
+                Issue.record("A glyph outline or text decoration inherited shape-rendering.")
+            }
+        }
+        #expect(!svg.prefersCrispEdges)
+    }
+
+    @Test(
+        arguments: [
+            ("", true),
+            (#"<text x="2" y="7" font-size="6">A</text>"#, false),
+            (#"<circle cx="2" cy="2" r="1" shape-rendering="auto"/>"#, false),
+            (#"<rect width="2" height="2" display="none" shape-rendering="auto"/>"#, true),
+            (#"<path d="M2 0L7 4L3 4Z"/>"#, true),
+        ]
+    )
+    func thePlaybackHintRequiresUnmixedShapes(_ addition: String, _ expected: Bool) throws {
+        let xml = grid.replacingOccurrences(of: "</svg>", with: addition + "</svg>")
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+        #expect(svg.prefersCrispEdges == expected)
+    }
+
+    private func draw(_ xml: String) throws -> CGContext {
+        let svg = try #require(SVG(xml: xml))
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: 16,
+                height: 8,
+                bitsPerComponent: 8,
+                bytesPerRow: 64,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        try context.draw(svg, limits: .untrusted)
+        return context
+    }
+
+    @Test
+    func adjacentCellsDoNotShowTheBackgroundThroughTheirSharedEdge() throws {
+        let context = try draw(grid)
+        defer { withExtendedLifetime(context) {} }
+        let data = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        #expect((0..<16).allSatisfy { data[$0 * 4] == 0 && data[$0 * 4 + 1] == 255 && data[$0 * 4 + 3] == 255 })
+    }
+
+    @Test
+    func anInstanceInheritsTheHintAndRestoresTheDefaultAfterDrawing() throws {
+        let context = try draw(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="8">
+              <defs><rect id="cell" x=".25" width="3" height="8"/></defs>
+              <style>.sharp { shape-rendering: crispEdges; }</style>
+              <g class="sharp">
+                <use href="#cell"/>
+                <use href="#cell" x="4" shape-rendering="auto"/>
+                <use href="#cell" x="8" style="shape-rendering: inherit"/>
+              </g>
+              <use href="#cell" x="12"/>
+            </svg>
+            """
+        )
+        defer { withExtendedLifetime(context) {} }
+        let data = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        let alpha = [0, 4, 8, 12].map { data[$0 * 4 + 3] }
+        #expect(alpha[0] == 255 && alpha[2] == 255)
+        #expect((1...254).contains(alpha[1]))
+        #expect(alpha[1] == alpha[3])
+    }
+    #endif
+}

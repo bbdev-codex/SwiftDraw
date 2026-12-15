@@ -391,19 +391,18 @@ extension XMLParser {
             let important = stripped != value
             value = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !value.isEmpty else { return nil }
-            // SwiftDraw fork change. A marker can request its parent's computed overflow.
+            // SwiftDraw fork change. Keep explicit inheritance for overflow and shape-rendering.
             // Other unsupported CSS-wide keywords still allow a lower rule to apply.
+            let property = name.hasPrefix("--") ? name : name.lowercased()
             let keyword = value.lowercased()
-            if keyword == "inherit", name.lowercased() == "overflow" {
+            if keyword == "inherit", property == "overflow" {
                 value = keyword
-            } else if ["inherit", "initial", "unset", "revert", "revert-layer"].contains(keyword) {
+            } else if property != "shape-rendering",
+                ["inherit", "initial", "unset", "revert", "revert-layer"].contains(keyword)
+            {
                 return nil
             }
-            return CSSDeclaration(
-                name: name.hasPrefix("--") ? name : name.lowercased(),
-                value: value,
-                important: important
-            )
+            return CSSDeclaration(name: property, value: value, important: important)
         }
     }
 
