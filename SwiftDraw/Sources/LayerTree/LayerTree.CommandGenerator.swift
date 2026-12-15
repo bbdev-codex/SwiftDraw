@@ -207,7 +207,7 @@ extension LayerTree {
             }
 
             // a supported filter (feGaussianBlur) is rendered, so only unsupported ones hide the layer
-            if hasFilters && layer.hasUnsupportedFilters && options.contains(.hideUnsupportedFilters) {
+            if hasFilters && options.contains(.hideUnsupportedFilters) && layer.hasUnsupportedFilters {
                 hasContents = false
             }
 
@@ -956,9 +956,7 @@ extension LayerTree.FilterResolver {
     }
 
     func plan(for layer: LayerTree.Layer) -> Plan? {
-        guard !layer.filters.isEmpty,
-            !layer.hasUnsupportedFilters
-        else { return nil }
+        guard !layer.filters.isEmpty, let graph = layer.supportedFilterGraph() else { return nil }
 
         let region = layer.filterRegion
         let bounds = makeBounds(for: layer)
@@ -996,15 +994,7 @@ extension LayerTree.FilterResolver {
         let height = max(rect.height, 0)
         let filterRegion = LayerTree.Rect(x: rect.x, y: rect.y, width: width, height: height)
 
-        let inputs = LayerTree.FilterLayer.makeInputs(for: layer.filters)
-        let tree = LayerTree.FilterLayer.primaryTree(of: inputs)
-        guard
-            LayerTree.FilterLayer.primitiveCount(of: tree.map { layer.filters[$0] })
-                <= LayerTree.FilterLayer.maxPrimitives
-        else {
-            return nil
-        }
-        return Plan(region: filterRegion, units: units, inputs: inputs, tree: tree)
+        return Plan(region: filterRegion, units: units, inputs: graph.inputs, tree: graph.tree)
     }
 
     func makeFilterLayer(

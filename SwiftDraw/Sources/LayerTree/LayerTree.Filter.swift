@@ -253,11 +253,19 @@ extension LayerTree.Layer {
     // a primitive SwiftDraw cannot render in the primary tree, or more primitives than it evaluates;
     // primitives outside the tree are never drawn
     var hasUnsupportedFilters: Bool {
+        supportedFilterGraph() == nil
+    }
+
+    // SwiftDraw fork change. Reuse each charged input walk to resolve both support and
+    // ordering. Only the active branch counts towards the primitive limit.
+    func supportedFilterGraph() -> (inputs: [[LayerTree.FilterLayer.Input]], tree: [Int])? {
         let inputs = LayerTree.FilterLayer.makeInputs(for: filters)
         let tree = LayerTree.FilterLayer.primaryTree(of: inputs)
-        // a tree over the cap is drawn unfiltered too
-        return LayerTree.FilterLayer.primitiveCount(of: tree.map { filters[$0] }) > LayerTree.FilterLayer.maxPrimitives
-            || tree.contains { !filters[$0].effect.isSupported }
+        guard
+            LayerTree.FilterLayer.primitiveCount(of: tree.map { filters[$0] }) <= LayerTree.FilterLayer.maxPrimitives,
+            tree.allSatisfy({ filters[$0].effect.isSupported })
+        else { return nil }
+        return (inputs, tree)
     }
 
     var containsText: Bool {

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" style="background:red" filter="url(#f)">
+  <!-- SwiftDraw treats the CSS background as viewport paint. The filter replaces it with a blue left half. -->
+  <defs>
+    <rect id="bar" width="50" height="60" fill="blue"/>
+    <filter id="f"><feImage href="#bar" x="0" y="0" width="100" height="60"/></filter>
+  </defs>
+</svg>

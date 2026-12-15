@@ -235,6 +235,34 @@ struct EmbeddedSVGTests {
         #expect(try pixel(svg, width / 2, width / 4) == clear)
     }
 
+    // Preserve SwiftDraw's viewport paint when the CSS background is the root's only content.
+    @Test(arguments: [false, true])
+    func documentBackgroundProvidesBoundsForLocalFilterImages(embedded: Bool) throws {
+        let document = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" style="background:red" filter="url(#f)">
+              <defs>
+                <rect id="bar" width="50" height="60" fill="blue"/>
+                <filter id="f"><feImage href="#bar" x="0" y="0" width="100" height="60"/></filter>
+              </defs>
+            </svg>
+            """
+        let xml = embedded ? embed(document) : document
+        let svg = try SVG(parsingXML: xml, limits: .untrusted)
+        #expect(try pixel(svg, 35, 30) == blue)
+        #expect(try pixel(svg, 65, 30) == clear)
+    }
+
+    @Test
+    func nestedViewportsDoNotPaintDocumentBackgrounds() throws {
+        let xml = """
+            <svg width="100" height="60" style="background:blue">
+              <svg x="10" y="10" width="80" height="40" style="background:red"/>
+            </svg>
+            """
+        let svg = try SVG(parsingXML: xml, limits: .untrusted)
+        #expect(try pixel(svg, 50, 30) == blue)
+    }
+
     @Test(arguments: ["f", "missing"], [false, true])
     func disablingFiltersSkipsLocalImageExpansion(id: String, embedded: Bool) throws {
         let xml = """

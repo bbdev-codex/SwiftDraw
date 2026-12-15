@@ -155,7 +155,24 @@ extension LayerTree {
             // a root removed by `display` has no viewport mapping either
             let attributes = DOM.presentationAttributes(for: svg, styles: self.svg.styles)
             guard attributes.display != DOM.DisplayMode.none else { return Layer() }
-            let l = makeLayer(from: svg, inheriting: previousState)
+            let l = makeLayer(from: svg, inheriting: previousState) { root in
+                // SwiftDraw treats the document's CSS background as viewport paint, including
+                // letterboxing and negative viewBox origins. Include it before measuring the
+                // filter region. Inline nested SVG elements do not add a document background.
+                guard let color = attributes.backgroundColor, color != .none,
+                    (attributes.visibility ?? previousState.visibility) == .visible
+                else { return }
+                let viewport = Builder.makeViewportClip(
+                    viewBox: svg.viewBox,
+                    width: svg.width,
+                    height: svg.height,
+                    preserveAspectRatio: svg.preserveAspectRatio
+                )
+                let current = attributes.color.flatMap { $0 == .currentColor ? nil : $0 } ?? previousState.color
+                let fill = FillAttributes(color: Color.create(from: color, current: current), rule: .nonzero)
+                let stroke = StrokeAttributes(color: .none, width: 0, cap: .butt, join: .miter, miterLimit: 4)
+                root.contents.insert(.shape(.rect(within: viewport, radii: .zero), stroke, fill), at: 0)
+            }
             // SVG 2: the root's own `transform` applies outside the viewBox mapping, in the viewport,
             // where its transform-origin percentages resolve. The outermost <svg> has a CSS box, so its
             // transform-origin defaults to `50% 50%` rather than `0 0` (as in resvg and browsers).
@@ -174,22 +191,6 @@ extension LayerTree {
                     height: svg.height,
                     preserveAspectRatio: svg.preserveAspectRatio
                 )
-            // SwiftDraw fork change. The background fills the CSS viewport, including
-            // letterboxing and negative viewBox origins. It precedes every document child.
-            if let color = attributes.backgroundColor, color != .none,
-                (attributes.visibility ?? previousState.visibility) == .visible
-            {
-                let viewport = Builder.makeViewportClip(
-                    viewBox: svg.viewBox,
-                    width: svg.width,
-                    height: svg.height,
-                    preserveAspectRatio: svg.preserveAspectRatio
-                )
-                let current = attributes.color.flatMap { $0 == .currentColor ? nil : $0 } ?? previousState.color
-                let fill = FillAttributes(color: Color.create(from: color, current: current), rule: .nonzero)
-                let stroke = StrokeAttributes(color: .none, width: 0, cap: .butt, join: .miter, miterLimit: 4)
-                l.contents.insert(.shape(.rect(within: viewport, radii: .zero), stroke, fill), at: 0)
-            }
             // `slice` lets the viewBox overflow the viewport, which clips it (also when drawn into a larger context).
             // layer.clip applies after layer.transform, so the viewport is expressed in viewBox space.
             if let par = svg.preserveAspectRatio, par.align != .none, par.meetOrSlice == .slice {
@@ -309,7 +310,11 @@ extension LayerTree {
             )
         }
 
-        func makeLayer(from root: DOM.GraphicsElement, inheriting previousState: State) -> Layer {
+        func makeLayer(
+            from root: DOM.GraphicsElement,
+            inheriting previousState: State,
+            addBackground: (Layer) -> Void = { _ in }
+        ) -> Layer {
             // `isFiltered`: the element or an ancestor has a filter, so text measures its bounding box
             // for an objectBoundingBox filter region
             var stack: [(DOM.GraphicsElement, State, Layer?, isFiltered: Bool)] = [(root, previousState, nil, false)]
@@ -374,8 +379,10 @@ extension LayerTree {
 
             // A filter on a group needs its children's bounds. Resolve image references before
             // leaving this invocation so the active use, marker and filter cycle guards still apply.
+            let layer = resultLayer!
+            addBackground(layer)
             resolveLocalFilterImages(in: localImages)
-            return resultLayer!
+            return layer
         }
 
         /// The layer of an element and the layer its contents go into: the same layer, unless the `filter`
