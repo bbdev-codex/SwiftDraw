@@ -15,6 +15,22 @@ struct PipelineTests {
         return directory
     }
 
+    @Test(arguments: ["CommandLine", "SwiftDraw", "WOFF", "DOM"])
+    func reportLabelsIncludeEachLocalTarget(_ target: String) async throws {
+        let root = try directory()
+        defer { try? fm.removeItem(at: root) }
+        try await git(["init", "--quiet"], in: root)
+        let repo = Repo(root: root)
+        try data.write(to: root.appendingPathComponent("drawing.svg"))
+        #expect(try await !repo.hasRendererChanges())
+        let folder = root.appendingPathComponent(target)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        try Data().write(to: folder.appendingPathComponent("Changed.swift"))
+        #expect(try await repo.hasRendererChanges())
+        try await git(["add", "--force", "--", target], in: root)
+        #expect(try await repo.hasRendererChanges())
+    }
+
     @Test(arguments: [Options.Command.report, .compare])
     func explicitOutputPreservesExistingReport(command: Options.Command) throws {
         let folder = try directory()
@@ -25,6 +41,49 @@ struct PipelineTests {
         #expect(throws: ToolError.self) { try OutputDirs.prepare(options, in: Repo(root: folder)) }
         #expect(try Data(contentsOf: saved) == data)
         #expect(try fm.contentsOfDirectory(atPath: folder.path) == ["original.svg"])
+    }
+
+    @Test(arguments: ["missing", "duplicate", "wrong", "lostPNG", "cacheOnly", "failure", "complete"])
+    func referenceResultsMustAccountForEveryJob(_ scenario: String) async throws {
+        let root = try directory()
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("map.svg")
+        try data.write(to: source)
+        let file = InputFile(name: "map", svg: source, data: data, hash: RenderCache.hash(data), text: false)
+        let cache = RenderCache(root: root.appendingPathComponent("cache"))
+        let folder = root.appendingPathComponent("webkit")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: false)
+        // Prepopulate the helper's scratch output. The stand-in exits successfully without touching it.
+        let helper = WebKitRenderer(binary: URL(fileURLWithPath: "/usr/bin/true"), version: "1", cacheID: "test")
+        var entry = WebKitManifestEntry(name: "0-map", status: "rendered", width: 1, height: 1)
+        if scenario == "wrong" { entry.name = "extra" }
+        if scenario == "failure" { entry.status = "failed" }
+        let entries = scenario == "missing" ? [] : (scenario == "duplicate" ? [entry, entry] : [entry])
+        try JSONEncoder().encode(entries).write(to: folder.appendingPathComponent("manifest.json"))
+        if scenario == "cacheOnly" {
+            cache.store("test", file.hash, meta: entry, png: nil)
+        }
+        if scenario == "complete" || scenario == "cacheOnly" || scenario == "duplicate" {
+            try data.write(to: folder.appendingPathComponent("0-map.png"))
+        }
+        let image = root.appendingPathComponent("map.png")
+        let valid = ["complete", "cacheOnly", "failure"].contains(scenario)
+        let results: [String: WebKitManifestEntry]
+        do {
+            results = try await helper.render([file], options: Options(), cache: cache, into: root, scratch: root)
+        } catch {
+            if valid { throw error }
+            #expect(!fm.fileExists(atPath: image.path))
+            return
+        }
+        #expect(valid)
+        entry.name = file.name
+        #expect(results == [file.name: entry])
+        if entry.rendered {
+            #expect(try Data(contentsOf: image) == data)
+        } else {
+            #expect(!fm.fileExists(atPath: image.path))
+        }
     }
 
     @Test

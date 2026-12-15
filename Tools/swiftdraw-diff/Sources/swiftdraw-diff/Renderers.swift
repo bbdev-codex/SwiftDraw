@@ -1,3 +1,4 @@
+// SwiftDraw fork change. Label local builds and require complete reference output.
 import Foundation
 import Subprocess
 import SwiftDrawDiffCore
@@ -20,6 +21,12 @@ struct Repo: Sendable {
     var root: URL
     var toolDir: URL { root.appendingPathComponent("Tools/swiftdraw-diff") }
     var work: URL { toolDir.appendingPathComponent(".build") }
+
+    func hasRendererChanges() async throws -> Bool {
+        let paths = ["SwiftDraw", "DOM", "WOFF", "CommandLine", "Package.swift"]
+        let status = try await git(["status", "--porcelain", "--untracked-files=normal", "--"] + paths, in: root)
+        return !status.isEmpty
+    }
 
     static func find() async throws -> Repo {
         let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -87,7 +94,9 @@ struct WebKitRenderer: Sendable {
         var results: [String: WebKitManifestEntry] = [:]
         var missing: [InputFile] = []
         for file in files {
-            if let hit = cache.lookup(cacheID, file.hash, as: WebKitManifestEntry.self) {
+            if let hit = cache.lookup(cacheID, file.hash, as: WebKitManifestEntry.self),
+                hit.meta.rendered == (hit.png != nil)
+            {
                 var entry = hit.meta
                 entry.name = file.name
                 if let png = hit.png {
@@ -124,13 +133,16 @@ struct WebKitRenderer: Sendable {
             from: Data(contentsOf: jobsOut.appendingPathComponent("manifest.json"))
         )
         let byJob = Dictionary(uniqueKeysWithValues: jobs.map { ($0.0.name, $0.1) })
+        guard manifest.count == jobs.count, Set(manifest.map(\.name)) == Set(byJob.keys) else {
+            throw ToolError("webkit-render manifest must contain exactly one entry for each requested SVG")
+        }
         for var entry in manifest {
-            guard let file = byJob[entry.name] else { continue }
+            guard let file = byJob[entry.name] else { throw ToolError("Unknown job in webkit-render manifest") }
             let rendered = jobsOut.appendingPathComponent("\(entry.name).png")
             entry.name = file.name
             results[file.name] = entry
             let png = dir.appendingPathComponent("\(file.name).png")
-            if entry.rendered { try? fm.moveItem(at: rendered, to: png) }
+            if entry.rendered { try fm.moveItem(at: rendered, to: png) }
             // a redrawn image came from a WebKit timing glitch; don't keep it in the cache
             if entry.redrawn == nil {
                 cache.store(cacheID, file.hash, meta: entry, png: entry.rendered ? png : nil)
@@ -170,9 +182,7 @@ struct SwiftDrawRenderer: Sendable {
 
         case .workingCopy:
             let sha = try await git(["rev-parse", "HEAD"], in: repo.root)
-            let dirty =
-                !(try await git(["status", "--porcelain", "--", "SwiftDraw", "DOM", "Package.swift"], in: repo.root))
-                .isEmpty
+            let dirty = try await repo.hasRendererChanges()
             step("Building swiftdrawcli (working copy)")
             let scratch = repo.work.appendingPathComponent("swiftdrawcli-working")
             try await check(
