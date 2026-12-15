@@ -906,6 +906,8 @@ PY
   [plastic](https://img.shields.io/badge/test-verified-blue?style=plastic)
   and [for-the-badge](https://img.shields.io/badge/platform-iOS-6343a8?style=for-the-badge).
   The repository preserves the resulting bytes in case the service changes.
+  The [GitHub Actions workflow badge](#github-actions-workflow-badge)
+  has its own optional download and checks.
 * [The clock icon](Fixtures/icons/figma-clock.svg) is an unchanged Figma export
   by [Bitcoin Design contributors](https://github.com/BitcoinDesign/Bitcoin-Icons/tree/bd5a9b0334073d4bb8899effeb06bcc400127700)
   from [svg/outline/clock.svg](https://github.com/BitcoinDesign/Bitcoin-Icons/blob/bd5a9b0334073d4bb8899effeb06bcc400127700/svg/outline/clock.svg),
@@ -1151,6 +1153,67 @@ diff -r .build/ibex .build/ibex-repeat
 
 Use `--project d2l-ai/d2l-en` for the two Markdown chapters and their
 linked files. Use a fresh output directory for each command.
+
+### GitHub Actions workflow badge
+
+The [upstream README](https://github.com/swhitty/SwiftDraw/blob/9bbffd243ebefb45c943468150375564e4e203a5/README.md#L1)
+links to a [GitHub Actions badge](https://github.com/swhitty/SwiftDraw/actions/workflows/build.yml/badge.svg).
+GitHub generates the SVG from the workflow name and current status.
+On 15 December 2026 the `build - passing` image measured 104 × 20
+and contained 2,273 bytes. Its SHA-256 was
+`052bc9eaea1744e860f382f618f1146be38e27dfd499bb29c253bcd1827fad60`.
+
+The explicit `--workflow-badge` download keeps GitHub's original SVG
+and a source notice in a separate local directory. SwiftDraw grants
+no license to the artwork. See GitHub's [status badge documentation](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge)
+and [logo guidance](https://brand.github.com/foundations/logo).
+Keep the downloaded artwork and rendered copies out of Git.
+
+The fetcher verifies the digest on every use. If the status or template
+changes, a fresh download will fail with both digests and leave the
+output uncreated. Repeat from a previously verified cache with
+`--offline`. The default suites and the four offline Shields examples
+remain available independently.
+
+```sh
+badge=.build/corpus-workflow-badge
+python3 -B Tools/Corpus/fetch.py --workflow-badge
+python3 -B Tools/Corpus/fetch.py --workflow-badge --offline --output "$badge-repeat"
+diff -r "$badge" "$badge-repeat"
+regions=Tools/Corpus/workflow-regions.json
+for scale in 1 2 3; do
+  out=".build/workflow-${scale}x"
+  "$diff_tool" compare --base 0.31.0 --head 987b005 --jobs 1 --resvg --scale "$scale" --out "$out" "$badge"
+  "$diff_tool" check "$regions" "$out"
+  "$pdf_tool" --scale "$scale" --regions "$regions" --out "$out-pdf" "$badge"
+done
+```
+
+The [seven checks](workflow-regions.json) measure the GitHub mark, the
+workflow and result labels, and the top and bottom of each gradient.
+The result label and green background share a translated group. Each
+label uses a dark shadow one unit below the white letters. A shadow
+alone cannot pass the corresponding white text check. The two color
+ranges on each background are disjoint so a solid fill also fails.
+
+On macOS 27.2.1 all seven checks passed at each scale on 0.31.0,
+`987b005`, WebKit 22625.2.8.11.9, resvg 0.51.0, the direct draw and
+the replayed PDF. The SwiftDraw CLI produced identical pixels before
+and after the fork. The comparison tool's default blur gave zero
+difference above threshold. A second check without blur found these
+pixel counts where any RGB channel differed from `987b005` by more
+than 32 on white.
+
+| Scale | Pixels | WebKit | resvg | PDF replay |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 2,080 | 96 | 0 | 0 |
+| 2× | 8,320 | 255 | 0 | 0 |
+| 3× | 18,720 | 239 | 6 | 0 |
+
+All six resvg differences and all but nine WebKit differences fell
+inside the two label rectangles. The other nine were on the rounded
+corners at 1×. Both labels were readable. PDF replay differed from
+the direct draw by at most two levels per channel.
 
 ### Worked example from SVG 2
 

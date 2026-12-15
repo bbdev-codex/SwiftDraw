@@ -1,0 +1,14 @@
+{
+  "github-actions": {
+    "size": [104, 20],
+    "checks": [
+      {"label": "GitHub mark", "rect": [4, 3, 14, 14], "color": "#959da5", "tolerance": 20, "coverage": [18, 75]},
+      {"label": "build", "rect": [21, 4, 32, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "passing", "rect": [57, 4, 45, 13], "color": "#ffffff", "tolerance": 65, "coverage": [3, 45]},
+      {"label": "Workflow top", "rect": [4, 1, 46, 2], "color": "#414952", "tolerance": 8, "coverage": [90, 100]},
+      {"label": "Workflow base", "rect": [4, 18, 46, 1], "color": "#272d32", "tolerance": 8, "coverage": [90, 100]},
+      {"label": "Status top", "rect": [58, 1, 42, 2], "color": "#33cc56", "tolerance": 8, "coverage": [90, 100]},
+      {"label": "Status base", "rect": [58, 18, 42, 1], "color": "#29ab47", "tolerance": 8, "coverage": [90, 100]}
+    ]
+  }
+}

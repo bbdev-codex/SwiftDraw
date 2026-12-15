@@ -20,6 +20,11 @@ W3C = (
     "https://www.w3.org/Graphics/SVG/Test/20110816/archives/W3C_SVG_11_TestSuite.tar.gz",
     "b5f46cca1ad79b670f9179770b2366c57efd5c671d084144090feab4b7ff1030",
 )
+# The build result in the upstream README can change independently of a release.
+WORKFLOW_BADGE = (
+    "https://github.com/swhitty/SwiftDraw/actions/workflows/build.yml/badge.svg",
+    "052bc9eaea1744e860f382f618f1146be38e27dfd499bb29c253bcd1827fad60",
+)
 # Static SVG 1.1 tests only. The W3C test harness, scripts and animation tests aren't needed here.
 STATIC_CASES = """
     color-prop-01-b coords-coord-01-t coords-trans-01-b coords-units-01-b coords-viewattr-01-b
@@ -59,7 +64,7 @@ PROJECTS = {
 }
 
 
-def download(url, digest, offline, *, section=None):
+def download(url, digest, offline, *, section=None, mismatch_hint=""):
     cached = CACHE / digest
     if not cached.is_file():
         if offline:
@@ -75,12 +80,31 @@ def download(url, digest, offline, *, section=None):
                 data = target.read_bytes()
                 start = data.index(section[0])
                 target.write_bytes(data[start:data.index(section[1], start)])
-            if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
-                raise RuntimeError(f"Unexpected SHA-256 for {url}")
+            observed = hashlib.sha256(target.read_bytes()).hexdigest()
+            if observed != digest:
+                raise RuntimeError(f"Unexpected SHA-256 for {url}. Expected {digest}, got {observed}.{mismatch_hint}")
             target.replace(cached)
     if hashlib.sha256(cached.read_bytes()).hexdigest() != digest:
         raise RuntimeError(f"Cached file does not match {url}: {cached}")
     return cached
+
+
+def acquire_workflow_badge(destination, offline):
+    url, digest = WORKFLOW_BADGE
+    source = download(
+        url, digest, offline,
+        mismatch_hint=" The workflow status or template may have changed. Try --offline with a verified cache.",
+    )
+    destination.mkdir()
+    (destination / "github-actions.svg").write_bytes(source.read_bytes())
+    (destination / "NOTICE.txt").write_text(
+        "GitHub Actions workflow badge for swhitty/SwiftDraw, build - passing, 2026-12-15\n"
+        f"Source {url}\nSHA-256 {digest}\n"
+        "Unmodified GitHub artwork for local verification. No license is granted by SwiftDraw.\n"
+        "https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge\n"
+        "https://brand.github.com/foundations/logo\n",
+        encoding="utf-8",
+    )
 
 
 def acquire_specification(destination, offline):
@@ -184,12 +208,15 @@ def main(arguments=None):
     parser.add_argument("--offline", action="store_true", help="only use verified local downloads")
     subset = parser.add_mutually_exclusive_group()
     subset.add_argument("--specification", action="store_true", help="only fetch the SVG 2 viewport example")
+    subset.add_argument("--workflow-badge", action="store_true", help="only fetch the pinned GitHub Actions badge")
     subset.add_argument("--project", choices=PROJECTS, help="only fetch the pinned files for one field project")
     parser.add_argument("--output", type=Path, help="new directory to create")
     args = parser.parse_args(arguments)
     if args.output is None:
         if args.project:
             args.output = ROOT / ("corpus-" + args.project.replace("/", "-"))
+        elif args.workflow_badge:
+            args.output = ROOT / "corpus-workflow-badge"
         else:
             args.output = ROOT / "corpus-specification" if args.specification else OUTPUT
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -200,6 +227,8 @@ def main(arguments=None):
         folder = Path(tmp) / "inputs"
         if args.specification:
             acquire_specification(folder, args.offline)
+        elif args.workflow_badge:
+            acquire_workflow_badge(folder, args.offline)
         elif args.project:
             acquire_project(folder, args.project, args.offline)
         else:
