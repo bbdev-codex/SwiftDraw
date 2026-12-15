@@ -175,6 +175,22 @@ SwiftDraw rasterizes an emoji once and reuses its PNG across rotations, changes 
 
 Every new source bitmap counts against the [surface pixel budget](ResourceLimits.md), including a bitmap recreated after eviction. Every placement still consumes drawing work. Decoded PNGs also count against the image limits. A label with 32 copies of the same rotated emoji at 18 units fits a 32,768-pixel source budget in the [native tests](../SwiftDraw/Tests/LayerTree/LayerTree.ColorGlyphTests.swift).
 
+The same bitmap can have different offsets from the baseline on macOS and
+iOS. Compare each rendering with a Core Text line on that platform. For
+example, the Apple Color Emoji face used for 🌍 at 30 points on macOS
+27.2.1 and the iOS 27.2 simulator had matching glyph pixels. Its iOS
+bounds placed the picture 0.5 points farther right and 0.75 points lower
+in SVG coordinates.
+
+Run `swift test -j 1 --filter ColorGlyphTests` on Mac. The horizontal
+placement check shapes four fallback glyphs in Helvetica and draws the
+reference with `CTLineDraw`. At 4× it checks for visible color, compares
+the center of opacity on each axis within one pixel and compares total
+opacity within 2%. Moving the SVG baseline by 0.75 points in a control
+run moved all four centers by three pixels and failed all four cases.
+The separate rotation, path, vertical and stretch tests exercise their
+own layout rules.
+
 ## Bidirectional labels
 
 SVG uses a left-to-right base direction by default. For a right-to-left paragraph, set `direction="rtl"` on `text` or an ancestor. This also places `text-anchor="start"` at the right edge of a horizontal line. In the [mixed diagram example](../Samples.bundle/text-bidi.svg), read the numbers and units in the first two lines, then check that the override reads “321 CBA” from left to right.

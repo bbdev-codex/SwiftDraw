@@ -266,6 +266,73 @@ struct ColorGlyphTests {
         #expect(colorful.count > 150)
     }
 
+    // The same Apple Color Emoji bitmap can have different baseline offsets on macOS and iOS.
+    // Compare with a line drawn by Core Text on this system, without consulting the SVG glyph bounds.
+    @Test(arguments: ["🌐", "🌍", "🧭", "⛵"])
+    func fallbackGlyphFollowsTheLocalCoreTextBaseline(_ character: String) throws {
+        let size = character == "🌐" ? 24 : 30
+        let font = CTFontCreateWithName("Helvetica" as CFString, CGFloat(size), nil)
+        let text = NSAttributedString(string: character, attributes: [.init(kCTFontAttributeName as String): font])
+        let line = CTLineCreateWithAttributedString(text)
+        let reference = try measureGlyph { context in
+            context.textPosition = CGPoint(x: 12, y: 20)
+            CTLineDraw(line, context)
+        }
+
+        let xml = """
+            <svg width="64" height="64">
+              <text x="12" y="44" font-family="Helvetica" font-size="\(size)">\(character)</text>
+            </svg>
+            """
+        let svg = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+        let rendered = try measureGlyph { context in
+            context.translateBy(x: 0, y: 64)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(svg)
+        }
+        // At 4× allow one pixel of rounding at fractional origins. Check coverage separately so
+        // losing pixels on both sides of a glyph cannot pass by preserving its centre.
+        #expect(rendered.x.isApproximately(reference.x, tolerance: 1))
+        #expect(rendered.y.isApproximately(reference.y, tolerance: 1))
+        #expect((rendered.alpha / reference.alpha).isApproximately(1, tolerance: 0.02))
+    }
+
+    private func measureGlyph(_ draw: (CGContext) -> Void) throws -> (x: Double, y: Double, alpha: Double) {
+        let side = 64 * 4
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: side,
+                height: side,
+                bitsPerComponent: 8,
+                bytesPerRow: 4 * side,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.scaleBy(x: 4, y: 4)
+        draw(context)
+        let pixels = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
+        var alpha = 0.0
+        var xMoment = 0.0
+        var yMoment = 0.0
+        var chromatic = 0
+        for y in 0..<side {
+            for x in 0..<side {
+                let index = 4 * (y * side + x)
+                let opacity = Double(pixels[index + 3])
+                guard opacity > 0 else { continue }
+                alpha += opacity
+                xMoment += Double(x) * opacity
+                yMoment += Double(y) * opacity
+                if abs(Int(pixels[index]) - Int(pixels[index + 2])) > 30 { chromatic += 1 }
+            }
+        }
+        try #require(chromatic > 100)
+        try #require(alpha > 0)
+        return (xMoment / alpha, yMoment / alpha, alpha)
+    }
+
     @Test
     func chargesResourceBudgetBeforeRasterization() {
         var limits = SVG.Limits()
