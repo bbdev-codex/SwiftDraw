@@ -1,5 +1,9 @@
 # What changed at 2×
 
+The [length checks](Lengths/) show how seven arrows lost their shafts
+even though the tips survived. They also explain a mixed verdict for
+nine bars whose areas can be checked from the source.
+
 The [Mermaid comparison](Mermaid/) shows how a perfect match between
 two renderers hid seven missing labels. It follows the same diagram
 through three exporters and both direct drawing and PDF playback.
