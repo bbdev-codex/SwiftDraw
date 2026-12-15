@@ -34,11 +34,7 @@ struct Reporter {
     var options: Options { session.options }
 
     func run() async throws -> Int32 {
-        let dirs = OutputDirs(
-            root: options.out ?? session.repo.work.appendingPathComponent("report"),
-            headName: "swiftdraw"
-        )
-        try dirs.create(base: false, resvg: session.resvg != nil)
+        let dirs = try OutputDirs.prepare(options, in: session.repo)
         let files = try Pipeline.inputs(options, dirs: dirs, base: false)
         let head = try await SwiftDrawRenderer.prepare(
             try await session.revision(options.head),

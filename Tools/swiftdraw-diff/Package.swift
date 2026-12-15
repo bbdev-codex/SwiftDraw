@@ -54,6 +54,11 @@ let package = Package(
             swiftSettings: .upcomingFeatures
         ),
         .testTarget(
+            name: "SwiftDrawDiffTests",
+            dependencies: ["swiftdraw-diff", "SwiftDrawDiffCore"],
+            swiftSettings: .upcomingFeatures
+        ),
+        .testTarget(
             name: "SwiftDrawPDFDiffTests",
             dependencies: [
                 "swiftdraw-pdf-diff",

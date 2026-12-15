@@ -14,11 +14,7 @@ struct Comparer {
     var options: Options { session.options }
 
     func run() async throws -> Int32 {
-        let dirs = OutputDirs(
-            root: options.out ?? session.repo.work.appendingPathComponent("compare/report"),
-            headName: "head"
-        )
-        try dirs.create(base: true, resvg: session.resvg != nil)
+        let dirs = try OutputDirs.prepare(options, in: session.repo)
         let files = try Pipeline.inputs(options, dirs: dirs, base: true)
 
         let baseRevision = try await session.revision(options.base)

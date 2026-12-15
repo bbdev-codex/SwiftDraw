@@ -1,4 +1,4 @@
-// SwiftDraw fork change. Limit concurrent rendering and scoring jobs.
+// SwiftDraw fork change. Bound concurrent work and preserve the files used for comparison.
 import Foundation
 import SwiftDrawDiffCore
 
@@ -30,14 +30,32 @@ struct OutputDirs {
     var diff: URL { root.appendingPathComponent("diff") }
     var scratch: URL { root.appendingPathComponent(".scratch") }
 
-    init(root: URL, headName: String) {
+    private init(root: URL, headName: String) {
         self.root = root
         self.head = root.appendingPathComponent(headName)
     }
 
-    func create(base: Bool, resvg: Bool) throws {
+    /// Only the tool's own scratch reports may be replaced. An explicit
+    /// --out path must be new, even when it happens to name a default.
+    static func prepare(_ options: Options, in repo: Repo) throws -> Self {
+        let compare = options.command == .compare
+        let scratch = repo.work.appendingPathComponent(compare ? "compare/report" : "report", isDirectory: true)
+        if options.out == nil, FileManager.default.fileExists(atPath: scratch.path) {
+            try FileManager.default.removeItem(at: scratch)
+        }
+        let dirs = Self(root: options.out ?? scratch, headName: compare ? "head" : "swiftdraw")
+        try dirs.create(base: compare, resvg: options.usesResvg)
+        return dirs
+    }
+
+    private func create(base: Bool, resvg: Bool) throws {
         let fm = FileManager.default
-        try? fm.removeItem(at: root)
+        try fm.createDirectory(at: root.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            try fm.createDirectory(at: root, withIntermediateDirectories: false)
+        } catch let error as CocoaError where error.code == .fileWriteFileExists {
+            throw ToolError("Output already exists. Choose a new directory for --out (\(root.path)).")
+        }
         var dirs = [head, webkit, svg, diff, scratch]
         if base { dirs.append(self.base) }
         if resvg { dirs.append(self.resvg) }
@@ -82,8 +100,8 @@ enum Pipeline {
             let name = input.name, url = input.url
             if let other = seen[name] { throw ToolError("two inputs are named \(name): \(other.path) and \(url.path)") }
             seen[name] = url
-            let data = (try? Data(contentsOf: url)) ?? Data()
-            try? data.write(to: dirs.svg.appendingPathComponent("\(name).svg"))
+            let data = try Data(contentsOf: url)
+            try data.write(to: dirs.svg.appendingPathComponent("\(name).svg"), options: .withoutOverwriting)
             return InputFile(
                 name: name,
                 svg: url,

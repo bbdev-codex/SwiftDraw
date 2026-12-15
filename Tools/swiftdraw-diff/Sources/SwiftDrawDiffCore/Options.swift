@@ -238,7 +238,8 @@ public struct Options: Equatable, Sendable {
           --max 1024              longest side in points
           --font-smoothing        keep WebKit's font smoothing (off by default: text is compared with
                                   its glyph outlines, as SwiftDraw draws it)
-          --out DIR               output folder (default .build/report or .build/compare/report)
+          --out NEW_DIRECTORY     use a new folder. An existing path is refused.
+                                  Omit to replace .build/report or .build/compare/report in this tool.
           --html                  also write index.html, a visual report for people (large: every image
                                   is embedded; agents should not read it)
           --cache DIR             cache for swiftdrawcli builds and renders (default
