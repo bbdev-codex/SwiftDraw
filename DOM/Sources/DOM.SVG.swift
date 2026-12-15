@@ -29,7 +29,7 @@
 //  3. This notice may not be removed or altered from any source distribution.
 //
 
-// SwiftDraw fork change. Preserve the root title and accessibility description.
+// SwiftDraw fork change. Keep the root title separate from the accessible label and description.
 
 package extension DOM {
     final class SVG: GraphicsElement, ContainerElement {
@@ -39,6 +39,7 @@ package extension DOM {
         package var width: Coordinate
         package var height: Coordinate
         package var title: String?
+        package var accessibilityLabel: String?
         package var accessibilityDescription: String?
         package var viewBox: ViewBox?
         package var preserveAspectRatio: PreserveAspectRatio?

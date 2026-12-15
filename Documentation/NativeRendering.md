@@ -133,9 +133,48 @@ are outside the static renderer. Embedded HTML support is deliberately
 [limited to a label subset](ForeignObject.md). Font selection depends on
 installed and embedded fonts. Inspect [text layout](SVGText.md) and
 [filter behavior](FilterRendering.md) before setting a fidelity policy.
-The root title and description are available as `title` and
-`accessibilityDescription`. Prefer an author's surrounding alternative text
-when it supplies better context.
+
+## Reading accessible text
+
+Keep the author's surrounding alternative text when it supplies better context.
+For a standalone graphic, `accessibilityLabel` prefers the root's
+`aria-labelledby`, then `aria-label`, then its first direct `title`. The
+`title` property always retains that original title. For additional detail,
+`accessibilityDescription` prefers `aria-describedby`, then
+`aria-description`, then the first direct `desc`. Empty alternatives and
+ARIA descriptions identical to the label give way to the next source.
+The final `desc` fallback remains available even if it repeats the title.
+Present duplicate text only once.
+
+For example, [this badge](../Samples.bundle/aria-status-label.svg) has the
+document title “CI”, the spoken label “Build passed” and the description
+“All 18 tests passed.” Each field is optional.
+
+SwiftDraw supports a static subset of the
+[SVG accessibility mappings](https://www.w3.org/TR/svg-aam-1.0/) and
+[accessible name computation](https://www.w3.org/TR/accname-1.2/).
+ID lists use bare, same-document IDs in author order. Each ID contributes
+at most once per list. The first element with that ID wins. A target can
+supply its own label or title, or text from `title`, `desc`, `text`,
+`tspan`, `textPath` and inline links. A direct reference can name hidden
+text. A root self-reference uses its own label or title. Computation
+skips scripts, styles and foreign content. It does not follow chains of
+references, evaluate CSS visibility or infer a name from the entire picture.
+
+Each field contains up to 4,096 Unicode scalars including normalized spaces.
+Each ID list considers at most 64 tokens and is ignored above 16 KiB.
+Each list can examine up to 8,192 children for direct titles and another
+8,192 for text, with a total of 16,384 input scalars across its targets.
+ID matching and text processing count against the configured work limit.
+
+Readers with an existing HTML or XML tree can use
+`SVG.AccessibilityText(in:limits:name:attribute:childAt:)` to read
+`title`, `label` and `description` without serializing the tree, parsing
+it again or constructing a drawing. Pass the SVG root and accessors for
+local names, attributes and children in document order. Return `.ignored`
+for comments and non-SVG subtrees and `nil` after the last child. Limit
+the original parse separately. The metadata scan uses the untrusted
+limits by default and visits descendants for same-document ID references.
 
 ## Drawing an image
 

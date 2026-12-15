@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="30"
+     role="img" aria-labelledby="job result" aria-describedby="counts">
+  <title>CI</title>
+  <desc id="counts">All 18 tests passed.</desc>
+  <rect width="128" height="30" rx="5" fill="#175b40"/>
+  <text x="12" y="20" fill="white" font-family="Arial" font-size="14">
+    <tspan id="job">Build</tspan> <tspan id="result">passed</tspan>
+  </text>
+</svg>

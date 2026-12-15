@@ -44,8 +44,13 @@ import CoreGraphics
 public struct SVG: Hashable, Sendable {
     public private(set) var size: CGSize
 
-    /// The plain text of the outer SVG's first title and desc elements, up to 4,096 Unicode scalars each.
+    /// The outer SVG's first title as plain text, up to 4,096 Unicode scalars.
     public private(set) var title: String?
+
+    /// Static name from the root's aria-labelledby, aria-label or title, up to 4,096 Unicode scalars.
+    public private(set) var accessibilityLabel: String?
+
+    /// Description from aria-describedby, aria-description or desc, up to 4,096 Unicode scalars.
     public private(set) var accessibilityDescription: String?
 
     /// The drawing consists of grid-aligned shapes requesting crisp edges. When replaying a vector PDF of
@@ -186,6 +191,7 @@ extension SVG {
         self.size = CGSize(width: CGFloat(dom.width), height: CGFloat(dom.height))
 
         self.title = dom.title
+        self.accessibilityLabel = dom.accessibilityLabel
         self.accessibilityDescription = dom.accessibilityDescription
 
         // To create the draw commands:
@@ -216,9 +222,15 @@ public enum Image {}
 
 public struct SVG: Sendable {
     public let size: CGSize
+    public let title: String?
+    public let accessibilityLabel: String?
+    public let accessibilityDescription: String?
 
     init(dom: DOM.SVG, options: Options) {
         self.size = CGSize(width: CGFloat(dom.width), height: CGFloat(dom.height))
+        self.title = dom.title
+        self.accessibilityLabel = dom.accessibilityLabel
+        self.accessibilityDescription = dom.accessibilityDescription
     }
 
     public struct Options: OptionSet {

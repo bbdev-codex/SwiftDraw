@@ -46,6 +46,7 @@ extension SVG {
         var estimate = RetainedByteEstimate()
         estimate.add(MemoryLayout<Self>.stride)
         estimate.add(title?.utf8.count ?? 0)
+        estimate.add(accessibilityLabel?.utf8.count ?? 0)
         estimate.add(accessibilityDescription?.utf8.count ?? 0)
         estimate.measure(commands)
         return estimate.bytes

@@ -44,13 +44,15 @@ package extension XMLParser {
         let viewBox: DOM.SVG.ViewBox? = try parseViewBox(try att.parseString("viewBox"))
 
         let isRoot = lengthContext.viewports.isEmpty
+        var metadata = SVGRootMetadata<XML.Element>()
         let styles = parseStyleSheetElements(within: e)
         if isRoot {
+            try metadata.readReferences(in: e, using: .xml)
             // selectors are matched against the whole document tree before its elements are parsed
             styleContext.matcher = DOM.StyleSheet.Matcher(sheets: styles, root: e)
             lengthContext.fontSize = rootFontSize(e)
             lengthContext.symbolViewports = makeSymbolUseSizes(within: e)
-            referenceContext.firstWithID = Self.firstElementsWithID(within: e)
+            referenceContext.firstWithID = try Self.firstElementsWithID(within: e, metadata: &metadata)
         }
         defer {
             if isRoot {
@@ -134,8 +136,12 @@ package extension XMLParser {
         parseConditionalAttributes(att, into: svg)
 
         if isRoot {
-            svg.title = Self.metadata("title", in: e)
-            svg.accessibilityDescription = Self.metadata("desc", in: e)
+            (svg.title, svg.accessibilityLabel, svg.accessibilityDescription) = try metadata.resolve(
+                e,
+                using: .xml,
+                title: e.children.first { $0.name == "title" }?.innerText,
+                description: e.children.first { $0.name == "desc" }?.innerText
+            )
             try parseUnreachedElements(within: e)
             svg.elementsByID = referenceContext.elements
         }
@@ -143,24 +149,25 @@ package extension XMLParser {
         return svg
     }
 
-    /// Keep plain, direct descriptions separate from the title and desc of individual shapes.
-    private static func metadata(_ name: String, in root: XML.Element) -> String? {
-        guard let text = root.children.first(where: { $0.name == name })?.innerText else { return nil }
-        let value = String(text.unicodeScalars.prefix(4096)).split(whereSeparator: { $0.isWhitespace })
-            .joined(separator: " ")
-        return value.isEmpty ? nil : value
-    }
-
     /// The XML elements that are the first in the document with their id: as `getElementById`,
     /// a `<use>` references only the first, whatever its kind.
-    static func firstElementsWithID(within root: XML.Element) -> [String: XML.Element] {
+    private static func firstElementsWithID(
+        within root: XML.Element,
+        metadata: inout SVGRootMetadata<XML.Element>
+    ) throws -> [String: XML.Element] {
         var first = [String: XML.Element]()
-        var stack = [root]
-        while let element = stack.popLast() {
-            if let id = element.attributes["id"], first[id] == nil {
-                first[id] = element
+        var stack = [(root, false)]
+        while let (element, insideCode) = stack.popLast() {
+            // SwiftDraw fork change. A malformed script or style may itself contain XML elements
+            // with IDs. Keep the graphics index intact while excluding those bodies from speech.
+            let excluded = insideCode || element.name == "script" || element.name == "style"
+            if let id = element.attributes["id"] {
+                if first[id] == nil { first[id] = element }
+                try metadata.record(id, element: element, isRoot: element === root, excluded: excluded)
             }
-            stack.append(contentsOf: element.children.reversed())
+            for child in element.children.reversed() {
+                stack.append((child, excluded))
+            }
         }
         return first
     }
