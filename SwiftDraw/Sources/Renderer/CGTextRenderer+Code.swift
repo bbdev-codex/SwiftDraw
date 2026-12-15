@@ -58,7 +58,7 @@ public extension CGTextRenderer {
         precision: Int
     ) throws -> String {
         // SwiftDraw fork change. Charge the source and layer expansion to a single operation.
-        try SVGExecution.run(limits: .default) {
+        try SVGExecution.parsing(limits: .default) {
             let svg = try DOM.SVG.parse(fileURL: fileURL)
             let size = makeSize(svg: svg, size: size)
             let identifier = fileURL.lastPathComponent
@@ -80,7 +80,7 @@ public extension CGTextRenderer {
     }
 
     static func render(data: Data, options: SVG.Options, api: CGTextRenderer.API, precision: Int) throws -> String {
-        try SVGExecution.run(limits: .default) {
+        try SVGExecution.parsing(limits: .default) {
             let svg = try DOM.SVG.parse(data: data)
             let size = makeSize(svg: svg, size: nil)
             return cgCodeText(
@@ -95,7 +95,7 @@ public extension CGTextRenderer {
     }
 
     static func renderPath(from svgPath: String) throws -> String {
-        try SVGExecution.run(limits: .default) {
+        try SVGExecution.parsing(limits: .default) {
             try SVGExecution.charge(.inputBytes, svgPath.utf8.count)
             let domPath = try XMLParser().parsePath(from: svgPath)
             let layerPath = try LayerTree.Builder.createPath(from: domPath)

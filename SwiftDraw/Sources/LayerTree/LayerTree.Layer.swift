@@ -273,7 +273,7 @@ extension LayerTree {
         var unicodeBidi: DOM.UnicodeBidi = .normal
         var language: String?
 
-        enum Font: Hashable {
+        enum Font: Hashable, Sendable {
             /// CSS system-ui is distinct from a quoted family, even without Core Text.
             case systemUI
             case truetype(Data)
@@ -291,7 +291,7 @@ extension LayerTree {
     /// Faux bold and oblique, drawn on a face's glyph outlines as WebKit does: bold adds a copy of each
     /// glyph offset horizontally by 1/36 of the font size (and widens its advance as much), oblique skews
     /// each glyph by 14° about the baseline.
-    struct FontSynthesis: OptionSet, Hashable {
+    struct FontSynthesis: OptionSet, Hashable, Sendable {
         let rawValue: Int
         static let bold = FontSynthesis(rawValue: 1 << 0)
         static let oblique = FontSynthesis(rawValue: 1 << 1)

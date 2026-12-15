@@ -526,11 +526,12 @@ struct CGProvider: RendererTypeProvider {
     static func fontForMetrics(
         for candidate: LayerTree.TextAttributes.Font,
         weight: Int,
-        isItalic: Bool
+        isItalic: Bool,
+        size: CGFloat = 1
     ) -> CTFont? {
         var font: CTFont?
         fontLookup.withLock { _ in
-            font = createCTFont(for: candidate, size: 1, weight: weight, isItalic: isItalic)
+            font = createCTFont(for: candidate, size: size, weight: weight, isItalic: isItalic)
         }
         return font
     }

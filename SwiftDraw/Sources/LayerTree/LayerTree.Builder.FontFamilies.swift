@@ -6,7 +6,7 @@ import SwiftDrawDOM
 extension LayerTree.Builder {
     /// CSS Fonts 4 §5.1. Fold case without locale tailoring or normalization. String keys would
     /// implicitly identify canonically equivalent spellings. Keep folded bytes and document order.
-    struct FontFaceIndex {
+    struct FontFaceIndex: Sendable {
         private var families: [Data: [DOM.FontFace]] = [:]
 
         init(_ styles: [DOM.StyleSheet]) {

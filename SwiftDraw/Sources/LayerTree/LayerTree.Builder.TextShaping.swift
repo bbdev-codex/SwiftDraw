@@ -287,8 +287,17 @@ extension LayerTree.Builder {
     /// Local Helvetica, Times and Courier need additional headroom in web documents.
     /// Embedded fonts already carry the metrics selected by the author.
     static func browserAscent(of face: CTFont, attributes: LayerTree.TextAttributes) -> LayerTree.Float {
+        browserAscent(of: face, primary: attributes.font.first)
+    }
+
+    static func normalLineHeight(ascent: LayerTree.Float, face: CTFont) -> LayerTree.Float {
+        ascent.rounded() + LayerTree.Float(CTFontGetDescent(face)).rounded()
+            + LayerTree.Float(CTFontGetLeading(face)).rounded()
+    }
+
+    static func browserAscent(of face: CTFont, primary: LayerTree.TextAttributes.Font?) -> LayerTree.Float {
         let ascent = LayerTree.Float(CTFontGetAscent(face))
-        switch attributes.font.first {
+        switch primary {
         case .truetype, .synthesized: return ascent
         default:
             let family = CTFontCopyFamilyName(face) as String

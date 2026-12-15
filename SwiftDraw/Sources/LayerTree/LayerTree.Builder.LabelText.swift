@@ -27,7 +27,7 @@ extension LayerTree.Builder.LabelLayout {
             self.face = CGProvider.createCTFont(for: attributes)
             self.ascent = LayerTree.Builder.browserAscent(of: face, attributes: attributes)
             self.descent = Float(CTFontGetDescent(face))
-            self.normalHeight = self.ascent.rounded() + self.descent.rounded() + Float(CTFontGetLeading(face)).rounded()
+            self.normalHeight = LayerTree.Builder.normalLineHeight(ascent: self.ascent, face: face)
         }
     }
 

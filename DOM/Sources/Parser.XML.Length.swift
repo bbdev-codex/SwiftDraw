@@ -82,6 +82,7 @@ package extension XMLParser {
             default: result = DOM.Float(number.apply(unit: unit))
             }
         } else if let unit = scanner.scanDocumentUnit(), scanner.isEOF {
+            if number == 0, unit == .lh || unit == .rlh { return 0 }
             guard let scale = lengthContext.document.scale(for: unit, font: lengthContext.font) else {
                 return nil
             }

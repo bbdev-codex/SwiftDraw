@@ -32,7 +32,6 @@
 // Convert a DOM.SVG into a layer tree
 
 import SwiftDrawDOM
-import SwiftDrawWOFF
 import Foundation
 
 extension LayerTree {
@@ -43,7 +42,7 @@ extension LayerTree {
         // SwiftDraw fork change. A referenced element still uses its document's root units.
         let document: DOM.DocumentLengths
         let definitions: DefinitionIndex
-        private let fontFaces: FontFaceIndex
+        private let fonts: DocumentFonts
         /// The user's preferred languages for `systemLanguage` (BCP 47 tags, most preferred first).
         let languages: [String]
         /// A disabled filter must not resolve references, consume expansion work or hide its target.
@@ -59,7 +58,6 @@ extension LayerTree {
             var elements = Set<AnyHashable>()
             var depth = 0
             var switchDepth = 0
-            var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
             var imagePayloads = [ObjectIdentifier: (value: ImagePayload?, reported: Bool)]()
             let imageMeasurements = ImageMeasurements()
             var total = 0
@@ -93,12 +91,13 @@ extension LayerTree {
             self.ancestorDepth = ancestorDepth
             self.filtersEnabled = filtersEnabled
             self.svg = svg
+            self.fonts = (svg.fontMeasurements as? DocumentFonts) ?? DocumentFonts(styles: svg.styles)
             self.document = DOM.DocumentLengths(
                 root: DOM.presentationAttributes(for: svg, styles: svg.styles),
-                viewport: .init(width: svg.width, height: svg.height)
+                viewport: .init(width: svg.width, height: svg.height),
+                fonts: svg.fontMeasurements
             )
             self.definitions = DefinitionIndex(svg.defs)
-            self.fontFaces = FontFaceIndex(svg.styles)
             self.languages = languages
         }
 
@@ -995,57 +994,26 @@ extension LayerTree.Builder {
         )
     }
 
+    // SwiftDraw fork change. Intrinsic dimensions can be the first use of a
+    // private font. Reuse the same source index and bytes when laying out text.
     func makeFonts(
-        with font: DOM.FontFamily,
+        with family: DOM.FontFamily,
         weight: Int = 400,
         style: DOM.FontStyle = .normal
     ) -> [LayerTree.TextAttributes.Font] {
-        switch font {
-        case .name(let name):
-            return makeFonts(faceName: name, weight: weight, style: style)
-        case .keyword(.serif):
-            return [.name("Times")]
-        case .keyword(.sansSerif):
-            return [.name("Helvetica")]
-        case .keyword(.systemUI):
-            return [.systemUI]
-        case .keyword(.monospace):
-            return [.name("Courier")]
-        case .keyword(.fantasy):
-            return [.name("Papyrus")]
-        case .keyword(.cursive):
-            return [.name("Apple Chancery")]
-        }
+        fonts.makeFonts(with: family, weight: weight, style: style)
     }
 
-    /// The `@font-face` fonts of a family that best match the weight and style, or the family by name
-    /// when the document declares none (the renderer then picks the weight and style from the system).
     func makeFonts(
         faceName: String,
         weight: Int = 400,
         style: DOM.FontStyle = .normal
     ) -> [LayerTree.TextAttributes.Font] {
-        let candidates = fontFaces.faces(for: faceName)
-        guard !candidates.isEmpty else { return [.name(faceName)] }
-        guard SVGResourceBudget.spend(128 * candidates.count) else { return [] }
-        let faces = Self.matchFontFaces(candidates, weight: weight, style: style)
-        // Stop at the first available source for each matching face. A miss may advance the
-        // cascade, while a cancelled or exhausted lookup must stop the entire walk.
-        var fonts: [LayerTree.TextAttributes.Font] = []
-        for face in faces {
-            for source in face.src {
-                guard SVGResourceBudget.spend(128) else { return [] }
-                guard let font = try? makeFont(for: source) else { continue }
-                let synthesis = Self.makeFontSynthesis(for: face, weight: weight, style: style)
-                fonts.append(synthesis.isEmpty ? font : .synthesized(font, synthesis))
-                break
-            }
-        }
+        makeFonts(with: .name(faceName), weight: weight, style: style)
+    }
 
-        guard !fonts.isEmpty else {
-            return [.name(faceName)]
-        }
-        return fonts
+    func makeFont(for source: DOM.FontFace.Source) throws -> LayerTree.TextAttributes.Font {
+        try fonts.makeFont(for: source)
     }
 
     /// CSS Fonts 4 §5.2 font matching: the faces of one family closest in style, then in weight. Every face
@@ -1096,63 +1064,6 @@ extension LayerTree.Builder {
             faceWeight: min(max(weight, face.weight.lowerBound), face.weight.upperBound),
             faceIsItalic: face.style != .normal
         )
-    }
-
-    func makeFont(for source: DOM.FontFace.Source) throws -> LayerTree.TextAttributes.Font {
-        switch source {
-        case .local(let name):
-            try SVGResourceBudget.charge(.work, name.utf8.count)
-            // CSS Fonts 4 §4.3.2: an installed face by full name or PostScript name; when it is not
-            // installed this source fails and the next one in `src` is tried
-            #if canImport(CoreText)
-            guard let postScriptName = CGProvider.installedFontPostScriptName(name) else {
-                throw LayerTree.Error.invalid("font not installed: \(name)")
-            }
-            return .postScript(postScriptName)
-            #else
-            return .postScript(name)
-            #endif
-        case let .url(url: url, format: format):
-            // SwiftDraw fork change. Data fonts are private to this document. Keep successes and failures
-            // so a long text with many runs never repeatedly decodes the same source.
-            if let cached = active.embeddedFonts[source] { return try cached.get() }
-            let result = Result { try Self.decodeEmbeddedFont(url: url, format: format) }
-            active.embeddedFonts[source] = result
-            return try result.get()
-        }
-    }
-
-    private static func decodeEmbeddedFont(url: URL, format: String?) throws -> LayerTree.TextAttributes.Font {
-        guard let (mime, data) = url.decodedData else {
-            throw LayerTree.Error.invalid("unavailable embedded font")
-        }
-        func reserve(_ bytes: Int) throws {
-            try SVGResourceBudget.charge(.fontBytes, bytes)
-        }
-
-        // Always process compressed headers here. A mislabeled font must not reach the platform's
-        // font reader as a nominally small uncompressed sfnt file.
-        let format = format?.lowercased()
-        if data.starts(with: "wOFF".utf8) || mime == "font/woff" || format == "woff" {
-            #if canImport(Compression)
-            return try .truetype(WOFFDecoder.decodeWOFF(data, reservingBytes: reserve))
-            #else
-            throw LayerTree.Error.invalid("unsupported WOFF font")
-            #endif
-        }
-        if data.starts(with: "wOF2".utf8) || mime == "font/woff2" || format == "woff2" {
-            #if canImport(Compression)
-            return try .truetype(WOFFDecoder.decodeWOFF2(data, reservingBytes: reserve))
-            #else
-            throw LayerTree.Error.invalid("unsupported WOFF2 font")
-            #endif
-        }
-        guard
-            ["font/truetype", "font/ttf", "font/opentype", "font/otf"].contains(mime)
-                || format == "truetype" || format == "opentype"
-        else { throw LayerTree.Error.invalid("unsupported embedded font") }
-        try reserve(data.count)
-        return .truetype(data)
     }
 
     func makePattern(for element: DOM.Pattern, bounds: LayerTree.Rect? = nil) -> LayerTree.Pattern {

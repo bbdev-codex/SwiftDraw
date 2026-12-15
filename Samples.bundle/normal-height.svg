@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="144" viewBox="0 0 288 144"
+     font-family="serif" font-size="80">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>One line in the current font and one in the root font</title>
+  <rect width="288" height="144" fill="#142d38"/>
+  <path d="M144 12V132" fill="none" stroke="#44616b" stroke-width="2"/>
+  <g fill="#81dbca">
+    <rect x="16" y="16" width="1lh" height="16"/>
+    <rect x="160" y="16" width="1rlh" height="16"/>
+  </g>
+  <g font-family="PingFang SC, sans-serif" fill="#ffcd67">
+    <rect x="16" y="48" width="1lh" height="16"/>
+    <rect x="160" y="48" width="1rlh" height="16"/>
+  </g>
+  <g font-family="Apple Color Emoji" fill="#ffa07b">
+    <rect x="16" y="80" width="1lh" height="16"/>
+    <rect x="160" y="80" width="1rlh" height="16"/>
+  </g>
+  <g font-family="system-ui" font-size="48" fill="#9bc7ff">
+    <rect x="16" y="112" width="1lh" height="16"/>
+    <rect x="160" y="112" width="1rlh" height="16"/>
+  </g>
+</svg>

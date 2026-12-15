@@ -1,5 +1,12 @@
 // SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt.
 
+/// Supplied by the drawing backend when a native font engine is available.
+/// A single document owns its private faces, from the first intrinsic-size
+/// calculation through generation of its drawing commands.
+package protocol SVGFontMeasurements: AnyObject, Sendable {
+    func normalLineHeight(for metrics: DOM.FontMetrics) -> DOM.Float?
+}
+
 package extension DOM {
     /// CSS Values 4 §6.1. Keep these separate from absolute units. A scanner
     /// without the document and the cascade cannot convert them to pixels.
@@ -15,6 +22,7 @@ package extension DOM {
         package let unit: DocumentUnit
 
         package func resolve(in document: DocumentLengths, font: FontMetrics) -> Float? {
+            if value == 0, unit == .lh || unit == .rlh { return 0 }
             guard let scale = document.scale(for: unit, font: font) else { return nil }
             let length = value * scale
             return length.isFinite ? length : nil
@@ -41,11 +49,13 @@ package extension DOM {
             self.size = size
         }
 
-        /// CSS 2.2 §10.8.1. Use a portable estimate of normal in the DOM.
-        /// Label layout with an actual face uses that font's own metrics.
-        package var lineSize: Float {
+        /// The DOM also runs without an Apple text engine. Keep the portable
+        /// estimate when no native measurements were supplied for this document.
+        fileprivate func lineSize(using fonts: (any SVGFontMeasurements)?) -> Float {
             switch height {
-            case .normal: return size * 1.2
+            case .normal:
+                guard size > 0 else { return 0 }
+                return fonts?.normalLineHeight(for: self) ?? size * 1.2
             case .multiplier(let scale): return size * scale
             case .points(let length): return length
             }
@@ -133,6 +143,11 @@ package extension DOM {
     /// The outer drawing establishes a fixed viewport. Nested viewBoxes change
     /// the percentage basis, but never the size of a viewport unit.
     struct DocumentLengths: Sendable {
+        // The task only indicates which engine to use. Neither font data nor
+        // the result of a lookup can leak across SVG document boundaries.
+        @TaskLocal package static var makeFonts: (@Sendable ([DOM.StyleSheet]) -> any SVGFontMeasurements)?
+        package private(set) var fonts: (any SVGFontMeasurements)?
+
         /// SVG 2 §8.9. The normalized diagonal of two finite sides fits in a Float
         /// even when their squares overflow, or are too small to represent.
         package static func normalizedDiagonal(_ width: Float, _ height: Float) -> Float {
@@ -150,8 +165,13 @@ package extension DOM {
             self.vertical = vertical
         }
 
-        package init(root: DOM.PresentationAttributes, viewport: XMLParser.Viewport?) {
+        package init(
+            root: DOM.PresentationAttributes,
+            viewport: XMLParser.Viewport?,
+            fonts: (any SVGFontMeasurements)? = nil
+        ) {
             self.init(viewport: viewport, vertical: (root.writingMode ?? .horizontal) != .horizontal)
+            self.fonts = fonts
             self.root = self.root.applying(root, in: self, isRoot: true)
         }
 
@@ -165,8 +185,8 @@ package extension DOM {
             case .rch: return root.zeroAdvance
             case .ch: return font.zeroAdvance
             case .ic: return font.size
-            case .lh: return font.lineSize
-            case .rlh: return root.lineSize
+            case .lh: return font.lineSize(using: fonts)
+            case .rlh: return root.lineSize(using: fonts)
             case .vw: side = viewport?.width
             case .vh: side = viewport?.height
             case .vi: side = vertical ? viewport?.height : viewport?.width

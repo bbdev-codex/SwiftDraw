@@ -48,7 +48,7 @@ package extension DOM {
         }
     }
 
-    struct FontFace: Hashable {
+    struct FontFace: Hashable, Sendable {
         package var family: String
         /// The `src` descriptor: sources in order of preference; the first one that loads is used.
         package var src: [Source]
@@ -57,7 +57,7 @@ package extension DOM {
         /// The `font-style` descriptor. Defaults to normal.
         package var style: FontStyle
 
-        package enum Source: Hashable {
+        package enum Source: Hashable, Sendable {
             case url(url: DOM.URL, format: String?)
             /// An installed font by its full name or PostScript name (CSS Fonts 4 §4.3.2).
             case local(String)

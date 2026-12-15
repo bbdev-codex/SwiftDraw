@@ -67,7 +67,11 @@ package extension XMLParser {
             styleContext.matcher = DOM.StyleSheet.Matcher(sheets: styles, root: e)
             let attributes = cascadedAttributes(e)
             rootAttributes = attributes
-            lengthContext.document = .init(root: attributes, viewport: defaultViewport)
+            lengthContext.document = .init(
+                root: attributes,
+                viewport: defaultViewport,
+                fonts: DOM.DocumentLengths.makeFonts?(styles)
+            )
             lengthContext.font = lengthContext.document.root
             referenceContext.firstWithID = try Self.firstElementsWithID(
                 within: e,
@@ -135,7 +139,8 @@ package extension XMLParser {
 
         if let rootAttributes {
             let viewport = Viewport(width: svg.width, height: svg.height)
-            lengthContext.document = .init(root: rootAttributes, viewport: viewport)
+            svg.fontMeasurements = lengthContext.document.fonts
+            lengthContext.document = .init(root: rootAttributes, viewport: viewport, fonts: svg.fontMeasurements)
             lengthContext.font = lengthContext.document.root
             if needsDefinitionLengths { try indexDefinitionLengths(in: e, hasStyles: !styles.isEmpty) }
         }

@@ -46,6 +46,9 @@ package extension DOM {
 
         package var childElements = [GraphicsElement]()
 
+        // SwiftDraw fork change. Keep the document's measurements through
+        // command generation, including for independently parsed child SVGs.
+        package var fontMeasurements: (any SVGFontMeasurements)?
         package var styles = [StyleSheet]()
         package var defs = Defs()
         /// The graphics elements a `<use>` can reference, by id: the first element in the document

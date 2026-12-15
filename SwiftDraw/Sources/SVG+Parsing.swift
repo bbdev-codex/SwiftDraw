@@ -94,7 +94,7 @@ public extension SVG {
             handler = LogSink.diagnostics
         }
         self = try LogSink.$diagnostics.withValue(handler) {
-            try SVGExecution.run(limits: limits) {
+            try SVGExecution.parsing(limits: limits) {
                 let viewport = try defaultViewport.map { size in
                     let w = DOM.Coordinate(size.width)
                     let h = DOM.Coordinate(size.height)

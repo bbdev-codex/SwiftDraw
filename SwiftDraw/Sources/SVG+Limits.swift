@@ -197,6 +197,18 @@ public extension SVG {
 typealias SVGExecution = SVGResourceBudget
 
 extension SVGExecution {
+    /// Only a parse needs a measurement engine. Drawing cached commands has no
+    /// dependency on the font catalogs of other calls or documents.
+    static func parsing<Result>(limits: SVG.Limits, _ body: () throws -> Result) throws -> Result {
+        #if canImport(CoreText) && canImport(CoreGraphics)
+        return try DOM.DocumentLengths.$makeFonts.withValue({ LayerTree.Builder.DocumentFonts(styles: $0) }) {
+            try run(limits: limits, body)
+        }
+        #else
+        return try run(limits: limits, body)
+        #endif
+    }
+
     static func run<Result>(limits: SVG.Limits, _ body: () throws -> Result) throws -> Result {
         do {
             return try run(configuration: limits.policy, body)
