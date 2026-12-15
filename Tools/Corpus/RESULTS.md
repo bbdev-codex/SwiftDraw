@@ -1437,3 +1437,84 @@ and combined size from 118,599,569 to 118,371,482 bytes.
   diagnostic, 12 page budget, 12 raster and 19 font controls kept their
   previous results. The 195 images extracted from 71 raster-bearing pages
   matched the earlier decoded bytes.
+
+## Revision fe65e87
+
+[fe65e87](https://github.com/bbdev-codex/SwiftDraw/tree/fe65e87dccdfa0b178baaeae3a5e286781a9a034)
+changed 19 of the 2,861 previous renders on each path. All 19 were
+in the 2× resvg suite. Sixteen use context paints, two pass colors
+through successive instances and one repeats the start of a path.
+Each CLI result moved closer to resvg and further from WebKit.
+[Per-file results](Review/paint-fe65e87.tsv) include the two unchanged
+context fixtures as well. Percentages compare CLI output with each
+reference at a channel threshold of 32 after blur. A dash means the
+file has no region manifest.
+
+### Colors, patterns and arrows
+
+| Checks on each path | aa55743 | fe65e87 | WebKit | resvg |
+| --- | ---: | ---: | ---: | ---: |
+| [18 context files](context-regions.json) at 2× | 30/124 | 124/124 | 28/124 | 116/124 |
+| [Two new samples](routing-regions.json) at each of 1×, 2× and 3× | 16/38 | 38/38 | 13/38 | 38/38 |
+
+The CLI, direct bitmap and PDF replay each gave the SwiftDraw counts
+above. The full native run used 400-pixel squares for 17 context files
+and a 300-pixel square for the text-decoration case. We projected both
+corners of each check to the actual grid and rounded them individually.
+A second render at the CLI sizes gave the same pass counts.
+
+* In the nested color example the outer green stroke supplies the fill
+  and the blue fill supplies the stroke. At 400 × 400, both native paths
+  matched all 90,000 interior pixels and 5,120 stroke pixels. Removing
+  the outer colors left these same pixels clear. For a pixel center
+  `(x, y)` in the 200-unit viewBox, use `d = max(|x−100|, |y−100|)`.
+  Check `d < 75` inside and `79 < d < 81` on the edge. Allow five
+  levels per RGBA channel and ignore RGB on clear pixels.
+* In the rotated object-box pattern, the projected vertices predicted
+  all 9,216 tested pixels in each native output, up from 2,882.
+  Use tile coordinates `(x+y−75)/23` and `(y−x+105)/23`. Inspect pixel
+  centers in the central 46% of each dimension, leaving at least 0.12
+  tile widths from integer and half-integer lines on both axes. Allow
+  20 levels per channel over white. The current outputs matched exactly,
+  as did all 8,836 plain and 9,116 rotated user-space samples.
+* The repeated point in `orient=auto-on-M-L-L-with-zero-length-L` put
+  the arrow on a horizontal axis. Its first usable direction goes from
+  (40, 60) to (160, 140). In each native output 2,276 of 2,276 pixel
+  centers now agree with the tilted triangle, up from 2,089. Rotate
+  each offset from (40, 60) by `−atan2(80,120)` to get `(u, v)`.
+  Within 13 units of the origin on each original axis, use
+  `min(u+10, (0.3×(10−u)−|v|)/√1.09)` as the signed margin.
+  Skip absolute margins below one unit. Positive margins should have
+  premultiplied blue minus premultiplied red above 90 on an 8-bit scale.
+
+### Corpus totals at fe65e87
+
+The [23 groups](Replay/verification-fe65e87.tsv) include 261 samples.
+The table keeps the historical probes separate. Four text-decoration
+checks already occur in the external group. The additional manifests
+contribute 120 unique external checks and 114 sample checks across the
+three scales. Each SwiftDraw path passed all 234.
+
+* The CLI rendered 2,867 of 2,879 inputs and passed 2,265/2,265 original
+  checks. We verified 5,720 archived reference images and rendered 12
+  new references for the two samples.
+* Native drawing produced 2,867 pairs from 2,880 attempts. Of these,
+  2,855 scored below 1% over both backgrounds, including all 2,165 at 2×.
+  Direct drawing and replay each passed 2,224/2,241 original checks.
+  The 17 oversized 3× Ibex checks passed on the
+  [separate fitted export](Replay/ibex-auto-fit.tsv).
+* The 19 changes scored zero between direct drawing and replay over
+  both mattes. Twelve pairs were pixel-identical. In the other seven
+  the largest RGB difference over either matte was five levels.
+  Compared with the previous pairs, total absolute RGB error decreased
+  for two documents and increased for five.
+* The previous pages grew from 118,388,276 to 118,408,402 PDF bytes.
+  The last seven columns compare the original set only. Seventeen
+  changed pages had different stream payloads. Two pattern pages
+  retained the same streams and changed the `/Matrix` entries in the
+  pattern dictionaries. The six new exports added 39,606 bytes.
+* Rejections and all 49 missing-content reports stayed the same.
+  The diagnostic, page-budget, raster and font controls retained their
+  results. All 195 images extracted from 71 pages matched the earlier
+  decoded bytes. The opacity checks passed at all three scales. The
+  2× crisp geometry replay still differs by up to two levels in 12 pixels.
