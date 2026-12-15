@@ -1,0 +1,113 @@
+# Verifying positions against geometry in the same drawing
+
+SwiftDraw [`4a5e656`](https://github.com/bbdev-codex/SwiftDraw/tree/4a5e656359125525537349b1478556d24d9f4af0)
+passed both [checks](../check-positions.py) at 1×, 2× and 3× in the CLI,
+direct drawing and PDF replay on macOS 27.2.1. The older `fe65e87` CLI
+failed both at every scale. Each check uses a control in the artwork
+itself, independent of any renderer's overall similarity score.
+
+## A rule between pixels
+
+The three panels in [filter-flood-hairlines.svg](../../../Samples.bundle/filter-flood-hairlines.svg)
+use a filter region, a primitive subregion and ordinary rectangles.
+All should show the same pair of lines. A [flood](https://www.w3.org/TR/filter-effects-1/#feFloodElement)
+covers the resolved subregion. No source image contributes to these filters.
+
+| At 2× | Rendered panels |
+| --- | --- |
+| SwiftDraw `fe65e87` | ![Filtered vertical lines disappear](Hairlines/fe65e87.png) |
+| SwiftDraw `4a5e656` | ![Both filtered crosses match the control](Hairlines/4a5e656.png) |
+| WebKit 22625.2.8.11.9 | ![The first two crosses have wider lines](Hairlines/webkit.png) |
+| resvg 0.51.0 | ![One filtered line moves to one side and the other spans two solid columns](Hairlines/resvg.png) |
+
+These PNGs show a sample authored for this fork under the [project license](../../../LICENSE.txt).
+Compare each 72 × 80 unit panel with the third one in the same PNG, counting
+pixels with any different RGBA channel. Each pair in the table gives
+the counts for the first and second panels. Small differences can reflect
+edge rounding. The additional channel check distinguishes them from lost
+or fully opaque rules.
+
+| Scale | `fe65e87` | `4a5e656` on each path | WebKit | resvg |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 204 / 204 | 0 / 0 | 204 / 204 | 204 / 204 |
+| 2× | 412 / 412 | 0 / 0 | 817 / 817 | 412 / 412 |
+| 3× | 616 / 616 | 0 / 0 | 1,548 / 1,548 | 474 / 616 |
+
+The 0.35-unit yellow line straddles a pixel boundary. At 2× its width
+is 0.7 pixels. Each adjacent column should receive 35% of the paint.
+The paper has a red component of 24 and the line 246. Away from the
+crossing, expect a red component of 24 + 0.35 × 222 ≈ 102 on both sides.
+
+* Previously both filtered pairs read (24, 24). SwiftDraw now gives
+  (101, 101) in all three panels. WebKit gives (246, 246) in the first
+  two and (102, 102) in the third. resvg gives (246, 24), (246, 246)
+  and (80, 80).
+* For the 0.7-unit horizontal line the same check uses green. The new
+  values are (176, 176) in every panel. A missing control or a whole
+  image snapped to the pixel grid also fails.
+
+With [the threshold of eight](Thresholds.md), the new CLI result is
+slightly farther from both references than 0.31.0. We retained the flag.
+The coverage test and independent PDF replay support the vector result.
+
+## Position lists across a grapheme
+
+In [text-scalar-positions.svg](../../../Samples.bundle/text-scalar-positions.svg)
+the two rows should agree at x = 70, 116, 242 and 288. The lower accent
+takes a slot, as do the joiner and laptop in the emoji. The
+[SVG 2 layout algorithm](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm)
+indexes addressable characters by code point while keeping the visible
+cluster together. [The implementation notes](../../../Documentation/SVGText.md#text-content-and-positioning)
+describe absolute and relative positions.
+
+The test registers the two rows 53 units apart and compares the shapes
+of each A and B. A pixel counts if it is opaque with red below 130. A
+letter in the upper row must cover at least 100 square units and each
+intersection must cover at least 85% of its union. At 2× the four overlaps
+went from 23.4%, 0%, 0%, 0% to 98.4%, 98.8%, 98.4%, 98.8%. The lowest
+new overlap was 90.4% at 1×. Removing the extra positions corresponding
+to the accent, joiner and laptop before rendering with `fe65e87` also
+reproduced all pixels of the new output at 2×.
+
+There are two additional font-dependent checks. Look for the acute
+over each e and the gold areas in the two faces. The 2× Mac render
+gives 11 square units per accent and 462 and 148 for the faces.
+WebKit placed the letters correctly but showed a laptop over the second
+face. resvg separated the lower accent and used missing glyphs for the
+emoji. The thresholds assume Helvetica and Apple Color Emoji. Check
+installed fonts when reproducing on another machine. System emoji images
+are omitted from this archive.
+
+## Reproduction
+
+Use the [Release binaries](../README.md) on macOS, with Python 3 and
+ImageMagick 7. From the repository root run
+
+```sh
+set -eu
+root=$(mktemp -d)
+mkdir "$root/input"
+for sample in filter-flood-hairlines text-scalar-positions
+do
+  cp "Samples.bundle/$sample.svg" "$root/input"
+done
+cli=.build/release/swiftdrawcli
+pdf_tool=Tools/swiftdraw-diff/.build/release/swiftdraw-pdf-diff
+for s in 1 2 3
+do
+  mkdir "$root/cli-$s"
+  for svg in "$root/input/"*.svg
+  do
+    name=$(basename "$svg" .svg)
+    "$cli" "$svg" --format png --scale "${s}x" --output "$root/cli-$s/$name.png"
+  done
+  "$pdf_tool" --scale "$s" --filter-downsampling 4 --out "$root/pdf-$s" "$root/input"
+  python3 -B Tools/Corpus/check-positions.py "$root/cli-$s" \
+    "$root/pdf-$s/direct" "$root/pdf-$s/pdf"
+done
+```
+
+For a reference, pass `$root/input` to [`swiftdraw-diff report`](../../swiftdraw-diff)
+with the same scale, `--resvg` and a fresh output directory. Inspect each
+reference with the same script. Nonzero exits for the two references
+are expected on this host.

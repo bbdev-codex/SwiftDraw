@@ -8,6 +8,9 @@ See the [comparison results](RESULTS.md) for measured differences and their caus
 The [context paint review](Review/Context.md) includes a worked example where
 the reference renderers disagree. It also shows how to use the offline
 [connector and marker checks](routing-regions.json) at three scales.
+The [letter and line comparisons](Review/Positions.md) check each renderer
+against controls in the same sample, including thin lines that both
+external references round to whole pixels.
 
 From the repository root, with resvg installed, compare the same inputs on both
 revisions. Pick a new output directory for each run. The renderer replaces its

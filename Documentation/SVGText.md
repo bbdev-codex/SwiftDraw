@@ -4,6 +4,15 @@ SwiftDraw shapes SVG labels with Core Text. Outline commands preserve vector tex
 
 ## Text content and positioning
 
+- [SVG positioning lists](https://www.w3.org/TR/SVG2/text.html#TextLayoutAlgorithm)
+  count Unicode code points. In `<text x="10 65 120 175">e&#x301;BC</text>`
+  the accented e stays together at 10. B and C start at 120 and 175.
+  Within a grapheme, the first position wins. Additional absolute coordinates
+  are skipped, relative offsets accumulate for the following grapheme and the
+  final rotation repeats. A single supplementary emoji occupies one slot.
+  The [joined emoji in the sample](../Samples.bundle/text-scalar-positions.svg)
+  occupies three. Nested spans can override individual list entries before
+  the relative offsets are applied. The same cursor continues across a path.
 - An `a` inside a text run contributes styled spans. Links never execute. A local `tref` includes descendant character data from the referenced element and uses the caller's style, following [SVG 1.1 text references](https://www.w3.org/TR/SVG11/text.html#TRefElement). The parser counts reference expansion and ignores external targets.
 - Character positioning and `textLength` adjustment are shared by straight and curved runs. Core Text positions include vertical offsets for accents and vowel signs. Descendant coordinate lists take precedence over the enclosing lists. A fitted span or an absolute position inside the range can prevent a second fit by an ancestor.
 - A position list continues across path boundaries. In `<text x="0 90"><textPath href="#p">A<tspan display="none">B</tspan></textPath>C</text>`, C starts at x=90. A span with `visibility="hidden"` keeps its slots. The character collector also keeps a combining mark in its own span separate from the base letter for positioning.

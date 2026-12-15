@@ -1,5 +1,32 @@
 # How the comparison changes with sensitivity
 
+## Counting code points and covering fractional pixels
+
+The [263-sample table](thresholds-4a5e656.tsv) compares
+[0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0) with
+[`4a5e656`](https://github.com/bbdev-codex/SwiftDraw/tree/4a5e656359125525537349b1478556d24d9f4af0).
+Each renderer produced 262 PNGs at 2×. The rejected input remains in
+the table. The images matched byte for byte between thresholds.
+
+| Channel threshold | Unchanged | Improved | Within tolerance | Mixed | Flagged | Below 1% against either reference, upstream → fork |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 (default) | 187 | 40 | 11 | 14 | 11 | 206 → 243 of 262 |
+| 8 | 187 | 42 | 10 | 14 | 10 | 180 → 206 of 262 |
+
+Of the preceding 261 rows only `text-filter` changed. It moved
+slightly closer to both references at both thresholds. Of the two
+additions, `text-scalar-positions` moved closer to both references.
+The remaining differences include the position of the accent in
+resvg and the laptop covering the face in WebKit.
+
+The tenth flag at eight comes from `filter-flood-hairlines`.
+The difference against resvg fell from 1.70% to 0.64% at 32 and rose
+from 3.12% to 3.99% at eight. Against WebKit it stayed at 4.45% at
+32 and rose from 4.62% to 4.63% at eight. At each scale, SwiftDraw
+is the only one of the three renderers that reproduces the ordinary
+rectangles in both filtered panels pixel for pixel.
+See the [paired samples, controls and screenshots](Positions.md).
+
 ## Including the connector samples
 
 The [261-sample table](thresholds-fe65e87.tsv) compares

@@ -1,12 +1,19 @@
 # Native filter rendering
 
 SwiftDraw resolves each SVG filter into a graph of primitives in the element's user space.
-Core Graphics draws just the filtered content into a bounded offscreen surface. The rest
+When the result depends on a bitmap, Core Graphics draws the filtered content into a bounded offscreen surface. The rest
 of the page can keep vector geometry in a PDF. A regression test replays a PDF at 16× and
 checks both a lit surface and a neighbouring one-eighth-unit stripe.
 
 ## Rendering choices
 
+- A standalone [`feFlood`](https://www.w3.org/TR/filter-effects-1/#feFloodElement)
+  fills a rectangle the size of its primitive subregion. Once the filter graph has
+  discarded unused branches, a single flood needs no source image. Core Graphics
+  fills the intersection with the filter region once. The rectangle stays vector
+  on PDF pages and uses the normal geometry and visible paint budget. This also
+  preserves [rules between two pixel centres](../Samples.bundle/filter-flood-hairlines.svg).
+  A flood that feeds another operation still participates in the bitmap graph.
 - `feImage` accepts a local element reference or an embedded raster or SVG data URL.
   For a child SVG the unclipped primitive subregion supplies the viewport. Its
   `preserveAspectRatio` on `feImage` determines alignment and fitting. The child has

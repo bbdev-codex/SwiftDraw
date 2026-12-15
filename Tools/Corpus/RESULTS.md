@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [marker colors and geometry](#revision-fe65e87),
+See [Unicode positioning and thin lines](#revision-4a5e656),
+[marker colors and geometry](#revision-fe65e87),
 [opacity at fractional edges](#revision-aa55743),
 [smoothing on mixed shapes](#revision-9a946cb),
 [crisp edges and PDF playback](#revision-b39a85e),
@@ -1530,6 +1531,9 @@ cover every previous case with a changed PNG or PDF stream. The pixel
 columns count differing RGBA pixels. CLI scores use a channel threshold
 of 32 after blur. A dash means the corresponding PNGs were unchanged
 and needed no rescoring, or no separate control was used.
+The [two new samples](Review/Positions.md) have independent position
+and coverage checks. The [sample table](Review/Thresholds.md) includes
+the additional flag for thin lines at a threshold of eight.
 
 ### Flood edges
 
