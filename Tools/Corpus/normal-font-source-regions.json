@@ -1,0 +1,15 @@
+{
+  "normal-font-source": {
+    "size": [288, 88],
+    "checks": [
+      {"label": "Taller rule width", "rect": [16, 17, 103, 18], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Taller rule margin", "rect": [123, 17, 14, 18], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Taller control width", "rect": [160, 17, 103, 18], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Taller control margin", "rect": [267, 17, 14, 18], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Shorter rule width", "rect": [16, 53, 90, 18], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Shorter rule margin", "rect": [110, 53, 27, 18], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Shorter control width", "rect": [160, 53, 90, 18], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Shorter control margin", "rect": [254, 53, 27, 18], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

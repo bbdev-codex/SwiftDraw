@@ -152,6 +152,21 @@ can inherit the resolved values without converting them again.
 The [dash example](../Samples.bundle/dash-declarations.svg) shows the same
 pattern set by a rule, a reused path and an enclosing group.
 
+On Apple platforms `lh` and `rlh` can require an installed or embedded
+font to resolve an SVG length. Explicit line heights and zero multiples
+avoid that lookup. An implicit line height uses the first available
+face at the requested size. A per-document cache holds at most 256
+measurements, keyed by size, family list, weight and style. New entries
+replace the oldest ones. Sizes over 4,096 points, more than 64 families
+or over 8,192 bytes of family names retain the portable estimate.
+
+The document also reuses the result of each font declaration's source
+search across layout and rendering. The first lookup charges for the
+source and format hint before hashing a data URL. Repeated lookups
+identify the declaration by index. Decoded fonts still count against
+`maxFontBytes`. A resource error interrupts the whole operation, including
+a search that could otherwise continue to the next family.
+
 Sharing the contents of a marker saves storage. Each placement still visits
 its paths, clips and dashes, so command generation charges that geometry to
 `maxWork` each time. Filter bounds count the geometry they traverse. Checks

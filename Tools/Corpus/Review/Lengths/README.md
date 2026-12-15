@@ -303,6 +303,29 @@ choices can change these values. The [unit tests](../../../../SwiftDraw/Tests/La
 compare with local metrics and include private font data, explicitly
 specified line heights, zero-length geometry and work limits.
 
+### Two definitions with the same name
+
+[Two families](../../../../Samples.bundle/normal-font-source.svg) each
+have two rules with matching weight and style. The first family ends
+with a rule that tries an unavailable source then Apple Color Emoji.
+The second ends with Courier. In each row, the rectangle on the left
+uses the composite family. The one on the right names the expected
+face directly.
+
+The [eight checks](../../normal-font-source-regions.json) look at both
+the painted area and the space after it. At 1×, 2× and 3× the CLI,
+direct drawing and PDF went from six to eight, WebKit passed eight
+and resvg passed four. At 2× the [previous rendering](source-before.png)
+swapped the two lengths on the left. The [current rendering](source-after.png)
+and [WebKit](source-webkit.png) match pixel for pixel. [resvg](source-resvg.png)
+left all four bars out.
+
+The [font matching rules](https://www.w3.org/TR/css-fonts-4/#font-style-matching)
+give later matching faces priority. Within a single rule, try its sources
+in the order specified. Stop measuring as soon as the first usable face
+is found. An embedded font later in the search need not be decoded for
+that measurement.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines

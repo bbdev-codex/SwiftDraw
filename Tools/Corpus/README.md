@@ -302,7 +302,7 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 563 checks across 44 drawings. The CLI adds
+The native sample run uses 571 checks across 45 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
@@ -312,13 +312,13 @@ browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.j
 [label and dash](label-dash-regions.json), [pixel heart](heart-regions.json),
 [document lengths](document-regions.json), [definition lengths](definition-regions.json),
 [line height](line-height-regions.json), [filter lengths](filter-length-regions.json)
-[system fonts](system-font-regions.json) and [normal line height](normal-height-regions.json)
-before rendering.
+[system fonts](system-font-regions.json), [normal line height](normal-height-regions.json)
+and [font sources](normal-font-source-regions.json) before rendering.
 Separate manifests preserve the 249 checks before `9dc19d8`, the 277
 checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b`, the
 366 at `c94a862`, the 449 at `208f0d4`, the 470 at `4a7b390`,
-the 481 at `dd90e2b`, the 509 at `5deb826`, the 537 at `0046f42` and the 547
-at `8cf80d2`.
+the 481 at `dd90e2b`, the 509 at `5deb826`, the 537 at `0046f42`, the 547 at
+`8cf80d2` and the 563 at `b567858`.
 The [length review](Review/Lengths/README.md)
 shows the references and how to spot a one-pixel PDF error.
 
@@ -366,7 +366,9 @@ groups = (*groups, "filter-length")
 filters = combine("filter-sample-regions.json", groups)
 groups = (*groups, "system-font")
 system = combine("system-sample-regions.json", groups)
-current = combine("all-sample-regions.json", (*groups, "normal-height"))
+groups = (*groups, "normal-height")
+normal = combine("normal-sample-regions.json", groups)
+current = combine("all-sample-regions.json", (*groups, "normal-font-source"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -379,7 +381,8 @@ for prefix, checks in [("legacy-", legacy), ("previous-", previous),
                        ("paint-", paint), ("viewport-", viewports),
                        ("label-", labels), ("heart-", heart),
                        ("document-", document), ("line-", line),
-                       ("filter-", filters), ("system-", system), ("", current)]:
+                       ("filter-", filters), ("system-", system),
+                       ("normal-", normal), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))
