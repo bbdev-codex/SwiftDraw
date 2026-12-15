@@ -5,9 +5,29 @@ executable. An application needs only the library product. The root package
 has no remote package dependencies. The visual comparison executables are
 in separate developer packages. Only reference tooling uses WebKit.
 
-Use the repository URL `https://github.com/bbdev-codex/SwiftDraw.git` and
-pin the full commit ID you have tested. The upstream `0.31.0` tag denotes
-the unmodified release. The fork preserves that tag and the original history.
+## Installing the fork
+
+This fork of [Simon Whitty’s SwiftDraw](https://github.com/swhitty/SwiftDraw)
+retains the original history, attribution and [zlib license](../LICENSE.txt).
+The license covers commercial reuse. Keep the notice in source distributions
+and clearly mark altered sources.
+
+Use Swift 6.2 or later. In `Package.swift`, add the following entry to the
+package's `dependencies` array. This example pins the revision tested with Ink.
+The `0.31.0` tag still points to the unmodified upstream release.
+
+```swift
+.package(
+    url: "https://github.com/bbdev-codex/SwiftDraw.git",
+    revision: "c835f81c8baa7461d501cb72d9bfa23243022cfd"
+)
+```
+
+Add the library to the consuming target's `dependencies` array.
+
+```swift
+.product(name: "SwiftDraw", package: "SwiftDraw")
+```
 
 ## Loading in an application
 
@@ -49,20 +69,10 @@ func renderPage(from url: URL) throws -> Data {
 }
 ```
 
-If a page has large, expensive filter effects, you can opt into a lower sampling
-resolution for those effects with `policy.maxFilterDownsamplingFactor = 4`.
-The renderer first tries its usual resolution. Only the offscreen buffers can shrink,
-and only when needed to stay within the existing filter work and memory limits.
-The [resource policy](ResourceLimits.md) describes the tradeoff and failure cases.
-
 The data and string equivalents are `SVG(parsing: data, limits: .untrusted)`
 and `SVG(parsingXML: text, limits: .untrusted)`. Use the data API for SVGZ.
-The optional default viewport gives percentages a reference and supplies
-missing intrinsic dimensions. It does not request a raster of that size.
-To preserve natural sizing where possible, omit it on the first attempt and
-retry only for `SVG.ParseError.unresolvedSize`. Invalid viewports and malformed
-documents have separate errors. An inaccessible file can throw a Cocoa error.
-A user cancellation throws `CancellationError`. A policy failure reports
+An inaccessible file can throw a Cocoa error. Cancellation throws
+`CancellationError`. An exceeded resource limit reports
 `SVG.LimitError.resource` and its `limit`.
 
 A nonthrowing file or bundle load checks the file's bytes, options and
@@ -70,6 +80,36 @@ viewport on each automatic cache hit. URLs with new contents cannot reuse
 an obsolete snapshot. Changing an option can replace the entry. The throwing
 APIs always apply the caller’s policy and diagnostics independently.
 See [cache costs](RetainedCost.md) for accounting and manual eviction.
+
+### Choosing a viewport
+
+`defaultViewport` supplies a reference size for percentage dimensions at the
+root. For example, `width="50%"` and `height="25%"` in a 120 × 80 viewport
+give `svg.size` of 60 × 20. A valid `viewBox` can supply missing dimensions
+or determine one missing side from the aspect ratio. The viewport fills in
+any dimensions still missing. Choose the final output size when drawing.
+
+To preserve natural sizing where possible, try loading without a viewport
+first and retry only for `SVG.ParseError.unresolvedSize`. Each supplied
+viewport dimension must be positive and finite. An invalid viewport throws
+`SVG.ParseError.invalidViewport`. Malformed input has a separate
+`SVG.ParseError.invalidDocument` case.
+
+### Choosing filter options
+
+The file, bundle, data and XML initializers accept `SVG.Options` when loading.
+The default is an empty option set. It renders supported filters and can
+show the underlying artwork when a filter is unsupported.
+
+- `.hideUnsupportedFilters` hides elements with unsupported filters.
+- `.disableFilters` draws the artwork without applying the filters. It
+  takes precedence when both options are set.
+
+To retain expensive effects at a lower sampling resolution, set
+`policy.maxFilterDownsamplingFactor = 4` before a checked draw or PDF export.
+The renderer first tries its usual resolution. Only the offscreen buffers
+can shrink to meet the filter work and memory limits. See
+[filter resolution](ResourceLimits.md#filter-resolution) for tradeoffs and failure cases.
 
 ## Reviewing recovered content
 

@@ -61,9 +61,14 @@ the destination clip.
 ## Remote SwiftUI images
 
 `AsyncSVGView` parses downloaded data off the main actor with `SVG.Limits.untrusted`. It uses the
-configured URL session, including the session supplied by `asyncSVGURLSession(_:)`. A failed
-limit check reaches the view's failure phase as an `SVG.LimitError`. Changing the request or
-removing the view cancels outstanding work.
+configured URL session, including the session supplied by `asyncSVGURLSession(_:)`. A limit
+exceeded during transfer or parsing reaches the view's failure phase as an `SVG.LimitError`.
+Changing the request or removing the view cancels outstanding work.
+
+The resulting `SVGView` uses ordinary, nonthrowing drawing. The loading budget ends
+when parsing finishes. To enforce a budget on each draw and handle drawing errors,
+use [checked drawing](NativeRendering.md#drawing-an-image) or
+`svg.pdfData(size:limits:maxBytes:)` with explicit limits.
 
 On iOS 15, macOS 12, tvOS 15, watchOS 8, visionOS and later, SwiftDraw rejects a declared
 response size above the input limit and counts the bytes actually delivered. It stops collecting
@@ -89,8 +94,9 @@ The measurements include parsing and exclude network latency.
 ## Presets
 
 `SVG.Limits()` starts with `.default`. `.untrusted` applies tighter ceilings for third-party content.
-Both are value types. Change a copy to fit the caller's display and memory budget. A negative value
-acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi pixel is 1,048,576 pixels.
+Both are value types. Change a copy to fit the caller's display and memory budget.
+Negative resource ceilings act as zero. The minimum filter downsampling factor is one.
+The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi pixel is 1,048,576 pixels.
 
 | Property | Default | Untrusted | What counts |
 | --- | ---: | ---: | --- |
@@ -113,6 +119,7 @@ acts as zero. The table uses binary units, so 1 MiB is 1,048,576 bytes and 1 Mi 
 | `maxOutputPixels` | 128 Mi pixels | 24 Mi pixels | Clipped device-space output area |
 | `maxSurfacePixels` | 64 Mi pixels | 16 Mi pixels | Concurrent offscreen surfaces and scratch storage in RGBA8 pixel equivalents |
 | `maxFilterWork` | 512 Mi | 64 Mi | Pixel operations weighted by filter type and parameters |
+| `maxFilterDownsamplingFactor` | 1 | 1 | Maximum reduction in [filter resolution](#filter-resolution) along each axis to fit the budget |
 | `maxWork` | 32,000,000 | 8,000,000 | Implementation-dependent parsing, expansion and drawing work units |
 
 Depth, recursive depth, CSS selector depth, reference count and reference depth cannot be increased
@@ -177,6 +184,8 @@ Offscreen masks and filters use the largest scale that fits their pixel and side
 after rounding both dimensions up. A very thin region still needs at least one pixel
 on each axis. The checked draw charges these rounded dimensions before allocation.
 
+### Filter resolution
+
 Checked filter draws estimate the cost of the normal offscreen resolution before
 allocating it. If a PDF's optional antialiasing sample grid is too expensive, the
 renderer tries one sample per page unit. By default it goes no lower for this reason.
@@ -192,6 +201,8 @@ dimensions, without charging candidate sizes. The actual passes and live reserva
 remain subject to every limit. For example, after one filter uses most of the total
 work, a later one can still fail even at the smallest permitted resolution. Handle
 `SVG.LimitError` in the same way as for any other checked draw.
+
+### Filter primitive costs
 
 An `feTile` result reserves the same destination space regardless of repetition count.
 An integral tile uses row copies at four work units per output pixel. A fractional tile

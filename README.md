@@ -2,11 +2,12 @@
 
 This is an altered distribution of [Simon Whitty’s SwiftDraw](https://github.com/swhitty/SwiftDraw)
 based on [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0). It retains the original
-[license](LICENSE.txt), attribution and history. Changes include checked resource limits, content-aware file
+[zlib license](LICENSE.txt), attribution and history. Changes include checked resource limits, content-aware file
 loading, viewport and diagnostic APIs, checked PDF output, and improvements to text,
 filters, gradients, clipping, markers and embedded labels.
 
-See [loading and rendering in this fork](Documentation/NativeRendering.md),
+[Install the fork with Swift Package Manager](Documentation/NativeRendering.md#installing-the-fork).
+See [loading and rendering](Documentation/NativeRendering.md#loading-in-an-application),
 [resource limits](Documentation/ResourceLimits.md), [corpus results](Tools/Corpus/RESULTS.md),
 [performance measurements](Tools/Benchmark/RESULTS.md)
 and [before-and-after examples](Tools/Corpus/Review).
@@ -78,8 +79,9 @@ SVGView("spider.svg")
 |:-----------:|:-----------:|
 | <img src="Documentation/spider-original.webp" width="200" alt="Spider SVG rendered using original mode" /> | <img src="Documentation/spider-template.webp" width="200" alt="Spider SVG rendered with a blue-to-purple gradient using template mode" /> |
 
-When loading by name, `SVGView` maintains an internal cache for efficient repeated lookups.  
-For more predictable performance (avoiding cache lookups or parsing), you can pass in an already-constructed `SVG` instance:
+Loading by name uses the [shared file cache](Documentation/RetainedCost.md).
+Each lookup reads the file to check for changes. To avoid repeated reads,
+pass an already constructed `SVG` instance.
 
 ```swift
 var image: SVG
@@ -133,7 +135,7 @@ imageView.image = svg.rasterize()   // 240x200
 
 ### UIKit
 
-Create a `UIImage` directly from an SVG within a bundle, `Data` or file `URL`:
+Create a `UIImage` from a bundle resource, `Data` or a file path.
 
 ```swift
 import SwiftDraw
@@ -142,7 +144,7 @@ let image = UIImage(svgNamed: "sample.svg")
 
 ### AppKit
 
-Create an `NSImage` directly from an SVG within a bundle, `Data` or file `URL`:
+Create an `NSImage` from a bundle resource, `Data` or a file path.
 
 ```swift
 import SwiftDraw
@@ -151,7 +153,10 @@ let image = NSImage(svgNamed: "sample.svg")
 
 ### Diagnostics
 
-Unsupported content and parsing errors are reported while an SVG is parsed and rendered. These messages are written to the standard streams by default; `Log.handler` routes them somewhere else instead:
+Use the [per-load diagnostics](Documentation/NativeRendering.md#reviewing-recovered-content)
+to check a particular drawing for missing labels and other recoverable issues.
+The default logger writes messages to the standard streams. To redirect the
+global log, set `Log.handler`.
 
 ```swift
 import SwiftDraw
@@ -165,7 +170,7 @@ Log.handler = { level, message in
 }
 ```
 
-Or silences them entirely:
+To silence the global log, use the silent handler.
 
 ```swift
 Log.handler = Log.silent
@@ -221,13 +226,18 @@ $ swiftdraw simple.svg --format pdf
 
 #### Resolving relative dimensions
 
-When the root `<svg>` uses percent values (`width="100%"`) or omits `width`/`height` entirely, SwiftDraw cannot determine the canvas size from the file alone. In those cases provide an explicit canvas size with `--size`, which acts as the viewport that percent values resolve against and as a fallback when both `width`/`height` and `viewBox` are missing:
+For PNG, JPEG and PDF exports, `--size` sets the output size and supplies
+the viewport for percentage dimensions such as `width="100%"`. It also
+supplies missing dimensions when there is no `viewBox`.
 
 ```bash
 $ swiftdraw responsive.svg --format png --size 800x600
 ```
 
-If the SVG already declares a `viewBox`, missing `width`/`height` fall back to its dimensions automatically and `--size` is not required.
+Without `--size`, a valid `viewBox` can supply both dimensions or determine
+one missing side from the aspect ratio. In Swift code, use
+[`defaultViewport`](Documentation/NativeRendering.md#choosing-a-viewport)
+to provide a reference size when loading.
 
 ### Installation
 
