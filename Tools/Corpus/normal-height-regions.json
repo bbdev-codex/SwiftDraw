@@ -1,0 +1,23 @@
+{
+  "normal-height": {
+    "size": [288, 144],
+    "checks": [
+      {"label": "Serif own line body", "rect": [16, 17, 90, 14], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Serif own line clearance", "rect": [110, 17, 28, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Serif root line body", "rect": [160, 17, 90, 14], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Serif root line clearance", "rect": [254, 17, 28, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang own line body", "rect": [16, 49, 110, 14], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang own line clearance", "rect": [130, 49, 8, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang root line body", "rect": [160, 49, 90, 14], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang root line clearance", "rect": [254, 49, 28, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Emoji own line body", "rect": [16, 81, 103, 14], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Emoji own line clearance", "rect": [123, 81, 15, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Emoji root line body", "rect": [160, 81, 90, 14], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Emoji root line clearance", "rect": [254, 81, 28, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Smaller system font own line body", "rect": [16, 113, 54, 14], "color": "#9bc7ff", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Smaller system font own line clearance", "rect": [74, 113, 64, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Smaller system font root line body", "rect": [160, 113, 90, 14], "color": "#9bc7ff", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Smaller system font root line clearance", "rect": [254, 113, 28, 14], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

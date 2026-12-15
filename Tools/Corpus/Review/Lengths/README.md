@@ -106,9 +106,11 @@ rounding drift in either direction.
 
 `line-height` is a [CSS property](https://www.w3.org/TR/css-inline-3/#line-height-property).
 SVG 2 does not list it among the [presentation attributes](https://www.w3.org/TR/SVG2/styling.html#PresentationAttributes).
-A standalone XML `line-height="50"` does not set it. For geometry the
-parser approximates `normal` with a factor of 1.2 before a font is
-available. A native XHTML label uses metrics from its actual face.
+A standalone XML `line-height="50"` does not set it. With Core Text,
+`normal` uses the first available face at its computed size. The
+portable parser keeps a factor of 1.2 when measurements are unavailable.
+The Apple renderer also uses this estimate outside its measurement
+limits of 4,096 points, 64 families and 8,192 bytes of family names.
 
 ## The same shadow in two units
 
@@ -223,6 +225,83 @@ passed ten at 1×, 2× and 3×. At each scale WebKit and Chrome passed
 nine and resvg passed eight. Font outlines, hinting and weight can
 change with OS releases. Review a change in endpoints alongside the
 selected face.
+
+## How long is a line?
+
+[Four pairs of bars](../../../../Samples.bundle/normal-height.svg) compare
+the line height of each rectangle's font with that of the root. Both
+columns have the same width in the first row. In the next three, the
+right side stays at 92. The left side changes to 112 for PingFang SC,
+105 for Apple Color Emoji and 56 for a smaller system font.
+
+| Mac render | Checks passed at each of 1×, 2× and 3× |
+| --- | ---: |
+| [Before](normal-before.png) | 9/16 |
+| [After](normal-after.png) | 16/16 |
+| [WebKit](normal-webkit.png) | 16/16 |
+| [resvg](normal-resvg.png) | 8/16 |
+
+The [checks](../../normal-height-regions.json) cover the interior and
+clear space after each bar. The native figures apply to CLI output,
+direct Core Graphics drawing and PDF replay. The 2× after image and
+WebKit have identical pixels. The comparison from `4a7b390` to
+`fba79f1` calls this a mixed result. The earlier base and resvg omit
+all eight bars. The before image above comes from `4d4da75`, when
+SwiftDraw used 1.2 times the font size.
+
+### Measure a wider range of fonts
+
+The [grid generator](compare-normal-lh.py) draws 234 black bars. Each is
+one `lh` wide. For the test on macOS 27.2.1, each of 13 requested families
+used 18 sizes from 8 to 80 CSS pixels. [WebKit](grid/webkit.png) returned
+a white background. The [old](grid/old.png) and [new](grid/native.png)
+native renders have transparency. After compositing on white the entire
+new image matched WebKit.
+
+| Difference from WebKit | 1.2 times size | Measured at size |
+| --- | ---: | ---: |
+| Mean absolute error in CSS pixels | 1.906 | 0 |
+| Largest error in CSS pixels | 16 | 0 |
+| Bars off by at least two CSS pixels | 87 | 0 |
+
+[Across the families](grid/summary.tsv), 225 bars moved closer to the
+reference and nine were unchanged. The largest correction was for
+80-pixel PingFang SC. In the [raw table](grid/cells.tsv), divide each
+ink total by 510 to obtain CSS pixels. One CSS pixel covers two device
+pixels at full coverage. The script includes partial coverage at the
+edge, checks the gutters and rejects blank or clipped rows.
+
+Replay the archived data with Python 3.10 or newer and ImageMagick 7
+from the repository root.
+
+```sh
+set -eu
+review=Tools/Corpus/Review/Lengths
+out=$(mktemp -d)
+python3 "$review/compare-normal-lh.py" "$out" \
+  --webkit-png "$review/grid/webkit.png" --old-png "$review/grid/old.png" \
+  --native-png "$review/grid/native.png"
+cmp "$out/cells.tsv" "$review/grid/cells.tsv"
+cmp "$out/summary.tsv" "$review/grid/summary.tsv"
+```
+
+For fresh captures set `old` to the release swiftdrawcli from
+`4d4da75`. Build the current CLI and the developer reference renderer
+as in the [corpus instructions](../../README.md). Run all three on
+the same Mac.
+
+```sh
+python3 "$review/compare-normal-lh.py" "$(mktemp -d)" \
+  --webkit-render Tools/webkit-render/.build/release/webkit-render \
+  --old-cli "$old" --native-cli .build/release/swiftdrawcli
+```
+
+For the grid SVG alone, pass just an empty output directory. This
+test measures layout. It cannot prove a font was installed or identify
+a substituted face. Font versions, platform rounding and fallback
+choices can change these values. The [unit tests](../../../../SwiftDraw/Tests/LayerTree/LayerTree.NativeLineHeightTests.swift)
+compare with local metrics and include private font data, explicitly
+specified line heights, zero-length geometry and work limits.
 
 ## Geometry and limits
 
