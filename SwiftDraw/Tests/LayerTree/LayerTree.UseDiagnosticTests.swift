@@ -35,6 +35,8 @@ struct LayerTreeUseDiagnosticTests {
             "<use xlink:href='sprite.svg#shape'/>",
             "<use href='https://example.invalid/private.svg#shape'/>",
             "<g visibility='hidden'><use visibility='visible' href='#missing'/></g>",
+            "<g opacity='.001'><use href='#missing'/></g>",
+            "<defs><g opacity='0'><use id='shared' href='#missing'/></g></defs><use href='#shared'/>",
             "<symbol id='badge'><use href='#missing'/></symbol><use href='#badge'/>",
         ]
     )
@@ -59,6 +61,50 @@ struct LayerTreeUseDiagnosticTests {
     func localHiddenOrRecursiveUseDoesNotReportMissingContent(_ body: String) throws {
         let issues = try diagnostics(for: body)
         #expect(issues.isEmpty)
+    }
+
+    @Test(
+        arguments: [
+            "<use opacity='0' href='#gone'/>",
+            "<image opacity='0' width='16' height='16' href='offline.png'/>",
+            "<g opacity='0'><g><use opacity='1' visibility='visible' href='#gone'/></g></g>",
+            "<g style='opacity:0'><image opacity='1' width='16' height='16' href='offline.png'/></g>",
+            "<g opacity='0'><image width='16' height='16' href='data:image/png;base64,A'/></g>",
+            "<g opacity='0'><image width='16' height='16' href='data:image/svg+xml,%3Csvg'/></g>",
+        ]
+    )
+    func transparentReferencesDoNotReportMissingPaint(_ body: String) throws {
+        #expect(try diagnostics(for: "<use href='#shape'/>" + body).isEmpty)
+    }
+
+    @Test(arguments: [
+        ("offline.png", "An image names an external resource."),
+        ("data:image/png;base64,A", "Could not decode an embedded image."),
+    ])
+    func aCachedFailureIsReportedOnceAtTheFirstVisibleUse(href: String, message: String) throws {
+        let issues = try diagnostics(
+            for: """
+                <defs><image id="stamp" width="16" height="16" href="\(href)"/></defs>
+                <use opacity="0" href="#stamp"/>
+                <use href="#missing"/>
+                <use href="#stamp"/>
+                <use href="#stamp"/>
+                """
+        )
+        // The unrelated missing target separates the hidden instance from the visible ones.
+        #expect(issues == [.missingContent("Unresolved or external SVG use reference"), .missingContent(message)])
+    }
+
+    @Test
+    func transparentImagesStillRespectTheByteLimit() {
+        var limits = SVGResourceLimits()
+        limits.maxEmbeddedBytes = 0
+        #expect(throws: SVGResourceLimitError(resource: .embeddedBytes, limit: 0)) {
+            try diagnostics(
+                for: "<image opacity='0' width='16' height='16' href='data:image/png;base64,AAAA'/>",
+                limits: limits
+            )
+        }
     }
 
     @Test

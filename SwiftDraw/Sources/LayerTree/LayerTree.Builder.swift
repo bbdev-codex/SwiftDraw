@@ -50,13 +50,15 @@ extension LayerTree {
         /// Other backends concatenate paths, so overlapping children may require an opacity mask.
         var unionsClipShapes = false
 
+        private typealias ImagePayload = (mimeType: String, data: Data)
+
         // The use, mask, pattern and marker elements being built. Reaching one again is a cycle.
         private final class Active {
             var elements = Set<AnyHashable>()
             var depth = 0
             var switchDepth = 0
             var embeddedFonts = [DOM.FontFace.Source: Result<LayerTree.TextAttributes.Font, any Swift.Error>]()
-            var imagePayloads = [ObjectIdentifier: (mimeType: String, data: Data)?]()
+            var imagePayloads = [ObjectIdentifier: (value: ImagePayload?, reported: Bool)]()
             var total = 0
             var hasBlends = false
             var hasBackdropBlends = false
@@ -448,7 +450,7 @@ extension LayerTree {
                 return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {
                 guard isVisible, (image.width ?? 1) > 0, (image.height ?? 1) > 0 else { return nil }
-                guard let payload = imagePayload(for: image) else { return nil }
+                guard let payload = imagePayload(for: image, reportMissing: !state.fullyTransparent) else { return nil }
                 do {
                     let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
                     return try Builder.makeImageContents(
@@ -460,7 +462,7 @@ extension LayerTree {
                         payload: payload
                     )
                 } catch {
-                    LogSink.missingContent("Could not decode an embedded image.")
+                    if !state.fullyTransparent { LogSink.missingContent("Could not decode an embedded image.") }
                     return nil
                 }
             } else if let use = element as? DOM.Use {
@@ -469,7 +471,8 @@ extension LayerTree {
                 do {
                     return try makeUseLayerContents(from: use, with: state)
                 } catch {
-                    if isVisible, case .invalid(let reason) = error, SVGResourceBudget.spend(0) {
+                    if isVisible, !state.fullyTransparent, case .invalid(let reason) = error, SVGResourceBudget.spend(0)
+                    {
                         LogSink.missingContent(reason)
                     }
                     return nil
@@ -490,13 +493,20 @@ extension LayerTree {
         // SwiftDraw fork change. Each use of an image definition shares its bytes,
         // including a failed data URL. An embedded SVG still builds at the current
         // reference depth, with its own viewport and document resource charges.
-        private func imagePayload(for image: DOM.Image) -> (mimeType: String, data: Data)? {
+        private func imagePayload(for image: DOM.Image, reportMissing: Bool) -> ImagePayload? {
             let key = ObjectIdentifier(image)
-            if let cached = active.imagePayloads[key] { return cached }
-            let payload = image.href.decodedData
-            guard SVGResourceBudget.spend(0) else { return nil }
-            active.imagePayloads[key] = .some(payload)
-            if payload == nil {
+            let payload: ImagePayload?
+            if let cached = active.imagePayloads[key] {
+                // A transparent instance can discover a missing resource before its first visible use.
+                if cached.value != nil || cached.reported || !reportMissing { return cached.value }
+                payload = nil
+            } else {
+                payload = image.href.decodedData
+                guard SVGResourceBudget.spend(0) else { return nil }
+            }
+            let report = payload == nil && reportMissing
+            active.imagePayloads[key] = (payload, report)
+            if report {
                 LogSink.missingContent(
                     image.href.isDataURL
                         ? "Could not decode an embedded image." : "An image names an external resource."
@@ -1477,6 +1487,8 @@ extension LayerTree.Builder {
     //current state of the render tree, updated as builder traverses child nodes
     struct State {
         var opacity: DOM.Float
+        // Opacity is applied per group. Keep its geometry even when it contributes no visible paint.
+        var fullyTransparent = false
         var display: DOM.DisplayMode
         var visibility: DOM.Visibility
         var color: DOM.Color
@@ -1576,6 +1588,9 @@ extension LayerTree.Builder {
 
     func createState(for element: DOM.GraphicsElement, inheriting existing: State) -> State {
         var state = createReferencedState(for: element, inheriting: existing)
+        // Follow painted instances only. The original ancestors of a referenced definition
+        // can supply inherited properties, but their group opacity does not affect this instance.
+        state.fullyTransparent = existing.fullyTransparent || state.opacity == 0
         // recursive references to patterns and markers are dropped (see makeInvalidReferences)
         if !invalidReferences.isEmpty {
             if isInvalid(element, .fill) { state.fill = .color(.none) }

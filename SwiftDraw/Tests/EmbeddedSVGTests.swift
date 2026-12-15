@@ -311,6 +311,26 @@ struct EmbeddedSVGTests {
         #expect(try pixel(svg, 5, 5) == clear)
     }
 
+    @Test(arguments: ["image", "use"])
+    func zeroOpacityDoesNotRemoveGeometryFromAGroupFilter(element: String) throws {
+        let href = element == "use" ? "#extent" : "data:image/svg+xml;base64," + Data(child.utf8).base64EncodedString()
+        let xml = """
+            <svg width="100" height="60">
+              <defs>
+                <rect id="extent" width="20" height="20"/>
+                <filter id="f" x="0" y="0" width="1" height="1"><feFlood flood-color="blue"/></filter>
+              </defs>
+              <g filter="url(#f)">
+                <rect width="10" height="30" fill="red"/>
+                <\(element) opacity="0" x="60" y="10" width="20" height="20" href="\(href)"/>
+              </g>
+            </svg>
+            """
+        let svg = try SVG(parsingXML: xml, limits: .untrusted)
+        #expect(try pixel(svg, 70, 20) == blue)
+        #expect(try pixel(svg, 90, 20) == clear)
+    }
+
     @Test
     func anExternalOrMalformedChildHasNoAmbientResolver() throws {
         for href in ["file:///missing.svg", "https://example.invalid/sample.svg", "data:image/svg+xml,%3Csvg"] {
