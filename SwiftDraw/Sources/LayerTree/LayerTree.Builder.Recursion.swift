@@ -107,11 +107,18 @@ extension LayerTree.Builder {
         return try build()
     }
 
-    /// Builds what `use` draws, whose references are identified through it.
-    func expanding<R>(_ use: DOM.Use, _ build: () throws -> R) rethrows -> R {
-        recursion.instance.append(ObjectIdentifier(use))
-        defer { recursion.instance.removeLast() }
-        return try build()
+    // SwiftDraw fork change. Keep an instance active through the last local filter image,
+    // including while the layer walk is suspended on another reference.
+    func beginUse(_ use: DOM.Use) -> Bool {
+        let key = ObjectIdentifier(use)
+        guard beginReference(key) else { return false }
+        recursion.instance.append(key)
+        return true
+    }
+
+    func endUse(_ use: DOM.Use) {
+        recursion.instance.removeLast()
+        endReference(ObjectIdentifier(use))
     }
 
     var invalidReferences: Set<Reference> {

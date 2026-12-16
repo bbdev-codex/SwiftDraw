@@ -16,18 +16,39 @@ extension LayerTree.Builder.LabelLayout {
         var items = [Item]()
         private var paragraph = Paragraph()
 
+        // SwiftDraw fork change. A span can contain block breaks or further
+        // spans. Keep just its remaining siblings and closing runs on the heap.
+        private struct InlineFrame {
+            var remaining: ArraySlice<DOM.Label.Node>
+            let style: Style
+            let embed: Bool
+            var trailingPadding: Float = 0
+            var trailingMargin: Float = 0
+            var close: String?
+        }
+
         mutating func collect(
             _ children: [DOM.Label.Node],
             style: Style,
             width: Float,
-            flex: Bool = false,
-            nested: Bool = false
+            flex: Bool = false
         ) throws {
             // An inline-block amidst prose is one unbreakable attachment on the line. Keep
             // standalone generator containers and flex items on the simpler block path.
-            let embed = !flex && (nested || Self.hasInlineSiblings(children))
-            for child in children {
+            let embed = !flex && Self.hasInlineSiblings(children)
+            var frame = InlineFrame(remaining: children[...], style: style, embed: embed)
+            var parents = [InlineFrame]()
+            while true {
+                guard let child = frame.remaining.popFirst() else {
+                    guard let parent = parents.popLast() else { return }
+                    paragraph.space(frame.trailingPadding, style: frame.style)
+                    paragraph.space(frame.trailingMargin, style: parent.style)
+                    if let close = frame.close { paragraph.control(close, style: parent.style) }
+                    frame = parent
+                    continue
+                }
                 try SVGResourceBudget.check()
+                let style = frame.style
                 switch child {
                 case .text(let text):
                     if style.size > 0 { try paragraph.append(text, style: style) }
@@ -35,8 +56,10 @@ extension LayerTree.Builder.LabelLayout {
                     paragraph.lineBreak(style: style)
                 case .element(let element):
                     if element.display == .inline {
-                        try inline(element, style: style, width: width)
-                    } else if embed && (element.display == .inlineBlock || element.display == .inlineFlex) {
+                        let nested = try openInline(element, style: style, width: width)
+                        parents.append(frame)
+                        frame = nested
+                    } else if frame.embed && (element.display == .inlineBlock || element.display == .inlineFlex) {
                         paragraph.box(element, style: style)
                     } else {
                         flush()
@@ -63,7 +86,7 @@ extension LayerTree.Builder.LabelLayout {
             return false
         }
 
-        private mutating func inline(_ element: DOM.Label, style: Style, width: Float) throws {
+        private mutating func openInline(_ element: DOM.Label, style: Style, width: Float) throws -> InlineFrame {
             var inherited = try style.inheriting(element)
             let controls = Self.directionalControls(element, direction: inherited.direction)
             let padding = try Insets(element.padding, style: inherited, width: width)
@@ -79,10 +102,14 @@ extension LayerTree.Builder.LabelLayout {
             if let controls { paragraph.control(controls.open, style: style) }
             paragraph.space(rtl ? margin.right : margin.left, style: style)
             paragraph.space(rtl ? padding.right : padding.left, style: inherited)
-            try collect(element.children, style: inherited, width: width, nested: true)
-            paragraph.space(rtl ? padding.left : padding.right, style: inherited)
-            paragraph.space(rtl ? margin.left : margin.right, style: style)
-            if let controls { paragraph.control(controls.close, style: style) }
+            return InlineFrame(
+                remaining: element.children[...],
+                style: inherited,
+                embed: true,
+                trailingPadding: rtl ? padding.left : padding.right,
+                trailingMargin: rtl ? margin.left : margin.right,
+                close: controls?.close
+            )
         }
 
         /// CSS Writing Modes §2.2 expresses inline embeddings and isolates as Unicode controls.

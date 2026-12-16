@@ -40,13 +40,22 @@ package extension DOM.GraphicsElement {
     func passesConditions(languages: [String]) -> Bool {
         if let requiredExtensions {
             // Only a foreignObject with a native label can satisfy an XHTML requirement.
-            let extensions = requiredExtensions.split(whereSeparator: \.isWhitespace)
-            guard self is DOM.ForeignObject, !extensions.isEmpty,
-                extensions.allSatisfy({ $0 == DOM.ForeignObject.xhtml })
-            else { return false }
+            // Each instance can revisit the same rejected branch. Charge the scan
+            // before splitting, and keep only one token at a time.
+            guard SVGResourceBudget.spend(requiredExtensions.utf8.count), self is DOM.ForeignObject else {
+                return false
+            }
+            var rest = requiredExtensions.drop(while: \.isWhitespace)
+            guard !rest.isEmpty else { return false }
+            while !rest.isEmpty {
+                let end = rest.firstIndex(where: \.isWhitespace) ?? rest.endIndex
+                guard rest[..<end] == DOM.ForeignObject.xhtml else { return false }
+                rest = rest[end...].drop(while: \.isWhitespace)
+            }
         }
         guard let systemLanguage else { return true }
-        return DOM.matchesSystemLanguage(systemLanguage, languages: languages)
+        return SVGResourceBudget.spend(systemLanguage.utf8.count)
+            && DOM.matchesSystemLanguage(systemLanguage, languages: languages)
     }
 }
 
@@ -57,18 +66,20 @@ package extension DOM {
     /// user preferring `en-US`, rather than SVG 2's stricter prefix match. An empty list is false.
     static func matchesSystemLanguage(_ value: String, languages: [String]) -> Bool {
         let preferred = Set(languages.compactMap(primaryLanguageSubtag))
-        return
-            value
-            .split(separator: ",")
-            .compactMap { primaryLanguageSubtag(String($0)) }
-            .contains { preferred.contains($0) }
+        var remaining = value[...]
+        while !remaining.isEmpty {
+            let end = remaining.firstIndex(of: ",") ?? remaining.endIndex
+            if let tag = primaryLanguageSubtag(String(remaining[..<end])), preferred.contains(tag) { return true }
+            remaining = remaining[end...].dropFirst()
+        }
+        return false
     }
 
     /// The lowercased primary language subtag of a BCP 47 tag (`en` of `en-US`), accepting `_` as
     /// used by POSIX locales; nil when empty.
     static func primaryLanguageSubtag(_ tag: String) -> String? {
         let trimmed = tag.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let primary = trimmed.split(whereSeparator: { $0 == "-" || $0 == "_" }).first,
+        guard let primary = trimmed.split(maxSplits: 1, whereSeparator: { $0 == "-" || $0 == "_" }).first,
             !primary.isEmpty
         else { return nil }
         return primary.lowercased()

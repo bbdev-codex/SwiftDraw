@@ -119,9 +119,19 @@ extension LayerTree.Builder {
         for element: DOM.GraphicsElement,
         with state: State
     ) -> LayerTree.Layer.Contents {
-        guard case let .shape(shape, stroke, fill) = contents else { return contents }
+        guard case .shape(let shape, _, _) = contents else { return contents }
         let markers = makeMarkerLayers(for: element, shape: shape, with: state)
+        return orderedContents(contents, markers: markers, order: state.paintOrder)
+    }
 
+    // SwiftDraw fork change. A marker may draw another shape with markers of its own.
+    // Only materialize the split fill and stroke once that expansion has returned.
+    private func orderedContents(
+        _ contents: LayerTree.Layer.Contents,
+        markers: [LayerTree.Layer],
+        order paintOrder: DOM.PaintOrder
+    ) -> LayerTree.Layer.Contents {
+        guard case let .shape(shape, stroke, fill) = contents else { return contents }
         var noFill = fill
         var noStroke = stroke
         noFill.fill = .color(.none)
@@ -130,7 +140,7 @@ extension LayerTree.Builder {
         let hasStroke = stroke.color != .color(.none)
 
         var items = [LayerTree.Layer.Contents]()
-        let order = state.paintOrder.layers
+        let order = paintOrder.layers
         var index = order.startIndex
         while index < order.endIndex {
             switch order[index] {

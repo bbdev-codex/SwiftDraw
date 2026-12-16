@@ -76,7 +76,7 @@ extension LayerTree {
         // Bounds the elements visited measuring objectBoundingBox clips and mask regions (SD8).
         let measurement = MeasurementBudget()
 
-        /// References nested deeper than this are dropped: each level costs native stack.
+        /// Shared ceiling for iterative use instances and nested paint servers.
         static let maxReferenceDepth = 16
         /// References expanded beyond this in one document are dropped: fan-out without a cycle,
         /// such as each level using the previous one several times, grows exponentially.
@@ -115,22 +115,41 @@ extension LayerTree {
         /// Builds a referenced use, mask, pattern or marker, or returns `cycle` when the reference is
         /// already being built or exceeds the depth or document budget.
         func building<R>(_ key: some Hashable, cycle: R, _ build: () throws -> R) rethrows -> R {
-            // SwiftDraw fork change. A checked load reports excessive expansion to its caller.
-            // Cycles still end locally, and direct builder users retain the original hard ceilings.
+            guard beginReference(key) else { return cycle }
+            defer { endReference(key) }
+            return try build()
+        }
+
+        // SwiftDraw fork change. Nested uses suspend a layer walk and resume it after the
+        // instance has been built. Share the same guards with synchronous paint servers.
+        func beginReference(_ key: AnyHashable) -> Bool {
             guard !active.elements.contains(key),
                 SVGResourceBudget.allows(.referenceDepth, ancestorDepth + active.depth + 1),
                 SVGResourceBudget.consume(.references, 1),
                 ancestorDepth + active.depth < Self.maxReferenceDepth,
                 active.total < Self.maxReferences,
                 active.elements.insert(key).inserted
-            else { return cycle }
+            else { return false }
             active.depth += 1
             active.total += 1
-            defer {
-                active.elements.remove(key)
-                active.depth -= 1
-            }
-            return try build()
+            return true
+        }
+
+        func endReference(_ key: AnyHashable) {
+            active.elements.remove(key)
+            active.depth -= 1
+        }
+
+        func beginSwitch() -> Bool {
+            guard SVGResourceBudget.allows(.recursiveDepth, ancestorDepth + active.switchDepth + 1),
+                ancestorDepth + active.switchDepth < 16
+            else { return false }
+            active.switchDepth += 1
+            return true
+        }
+
+        func endSwitch() {
+            active.switchDepth -= 1
         }
 
         func makeLayer() -> Layer {
@@ -318,83 +337,6 @@ extension LayerTree {
             )
         }
 
-        func makeLayer(
-            from root: DOM.GraphicsElement,
-            inheriting previousState: State,
-            asChild: Bool = false,
-            addBackground: (Layer) -> Void = { _ in }
-        ) -> Layer {
-            // `isFiltered`: the element or an ancestor has a filter, so text measures its bounding box
-            // for an objectBoundingBox filter region
-            var stack: [(DOM.GraphicsElement, State, Layer?, isFiltered: Bool)] = [(root, previousState, nil, false)]
-            var resultLayer: Layer? = nil
-            var localImages = [Layer]()
-
-            while let (currentElement, currentState, parentLayer, parentIsFiltered) = stack.popLast() {
-                guard SVGResourceBudget.consume(.layers, 1) else { return Layer() }
-                // A switch, marker, pattern or mask builds each child in a separate walk. It
-                // still needs the same viewport mapping and symbol handling as an inline child.
-                // Only a reference (use or feImage) can draw a symbol as the root of a walk.
-                let isChild = asChild || parentLayer != nil
-                let nested = isChild ? currentElement as? DOM.SVG : nil
-                if (isChild && currentElement is DOM.Symbol) || nested?.hasViewport() == false {
-                    if parentLayer == nil { return Layer() }
-                    continue
-                }
-                let newState = createState(for: currentElement, inheriting: currentState)
-                // SVG 1.1 §11.6.2: `display="none"` removes the element and its whole subtree from rendering,
-                // before any transform, clip, mask, filter or opacity is built for it;
-                // SVG 2 §5.8: so does a conditional processing attribute that evaluates to false
-                if newState.display == .none || !currentElement.passesConditions(languages: languages)
-                    || isHiddenLeaf(currentElement, newState)
-                {
-                    if parentLayer == nil {
-                        resultLayer = Layer()
-                    }
-                    continue
-                }
-                // a `filter` whose url() references are all missing removes the element (as resvg)
-                guard
-                    let (layer, contentLayer) = makeBaseLayer(
-                        from: currentElement,
-                        with: newState,
-                        localImages: &localImages
-                    )
-                else {
-                    if parentLayer == nil {
-                        resultLayer = Layer()
-                    }
-                    continue
-                }
-
-                let isFiltered = parentIsFiltered || !layer.filters.isEmpty
-                let filteredLayer = isFiltered ? contentLayer : nil
-                if let contents = makeContents(from: currentElement, with: newState, filteredLayer: filteredLayer) {
-                    contentLayer.appendContents(contents)
-                } else if let container = currentElement as? any ContainerElement {
-                    // Push children in reverse so they are processed in the original order
-                    guard SVGResourceBudget.spend(container.childElements.count) else { return Layer() }
-                    for child in container.childElements.reversed() {
-                        stack.append((child, newState, contentLayer, isFiltered))
-                    }
-                }
-
-                let placed = nested.map { makeNestedSVGLayer(layer, svg: $0) } ?? layer
-                if let parent = parentLayer {
-                    parent.appendContents(.layer(placed))
-                } else {
-                    resultLayer = placed
-                }
-            }
-
-            // A filter on a group needs its children's bounds. Resolve image references before
-            // leaving this invocation so the active use, marker and filter cycle guards still apply.
-            let layer = resultLayer!
-            addBackground(layer)
-            resolveLocalFilterImages(in: localImages)
-            return layer
-        }
-
         /// The layer of an element and the layer its contents go into: the same layer, unless the `filter`
         /// list has more than one entry. Each entry is then a layer of its own, the first innermost, so they
         /// apply in order, each with its own filter region. nil when the element is not rendered.
@@ -441,6 +383,7 @@ extension LayerTree {
             return (l, contents)
         }
 
+        /// Leaf paints only. The layer walk schedules groups, switches and uses.
         func makeContents(
             from element: DOM.GraphicsElement,
             with state: State,
@@ -465,45 +408,29 @@ extension LayerTree {
                 return makeLabelContents(from: object, with: state)
             } else if let image = element as? DOM.Image {
                 guard isVisible, (image.width ?? 1) > 0, (image.height ?? 1) > 0 else { return nil }
-                guard let payload = imagePayload(for: image, reportMissing: !state.fullyTransparent) else { return nil }
-                do {
-                    let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
-                    return try Builder.makeImageContents(
-                        from: image,
-                        languages: languages,
-                        depth: embeddedDocumentDepth,
-                        filtersEnabled: filtersEnabled,
-                        overflow: attributes.overflow ?? .hidden,
-                        payload: payload,
-                        measurements: active.imageMeasurements
-                    )
-                } catch {
-                    if !state.fullyTransparent { LogSink.missingContent("Could not decode an embedded image.") }
-                    return nil
-                }
-            } else if let use = element as? DOM.Use {
-                // A hidden use can still reference a child that restores visibility.
-                // Resolve it as usual and report a missing target only for a visible use.
-                do {
-                    return try makeUseLayerContents(from: use, with: state)
-                } catch {
-                    if isVisible, !state.fullyTransparent, case .invalid(let reason) = error, SVGResourceBudget.spend(0)
-                    {
-                        LogSink.missingContent(reason)
-                    }
-                    return nil
-                }
-            } else if let sw = element as? DOM.Switch {
-                // A switch can also be reached through a reference, outside its XML ancestor chain.
-                guard SVGResourceBudget.allows(.recursiveDepth, ancestorDepth + active.switchDepth + 1),
-                    ancestorDepth + active.switchDepth < 16
-                else { return .layer(Layer()) }
-                active.switchDepth += 1
-                defer { active.switchDepth -= 1 }
-                return makeSwitchContents(from: sw, with: state)
+                return imageContents(for: image, state: state)
             }
 
             return nil
+        }
+
+        private func imageContents(for image: DOM.Image, state: State) -> Layer.Contents? {
+            guard let payload = imagePayload(for: image, reportMissing: !state.fullyTransparent) else { return nil }
+            do {
+                let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
+                return try Builder.makeImageContents(
+                    from: image,
+                    languages: languages,
+                    depth: embeddedDocumentDepth,
+                    filtersEnabled: filtersEnabled,
+                    overflow: attributes.overflow ?? .hidden,
+                    payload: payload,
+                    measurements: active.imageMeasurements
+                )
+            } catch {
+                if !state.fullyTransparent { LogSink.missingContent("Could not decode an embedded image.") }
+                return nil
+            }
         }
 
         // SwiftDraw fork change. A use can ask for the box before or after

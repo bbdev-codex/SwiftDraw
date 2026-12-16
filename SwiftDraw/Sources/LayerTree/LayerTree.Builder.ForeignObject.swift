@@ -22,20 +22,27 @@ extension LayerTree.Builder {
         }
     }
 
+    enum SwitchSelection {
+        case ready(LayerTree.Layer)
+        case child(DOM.GraphicsElement, warning: String?)
+    }
+
     /// A switch draws exactly one direct child. Unsupported foreign content can defer to a
     /// later matching branch. A valid branch hidden by display, clipping or zero size still wins.
-    func makeSwitchContents(from element: DOM.Switch, with state: State) -> LayerTree.Layer.Contents {
+    func selectSwitchChild(from element: DOM.Switch, with state: State) -> SwitchSelection {
         var reason: String?
-        for child in element.childElements where child.passesConditions(languages: languages) {
+        for child in element.childElements {
+            guard SVGResourceBudget.spend() else { return .ready(.init()) }
+            guard child.passesConditions(languages: languages) else { continue }
             let layer: LayerTree.Layer
             if let object = child as? DOM.ForeignObject {
                 let childState = createState(for: child, inheriting: state)
-                guard childState.display != .none else { return .layer(.init()) }
+                guard childState.display != .none else { return .ready(.init()) }
                 do {
                     let label = try labelLayer(for: object, with: childState)
                     var localImages = [LayerTree.Layer]()
                     guard let base = makeBaseLayer(from: child, with: childState, localImages: &localImages) else {
-                        return .layer(.init())
+                        return .ready(.init())
                     }
                     base.contents.appendContents(.layer(label))
                     resolveLocalFilterImages(in: localImages)
@@ -47,15 +54,15 @@ extension LayerTree.Builder {
                     continue
                 }
             } else {
-                layer = makeLayer(from: child, inheriting: state, asChild: true)
+                return .child(child, warning: reason)
             }
             if let reason {
                 LogSink.warning("Using SVG switch fallback for foreignObject: \(reason)")
             }
-            return .layer(layer)
+            return .ready(layer)
         }
         if let reason { LogSink.missingContent("Missing foreignObject content: \(reason)") }
-        return .layer(.init())
+        return .ready(.init())
     }
 
     private func labelLayer(for object: DOM.ForeignObject, with state: State) throws -> LayerTree.Layer {

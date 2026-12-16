@@ -126,6 +126,14 @@ Depth, recursive depth, CSS selector depth, reference count and reference depth 
 above their default ceilings. These protect the stack and limit recursive expansion. A limit error
 identifies the `resource` and effective `limit` without including document text.
 
+The layer builder walks groups, `use` targets and selected `switch` branches
+with explicit stacks. A pending instance keeps its cycle guard through its
+last local filter image. Clip intersections and object bounds use their own
+stacks. Measuring a box still stops at 32 levels. If any child is unknown,
+a clip or mask cannot rely on the partial box. A context paint may use the
+known siblings and report a warning. Checking conditional attributes spends
+work on each visit, including rejected choices in a reused `switch`.
+
 Each top-level checked parse or draw gets a new budget. Nested operations also charge enclosing
 budgets. A failed operation preserves the first exceeded limit even if a tolerant parser or callback
 otherwise ignores it. Sibling effects reuse released surface capacity. Filter work accumulates for

@@ -82,8 +82,30 @@ extension LayerTree.Builder {
         return .shape(shape, stroke, fill)
     }
 
+    // SwiftDraw fork change. A use opens a context before its descendants are built.
+    // The viewport mapping and placement belong to the completed instance.
+    struct UseInstance {
+        let use: DOM.Use
+        let target: DOM.GraphicsElement
+        let viewport: LayerTree.Rect?
+        let context: PaintContext
+
+        func inheriting(_ state: State) -> State {
+            var result = state
+            result.paintContext = context
+            return result
+        }
+    }
+
     func makeUseLayerContents(from use: DOM.Use, with state: State) throws(LayerTree.Error) -> LayerTree.Layer.Contents
     {
+        guard let instance = try useInstance(for: use, with: state), beginUse(use) else { return .layer(.init()) }
+        defer { endUse(use) }
+        let layer = makeLayer(from: instance.target, inheriting: instance.inheriting(state))
+        return .layer(place(layer, for: instance))
+    }
+
+    func useInstance(for use: DOM.Use, with state: State) throws(LayerTree.Error) -> UseInstance? {
         guard
             let id = use.href.fragmentID,
             let element = svg.firstGraphicsElement(with: id)
@@ -94,39 +116,39 @@ extension LayerTree.Builder {
         // SVG 2 §5.6. An empty viewport disables this instance, including its dependencies.
         // Width and height have no effect on references to ordinary graphics, such as a group.
         let nested = element as? DOM.SVG
-        if nested?.hasViewport(for: use) == false { return .layer(.init()) }
+        if nested?.hasViewport(for: use) == false { return nil }
         let symbol = element as? DOM.Symbol
         let viewport = symbol.map { makeSymbolViewport(for: use, symbol: $0) }
         if let viewport, viewport.isEmpty || !viewport.width.isFinite || !viewport.height.isFinite {
-            return .layer(.init())
+            return nil
         }
 
         // A use that draws itself again, directly or through other uses, draws nothing (as Chrome and resvg)
-        guard !isRecursive(use) else { return .layer(LayerTree.Layer()) }
+        guard !isRecursive(use) else { return nil }
 
         // The use element's x and y are part of the coordinate system it
         // supplies to a context paint, before any transform on the target.
         let x = use.x ?? 0.0
         let y = use.y ?? 0.0
         let context = PaintContext(state, offset: .init(x, y)) { makeContextBounds(for: use, state: state) }
-        // The guard bounds uses reached again through masks, patterns and markers.
-        let l = building(ObjectIdentifier(use), cycle: LayerTree.Layer()) {
-            var instance = state
-            instance.paintContext = context
-            return expanding(use) { makeLayer(from: element, inheriting: instance) }
-        }
+        return UseInstance(use: use, target: element, viewport: viewport, context: context)
+    }
 
+    func place(_ layer: LayerTree.Layer, for instance: UseInstance) -> LayerTree.Layer {
+        let use = instance.use
         let placed: LayerTree.Layer
-        if let symbol, let viewport {
-            placed = makeSymbolLayer(l, symbol: symbol, viewport: viewport)
-        } else if let nested {
-            placed = makeNestedSVGLayer(l, svg: nested, use: use)
+        if let symbol = instance.target as? DOM.Symbol, let viewport = instance.viewport {
+            placed = makeSymbolLayer(layer, symbol: symbol, viewport: viewport)
+        } else if let nested = instance.target as? DOM.SVG {
+            placed = makeNestedSVGLayer(layer, svg: nested, use: use)
         } else {
-            if x != 0 || y != 0 { l.transform.insert(.translate(tx: x, ty: y), at: 0) }
-            placed = l
+            let x = use.x ?? 0
+            let y = use.y ?? 0
+            if x != 0 || y != 0 { layer.transform.insert(.translate(tx: x, ty: y), at: 0) }
+            placed = layer
         }
-        placed.paintSpace = context.space
-        return .layer(placed)
+        placed.paintSpace = instance.context.space
+        return placed
     }
 
     /// Nested SVG creates a viewport. A referencing use can change its dimensions (SVG 2 §5.6).

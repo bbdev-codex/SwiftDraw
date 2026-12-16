@@ -426,6 +426,32 @@ struct LayerTreeClipMaskTests {
         #expect(fills(c).map(\.bounds.width) == [10, 50])
     }
 
+    // SwiftDraw fork change. A union and its members can reference the same definition.
+    @Test
+    func memberClipsUseTheirOwnBoundsAndLeaveTheUnionInParentSpace() throws {
+        let c = try commands(
+            """
+            <clipPath id="half" clipPathUnits="objectBoundingBox">
+              <rect width=".5" height="1"/>
+            </clipPath>
+            <clipPath id="union" clip-path="url(#half)">
+              <rect x="2" y="4" width="16" height="6" clip-path="url(#half)"/>
+              <rect x="24" y="8" width="10" height="4"/>
+              <rect x="40" y="6" width="12" height="2" clip-path="url(#half)"/>
+            </clipPath>
+            <rect width="80" height="20" clip-path="url(#union)"/>
+            """
+        )
+        let regions = clips(c)
+        try #require(regions.count == 3)
+        assertRect(regions[0].bounds, 0, 0, 40, 20)
+        assertRect(regions[1].bounds, 2, 4, 8, 6)
+        assertRect(regions[2].bounds, 40, 6, 6, 2)
+        let expected: [Float] = [16, 10, 12, 80]
+        let painted = fills(c).map(\.bounds.width)
+        #expect(painted.elementsEqual(expected, by: { $0.isApproximately($1, tolerance: 0.001) }))
+    }
+
     @Test
     func selfReferencingClipPathKeepsDocument() throws {
         let c = try commands(
@@ -735,7 +761,7 @@ struct LayerTreeClipMaskTests {
 
     @Test
     func clipPathChainFitsASmallSecondaryThreadStack() throws {
-        // each nested clip-path costs native stack: the chain is cut at ReferenceGuard.maxDepth
+        // The independent clip depth ceiling also applies to the iterative walk.
         let chain = (0..<2_000).map {
             ##"<clipPath id="c\##($0)" clip-path="url(#c\##($0 + 1))"><rect width="90" height="90"/></clipPath>"##
         }.joined()

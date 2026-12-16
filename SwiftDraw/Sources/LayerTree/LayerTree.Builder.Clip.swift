@@ -58,25 +58,77 @@ extension LayerTree.Builder {
     func makeClip(for element: DOM.GraphicsElement, state: State? = nil) -> Clip? {
         let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
         guard let clipID = attributes.clipPath?.fragmentID else { return nil }
-        return makeClip(id: clipID, bounds: { makeBoundingBox(for: element, state: state) })
+        return makeClip(id: clipID, bounds: { self.makeBoundingBox(for: element, state: state) })
+    }
+
+    // SwiftDraw fork change. A clip can intersect another clip around the union or
+    // around a single member. Keep both on the heap, including when the innermost
+    // marker in a reference chain needs the full independent clip allowance.
+    private enum ClipStep {
+        case enter(String, () -> LayerTree.Rect?)
+        case members(ArraySlice<ClipMember>, content: LayerTree.Layer)
+        case append(LayerTree.Layer, to: LayerTree.Layer)
+        case mask(content: LayerTree.Layer)
+        case leave(String)
     }
 
     /// `bounds` is the bounding box of the referencing element, evaluated only for objectBoundingBox units.
-    func makeClip(id: String, bounds: () -> LayerTree.Rect?) -> Clip? {
-        // SwiftDraw fork change. Charge each clip visit, even when many shapes share its geometry.
-        guard let clip = definitions.clipPaths[id],
-            SVGResourceBudget.spend(),
-            SVGResourceBudget.allows(.referenceDepth, activeClips.count + 1)
-        else { return nil }
+    func makeClip(id: String, bounds: @escaping () -> LayerTree.Rect?) -> Clip? {
+        var pending = [ClipStep.enter(id, bounds)]
+        defer {
+            for case .leave(let id) in pending { activeClips.remove(id) }
+        }
+        var result: Clip?
+        while let step = pending.popLast() {
+            switch step {
+            case .enter(let id, let bounds):
+                result = nil
+                // A cycle drops only the recursive clip. Independent siblings can share an id.
+                guard let clip = definitions.clipPaths[id],
+                    SVGResourceBudget.spend(),
+                    SVGResourceBudget.allows(.referenceDepth, activeClips.count + 1),
+                    activeClips.count < Self.maxReferenceDepth,
+                    activeClips.insert(id).inserted
+                else { continue }
+                pending.append(.leave(id))
+                result = prepareClip(clip, bounds: bounds, pending: &pending)
+            case .members(var remaining, let content):
+                while let member = remaining.popFirst() {
+                    guard SVGResourceBudget.spend() else { return nil }
+                    let (layer, state) = makeClipMaskLayer(for: member)
+                    if let id = member.clipID {
+                        // The child has its own coordinate system. Apply its clip before
+                        // appending the silhouette or flattening a simple layer.
+                        if !remaining.isEmpty { pending.append(.members(remaining, content: content)) }
+                        pending.append(.append(layer, to: content))
+                        pending.append(.enter(id, { self.makeBoundingBox(for: member.element, state: state) }))
+                        break
+                    }
+                    content.appendContents(.layer(layer))
+                }
+            case .append(let member, let content):
+                if let result { apply(result, to: member) }
+                result = nil
+                content.appendContents(.layer(member))
+            case .mask(let content):
+                let region = LayerTree.Layer()
+                if let result { apply(result, to: region) }
+                region.appendContents(.layer(content))
+                let mask = LayerTree.Layer()
+                mask.appendContents(.layer(region))
+                result = .mask(mask)
+            case .leave(let id):
+                activeClips.remove(id)
+            }
+        }
+        return result
+    }
 
-        // a clip path that (indirectly) clips itself is ignored; the active set is not counted
-        // against the document-wide reference budget, so any number of elements may share a clip.
-        // Each nested clip-path costs native stack, so nesting stops at maxReferenceDepth.
-        guard activeClips.count < Self.maxReferenceDepth,
-            activeClips.insert(id).inserted
-        else { return nil }
-        defer { activeClips.remove(id) }
-
+    private func prepareClip(
+        _ clip: DOM.ClipPath,
+        bounds: @escaping () -> LayerTree.Rect?,
+        pending: inout [ClipStep]
+    ) -> Clip? {
         var units = LayerTree.Transform.Matrix.identity
         if clip.clipPathUnits == .objectBoundingBox {
             // the bounding box of text is unknown here: keep the element unclipped rather than lose content
@@ -131,20 +183,11 @@ extension LayerTree.Builder {
         if space != .identity {
             content.transform = [.matrix(space)]
         }
-        for member in members {
-            guard SVGResourceBudget.spend() else { return nil }
-            content.appendContents(.layer(makeClipMaskLayer(for: member)))
-        }
-
-        let region = LayerTree.Layer()
-        if let nested, let clip = makeClip(id: nested, bounds: bounds) {
-            apply(clip, to: region)
-        }
-        region.appendContents(.layer(content))
-
-        let mask = LayerTree.Layer()
-        mask.appendContents(.layer(region))
-        return .mask(mask)
+        // Build the members first, then intersect the complete union in the caller's space.
+        pending.append(.mask(content: content))
+        if let nested { pending.append(.enter(nested, bounds)) }
+        pending.append(.members(members[...], content: content))
+        return nil
     }
 
     // SwiftDraw fork change. CSS Masking §6.1 unions each child's silhouette. Even-odd
@@ -219,7 +262,7 @@ extension LayerTree.Builder {
         ]
     }
 
-    func makeClipMaskLayer(for member: ClipMember) -> LayerTree.Layer {
+    private func makeClipMaskLayer(for member: ClipMember) -> (LayerTree.Layer, State?) {
         let l = LayerTree.Layer()
         if member.transform != .identity {
             l.transform = [.matrix(member.transform)]
@@ -229,7 +272,6 @@ extension LayerTree.Builder {
             state.fill = .color(.keyword(.white))
             state.fillRule = member.rule
             l.appendContents(makeShapeContents(from: shape, with: state))
-            applyMemberClip(of: member, to: l)
         } else if let text = member.element as? DOM.Text {
             var state = createState(for: text, inheriting: State())
             state.visibility = member.visibility
@@ -240,17 +282,9 @@ extension LayerTree.Builder {
             if let contents = makeTextContents(from: text, with: state, isClip: true) {
                 l.appendContents(contents)
             }
-            applyMemberClip(of: member, to: l, state: state)
+            return (l, state)
         }
-        return l
-    }
-
-    /// A `clip-path` on a `<clipPath>` child clips that child only, in the child's user space.
-    private func applyMemberClip(of member: ClipMember, to layer: LayerTree.Layer, state: State? = nil) {
-        guard let id = member.clipID,
-            let clip = makeClip(id: id, bounds: { makeBoundingBox(for: member.element, state: state) })
-        else { return }
-        apply(clip, to: layer)
+        return (l, nil)
     }
 
     func apply(_ clip: Clip, to layer: LayerTree.Layer) {
@@ -323,8 +357,7 @@ extension LayerTree.Builder {
     /// - Parameter state: the element's computed state, when the caller has it. Text is measured with
     ///   its cascaded font, so without a state its bounding box is unknown.
     func makeBoundingBox(for element: DOM.GraphicsElement, state: State? = nil) -> LayerTree.Rect? {
-        var visited = Set<String>()
-        switch makeBounds(for: element, state: state, depth: 0, visited: &visited) {
+        switch makeBounds(for: element, state: state) {
         case .known(let rect): return rect
         case .empty, .unknown: return nil
         }
@@ -334,8 +367,7 @@ extension LayerTree.Builder {
     // caller's user space. Measure every shape there before combining siblings.
     // The outer use's translation already belongs to that space (SVG 2 §5.5.2).
     func makeContextBounds(for use: DOM.Use, state: State) -> LayerTree.Rect? {
-        var visited = Set<String>()
-        let bounds = makeBounds(for: use, state: state, depth: 0, visited: &visited, purpose: .contextPaint)
+        let bounds = makeBounds(for: use, state: state, purpose: .contextPaint)
         if case .unknown = bounds { measurement.reportPartialPaintBounds() }
         guard case .known(let box) = bounds else { return nil }
         return box
@@ -351,19 +383,132 @@ extension LayerTree.Builder {
 
     private enum BoundsPurpose { case clipOrMask, contextPaint }
 
-    /// Measurement keeps its own visited set, depth cap and step budget. Both uses must place
-    /// geometry in the caller's space before combining siblings. Turning a rectangle around
-    /// an entire label would count the empty corners between the path and its bounding box.
+    // SwiftDraw fork change. A marker can need all 32 levels of measurement
+    // inside an existing chain of references. Keep one continuation per ancestor
+    // so both use cycles and the depth cap are local to this particular box.
+    private struct BoundsNode {
+        let element: DOM.GraphicsElement
+        let state: State?
+        let projection: LayerTree.Transform.Matrix
+    }
+
+    private enum BoundsStep {
+        case node(BoundsNode)
+        case leaveUse(String)
+        case siblings(BoundsNode, ArraySlice<DOM.GraphicsElement>, LayerTree.Rect?)
+    }
+
+    /// Project each child before combining siblings. Projecting the box of a whole
+    /// label would include the empty corners between the path and its bounding box.
     private func makeBounds(
         for element: DOM.GraphicsElement,
         state: State?,
-        depth: Int,
-        visited: inout Set<String>,
-        purpose: BoundsPurpose = .clipOrMask,
-        projection: LayerTree.Transform.Matrix = .identity
+        purpose: BoundsPurpose = .clipOrMask
     ) -> Bounds {
-        guard depth < 32, measurement.spend() else { return .unknown }
+        var visited = Set<String>()
+        var pending = [BoundsStep.node(.init(element: element, state: state, projection: .identity))]
+        var result = Bounds.empty
+        while let step = pending.popLast() {
+            switch step {
+            case .leaveUse(let id):
+                visited.remove(id)
+            case .node(let node):
+                guard pending.count < 32, measurement.spend() else {
+                    result = .unknown
+                    continue
+                }
+                result = .empty
+                if let use = node.element as? DOM.Use {
+                    guard let id = use.href.fragmentID, let referenced = svg.firstGraphicsElement(with: id),
+                        !visited.contains(id), referenced.passesConditions(languages: languages)
+                    else { continue }
+                    let inherited = node.state.map { createState(for: referenced, inheriting: $0) }
+                    guard inherited?.display != DOM.DisplayMode.none,
+                        let transform = boundsTransform(
+                            for: referenced,
+                            use: use,
+                            omitUsePosition: purpose == .contextPaint && pending.isEmpty
+                        )
+                    else { continue }
+                    let instance = BoundsNode(
+                        element: referenced,
+                        state: inherited,
+                        projection: transform.concatenated(node.projection)
+                    )
+                    visited.insert(id)
+                    pending.append(.leaveUse(id))
+                    pending.append(.node(instance))
+                } else if let group = node.element as? any ContainerElement {
+                    pending.append(.siblings(node, group.childElements[...], nil))
+                } else {
+                    result = leafBounds(for: node, purpose: purpose)
+                }
+            case .siblings(let parent, var remaining, var combined):
+                switch result {
+                case .unknown:
+                    // A mask or clip needs the complete box. Keep known siblings
+                    // for a context paint only if evaluation can still continue.
+                    guard purpose == .contextPaint, SVGResourceBudget.spend(0) else { return .unknown }
+                    measurement.reportPartialPaintBounds()
+                case .empty:
+                    break
+                case .known(let child):
+                    let union = combined.map { $0.union(child) } ?? child
+                    if case .known(let checked) = Bounds(union) { combined = checked }
+                }
+                if let next = nextMeasuredChild(of: parent, remaining: &remaining) {
+                    pending.append(.siblings(parent, remaining, combined))
+                    pending.append(.node(next))
+                } else {
+                    guard SVGResourceBudget.spend(0) else { return .unknown }
+                    result = combined.map(Bounds.known) ?? .empty
+                }
+            }
+        }
+        return result
+    }
 
+    private func nextMeasuredChild(
+        of parent: BoundsNode,
+        remaining: inout ArraySlice<DOM.GraphicsElement>
+    ) -> BoundsNode? {
+        while let child = remaining.popFirst() {
+            guard SVGResourceBudget.spend() else { return nil }
+            guard child.passesConditions(languages: languages) else { continue }
+            let selection = parent.element is DOM.Switch
+            if !(child is DOM.Symbol) {
+                let attributes = DOM.presentationAttributes(for: child, styles: svg.styles)
+                if attributes.display != DOM.DisplayMode.none {
+                    if selection, let object = child as? DOM.ForeignObject, object.width > 0, object.height > 0 {
+                        // Follow selectSwitchChild for statically unsupported labels
+                        // without constructing a second layout during measurement.
+                        #if canImport(CoreText) && canImport(ImageIO)
+                        guard object.content != nil else { continue }
+                        #else
+                        continue
+                        #endif
+                    }
+                    if selection { remaining = [] }
+                    var mapping = createTransforms(from: attributes)
+                    if let nested = child as? DOM.SVG {
+                        guard nested.hasViewport() else { continue }
+                        mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
+                    }
+                    return BoundsNode(
+                        element: child,
+                        state: parent.state.map { createState(for: child, inheriting: $0) },
+                        projection: mapping.toMatrix().concatenated(parent.projection)
+                    )
+                }
+            }
+            if selection { break }
+        }
+        return nil
+    }
+
+    private func leafBounds(for node: BoundsNode, purpose: BoundsPurpose) -> Bounds {
+        let element = node.element
+        let projection = node.projection
         if purpose == .clipOrMask, let path = element as? DOM.Path {
             // Measure the local region during expansion, within the existing per-command
             // charge. A separate projection for an instance paint still spends geometryWork.
@@ -399,85 +544,8 @@ extension LayerTree.Builder {
             guard let width = image.width, let height = image.height else { return .unknown }
             let rect = LayerTree.Rect(x: image.x ?? 0, y: image.y ?? 0, width: width, height: height)
             return Bounds(rect.applying(projection))
-        } else if let use = element as? DOM.Use {
-            guard let id = use.href.fragmentID,
-                let referenced = svg.firstGraphicsElement(with: id)
-            else { return .empty }
-            guard visited.insert(id).inserted else { return .empty }
-            defer { visited.remove(id) }
-            let referencedState = state.map { createState(for: referenced, inheriting: $0) }
-            guard referenced.passesConditions(languages: languages),
-                referencedState?.display != DOM.DisplayMode.none
-            else { return .empty }
-            guard
-                let transform = boundsTransform(
-                    for: referenced,
-                    use: use,
-                    omitUsePosition: purpose == .contextPaint && depth == 0
-                )
-            else { return .empty }
-            return makeBounds(
-                for: referenced,
-                state: referencedState,
-                depth: depth + 1,
-                visited: &visited,
-                purpose: purpose,
-                projection: transform.concatenated(projection)
-            )
-        } else if let container = element as? any ContainerElement {
-            var result: LayerTree.Rect?
-            var selected = false
-            for child in container.childElements {
-                if selected { break }
-                guard SVGResourceBudget.spend() else { return .unknown }
-                guard child.passesConditions(languages: languages) else { continue }
-                selected = element is DOM.Switch
-                guard !(child is DOM.Symbol) else { continue }
-                let childAttributes = DOM.presentationAttributes(for: child, styles: svg.styles)
-                guard childAttributes.display != DOM.DisplayMode.none else { continue }
-                if selected, let object = child as? DOM.ForeignObject, object.width > 0, object.height > 0 {
-                    // Follow makeSwitchContents for statically unsupported labels without
-                    // constructing a second label layout during geometry measurement.
-                    #if canImport(CoreText) && canImport(ImageIO)
-                    selected = object.content != nil
-                    #else
-                    selected = false
-                    #endif
-                    if !selected { continue }
-                }
-                var mapping = createTransforms(from: childAttributes)
-                if let nested = child as? DOM.SVG {
-                    guard nested.hasViewport() else { continue }
-                    mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
-                }
-                let transform = mapping.toMatrix()
-                let childState = state.map { createState(for: child, inheriting: $0) }
-                switch makeBounds(
-                    for: child,
-                    state: childState,
-                    depth: depth + 1,
-                    visited: &visited,
-                    purpose: purpose,
-                    projection: transform.concatenated(projection)
-                ) {
-                case .unknown:
-                    // Keep known siblings for a paint. A clip or a mask needs
-                    // the whole box to avoid cropping unmeasured content.
-                    guard purpose == .contextPaint, SVGResourceBudget.spend(0) else { return .unknown }
-                    measurement.reportPartialPaintBounds()
-                    continue
-                case .empty:
-                    continue
-                case .known(let childBounds):
-                    let union = result.map { $0.union(childBounds) } ?? childBounds
-                    // a union reaching infinity (1e308 + 1e308) carries no usable geometry
-                    guard case .known(let checked) = Bounds(union) else { continue }
-                    result = checked
-                }
-            }
-            return result.map(Bounds.known) ?? .empty
         } else if let text = element as? DOM.Text {
-            guard let state, let bounds = makeTextBounds(for: text, with: state, projection: projection)
+            guard let state = node.state, let bounds = makeTextBounds(for: text, with: state, projection: projection)
             else { return .unknown }
             return Bounds(bounds)
         }

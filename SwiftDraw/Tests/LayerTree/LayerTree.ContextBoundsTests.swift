@@ -358,6 +358,36 @@ struct LayerTreeContextBoundsTests {
         #expect(box == LayerTree.Rect(x: 7, y: 3, width: 24, height: 12))
     }
 
+    @Test(arguments: [29, 30])
+    func measuringThroughTheLastSupportedLevelPreservesIndependentSiblings(_ nesting: Int) throws {
+        // The use, target and leaf take three measurement frames. The next level
+        // makes the clip unknowable, but should keep both siblings for paint.
+        let deep =
+            String(repeating: "<g>", count: nesting) + "<rect x='80' width='10' height='5'/>"
+            + String(repeating: "</g>", count: nesting)
+        let (builder, use) = try instance(
+            """
+            <rect id="tile" width="5" height="4"/>
+            <g id="target">
+              <use href="#tile" x="10"/>
+              \(deep)
+              <use href="#tile" x="30"/>
+            </g>
+            """,
+            attributes: "x='2'"
+        )
+        let state = builder.createState(for: use, inheriting: .init())
+        let clip = builder.makeBoundingBox(for: use, state: state)
+        let paint = builder.makeContextBounds(for: use, state: state)
+        if nesting == 29 {
+            #expect(clip == LayerTree.Rect(x: 12, y: 0, width: 80, height: 5))
+            #expect(paint == LayerTree.Rect(x: 10, y: 0, width: 80, height: 5))
+        } else {
+            #expect(clip == nil)
+            #expect(paint == LayerTree.Rect(x: 10, y: 0, width: 25, height: 4))
+        }
+    }
+
     @Test
     func aCycleAndAnOverdeepReferenceHaveNoKnownBounds() throws {
         let cycle = try bounds(##"<use id="target" href="#target"/>"##)

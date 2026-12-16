@@ -90,11 +90,14 @@ The renderer checks the effective CSS declarations after the cascade. Overridden
 
 This is a diagram label layout engine. It does not implement general web-page layout. Examples of differences include multi-cell table sizing, floats, positioned HTML, grid, full flex sizing, general margin collapse across empty blocks, CSS animations and arbitrary CSS expressions. Unknown decorative CSS properties may be ignored. Fonts and glyph availability depend on the host. A static SVG text branch gives exporters a portable fallback.
 
-Layout and painting keep a cursor for each pending box. An inline attachment
-finishes before its parent shapes the rest of the paragraph. This preserves
-glyph order and avoids spending the layer budget on later siblings if the
-paragraph already requires a fallback. Keeping these cursors off the call
-stack lets a worker lay out 32 levels of inline blocks.
+Layout and painting keep a cursor for each pending box and inline span.
+An attachment finishes before its parent shapes the rest of the paragraph.
+This preserves glyph order, direction, surrounding spaces and the style of
+each returning sibling. If the paragraph needs a fallback, later siblings
+do not spend the layer budget. The selected branch and its enclosing
+`use` instances also keep their positions off the call stack. The worker
+tests combine 16 references and 16 selected branches with a 32-level
+XHTML label on a 512 KiB thread.
 
 Per-label ceilings protect both checked and unchecked calls. Checked operations also charge the enclosing work, layer and image budgets.
 

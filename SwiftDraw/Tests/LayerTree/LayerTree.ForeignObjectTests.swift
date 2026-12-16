@@ -629,10 +629,87 @@ struct ForeignObjectTests {
               </foreignObject>
             </svg>
             """
+        #expect(try workerGlyphCount(xml) == 32)
+    }
+
+    @Test(arguments: ["inline", "inline-block", "inline-flex", "block"])
+    func referencedLabelWithinNestedSwitchesFitsAWorkerStack(_ display: String) throws {
+        let nested =
+            String(repeating: "A<span style='display:\(display)'>", count: 31) + "B"
+            + String(repeating: "</span>", count: 31)
+        // One switch in each target reaches both independent expansion
+        // ceilings without exceeding the XML parser's nesting limit.
+        let uses = (1...15).map {
+            "<g id='u\($0)'><switch><use href='#u\($0 - 1)'/></switch></g>"
+        }.joined()
+        let xml = """
+            <svg width="540" height="800" font-family="Helvetica">
+              <defs>
+                <g id="u0">
+                  <switch>
+                  <foreignObject width="540" height="800">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:12px">\(nested)</div>
+                  </foreignObject>
+                  </switch>
+                </g>
+                \(uses)
+              </defs>
+              <use href="#u15"/>
+            </svg>
+            """
+        #expect(try workerGlyphCount(xml) == 32)
+    }
+
+    @Test(arguments: [0, 14, 15, 31])
+    func deepestMarkerLabelFitsAWorkerStack(_ tspanDepth: Int) throws {
+        var leaf: String
+        if tspanDepth > 0 {
+            // Root SVG and switch leave 14 slots of the XML recursive depth
+            // allowance for tspan. XHTML spans use the separate label limit.
+            let text =
+                String(repeating: "AA<tspan>", count: tspanDepth) + "BBBB"
+                + String(repeating: "</tspan>", count: tspanDepth)
+            leaf = "<text y='18' letter-spacing='1'>\(text)</text>"
+        } else {
+            let spans =
+                String(repeating: "A<span style='display:inline-block'>", count: 31) + "B"
+                + String(repeating: "</span>", count: 31)
+            leaf = """
+                <foreignObject width="540" height="800">
+                  <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:12px">\(spans)</div>
+                </foreignObject>
+                """
+        }
+        var markers = ""
+        for index in 0..<16 {
+            markers += """
+                <marker id="m\(index)" markerWidth="540" markerHeight="800">
+                  <switch>\(leaf)</switch>
+                </marker>
+                """
+            leaf = "<path d='M0 0L1 1' marker-end='url(#m\(index))'/>"
+        }
+        let xml = """
+            <svg width="600" height="900" font-family="Helvetica">
+              <defs>\(markers)</defs>\(leaf)
+            </svg>
+            """
+        if tspanDepth > 14 {
+            #expect(throws: SVG.LimitError(resource: .recursiveDepth, limit: 16)) {
+                try workerGlyphCount(xml)
+            }
+        } else {
+            #expect(try workerGlyphCount(xml) == 32)
+        }
+    }
+
+    private func workerGlyphCount(_ xml: String) throws -> Int {
         let outcome = Mutex<Result<Int, any Swift.Error>?>(nil)
         let done = DispatchSemaphore(value: 0)
         let thread = Thread {
             let result = Result {
+                let drawing = try SVG(parsing: Data(xml.utf8), limits: .untrusted)
+                guard drawing.hasDrawingCommands else { return 0 }
                 let svg = try DOM.SVG.parse(xml: xml)
                 var pending = [LayerTree.Builder(svg: svg).makeLayer()]
                 var count = 0
@@ -654,7 +731,7 @@ struct ForeignObjectTests {
         thread.start()
         try #require(done.wait(timeout: .now() + 30) == .success)
         let result = try #require(outcome.withLock { $0 })
-        #expect(try result.get() == 32)
+        return try result.get()
     }
 
     @Test

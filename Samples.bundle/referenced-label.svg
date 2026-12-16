@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="282" height="66" font-family="Helvetica" font-size="14">
+  <title>Two uses of a platform sign with a nested switch, inline spacing and a block of text</title>
+  <defs>
+    <g id="sign">
+      <rect width="124" height="50" rx="5" fill="currentColor"/>
+      <switch>
+        <foreignObject x="10" y="5" width="104" height="40">
+          <div xmlns="http://www.w3.org/1999/xhtml" style="color:white;line-height:20px">
+            Gate<span style="margin-left:6px"><b>4</b></span><br/>
+            <span style="display:inline-block">09:20</span><span style="padding-left:6px">Local</span>
+          </div>
+        </foreignObject>
+        <g fill="white">
+          <text x="10" y="20">Gate 4</text>
+          <text x="10" y="40">09:20 Local</text>
+        </g>
+      </switch>
+      <circle cx="110" cy="15" r="5" fill="#ffe291"/>
+    </g>
+    <g id="platform"><switch><use href="#sign"/></switch></g>
+  </defs>
+  <use href="#platform" x="8" y="8" color="#145466"/>
+  <use href="#platform" x="150" y="8" color="#7b3548"/>
+</svg>
