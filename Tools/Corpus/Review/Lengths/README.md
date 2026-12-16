@@ -409,6 +409,52 @@ regular face, WebKit measured 43.21 px for both regular and synthetic
 bold. Adding the renderer's extra 2 px of bold overpaint to `1ch` would
 make every bar using that unit too long.
 
+### Lowercase and capital heights
+
+Each of the five colors in the [height drawing](../../../../Samples.bundle/font-heights.svg)
+pairs a lowercase x with a capital. Above the line the heights use
+`ex`, `rex`, `cap` and `rcap`. Below it they use explicit pixel values.
+The pairs exercise root units inside a smaller font, inherited Courier,
+a PingFang rule, an inline Menlo override and a local Courier alias.
+
+| SwiftDraw at `c3988e1` | Native heights at `97f8e25` |
+| --- | --- |
+| ![All five upper pairs are short or incomplete.](heights-before.png) | ![All ten upper bars mirror their controls.](heights-after.png) |
+| [WebKit at 2×](heights-webkit.png) | [resvg at 2×](heights-resvg.png) |
+
+At each of 1×, 2× and 3× the native CLI, direct draw and PDF replay went
+from 30 to 40 of the [40 region checks](../../font-heights-regions.json).
+WebKit passed 40 and resvg passed 30. The largest native PNG difference
+from WebKit was one channel level out of 255. The 2× score moved from
+12.54% to zero against WebKit and 1.97% to 14.47% against resvg. The
+resvg drawing omits seven upper bars and uses half an em for the other
+three.
+
+#### A size written in the sample's text
+
+The comparison with `320517a` left 278 of 280 scores unchanged and
+flagged [font-size-relative.svg](../../../../Samples.bundle/font-size-relative.svg)
+as a regression. The tool judges text by resvg. Its score worsened from
+16.35% to 22.44% while the WebKit difference fell from 6.65% to 1.12%.
+Only the row reading “3ex 36” changed. The digits are part of the
+drawing. They assume an x-height of half the font size.
+
+| Earlier | Native | WebKit | resvg |
+| --- | --- | --- | --- |
+| ![36 px](relative-base.png) | ![37.65 px](relative-head.png) | ![37.65 px](relative-webkit.png) | ![36 px](relative-resvg.png) |
+
+The [CSS definition of ex](https://www.w3.org/TR/css-values-4/#ex)
+allows half an em when the x-height is impossible or impractical to
+measure. Here the parent is Helvetica at 24 px. The top of the
+lowercase x outline on this Mac is 12.55078125 px above the baseline.
+To reproduce the check, make two copies of the original and replace
+only `font-size="3ex"` with `font-size="36px"` and
+`font-size="37.65234375px"`, respectively. Render all three at each
+scale and compare the decoded RGBA pixels within each renderer. In
+both SwiftDraw and WebKit the full original matched the 37.65234375 px
+control exactly at all three scales. In resvg it matched 36 px at all
+three. The native renderer keeps the measured size.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines

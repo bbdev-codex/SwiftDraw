@@ -176,6 +176,17 @@ and turns zero sideways. Without a usable measurement, each upright
 vertical glyph and each 水 occupies one em. A horizontal or sideways
 zero occupies half an em.
 
+The [height drawing](../Samples.bundle/font-heights.svg) uses the first
+available face for `ex`, `rex`, `cap` and `rcap` under the same bounds.
+For x-height, SwiftDraw looks for the top of a lowercase x above the
+baseline, then checks the reported x-height. The fallback is half an em.
+An unspecified family retains the original half-em behavior. An explicit
+family, even `serif`, enables measurement. For cap height, a face missing
+the metric supplies its ascent. Sizes outside the lookup bounds use an
+em. A parser without a font engine continues to reject cap-height units.
+Zero factors and zero sizes avoid the font lookup even in a filter or
+a dash pattern.
+
 The document also reuses the result of each font declaration's source
 search across layout and rendering. The first lookup charges for the
 source and format hint before hashing a data URL. Repeated lookups

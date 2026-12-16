@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="288" viewBox="0 0 288 288"
+     font-family="Menlo" font-size="80">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Lowercase x and capital heights in five font contexts</title>
+  <desc>Each color pairs an x-height with a cap height. The upper bars use font units
+    and should mirror the numeric controls below the center line.</desc>
+  <style>
+    @font-face {font-family: Typecase; src: local('Courier')}
+    .gothic {font-family: 'PingFang SC'}
+  </style>
+  <rect width="288" height="288" fill="#142d38"/>
+  <path d="M12 144H276" fill="none" stroke="#44616b" stroke-width="2"/>
+  <!-- Root units retain Menlo at 80 despite the smaller local Courier. -->
+  <g fill="#81dbca">
+    <g transform="translate(0 136) scale(1 -1)" font-family="Courier" font-size="40">
+      <rect x="16" width="18" height="2rex"/>
+      <rect x="38" width="18" height="2rcap"/>
+    </g>
+    <rect x="16" y="152" width="18" height="87.5"/>
+    <rect x="38" y="152" width="18" height="116.640625"/>
+  </g>
+  <!-- Inherited Courier at 80. -->
+  <g fill="#9bc7ff">
+    <g transform="translate(0 136) scale(1 -1)" font-family="Courier">
+      <rect x="70" width="18" height="2ex"/>
+      <rect x="92" width="18" height="2cap"/>
+    </g>
+    <rect x="70" y="152" width="18" height="72.1875"/>
+    <rect x="92" y="152" width="18" height="93.90625"/>
+  </g>
+  <!-- The class wins over the presentation attribute. PingFang's x reaches 41.44 at 80. -->
+  <g fill="#c6aeff">
+    <g transform="translate(0 136) scale(1 -1)" font-family="Courier" class="gothic">
+      <rect x="124" width="18" height="2ex"/>
+      <rect x="146" width="18" height="1.75cap"/>
+    </g>
+    <rect x="124" y="152" width="18" height="82.88"/>
+    <rect x="146" y="152" width="18" height="120.4"/>
+  </g>
+  <!-- Inline styles override the class and the inherited size. -->
+  <g fill="#ffa07b">
+    <g transform="translate(0 136) scale(1 -1)" class="gothic" style="font-family:Menlo;font-size:48px">
+      <rect x="178" width="18" height="2ex"/>
+      <rect x="200" width="18" height="2cap"/>
+    </g>
+    <rect x="178" y="152" width="18" height="52.5"/>
+    <rect x="200" y="152" width="18" height="69.984375"/>
+  </g>
+  <!-- A local face alias selects Courier ahead of PingFang. -->
+  <g fill="#ffcd67">
+    <g transform="translate(0 136) scale(1 -1)" font-family="Typecase, PingFang SC" font-size="64">
+      <rect x="232" width="18" height="2ex"/>
+      <rect x="254" width="18" height="2cap"/>
+    </g>
+    <rect x="232" y="152" width="18" height="57.75"/>
+    <rect x="254" y="152" width="18" height="75.125"/>
+  </g>
+</svg>
