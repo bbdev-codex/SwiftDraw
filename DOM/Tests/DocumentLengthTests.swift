@@ -14,6 +14,68 @@ struct DocumentLengthTests {
         return try DOM.SVG.parse(data: Data(xml.utf8), defaultViewport: viewport)
     }
 
+    private final class Measurements: SVGFontMeasurements {
+        func measure(_ property: DOM.FontMeasurement, for metrics: DOM.FontMetrics) -> DOM.Float? {
+            let size = metrics.size
+            switch property {
+            case .xHeight: return size * 3 / 8
+            case .capHeight: return size * 5 / 8
+            case .lineHeight: return size * 7 / 4
+            case .advance(let character, let vertical):
+                if character == "0" { return size * (vertical ? 9 : 5) / 8 }
+                return size * (vertical ? 10 : 7) / 8
+            }
+        }
+    }
+
+    @Test
+    func measuredGeometryKeepsRootLocalAndInheritedStylesSeparate() throws {
+        let svg = try DOM.DocumentLengths.$makeFonts.withValue({ _ in Measurements() }) {
+            try parse(
+                """
+                <rect width="2ex" height="1cap" x="1rex" y="1rcap" font-size="32"/>
+                <rect x="1rch" y="1ric" width="1ch" height="1ic" font-size="32" writing-mode="horizontal-tb"/>
+                <rect x="1lh" y="1rlh" font-size="2cap" style="line-height:1ex" width="1em" height="1cap"/>
+                """,
+                attributes: """
+                    width="10ex" height="6rcap" font-size="16" style="font-family: serif; writing-mode: vertical-rl"
+                    text-orientation="upright"
+                    """
+            )
+        }
+        #expect(svg.width == 60)
+        #expect(svg.height == 60)
+        let rects = svg.childElements.compactMap { $0 as? DOM.Rect }
+        #expect(rects.map(\.x) == [6, 18, 7.5])
+        #expect(rects.map(\.y) == [10, 20, 28])
+        #expect(rects.map(\.width) == [24, 20, 20])
+        #expect(rects.map(\.height) == [20, 28, 12.5])
+    }
+
+    @Test(arguments: ["0cap", "0rcap", "3CAP", "3rCaP"])
+    func capHeightRequiresAMeasurementBackend(_ unit: String) throws {
+        let svg = try parse(#"<rect width="\#(unit)" height="5"/>"#)
+        #expect(svg.childElements.isEmpty)
+    }
+
+    @Test
+    func filtersMeasureTheLocalXAndRootCapAtUseTime() {
+        var root = DOM.PresentationAttributes()
+        root.fontSize = 16
+        root.fontFamily = [.keyword(.serif)]
+        let document = DOM.DocumentLengths(root: root, viewport: nil, fonts: Measurements())
+        let horizontal = DOM.UnitLength(2, unit: .ex)
+        let vertical = DOM.UnitLength(-3, documentUnit: .rcap)
+        let small = document.root
+        var large = small
+        large.size = 32
+        #expect(horizontal.resolve(in: document, font: small) == 12)
+        #expect(horizontal.resolve(in: document, font: large) == 24)
+        #expect(vertical.resolve(in: document, font: small) == -30)
+        #expect(vertical.resolve(in: document, font: large) == -30)
+        #expect(horizontal.resolve(fontSize: 16) == 16)
+    }
+
     @Test(arguments: ["vertical-lr", "vertical-rl", "tb-rl"])
     func uprightZeroUsesItsHeightAsTheCharacterAdvance(_ mode: String) throws {
         let svg = try parse(

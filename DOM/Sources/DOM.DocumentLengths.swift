@@ -17,14 +17,14 @@ package extension DOM {
     /// The same style can supply different faces for line metrics, zero
     /// and an ideograph. A glyph can also have two distinct advances.
     enum FontMeasurement: Hashable, Sendable {
-        case lineHeight
+        case lineHeight, xHeight, capHeight
         case advance(Unicode.Scalar, vertical: Bool)
     }
 
     /// CSS Values 4 §6.1. Keep these separate from absolute units. A scanner
     /// without the document and the cascade cannot convert them to pixels.
     enum DocumentUnit: String, Sendable {
-        case rem, rex, ch, rch, ic, ric, lh, rlh
+        case rem, ex, rex, cap, rcap, ch, rch, ic, ric, lh, rlh
         case vw, vh, vi, vb, vmin, vmax
 
         var usesFont: Bool {
@@ -42,10 +42,10 @@ package extension DOM {
         package let unit: DocumentUnit
 
         package func resolve(in document: DocumentLengths, font: FontMetrics) -> Float? {
-            if value == 0, unit.usesFont { return 0 }
-            guard let scale = document.scale(for: unit, font: font) else { return nil }
-            let length = value * scale
-            return length.isFinite ? length : nil
+            guard let length = document.resolve(Double(value), in: unit, font: font), length.isFinite else {
+                return nil
+            }
+            return length
         }
     }
 
@@ -56,7 +56,10 @@ package extension DOM {
             case normal, multiplier(Float), points(Float)
         }
 
-        package var family: [DOM.FontFamily] = [.keyword(.serif)]
+        private var hasExplicitFamily = false
+        package var family: [DOM.FontFamily] = [.keyword(.serif)] {
+            didSet { hasExplicitFamily = true }
+        }
         package var weight = 400
         package var style = DOM.FontStyle.normal
         package var writingMode = DOM.WritingMode.horizontal
@@ -79,6 +82,22 @@ package extension DOM {
             case .multiplier(let scale): return size * scale
             case .points(let length): return length
             }
+        }
+
+        /// Keep SwiftDraw's original half-em sizing for an unspecified
+        /// family. An explicit serif, including one inherited from the
+        /// root element, asks the backend to measure that particular face.
+        fileprivate func xHeight(using fonts: (any SVGFontMeasurements)?) -> Float {
+            guard size > 0 else { return 0 }
+            guard hasExplicitFamily else { return size / 2 }
+            return fonts?.measure(.xHeight, for: self) ?? size / 2
+        }
+
+        fileprivate func capHeight(using fonts: any SVGFontMeasurements) -> Float {
+            guard size > 0 else { return 0 }
+            // The backend uses ascent when the face lacks a cap height.
+            // Keep a full em as the estimate outside its safe lookup range.
+            return fonts.measure(.capHeight, for: self) ?? size
         }
 
         /// CSS Values 4 §6.1.1. In mixed vertical text the digit is
@@ -200,13 +219,28 @@ package extension DOM {
             self.root = self.root.applying(root, in: self, isRoot: true)
         }
 
+        /// Do not open a font for zero times a length. The portable
+        /// parser has no source of cap height or font ascent and must
+        /// still reject unsupported units, including zero multiples.
+        func resolve(_ factor: Double, in unit: DocumentUnit, font: FontMetrics) -> Float? {
+            if factor == 0, unit.usesFont {
+                if fonts == nil, unit == .cap || unit == .rcap { return nil }
+                return 0
+            }
+            guard let scale = scale(for: unit, font: font) else { return nil }
+            return Float(factor * Double(scale))
+        }
+
         /// Keep the root writing mode and face for root-relative measurements.
-        package func scale(for unit: DocumentUnit, font: FontMetrics) -> Float? {
+        private func scale(for unit: DocumentUnit, font: FontMetrics) -> Float? {
             let side: Float?
             switch unit {
             case .rem: return root.size
             case .ric: return root.advance(of: "水", using: fonts)
-            case .rex: return root.size / 2
+            case .ex: return font.xHeight(using: fonts)
+            case .rex: return root.xHeight(using: fonts)
+            case .cap: return fonts.map { font.capHeight(using: $0) }
+            case .rcap: return fonts.map { root.capHeight(using: $0) }
             case .rch: return root.advance(of: "0", using: fonts)
             case .ch: return font.advance(of: "0", using: fonts)
             case .ic: return font.advance(of: "水", using: fonts)

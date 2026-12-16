@@ -144,7 +144,7 @@ extension LayerTree.Builder {
             let character: Unicode.Scalar?
             switch property {
             case .advance(let scalar, _): character = scalar
-            case .lineHeight: character = nil
+            case .lineHeight, .xHeight, .capHeight: character = nil
             }
             guard
                 let (face, primary, glyph) = firstFace(
@@ -160,6 +160,11 @@ extension LayerTree.Builder {
             case .lineHeight:
                 let ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
                 return LayerTree.Builder.normalLineHeight(ascent: ascent, face: face)
+            case .xHeight:
+                return Self.xHeight(of: face)
+            case .capHeight:
+                let height = CTFontGetCapHeight(face)
+                return DOM.Float(height.isFinite && height > 0 ? height : CTFontGetAscent(face))
             case .advance(_, let vertical):
                 guard var glyph else { return nil }
                 let orientation: CTFontOrientation = vertical ? .vertical : .horizontal
@@ -167,6 +172,20 @@ extension LayerTree.Builder {
                 // an extra copy of the glyph but does not change a CSS unit.
                 return DOM.Float(CTFontGetAdvancesForGlyphs(face, orientation, &glyph, nil, 1))
             }
+        }
+
+        /// Apple's x-height metric and the drawn top of x can differ,
+        /// particularly in a mixed-script family. When the glyph exists
+        /// prefer its extent above the baseline, as in browser layout.
+        private static func xHeight(of face: CTFont) -> DOM.Float? {
+            var code: UniChar = 0x0078
+            var glyph = CGGlyph()
+            if CTFontGetGlyphsForCharacters(face, &code, &glyph, 1), glyph != 0 {
+                let box = CTFontGetBoundingRectsForGlyphs(face, .horizontal, &glyph, nil, 1)
+                if !box.isEmpty, box.maxY.isFinite, box.maxY > 0 { return DOM.Float(box.maxY) }
+            }
+            let height = CTFontGetXHeight(face)
+            return height.isFinite && height > 0 ? DOM.Float(height) : nil
         }
 
         /// First available face for line and table metrics, or first

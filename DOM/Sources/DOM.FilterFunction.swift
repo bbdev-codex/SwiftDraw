@@ -76,7 +76,7 @@ package extension DOM {
             case .em:
                 result = value * font.size
             case .ex:
-                result = value * (font.size / 2)
+                return DocumentLength(value: value, unit: .ex).resolve(in: document, font: font)
             case let unit?:
                 result = DOM.Float(Double(value).apply(unit: unit))
             case nil:

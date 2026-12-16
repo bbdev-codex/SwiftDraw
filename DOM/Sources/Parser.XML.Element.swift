@@ -385,7 +385,7 @@ extension XMLParser {
         let length: DOM.DashLength
         switch scanner.scanUnit() {
         case .em: length = .em(Float(number))
-        case .ex: length = .em(Float(number / 2))
+        case .ex: length = .document(.init(value: Float(number), unit: .ex))
         case let unit?:
             let pixels = Float(number.apply(unit: unit))
             guard pixels.isFinite else { return nil }

@@ -46,7 +46,7 @@ package extension XMLParser {
 
     /// `<number>`, `<number><unit>` or `<number>%` in user units.
     /// Percentages resolve against the nearest viewport, `em` against the element's font-size
-    /// and `ex` as half of it (CSS 2.1 §4.3.2 when the x-height is unknown).
+    /// and `ex` against the x-height, or half an em when that is unknown.
     /// Without a viewport (an element parsed on its own) a percentage stays its raw number.
     func resolveLength(_ value: String, _ direction: LengthDirection) throws -> DOM.Coordinate {
         let side = lengthContext.viewports.last?.reference(for: direction)
@@ -78,15 +78,18 @@ package extension XMLParser {
         } else if let unit = scanner.scanUnit() {
             switch unit {
             case .em: result = DOM.Float(number) * lengthContext.font.size
-            case .ex: result = DOM.Float(number / 2) * lengthContext.font.size
+            case .ex:
+                guard scanner.isEOF,
+                    let length = lengthContext.document.resolve(number, in: .ex, font: lengthContext.font)
+                else { throw Error.invalid }
+                result = length
             default: result = DOM.Float(number.apply(unit: unit))
             }
         } else if let unit = scanner.scanDocumentUnit(), scanner.isEOF {
-            if number == 0, unit.usesFont { return 0 }
-            guard let scale = lengthContext.document.scale(for: unit, font: lengthContext.font) else {
+            guard let length = lengthContext.document.resolve(number, in: unit, font: lengthContext.font) else {
                 return nil
             }
-            result = DOM.Float(number * Double(scale))
+            result = length
         } else {
             throw Error.invalid
         }

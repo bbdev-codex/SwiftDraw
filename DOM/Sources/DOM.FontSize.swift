@@ -132,7 +132,7 @@ package extension DOM {
                 switch self {
                 case .length(let size): size
                 case .relative(let factor): factor * parent.size
-                case .ex(let factor): factor * (parent.size / 2)
+                case .ex(let factor): document.resolve(Double(factor), in: .ex, font: parent) ?? .infinity
                 case .document(let length): length.resolve(in: document, font: parent) ?? .infinity
                 case .keyword(let keyword): keyword.size
                 case .larger: parent.size * Self.scale
