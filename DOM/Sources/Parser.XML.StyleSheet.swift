@@ -31,6 +31,36 @@
 
 import Foundation
 
+// SwiftDraw fork change. Media Queries 4 §2.1–3. Select static media types for the
+// entire load, including embedded SVGs. Feature queries are outside this subset.
+package extension DOM.StyleSheet {
+    enum Medium: String, Sendable { case screen, print }
+
+    @TaskLocal static var medium: Medium = .screen
+
+    static func matchesMedia(_ list: String) -> Bool {
+        guard SVGResourceBudget.spend(1 + list.utf8.count / 8) else { return false }
+        if list.allSatisfy(\.isWhitespace) { return true }
+        var active = false
+        let complete = ComplexSelector.forEachTopLevel(list, separator: ",", separatorWork: 16) { condition in
+            guard !active else { return }
+            let words = condition.lowercased().split(maxSplits: 2, whereSeparator: \.isWhitespace)
+            guard let type = words.last,
+                words.count == 1 || words.count == 2 && (words[0] == "not" || words[0] == "only")
+            else { return }
+            let match: Bool
+            switch type {
+            case "screen", "print": match = type == medium.rawValue
+            case "all": match = true
+            case "tty", "tv", "projection", "handheld", "braille", "embossed", "aural", "speech": match = false
+            default: return
+            }
+            active = words[0] == "not" ? !match : match
+        }
+        return complete && active
+    }
+}
+
 extension XMLParser {
 
     func findStyleElements(within element: XML.Element) -> [XML.Element] {
@@ -55,6 +85,9 @@ extension XMLParser {
             // SwiftDraw fork change. SVG 2 §6.2 uses the HTML style processing model.
             // An absent or empty type selects CSS. Other languages must not affect the cascade.
             if let type = e.attributes["type"], !type.isEmpty, type.lowercased() != "text/css" { continue }
+            if let media = e.attributes["media"], !DOM.StyleSheet.matchesMedia(Self.removeCSSComments(from: media)) {
+                continue
+            }
             do {
                 try sheets.append(parseStyleSheetElement(e.innerText, element: e, forLabels: element.containsLabels))
             } catch {
@@ -235,8 +268,8 @@ extension XMLParser {
         return dict
     }
 
-    // Splits a sheet into qualified rules and @font-face blocks; other at-rules
-    // (@media, @supports, @import…) are skipped with their nested blocks.
+    // Split a sheet into qualified rules and @font-face blocks, including those
+    // inside an active @media rule. Unknown at-rules are skipped as complete blocks.
     // Each @font-face is its descriptors, or the error for a block that could not be read.
     static func parseCSSBlocks(
         _ text: String
@@ -330,8 +363,14 @@ extension XMLParser {
                     rest = rest.dropFirst()
                     continue
                 }
-                let block = scanBlock()
                 let name = prelude.dropFirst().prefix { !$0.isWhitespace }.lowercased()
+                if name == "media", DOM.StyleSheet.matchesMedia(String(prelude.dropFirst(6))) {
+                    // Consume the opening brace alone. The main loop already skips
+                    // closing braces, so active nested rules need no recursive scan.
+                    rest = rest.dropFirst()
+                    continue
+                }
+                let block = scanBlock()
                 if name == "font-face" {
                     fontFaces.append(parseFontFaceDescriptors(prelude: prelude, block: block))
                 }
