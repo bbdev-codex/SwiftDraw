@@ -159,13 +159,64 @@ struct LayerTreeCSSCascadeTests {
 
     @Test
     func oneBadDeclarationKeepsTheSheet() throws {
+        // SwiftDraw fork change. A defined custom property is now valid.
+        // Keep the invalid-declaration case with an unresolved reference.
+        let colors = try fills(
+            """
+            <style>:root { --c: red } .a { fill: var(--missing); stroke: #00ff00 } .b { fill: #0000ff }</style>
+            <rect class="a" width="5" height="5"/><rect class="b" width="5" height="5"/>
+            """
+        )
+        #expect(colors == [.black, Self.blue])
+    }
+
+    @Test
+    func aDefinedCustomPropertyReachesTheCommandStream() throws {
         let colors = try fills(
             """
             <style>:root { --c: red } .a { fill: var(--c); stroke: #00ff00 } .b { fill: #0000ff }</style>
             <rect class="a" width="5" height="5"/><rect class="b" width="5" height="5"/>
             """
         )
-        #expect(colors == [.black, Self.blue])
+        #expect(colors == [Self.red, Self.blue])
+    }
+
+    @Test
+    func missingAndMalformedVariablesHaveDifferentPaintResults() throws {
+        let colors = try fills(
+            """
+            <style>.a {fill:red; fill:var(--x)} .b { fill:red; fill:var(x) }</style>
+            <rect class="a" width="19" height="40"/>
+            <rect x="20" style="fill:red;fill:var(--x)" width="19" height="40"/>
+            <rect class="b" x="40" width="19" height="40"/>
+            <rect x="60" style="fill:red;fill:var(x)" width="19" height="40"/>
+            <rect x="80" style="fill:red;fill:var(--x,green)" width="19" height="40"/>
+            <rect x="100" style="fill:red;fill:var(--x);--x:blue" width="19" height="40"/>
+            """
+        )
+        #expect(colors == [.black, .black, Self.red, Self.red, LayerTree.Color(0, 128, 0), Self.blue])
+    }
+
+    @Test
+    func onlyComputedValueFailuresInheritPaintFromTheGroup() throws {
+        let colors = try fills(
+            """
+            <style>
+                .absent { fill:red; fill:var(--missing) }
+                .invalid { fill:red; fill:var(--bad) }
+                .malformed { fill:red; fill:bleu }
+                .fallback { fill:red; fill:var(--missing, red) }
+            </style>
+            <g fill="blue" style="--bad:nope">
+                <rect class="absent" width="5" height="5"/>
+                <rect class="invalid" width="5" height="5"/>
+                <rect class="malformed" width="5" height="5"/>
+                <rect class="fallback" width="5" height="5"/>
+                <rect fill="red" width="5" height="5" style="fill:var(--missing)"/>
+            </g>
+            """
+        )
+        #expect(colors == [Self.blue, Self.blue, Self.red, Self.red, Self.blue])
     }
 
     @Test

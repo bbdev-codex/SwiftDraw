@@ -50,6 +50,32 @@ struct EmbeddedSVGTests {
         return Array(UnsafeBufferPointer(start: bytes, count: 4))
     }
 
+    @Test
+    func embeddedSVGUsesTheOuterMediaSelectionPerConcurrentLoad() throws {
+        let document = embed(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+              <style>
+                @media only screen { rect { fill: blue } }
+                @media print { rect { fill: red } }
+              </style>
+              <rect width="10" height="10"/>
+            </svg>
+            """
+        )
+        let red: [UInt8] = [255, 0, 0, 255]
+        DispatchQueue.concurrentPerform(iterations: 16) { index in
+            do {
+                let paper = index.isMultiple(of: 2)
+                let result = try SVG(parsingXML: document, options: paper ? .printMedia : .default)
+                #expect(try pixel(result, 50, 30) == (paper ? red : blue))
+            } catch {
+                Issue.record(error)
+            }
+        }
+        #expect(try pixel(SVG(parsingXML: document), 50, 30) == blue)
+    }
+
     @Test(arguments: ["image/svg+xml", "IMAGE/SVG+XML;charset=UTF-8", ""])
     func defaultsToMeetAndKeepsVectors(_ mime: String) throws {
         let svg = try SVG(parsing: Data(embed(child, mime: mime).utf8), limits: .untrusted)

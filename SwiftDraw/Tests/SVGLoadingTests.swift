@@ -86,6 +86,31 @@ struct SVGLoadingTests {
     }
 
     @Test
+    func printMediaSeparatesFileCacheEntriesAndCombinesWithFilterOptions() throws {
+        let document = filtered.replacingOccurrences(
+            of: "<filter",
+            with: """
+                <style media="screen">rect { fill: red }</style>
+                <style>@media print { rect { fill: blue } }</style>
+                <filter
+                """
+        )
+        let printMode = SVG.Options.printMedia
+        try withFile(document) { url in
+            let screen = try #require(SVG(fileURL: url))
+            let printVersion = try #require(SVG(fileURL: url, options: printMode))
+            #expect(printVersion != screen)
+            #expect(SVGGCache.shared.svg(fileURL: url) == nil)
+            let unfiltered = try SVG(parsingFileAt: url, options: [printMode, .disableFilters])
+            #expect(unfiltered != printVersion)
+            #expect(unfiltered != SVG(xml: document, options: .disableFilters))
+            #expect(printVersion == SVG(data: Data(document.utf8), options: printMode))
+            #expect(screen == SVG(fileURL: url))
+            #expect(SVGGCache.shared.svg(fileURL: url) == screen)
+        }
+    }
+
+    @Test
     func xmlForwardsFilterPolicy() throws {
         let data = Data(filtered.utf8)
         let disabled = try #require(SVG(data: data, options: .disableFilters))

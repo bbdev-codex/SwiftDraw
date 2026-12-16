@@ -127,6 +127,9 @@ public struct SVG: Hashable, Sendable {
         /// Draws elements that reference a `<filter>` without applying it, as SwiftDraw did before filters were rendered.
         /// Skips the offscreen filter layers, and takes precedence over `hideUnsupportedFilters`.
         public static var disableFilters: Options { Options(rawValue: 1 << 1) }
+        /// SwiftDraw fork change. Select print CSS instead of screen CSS when loading this
+        /// drawing and its embedded SVGs. PDF export preserves the option chosen at load time.
+        public static var printMedia: Options { Options(rawValue: 1 << 2) }
 
         public static var `default`: Options { [] }
     }
@@ -243,6 +246,9 @@ public struct SVG: Sendable {
         /// Draws elements that reference a `<filter>` without applying it, as SwiftDraw did before filters were rendered.
         /// Skips the offscreen filter layers, and takes precedence over `hideUnsupportedFilters`.
         public static var disableFilters: Options { Options(rawValue: 1 << 1) }
+        /// SwiftDraw fork change. Select print CSS instead of screen CSS when loading this
+        /// drawing and its embedded SVGs. PDF export preserves the option chosen at load time.
+        public static var printMedia: Options { Options(rawValue: 1 << 2) }
 
         public static var `default`: Options { [] }
     }

@@ -137,6 +137,17 @@ package extension XMLParser {
         matched: DOM.StyleSheet.Matched?,
         inheriting parent: DOM.FontMetrics
     ) -> DOM.FontMetrics {
+        // Use the same invalid-at-computed-value resets as the final drawing.
+        // Ordinary documents keep the fast path that reads only font fields.
+        if !style.normal.resets.isEmpty || !style.important.resets.isEmpty
+            || matched?.attributes.resets.isEmpty == false || matched?.importantAttributes.resets.isEmpty == false
+        {
+            var resolved = attributes
+            if let matched { resolved = resolved.applyingAttributes(matched.attributes) }
+            resolved = resolved.applyingAttributes(style.normal)
+            if let matched { resolved = resolved.applyingAttributes(matched.importantAttributes) }
+            return parent.applying(resolved.applyingAttributes(style.important), in: lengthContext.document)
+        }
         // Resolve each declaration once. In particular a relative weight must not
         // be applied to an overridden weight from the same element.
         func winner<Value>(_ key: KeyPath<DOM.PresentationAttributes, Value?>) -> Value? {

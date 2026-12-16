@@ -31,6 +31,36 @@
 
 import Foundation
 
+// SwiftDraw fork change. Media Queries 4 §2.1–3. Select static media types for the
+// entire load, including embedded SVGs. Feature queries are outside this subset.
+package extension DOM.StyleSheet {
+    enum Medium: String, Sendable { case screen, print }
+
+    @TaskLocal static var medium: Medium = .screen
+
+    static func matchesMedia(_ list: String) -> Bool {
+        guard SVGResourceBudget.spend(1 + list.utf8.count / 8) else { return false }
+        if list.allSatisfy(\.isWhitespace) { return true }
+        var active = false
+        let complete = ComplexSelector.forEachTopLevel(list, separator: ",", separatorWork: 16) { condition in
+            guard !active else { return }
+            let words = condition.lowercased().split(maxSplits: 2, whereSeparator: \.isWhitespace)
+            guard let type = words.last,
+                words.count == 1 || words.count == 2 && (words[0] == "not" || words[0] == "only")
+            else { return }
+            let match: Bool
+            switch type {
+            case "screen", "print": match = type == medium.rawValue
+            case "all": match = true
+            case "tty", "tv", "projection", "handheld", "braille", "embossed", "aural", "speech": match = false
+            default: return
+            }
+            active = words[0] == "not" ? !match : match
+        }
+        return complete && active
+    }
+}
+
 extension XMLParser {
 
     func findStyleElements(within element: XML.Element) -> [XML.Element] {
@@ -55,6 +85,9 @@ extension XMLParser {
             // SwiftDraw fork change. SVG 2 §6.2 uses the HTML style processing model.
             // An absent or empty type selects CSS. Other languages must not affect the cascade.
             if let type = e.attributes["type"], !type.isEmpty, type.lowercased() != "text/css" { continue }
+            if let media = e.attributes["media"], !DOM.StyleSheet.matchesMedia(Self.removeCSSComments(from: media)) {
+                continue
+            }
             do {
                 try sheets.append(parseStyleSheetElement(e.innerText, element: e, forLabels: element.containsLabels))
             } catch {
@@ -66,18 +99,23 @@ extension XMLParser {
     }
 
     // stop-color and stop-opacity through the cascade (attribute < rules < style="" < !important),
-    // e.g. Illustrator's <stop class="st0"/> with .st0 { stop-color: … }; nil without a stylesheet
+    // e.g. Illustrator's <stop class="st0"/> with .st0 { stop-color: … }.
     func cascadedStop(_ e: XML.Element) -> (color: DOM.Color?, opacity: DOM.Float?)? {
-        guard let matched = styleContext.matcher?.match(e) else { return nil }
+        let matched = styleContext.matcher?.match(e, using: self)
+        guard matched != nil || e.attributes["style"].map(CustomProperties.usesVariables) == true else { return nil }
         let attributes = cascadedAttributes(e, matched: matched)
-        return (attributes.stopColor, attributes.stopOpacity)
+        // Both are non-inherited. Prevent raw stop attributes below an
+        // invalid computed declaration from supplying the fallback.
+        let color = attributes.stopColor ?? (attributes.resets.contains("stop-color") ? .keyword(.black) : nil)
+        let opacity = attributes.stopOpacity ?? (attributes.resets.contains("stop-opacity") ? 1 : nil)
+        return (color, opacity)
     }
 
     // presentation attributes through the cascade: attribute < rules < style="" < !important
     func cascadedAttributes(_ e: XML.Element, matched: DOM.StyleSheet.Matched? = nil) -> DOM.PresentationAttributes {
-        let matched = matched ?? styleContext.matcher?.match(e)
+        let matched = matched ?? styleContext.matcher?.match(e, using: self)
         let style = parseStyleDeclarations(e)
-        var attributes = (try? parsePresentationAttributes(e.attributes)) ?? DOM.PresentationAttributes()
+        var attributes = (try? parsePresentationAttributes(e)) ?? DOM.PresentationAttributes()
         if let matched {
             attributes = attributes.applyingAttributes(matched.attributes)
         }
@@ -154,6 +192,14 @@ extension XMLParser {
                 important.isEmpty ? DOM.PresentationAttributes() : parsePresentationAttributes(important)
 
             let labelDeclarations = forLabels ? Self.labelDeclarations(declarations) : []
+            let variables = declarations.filter { $0.name.hasPrefix("--") }
+            let geometry = declarations.filter { Self.geometryProperties.contains($0.name) }
+            let presentation = declarations.filter {
+                !$0.name.hasPrefix("--") && !Self.geometryProperties.contains($0.name)
+            }
+            // Reparse a dynamic rule as a unit. This preserves source order
+            // between literals, shorthand expansions and variable substitutions.
+            let computed = presentation.contains { CustomProperties.usesVariables($0.value) } ? presentation : []
             for selector in selectors {
                 // Each selector keeps its own copy of the parsed presentation attributes.
                 try SVGResourceBudget.charge(.work, 512)
@@ -163,6 +209,9 @@ extension XMLParser {
                     importantAttributes: importantAttributes
                 )
                 rule.labelDeclarations = labelDeclarations
+                rule.variables = variables
+                rule.geometry = geometry
+                rule.computed = computed
                 sheet.rules.append(rule)
                 if let simple = selector.simple {
                     sheet.attributes[simple] = (sheet.attributes[simple] ?? DOM.PresentationAttributes())
@@ -225,6 +274,8 @@ extension XMLParser {
         var name: String
         var value: String
         var important: Bool
+        // A syntactically valid var() wins the cascade before substitution.
+        var computed = false
     }
 
     static func makeDictionary(_ declarations: [CSSDeclaration]) -> [String: String] {
@@ -235,8 +286,8 @@ extension XMLParser {
         return dict
     }
 
-    // Splits a sheet into qualified rules and @font-face blocks; other at-rules
-    // (@media, @supports, @import…) are skipped with their nested blocks.
+    // Split a sheet into qualified rules and @font-face blocks, including those
+    // inside an active @media rule. Unknown at-rules are skipped as complete blocks.
     // Each @font-face is its descriptors, or the error for a block that could not be read.
     static func parseCSSBlocks(
         _ text: String
@@ -330,8 +381,14 @@ extension XMLParser {
                     rest = rest.dropFirst()
                     continue
                 }
-                let block = scanBlock()
                 let name = prelude.dropFirst().prefix { !$0.isWhitespace }.lowercased()
+                if name == "media", DOM.StyleSheet.matchesMedia(String(prelude.dropFirst(6))) {
+                    // Consume the opening brace alone. The main loop already skips
+                    // closing braces, so active nested rules need no recursive scan.
+                    rest = rest.dropFirst()
+                    continue
+                }
+                let block = scanBlock()
                 if name == "font-face" {
                     fontFaces.append(parseFontFaceDescriptors(prelude: prelude, block: block))
                 }
@@ -390,10 +447,13 @@ extension XMLParser {
             let stripped = XMLParser.Attributes.removingImportant(from: value)
             let important = stripped != value
             value = stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Empty custom properties are defined. Only the initial guaranteed-invalid
+            // value (or an invalid reference) selects the consumer's fallback.
+            if name.hasPrefix("--") { return CSSDeclaration(name: name, value: value, important: important) }
             guard !value.isEmpty else { return nil }
             // SwiftDraw fork change. Preserve the global keywords supported by each property.
             // Other unsupported CSS-wide keywords still allow a lower rule to apply.
-            let property = name.hasPrefix("--") ? name : name.lowercased()
+            let property = name.lowercased()
             let keyword = value.lowercased()
             if (keyword == "inherit" && property == "overflow")
                 || (property == "line-height" && ["initial", "inherit", "unset"].contains(keyword))
@@ -409,11 +469,36 @@ extension XMLParser {
     }
 
     static func removeCSSComments(from text: String) -> String {
-        // non-greedy, across lines; an unterminated comment runs to the end of the sheet
         guard text.contains("/*") else { return text }
-        let regex = try! NSRegularExpression(pattern: "/\\*[\\s\\S]*?(?:\\*/|$)", options: [])
-        let range = NSMakeRange(0, (text as NSString).length)
-        return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
+        // Keep quoted contents and never join distinct tokens across a comment.
+        var rest = text[...]
+        var start = rest.startIndex
+        var quote: Character?
+        var result = ""
+        while let c = rest.first {
+            if c == "\\" {
+                rest = rest.dropFirst(2)
+                continue
+            }
+            if let marker = quote {
+                if c == marker || c.isNewline { quote = nil }
+            } else if c == "'" || c == "\"" {
+                quote = c
+            } else if c == "/", rest.hasPrefix("/*") {
+                result.append(contentsOf: text[start..<rest.startIndex])
+                rest = rest.dropFirst(2)
+                while !rest.isEmpty && !rest.hasPrefix("*/") { rest = rest.dropFirst() }
+                rest = rest.dropFirst(2)
+                start = rest.startIndex
+                if CustomProperties.needsSeparator(after: result.utf8.last, before: rest.utf8.first) {
+                    result.append(" ")
+                }
+                continue
+            }
+            rest = rest.dropFirst()
+        }
+        result.append(contentsOf: text[start...])
+        return result
     }
 }
 

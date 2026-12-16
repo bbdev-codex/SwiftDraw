@@ -116,9 +116,9 @@ extension XMLParser {
         var ge: DOM.GraphicsElement
 
         let att = try parseAttributes(e)
-        let attributes = try parsePresentationAttributes(e)
+        let attributes = try parsePresentationAttributes(e, resolved: att.element)
         let style = parseStyleDeclarations(e)
-        let matched = styleContext.matcher?.match(e)
+        let matched = styleContext.matcher?.match(e, using: self)
         // `em` and `ex` lengths of this element (and font-size inherited by its children)
         lengthContext.font = fontMetrics(
             attributes: attributes,
@@ -291,24 +291,15 @@ extension XMLParser {
     }
 
     func parseAttributes(_ e: XML.Element) throws -> Attributes {
-        guard let styleText = e.attributes["style"] else {
-            return Attributes(
-                parser: ValueParser(),
-                options: options,
-                element: e.attributes,
-                style: [:]
-            )
+        var element = presentationValues(of: e)
+        var style = [String: String]()
+        if let text = element["style"] {
+            element["style"] = nil
+            style = try parseStyleAttributes(text)
         }
-
-        let style = try parseStyleAttributes(styleText)
-        var element = e.attributes
-        element["style"] = nil
-        return Attributes(
-            parser: ValueParser(),
-            options: options,
-            element: element,
-            style: style
-        )
+        applyGeometry(of: e, to: &style)
+        if !style.isEmpty { substitutePresentationValues(in: &style, for: e) }
+        return Attributes(parser: ValueParser(), options: options, element: element, style: style)
     }
 
     /// SVG 1.1 §11.4: `none` or a list of non-negative lengths / percentages; returns nil when invalid.
@@ -400,8 +391,11 @@ extension XMLParser {
         return scanner.isEOF ? length : nil
     }
 
-    func parsePresentationAttributes(_ e: XML.Element) throws -> DOM.PresentationAttributes {
-        var result = try parsePresentationAttributes(e.attributes)
+    func parsePresentationAttributes(
+        _ e: XML.Element,
+        resolved: [String: String]? = nil
+    ) throws -> DOM.PresentationAttributes {
+        var result = try parsePresentationAttributes(resolved ?? presentationValues(of: e))
         result.language = Self.language(in: e.attributes)
         return result
     }
@@ -445,6 +439,17 @@ extension XMLParser {
             }
             if declarations.isEmpty { return (.init(), .init()) }
         }
+        if let matcher = styleContext.matcher, CustomProperties.usesVariables(styleText) {
+            declarations = matcher.substitute(declarations, for: e)
+        }
+        return presentationStyle(declarations)
+    }
+
+    func presentationStyle(
+        _ declarations: [CSSDeclaration]
+    )
+        -> (normal: DOM.PresentationAttributes, important: DOM.PresentationAttributes)
+    {
         let important = declarations.filter(\.important)
         // most style attributes have no !important: skip a second parse of an empty partition
         guard !important.isEmpty else {
@@ -456,11 +461,34 @@ extension XMLParser {
         )
     }
 
-    // Declarations are parsed once as a dictionary; only properties that repeat are
-    // validated one at a time, so an invalid later value (`fill: red; fill: var(--x)`)
-    // leaves the earlier valid one in place.
+    // Parse a dictionary once and validate repeated properties in source order.
+    // A parse-time error (e.g. fill:bleu) keeps the earlier valid declaration.
+    // A valid var() can only fail later, after the cascade has selected it.
     func parsePresentationAttributes(_ declarations: [CSSDeclaration]) -> DOM.PresentationAttributes {
-        let declarations = Self.expandingShorthands(declarations, includingLineHeight: true)
+        let expanded = Self.expandingShorthands(declarations, includingLineHeight: true)
+        let (effective, computed) = Self.afterSubstitution(expanded)
+        var result = parsedPresentationStyle(effective)
+        if !computed.isEmpty { result.resetInvalidProperties(computed, using: result) }
+        return result
+    }
+
+    // Discard lower declarations only where a later var() won, preserving
+    // any literal overrides after it. The caller also needs the affected names
+    // to mask lower rules and XML hints when the result has the wrong type.
+    static func afterSubstitution(_ expanded: [CSSDeclaration]) -> ([CSSDeclaration], Set<String>) {
+        guard expanded.contains(where: \.computed) else { return (expanded, []) }
+        var computed = Set<String>()
+        var effective = [CSSDeclaration]()
+        for declaration in expanded.reversed() {
+            let name = declaration.name == "background" ? "background-color" : declaration.name
+            guard !computed.contains(name) else { continue }
+            if declaration.computed { computed.insert(name) }
+            if !declaration.value.isEmpty { effective.append(declaration) }
+        }
+        return (effective.reversed(), computed)
+    }
+
+    private func parsedPresentationStyle(_ declarations: [CSSDeclaration]) -> DOM.PresentationAttributes {
         var counts = [String: Int]()
         for d in declarations {
             counts[d.name, default: 0] += 1
@@ -514,21 +542,27 @@ extension XMLParser {
             })
         else { return declarations }
         return declarations.flatMap { d -> [CSSDeclaration] in
+            func longhand(_ name: String, _ value: String) -> CSSDeclaration {
+                CSSDeclaration(name: name, value: value, important: d.important, computed: d.computed)
+            }
             switch d.name {
             case "glyph-orientation-vertical":
-                guard let orientation = DOM.TextOrientation(legacy: d.value) else { return [] }
-                return [CSSDeclaration(name: "text-orientation", value: orientation.rawValue, important: d.important)]
+                let value = DOM.TextOrientation(legacy: d.value)?.rawValue
+                guard value != nil || d.computed else { return [] }
+                return [longhand("text-orientation", value ?? "")]
             case "text-decoration":
-                return [CSSDeclaration(name: "text-decoration-line", value: d.value, important: d.important)]
+                return [longhand("text-decoration-line", d.value)]
             case "marker":
-                return ["marker-start", "marker-mid", "marker-end"].map {
-                    CSSDeclaration(name: $0, value: d.value, important: d.important)
-                }
+                return ["marker-start", "marker-mid", "marker-end"].map { longhand($0, d.value) }
             case "font":
                 let value = XMLParser.Attributes.removingImportant(from: d.value)
-                return (parseFontShorthand(value, includingLineHeight: includingLineHeight) ?? []).map {
-                    CSSDeclaration(name: $0.name, value: $0.value, important: d.important)
+                if let font = parseFontShorthand(value, includingLineHeight: includingLineHeight) {
+                    return font.map { longhand($0.name, $0.value) }
                 }
+                guard d.computed else { return [] }
+                var names = ["font-style", "font-weight", "font-size", "font-family"]
+                if includingLineHeight { names.append("line-height") }
+                return names.map { longhand($0, "") }
             default:
                 return [d]
             }
@@ -540,7 +574,7 @@ extension XMLParser {
         let style = parseStyleDeclarations(e)
         element.style = style.normal
         element.importantStyle = style.important
-        element.matchedStyle = styleContext.matcher?.match(e)
+        element.matchedStyle = styleContext.matcher?.match(e, using: self)
     }
 
     // A malformed declaration (`fill:`, `fill`, empty) is skipped; the others are kept.

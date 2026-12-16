@@ -387,9 +387,21 @@ struct ParserXMLStyleSheetCascadeTests {
             try fill(of: "r", style: ".a { fill: #f00; fill: color(display-p3 1 0 0) }", body: body)
                 == .color(.p3(1, 0, 0))
         )
-        #expect(try fill(of: "r", style: ".a { fill: red; fill: var(--x) }", body: body) == .color(.keyword(.red)))
-        let inline = #"<rect id="r" style="fill: red; fill: var(--x)" width="1" height="1"/>"#
+        // SwiftDraw fork change. var(x) is invalid at parse time, so the earlier
+        // declaration wins. var(--x) is valid syntax and is tested separately.
+        #expect(try fill(of: "r", style: ".a { fill: red; fill: var(x) }", body: body) == .color(.keyword(.red)))
+        let inline = #"<rect id="r" style="fill: red; fill: var(x)" width="1" height="1"/>"#
         #expect(try fill(of: "r", style: "", body: inline) == .color(.keyword(.red)))
+    }
+
+    @Test
+    func missingVariablesInvalidateTheWinningDeclarationAfterTheCascade() throws {
+        // CSS Custom Properties §3.1. A missing value at computed-value time
+        // inherits fill, and cannot reinstate the earlier red declaration.
+        let body = #"<rect id="r" class="a" width="1" height="1"/>"#
+        #expect(try fill(of: "r", style: ".a { fill: red; fill: var(--x) }", body: body) == nil)
+        let inline = #"<rect id="r" style="fill: red; fill: var(--x)" width="1" height="1"/>"#
+        #expect(try fill(of: "r", style: "", body: inline) == nil)
     }
 
     @Test

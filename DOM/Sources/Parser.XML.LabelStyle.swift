@@ -6,13 +6,13 @@ extension XMLParser {
     /// Retain only what the label layout can use. Selector matching, specificity, source order and
     /// parsing of colors, units and fonts are shared with SVG presentation properties.
     static func labelDeclarations(_ declarations: [CSSDeclaration]) -> [CSSDeclaration] {
-        expandingShorthands(declarations, includingLineHeight: true).filter {
+        declarations.filter {
             $0.name.hasPrefix("--") || labelProperties.contains($0.name)
         }
     }
 
     private static let labelProperties: Set<String> = [
-        "font-family", "font-size", "font-style", "font-weight", "color", "letter-spacing",
+        "font", "font-family", "font-size", "font-style", "font-weight", "color", "letter-spacing",
         "line-height", "white-space", "word-wrap", "overflow-wrap", "word-break", "direction",
         "text-align", "text-decoration", "text-decoration-line", "text-shadow", "vertical-align", "visibility",
         "unicode-bidi",
@@ -59,9 +59,7 @@ extension XMLParser.LabelParser {
     func style(
         _ label: DOM.Label,
         from element: XML.Element,
-        scope: Scope,
-        variables: inout [String: String],
-        geometry: (String, String) -> Void = { _, _ in }
+        scope: Scope
     ) throws {
         guard object.unsupportedReason == nil else { return }
         var rules = xml.styleContext.matcher?.labelStyles(of: element) ?? []
@@ -83,23 +81,29 @@ extension XMLParser.LabelParser {
             }
         }
         declarations += important
-        for property in declarations where property.name.hasPrefix("--") {
-            variables[property.name] = property.value
+        let matcher = xml.styleContext.matcher
+        var resolved = [XMLParser.CSSDeclaration]()
+        for var property in declarations where !property.name.hasPrefix("--") {
+            if let matcher {
+                guard let substituted = matcher.resolve(property, for: element) else { continue }
+                if substituted.value != property.value, try !charge(substituted.value.utf8.count) { return }
+                property = substituted
+            }
+            resolved.append(property)
         }
         if let direction = element.attributes["direction"] {
             label.direction = .init(rawValue: direction)
         }
         var layout = LayoutCheck()
-        for property in declarations where !property.name.hasPrefix("--") {
-            guard let value = resolve(property.value, variables: variables) else { continue }
-            if value != property.value, try !charge(value.utf8.count) { return }
+        let expanded = XMLParser.expandingShorthands(resolved, includingLineHeight: true)
+        for property in XMLParser.afterSubstitution(expanded).0 {
+            let value = property.value
             if applyParagraph(property.name, value: value, to: label) { continue }
             switch scope {
             case .ancestor:
                 break
             case .container:
                 switch property.name {
-                case "x", "y", "width", "height": geometry(property.name, value)
                 case "overflow": label.clip = XMLParser.labelClips(value)
                 case "background", "background-color", "background-image":
                     applyBackground(property.name, value: value, to: label, layout: &layout)
@@ -120,25 +124,6 @@ extension XMLParser.LabelParser {
         }
         if !SVGResourceBudget.spend(amount) { try SVGResourceBudget.check() }
         return true
-    }
-
-    /// Whole-value CSS variables, including the fallback used by diagrams.net. Resolve at most
-    /// eight references and never concatenate substitutions or evaluate arbitrary CSS expressions.
-    private func resolve(_ value: String, variables: [String: String]) -> String? {
-        var resolved = value
-        for _ in 0..<8 {
-            guard resolved.hasPrefix("var("), resolved.hasSuffix(")") else { return resolved }
-            let parts = resolved.dropFirst(4).dropLast().split(separator: ",", maxSplits: 1)
-            guard let name = parts.first?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-            if let variable = variables[name] {
-                resolved = variable
-            } else if parts.count == 2 {
-                resolved = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
-            } else {
-                return nil
-            }
-        }
-        return nil
     }
 
     private func applyParagraph(_ property: String, value: String, to label: DOM.Label) -> Bool {

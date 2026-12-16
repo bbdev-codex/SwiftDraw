@@ -173,7 +173,7 @@ extension XMLParser {
         fontMetrics(
             attributes: try parsePresentationAttributes(e),
             style: parseStyleDeclarations(e),
-            matched: styleContext.matcher?.match(e),
+            matched: styleContext.matcher?.match(e, using: self),
             inheriting: lengthContext.font
         )
     }

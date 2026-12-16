@@ -38,11 +38,6 @@ package extension XMLParser {
             throw Error.invalid
         }
 
-        let att = try parseAttributes(e)
-        let widthRaw = try? att.parseString("width")
-        let heightRaw = try? att.parseString("height")
-        let viewBox: DOM.SVG.ViewBox? = try parseViewBox(try att.parseString("viewBox"))
-
         let isRoot = lengthContext.viewports.isEmpty
         var metadata = SVGRootMetadata<XML.Element>()
         let styles = parseStyleSheetElements(within: e)
@@ -79,6 +74,13 @@ package extension XMLParser {
                 needsDefinitionLengths: &needsDefinitionLengths
             )
         }
+
+        // SwiftDraw fork change. The root also participates in the cascade.
+        // Resolve its sizing properties after indexing styles and computing its font.
+        let att = try parseAttributes(e)
+        let widthRaw = try? att.parseString("width")
+        let heightRaw = try? att.parseString("height")
+        let viewBox: DOM.SVG.ViewBox? = try parseViewBox(try att.parseString("viewBox"))
 
         let svg: DOM.SVG
         if let parent = lengthContext.viewports.last {
@@ -397,7 +399,7 @@ package extension XMLParser {
         let style = parseStyleDeclarations(e)
         clip.style = style.normal
         clip.importantStyle = style.important
-        clip.matchedStyle = styleContext.matcher?.match(e)
+        clip.matchedStyle = styleContext.matcher?.match(e, using: self)
         return clip
     }
 

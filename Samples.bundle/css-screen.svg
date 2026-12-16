@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="48" viewBox="0 0 120 48">
+  <style>
+    .primary { stroke: #176d98; }
+    @media screen { .detail { stroke: #b84526; } }
+    @media print { .proof { stroke: #b84526; } }
+  </style>
+  <style media="print">.primary { stroke: white; }</style>
+  <rect width="120" height="48" fill="white"/>
+  <g fill="none" stroke-width="8">
+    <path class="primary" d="M8 10H112"/>
+    <path class="detail" d="M8 24H112"/>
+    <path class="proof" d="M8 38H112"/>
+  </g>
+</svg>
