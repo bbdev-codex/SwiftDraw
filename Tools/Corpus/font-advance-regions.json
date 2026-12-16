@@ -1,0 +1,43 @@
+{
+  "font-advance": {
+    "size": [288, 220],
+    "checks": [
+      {"label": "Courier fallback unit body", "rect": [16, 17, 95, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Courier fallback unit clearance", "rect": [114, 17, 22, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Courier fallback control body", "rect": [160, 17, 95, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Courier fallback control clearance", "rect": [258, 17, 22, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Times zero unit body", "rect": [16, 37, 63, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Times zero unit clearance", "rect": [81, 37, 55, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Times zero control body", "rect": [160, 37, 63, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Times zero control clearance", "rect": [225, 37, 55, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root zero unit body", "rect": [16, 57, 99, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root zero unit clearance", "rect": [118, 57, 18, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root zero control body", "rect": [160, 57, 99, 10], "color": "#81dbca", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root zero control clearance", "rect": [262, 57, 18, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang ideograph unit body", "rect": [16, 85, 79, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang ideograph unit clearance", "rect": [97, 85, 39, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang ideograph control body", "rect": [160, 85, 79, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "PingFang ideograph control clearance", "rect": [241, 85, 39, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "SD Gothic ideograph unit body", "rect": [16, 105, 54, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "SD Gothic ideograph unit clearance", "rect": [73, 105, 63, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "SD Gothic ideograph control body", "rect": [160, 105, 54, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "SD Gothic ideograph control clearance", "rect": [217, 105, 63, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root ideograph unit body", "rect": [16, 125, 68, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root ideograph unit clearance", "rect": [87, 125, 49, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root ideograph control body", "rect": [160, 125, 68, 10], "color": "#ffcd67", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Root ideograph control clearance", "rect": [231, 125, 49, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Sideways zero unit body", "rect": [16, 153, 49, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Sideways zero unit clearance", "rect": [68, 153, 68, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Sideways zero control body", "rect": [160, 153, 49, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Sideways zero control clearance", "rect": [212, 153, 68, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Upright zero unit body", "rect": [16, 173, 95, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Upright zero unit clearance", "rect": [113, 173, 23, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Upright zero control body", "rect": [160, 173, 95, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Upright zero control clearance", "rect": [257, 173, 23, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Vertical ideograph unit body", "rect": [16, 193, 71, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Vertical ideograph unit clearance", "rect": [89, 193, 47, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Vertical ideograph control body", "rect": [160, 193, 71, 10], "color": "#ffa07b", "tolerance": 2, "coverage": [100, 100]},
+      {"label": "Vertical ideograph control clearance", "rect": [233, 193, 47, 10], "color": "#142d38", "tolerance": 2, "coverage": [100, 100]}
+    ]
+  }
+}

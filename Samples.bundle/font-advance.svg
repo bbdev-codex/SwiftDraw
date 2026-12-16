@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="220" viewBox="0 0 288 220"
+     font-family="Apple SD Gothic Neo" font-size="80">
+  <!-- SwiftDraw fork addition. Distributed under the zlib license in LICENSE.txt. -->
+  <title>Advances of zero and 水 in local and root fonts</title>
+  <desc>The left bars use font units. Each should match its numeric partner on the right.
+    The last three rows measure zero and 水 in vertical writing.</desc>
+  <style>
+    @font-face {font-family: Letters; src: local('TimesNewRomanPSMT'); unicode-range: U+0041-005A}
+  </style>
+  <rect width="288" height="220" fill="#142d38"/>
+  <path d="M144 12V208" fill="none" stroke="#44616b" stroke-width="2"/>
+  <!-- Letters excludes zero. Courier supplies it, then Times, then the 80-unit root. -->
+  <g fill="#81dbca">
+    <rect x="16" y="16" width="2ch" height="12" font-family="Letters, Courier"/>
+    <rect x="160" y="16" width="96.015625" height="12"/>
+    <rect x="16" y="36" width="2ch" height="12" font-family="Times, serif" font-size="64"/>
+    <rect x="160" y="36" width="64" height="12"/>
+    <rect x="16" y="56" width="2rch" height="12" font-family="Times, serif" font-size="40"/>
+    <rect x="160" y="56" width="100.8" height="12"/>
+  </g>
+  <!-- 水 advances a full em in PingFang and 865 units per thousand in Apple SD Gothic Neo. -->
+  <g fill="#ffcd67">
+    <rect x="16" y="84" width="1ic" height="12" font-family="PingFang SC"/>
+    <rect x="160" y="84" width="80" height="12"/>
+    <rect x="16" y="104" width="1ic" height="12" font-size="64"/>
+    <rect x="160" y="104" width="55.36" height="12"/>
+    <rect x="16" y="124" width="1ric" height="12" font-family="PingFang SC" font-size="48"/>
+    <rect x="160" y="124" width="69.2" height="12"/>
+  </g>
+  <!-- Mixed orientation turns zero sideways but leaves 水 upright. -->
+  <g fill="#ffa07b" style="writing-mode:vertical-rl;text-orientation:mixed">
+    <rect x="16" y="152" width="1ch" height="12"/>
+    <rect x="160" y="152" width="50.4" height="12"/>
+    <rect x="16" y="172" width="1ch" height="12" style="writing-mode:vertical-lr;text-orientation:upright"/>
+    <rect x="160" y="172" width="96" height="12"/>
+    <rect x="16" y="192" width=".75ic" height="12"/>
+    <rect x="160" y="192" width="72" height="12"/>
+  </g>
+</svg>

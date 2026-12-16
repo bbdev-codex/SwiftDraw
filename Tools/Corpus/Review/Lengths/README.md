@@ -378,6 +378,37 @@ They reverse declaration order and exercise overlapping ranges, two explicit
 families and ordinary text as well as the three position adjustments.
 Upright text and inline XHTML labels get separate scan-line checks.
 
+### Zero and water
+
+In this [nine-row drawing](../../../../Samples.bundle/font-advance.svg),
+the left bars use `ch`, `rch`, `ic` and `ric`. The right bars have fixed
+widths from the Mac font metrics. The first row requests an alias limited
+to capital letters. Courier supplies zero. The third and sixth rows
+change the local family and size but use root units. The final three
+exercise mixed and upright vertical text.
+
+| SwiftDraw at `c3988e1` | Native advances at `f1cd446` |
+| --- | --- |
+| ![Seven of nine colored bars have the wrong length.](advance-before.png) | ![Each bar matches its control.](advance-after.png) |
+| [WebKit at 2×](advance-webkit.png) | [resvg at 2×](advance-resvg.png) |
+
+The [36 checks](../../font-advance-regions.json) sample the body of each
+bar and the clear space beyond it. At 1×, 2× and 3× all three native paths
+improved from 29 to 36. WebKit passed 36 and resvg 27. The largest raw
+channel difference between native PNG and WebKit was one code value
+out of 255 at every scale. The 2× sample comparison at threshold 32
+moved from 2.33% to zero against WebKit and from 14.19% to 15.42%
+against resvg. The resvg image is missing all nine unit bars.
+The other 278 sample results were unchanged.
+
+[CSS Values 4](https://www.w3.org/TR/css-values-4/#font-relative-lengths)
+uses the glyph's advance along the inline axis. With Apple SD Gothic Neo
+at 80 px, horizontal zero spans 50.4 px and 水 spans 69.2 px. Each spans
+96 px when upright and vertical. For a 72 px Courier alias with only a
+regular face, WebKit measured 43.21 px for both regular and synthetic
+bold. Adding the renderer's extra 2 px of bold overpaint to `1ch` would
+make every bar using that unit too long.
+
 ## Geometry and limits
 
 [SVG 2 §8.9](https://www.w3.org/TR/SVG2/coords.html#Units) defines
