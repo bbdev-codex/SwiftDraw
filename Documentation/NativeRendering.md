@@ -5,6 +5,11 @@ executable. An application needs only the library product. The root package
 has no remote package dependencies. The visual comparison executables are
 in separate developer packages. Only reference tooling uses WebKit.
 
+The fork supports macOS, iOS (including iPhone Duo) and iPadOS.
+These platforms define the [release checks](#maintaining-the-fork).
+Other deployment targets inherited in the package manifest carry no
+additional support commitment.
+
 ## Installing the fork
 
 This fork of [Simon Whitty’s SwiftDraw](https://github.com/swhitty/SwiftDraw)
@@ -13,14 +18,14 @@ The license covers commercial reuse. Keep the notice in source distributions
 and clearly mark altered sources.
 
 Use Swift 6.2 or later. In `Package.swift`, add the following entry to the
-package's `dependencies` array. This example pins the library revision used for the
-[CSS comparison](../Tools/Corpus/Review/CSS/).
+package's `dependencies` array. This example pins the revision checked in the
+[Apple rendering study](../Tools/Corpus/RESULTS.md#revision-fde96e2).
 The `0.31.0` tag still points to the unmodified upstream release.
 
 ```swift
 .package(
     url: "https://github.com/bbdev-codex/SwiftDraw.git",
-    revision: "6f2e9c49f2df138b1836ac928cfc777bc4d304bb"
+    revision: "fde96e299ac31d9fb15414b4755aed52b3dfafd1"
 )
 ```
 
@@ -350,10 +355,11 @@ placement, and calculate the tile period in a transformed group.
 2. Fetch tags from `https://github.com/swhitty/SwiftDraw.git` under a separate
    upstream remote. Compare changes against the last integrated upstream
    commit. Merge in an isolated checkout and check the licensing of new fixtures.
-3. Run `swift test -j 2` and `swift build -c release -j 2`. Run strict Swift
-   formatting and lint checks on changed Swift sources. For rendering changes
-   add a minimal sample, a semantic assertion and a test that would fail on
-   the previous implementation.
+3. Run the [macOS checks](#running-the-macos-tests-locally) and the
+   [mobile suite](#mobile-regression-run) on all three simulators.
+   Run strict Swift formatting and lint checks on changed Swift sources.
+   For rendering changes add a minimal sample, a semantic assertion and
+   a test that would fail on the previous implementation.
 4. Run the [offline corpus](../Tools/Corpus/README.md) and the complete sample
    bundle at multiple scales. Check both direct drawing and PDF playback.
    Review any new missing ink, failed element checks, blank images, or
@@ -371,10 +377,12 @@ content. SwiftPM may need network access to resolve the published package.
 
 ### Running the macOS tests locally
 
-The inherited [build workflow](../.github/workflows/build.yml) selects a
-runner labeled `xcode-27` for its coverage and optimized builds. Those jobs
-look for Xcode 27.2 in Spotlight under `/Applications`. A fork needs a runner
-with that label and a matching installation to run those jobs as written.
+For hosted builds, use a [macOS 26 runner](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md)
+and serialize the jobs. Check Debug with Xcode 26.2 and 26.6. Use the
+default Xcode for the Release product, optimized tests and a separate
+Debug run with coverage enabled. Export LCOV for SwiftDraw and SwiftDrawDOM.
+Run the simulator checks separately before publishing.
+
 On a local Mac, select Xcode through `DEVELOPER_DIR` if needed and run the
 tests in both configurations. Use a separate build directory for the
 optimized test product so an ordinary Release build stays independent.
@@ -383,6 +391,7 @@ optimized test product so an ordinary Release build stays independent.
 swift --version
 swift test -j 2
 swift test -c release -j 1 --scratch-path .build/optimized-tests -Xswiftc -enable-testing
+swift build -c release -j 2
 ```
 
 ### Checking compatibility with upstream
@@ -408,18 +417,20 @@ successfully. A module import failure can leave an empty declaration list.
 Swap the directories as a control. The check should then report the new
 public APIs as missing.
 
-From upstream `0.31.0` to the library in [`987b005`](https://github.com/bbdev-codex/SwiftDraw/tree/987b005a813364f01a53518a9b32ccfa166a281a),
-the digester reported no breaking changes in either SDK. The only public
-addition since `2bb053e` was `SVG.hasDrawingCommands`. Reversing the comparison produced 26
-diagnostics in each. Counting distinct combinations of `usr`, `declKind`
-and `printedName` across declared nodes under `ABIRoot` gave these results.
+For [`fde96e2`](https://github.com/bbdev-codex/SwiftDraw/tree/fde96e299ac31d9fb15414b4755aed52b3dfafd1),
+the digester found no removals or breaking changes against either
+upstream `0.31.0` or [`987b005`](https://github.com/bbdev-codex/SwiftDraw/tree/987b005a813364f01a53518a9b32ccfa166a281a)
+in either SDK. The only public addition since `987b005` is
+`SVG.Options.printMedia`. The reverse comparisons produced 27 and 1
+diagnostics respectively in each SDK. Here are the counts of distinct
+combinations of `usr`, `declKind` and `printedName` under `ABIRoot`.
 
-| Module | Upstream | Fork | Added | Removed |
+| Module | Upstream | `987b005` | `fde96e2` | Removed |
 | --- | ---: | ---: | ---: | ---: |
-| macOS | 220 | 349 | 129 | 0 |
-| iOS Simulator | 227 | 356 | 129 | 0 |
+| macOS | 220 | 349 | 350 | 0 |
+| iOS Simulator | 227 | 356 | 357 | 0 |
 
-A Swift 6 client also compiled against both versions for both platforms.
+A Swift 6 client also compiled against all three revisions on both platforms.
 It used the XML, data and file initializers both directly and as function
 values with options. On Mac it exercised the shared cache and verified
 both PNG and PDF signatures and image sizes at multiple scales. These
@@ -429,10 +440,14 @@ not guarantee binary compatibility or identical rendering.
 ### Mobile regression run
 
 The shared SwiftDraw scheme includes both SwiftDrawTests and SwiftDrawDOMTests.
-Use a dedicated booted iOS simulator. Set `UDID` to its full simulator identifier
-and run from the package root. The command checks CoreSimulator first and keeps
-the SDK and destination explicit. A single test runner avoids concurrent
-Core Text lookups from multiple test hosts.
+Run it once per dedicated simulator, in sequence, on iPhone 18 Pro,
+iPad Pro 11-inch (M5) and iPhone Duo. Use Xcode with the corresponding
+simulator runtimes installed. Find each identifier with
+`xcrun simctl list devices available`. Set `UDID` to the full identifier
+of the booted simulator and run from the package root. The command checks
+CoreSimulator first and keeps the SDK and destination explicit. A single
+test runner avoids concurrent Core Text lookups from multiple test hosts.
+Use simulators exclusively for mobile testing.
 
 ```sh
 set -eu

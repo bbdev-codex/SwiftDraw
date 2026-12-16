@@ -134,6 +134,22 @@ a clip or mask cannot rely on the partial box. A context paint may use the
 known siblings and report a warning. Checking conditional attributes spends
 work on each visit, including rejected choices in a reused `switch`.
 
+The parser keeps a cursor for each level when collecting definitions.
+Entering an embedded viewport changes the coordinate system for its
+descendants. Leaving it restores the parent’s dimensions and inherited
+style for the next sibling, even if parsing throws. When the document
+is released, the parser drains uniquely owned groups and XML children
+iteratively. A caller that still owns a subtree keeps its descendants.
+
+A text run can use a pattern whose tiles contain more text. The builder
+reserves each pattern reference in paint order and expands its tile
+after shaping that text element. This keeps the text layout frames off
+the stack during tile expansion. The same depth and work limits apply.
+The [worker tests](../SwiftDraw/Tests/LayerTree/LayerTree.WalkTests.swift)
+request a 512 KiB stack. [Embedded image tests](../SwiftDraw/Tests/EmbeddedSVGTests.swift)
+check the deepest mark through both a bitmap and a PDF page. The requested stack size
+describes the test environment. Clients can use ordinary worker queues.
+
 Each top-level checked parse or draw gets a new budget. Nested operations also charge enclosing
 budgets. A failed operation preserves the first exceeded limit even if a tolerant parser or callback
 otherwise ignores it. Sibling effects reuse released surface capacity. Filter work accumulates for

@@ -1,6 +1,7 @@
 # Visual comparison results
 
-See [drawings with rejected shapes](#revision-987b005),
+See [nested images, pattern tiles and CSS](#revision-fde96e2),
+[drawings with rejected shapes](#revision-987b005),
 [spacing before a text path](#revision-2bb053e),
 [accessible badge names](#revision-fd17514),
 [script metrics and nested text](#revision-e3c83b3),
@@ -1949,3 +1950,110 @@ matched after the same normalization.
   extracted from 71 PDFs matched their previous decoded bytes. The
   49 missing-content reports, rejections and 12-pixel difference in
   the 2× crisp geometry replay were unchanged.
+
+## Revision fde96e2
+
+[This comparison](https://github.com/bbdev-codex/SwiftDraw/tree/fde96e299ac31d9fb15414b4755aed52b3dfafd1)
+covers a deep reference and paint server fix. The library now also
+resolves font metrics, scoped CSS variables, geometry and media rules
+added since [the previous report](#revision-987b005).
+
+The [embedded chart](../../Samples.bundle/embedded-viewports.svg) draws
+the same three bars twice. The left half loads an SVG image with its
+own viewports and gradient. The right uses literal geometry. Compare
+these unmodified 2× CLI captures of the same input.
+
+| Upstream 0.31.0 | fde96e2 |
+| --- | --- |
+| ![Empty left panel next to three bars](Review/Nesting/upstream.png) | ![Two matching panels with three bars](Review/Nesting/embedded.png) |
+
+Both panels match pixel for pixel in the new drawing at 1×, 2× and 3×.
+The [second sample](../../Samples.bundle/text-pattern-tiles.svg) uses
+text as a pattern inside other letters. The pattern on the right
+makes it possible to distinguish clipped fills from missing glyphs.
+
+![Striped H tiles fill the I and N next to an outlined K and a grid of tiles.](Review/Nesting/pattern.png)
+
+The [worker test](../../SwiftDraw/Tests/LayerTree/LayerTree.WalkTests.swift)
+also checks longer reference chains for pattern fills, strokes, vertical
+text and text on a path. [Separate tests](../../SwiftDraw/Tests/EmbeddedSVGTests.swift)
+read a pixel through the full depth of embedded viewports, grouping
+elements, links and paint resources, including replay from PDF. The
+tests request 512 KiB on a secondary thread. The depth limits are
+unchanged.
+
+### Bitmap and PDF replay
+
+On macOS 27.2.1 (Apple M2, Swift 6.4.2) we built the Release tools and
+ran the [offline comparison](README.md#comparing-native-pdf-output-with-direct-drawing)
+with one job, filter downsampling limited to 4, and a channel cutoff
+of 32. A pair qualifies when less than 1% of pixels differ on **each**
+of black and white. Each scale, selected subset and fitted page is a
+separate measurement. The 2× row also includes the full 1,820-file
+resvg suite. These counts include deliberate failure cases.
+
+| Scale | Requested pages | Rendered pairs | Pairs below 1% | Sample regions per native path |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 380 | 378 | 368 | 763/763 |
+| 2× | 2,200 | 2,192 | 2,192 | 763/763 |
+| 3× | 381 | 378 | 377 | 763/763 |
+| Total | 2,961 | 2,948 | 2,937 | 2,289/2,289 |
+
+The [measurement tables](Review/Nesting/) include the counts by
+group, per-file sample scores, region totals and all eleven PDF
+exceptions. All 2,942 common CLI images, direct bitmaps, PDF replay
+PNGs and normalized PDFs matched [the previous candidate](https://github.com/bbdev-codex/SwiftDraw/tree/2b70fafaacc0589e6508403e936f139b7c438626)
+exactly. For
+the page comparison we discarded only the Quartz timestamps and
+trailer identifiers. A second run reproduced all 119 successful
+selected cases and the same four rejections. All 195 embedded raster
+objects on 71 inspected pages matched their prior captures.
+
+The 49 missing-content diagnostics and four pairs blank on both paths
+remain in the comparison. At 1× the flagged drawings are Mermaid 12,
+clock, dish, component transfer, convolution, image filter, spot focus,
+troll, the W3C component transfer test and the resvg feTile case.
+Convolution also exceeded 1% at 3×. Its default kernel spacing uses
+bitmap pixels. A PDF stores a filter image at page creation time, so
+the spacing can change on replay at another scale. See the
+[convolution spacing controls](#convolution-spacing).
+
+All 153 local checks in the 25 core drawings passed at each scale
+on the CLI, bitmap and PDF paths. Across the regular groups the CLI
+passed 3,144/3,144 checks. Each native path passed 3,103/3,120.
+The 17 unavailable checks are for the full Ibex page at 3×, which
+exceeds the output cap. A separate fitted page passed all 17.
+The context controls passed 124/124 per path. The ruler, badge and
+aspect-ratio controls passed another 195/195 per path.
+
+### Reference renderers
+
+The [sample comparison](README.md#running-all-sample-checks-together)
+used WebKit 22625.2.8.11.9 and resvg 0.51.0 with font smoothing off.
+We reused the saved references for unchanged inputs and also ran
+fresh 2× comparisons at both thresholds. All three revisions below
+rendered 287 of the current 288 samples. The malformed `invalid.svg`
+was rejected each time. The counts give matches with **either** engine
+at the same 1% cutoff.
+
+| 2× channel cutoff | 0.31.0 | 987b005 | fde96e2 |
+| --- | ---: | ---: | ---: |
+| 32 | 223 | 262 | 263 |
+| 8 | 196 | 223 | 225 |
+
+The comparator flagged 18 and 16 differences against upstream, and
+three at each threshold against `987b005`. See the [length controls](Review/Lengths/)
+for the latter. The native renderings reproduce the literal values
+for the relative shadow offsets, Helvetica x-height and quoted
+`"system-ui"` family fallback at all three scales. The [CSS checks](Review/CSS/)
+cover inherited custom properties, cyclic fallbacks, viewport geometry
+and screen styling. The renderer and WebKit both passed all 34 extended
+local checks on instances and labels at each scale.
+
+On the full external set at 2×, 1,734 of 1,814 rendered CLI images
+matched at least one reference at the default channel cutoff.
+Two misses have agreeing references. A single arc has no intermediate
+vertex for a middle marker. A text path on its reverse side changes
+the order of positions along the curve. The [review probes](README.md#inspecting-disagreements)
+check the position of both words and the individual markers. All 23
+checks on the five review drawings passed at each scale.

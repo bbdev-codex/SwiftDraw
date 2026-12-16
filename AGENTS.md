@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository.
+Guidance for coding agents working in the maintained SwiftDraw fork.
+Preserve upstream authorship, commit ancestry and license notices. Mark altered sources.
 
 ## Layout
 
@@ -14,22 +15,22 @@ Guidance for coding agents working in this repository.
 
 ## Build and test
 
+The fork supports macOS, iOS (including iPhone Duo) and iPadOS. Only these Apple platforms gate releases.
+Use public Apple APIs. Guard platform-specific imports and code such as AppKit and UIKit where appropriate.
+Keep existing portable code where useful.
+
+Use Swift 6.2 or newer. On macOS run Debug and optimized tests and build the ordinary Release product.
+The separate scratch directory keeps testability flags out of the shipping build.
+
 ```bash
-swift build
-swift test
+swift test -j 2
+swift test -c release -j 1 --scratch-path .build/optimized-tests -Xswiftc -enable-testing
+swift build -c release -j 2
 ```
 
-The library is cross-platform: CI builds and tests on macOS, Linux (Swift 6.2 and later), Windows and Android. Code in `SwiftDraw/Sources` that uses Apple frameworks must be guarded, usually with `#if canImport(CoreGraphics)`. Passing on macOS is not enough: Linux and Windows have no CoreGraphics, so `SVG` is a stub there and AppKit does not import Foundation for you. Before opening a pull request that touches sources or tests, run the tests on Linux too:
-
-```bash
-./container-run-tests.sh
-```
-
-It runs `swift test` in a `swift:6.4` container (Apple's `container` tool, as CI's `linux_swift_6_4` job) and passes extra arguments on, e.g. `--filter SVGHostileTests`. CI also builds with Swift 6.2, whose type checker fails on some code 6.4 accepts (for example a `@Test(arguments:)` array of tuples without an explicit type), so run that too when you add tests or generic code:
-
-```bash
-SWIFT_VERSION=6.2 ./container-run-tests.sh
-``` Tests that must run everywhere should go through `DOM.SVG.parse` and `LayerTree` (with `LayerTreeProvider`) rather than `SVG(data:)`.
+For release validation, also run the [mobile regression suite](Documentation/NativeRendering.md#mobile-regression-run)
+on iPhone 18 Pro, iPad Pro 11-inch (M5) and iPhone Duo simulators, one at a time.
+Select explicit simulator UDIDs through CoreSimulator. Never target a physical mobile device.
 
 ### Formatting
 
@@ -58,13 +59,11 @@ swift format format --in-place --recursive .
 
 ### Locking
 
-Guard shared mutable state with `Mutex` (`DOM/Sources/Mutex.swift`, `package` in SwiftDrawDOM), not `NSLock`, `os_unfair_lock`, `DispatchQueue` or `@unchecked Sendable` with a hand-rolled lock. Keep the state inside the mutex (`Mutex(State())` and `withLock { $0… }`) so it can't be read without holding the lock, and a class holding only a `Mutex` and immutable properties can be plain `Sendable`. It backports `Synchronization.Mutex` on Darwin and is `Synchronization.Mutex` elsewhere, so on Linux a file that calls `withLock` must import `Synchronization` itself:
-
-```swift
-#if !canImport(Darwin)
-import Synchronization
-#endif
-```
+Guard shared mutable state with the package `Mutex` in `DOM/Sources/Mutex.swift`.
+It backports `Synchronization.Mutex` to older Apple OS versions.
+Keep the state inside the mutex (`Mutex(State())` and `withLock { $0… }`) so every access holds the lock.
+A class with only a `Mutex` and immutable properties can be plain `Sendable`.
+Avoid `NSLock`, `os_unfair_lock`, `DispatchQueue` and hand-rolled locks with `@unchecked Sendable`.
 
 ### Writing tests
 

@@ -1,5 +1,9 @@
 # What changed at 2×
 
+The [nested rendering study](../RESULTS.md#revision-fde96e2) compares
+an image inside a chart with its fixed geometry control, and revisits
+the bitmap and PDF paths across 2,948 rendered pairs.
+
 The [CSS comparison](CSS/) shows why a match with resvg and a faithful PDF
 replay still missed entire charts. It compares the four originals with
 their fixed-color controls and checks the expected ink directly.

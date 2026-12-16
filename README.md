@@ -7,6 +7,10 @@ loading, viewport and diagnostic APIs, checked PDF output, and improvements to t
 filters, gradients, clipping, markers and embedded labels. The fork also
 supports [CSS variables, geometry and screen or print styling](Documentation/NativeRendering.md#choosing-styles-for-screen-and-print).
 
+The fork supports **macOS, iOS (including iPhone Duo) and iPadOS**.
+It requires Swift 6.2 or later. See the [Apple release checks](Documentation/NativeRendering.md#maintaining-the-fork)
+for macOS builds, simulator tests and rendering comparisons.
+
 [Install the fork with Swift Package Manager](Documentation/NativeRendering.md#installing-the-fork).
 See [loading and rendering](Documentation/NativeRendering.md#loading-in-an-application),
 [resource limits](Documentation/ResourceLimits.md), [corpus results](Tools/Corpus/RESULTS.md),
