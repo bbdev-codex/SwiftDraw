@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="84" viewBox="0 0 240 84">
+  <defs>
+    <pattern id="bands" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#385982"/>
+      <rect width="8" height="4" fill="#41b3a8"/>
+    </pattern>
+    <pattern id="letters" width="24" height="28" patternUnits="userSpaceOnUse">
+      <text x="1" y="23" font-family="Helvetica" font-size="26" font-weight="bold" fill="url(#bands)">H</text>
+    </pattern>
+  </defs>
+  <rect width="240" height="84" fill="#f6f6ee"/>
+  <text x="4" y="68" font-family="Helvetica" font-size="82" font-weight="bold"><tspan fill="url(#letters)">IN</tspan><tspan
+    fill="none" stroke="url(#bands)" stroke-width="4">K</tspan></text>
+  <rect x="172" y="6" width="64" height="72" fill="url(#letters)"/>
+</svg>

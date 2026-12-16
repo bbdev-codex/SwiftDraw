@@ -156,6 +156,9 @@ struct LayerTreeWalkTests {
 
     enum Chain: CaseIterable, Sendable {
         case mask, filter, pattern, strokePattern, marker, clippedMarker, clippedMember, image
+        #if canImport(CoreText)
+        case textPattern, textStrokePattern, verticalPattern, pathPattern
+        #endif
 
         func source(_ depth: Int) -> String {
             var target = "<rect width='1' height='1' fill='red'/>"
@@ -192,6 +195,15 @@ struct LayerTreeWalkTests {
                     definitions += "<pattern id='\(id)' width='1' height='1'>\(choice)</pattern>"
                     let property = self == .pattern ? "fill" : "stroke"
                     target = "<rect width='8' height='8' \(property)='url(#\(id))'/>"
+                #if canImport(CoreText)
+                case .textPattern, .textStrokePattern, .verticalPattern, .pathPattern:
+                    definitions += "<pattern id='\(id)' width='1' height='1'>\(choice)</pattern>"
+                    let property = self == .textStrokePattern ? "stroke" : "fill"
+                    let position = self == .verticalPattern ? "x='4' writing-mode='vertical-rl'" : "y='7'"
+                    if self == .pathPattern && index == 0 { definitions += "<path id='line' d='M0 7H8'/>" }
+                    let glyph = self == .pathPattern ? "<textPath href='#line'>H</textPath>" : "H"
+                    target = "<text \(position) font-size='7' \(property)='url(#\(id))'>\(glyph)</text>"
+                #endif
                 case .image:
                     let source = "<svg width='8' height='8'>\(target)</svg>"
                     let uri = "data:image/svg+xml;base64," + Data(source.utf8).base64EncodedString()
@@ -232,6 +244,33 @@ struct LayerTreeWalkTests {
         }
         return count
     }
+
+    #if canImport(CoreText)
+    @Test
+    func separateTextPaintsShareOneReferenceBudgetAndReleaseTheirGuards() throws {
+        let svg = try document(
+            """
+            <defs>
+              <pattern id="p" width="1" height="1"><rect width="1" height="1"/></pattern>
+            </defs>
+            <text y="20"><tspan fill="url(#p)">A</tspan><tspan fill="none" stroke="url(#p)">B</tspan></text>
+            <rect width="4" height="4" fill="url(#p)"/>
+            """
+        )
+        let builder = LayerTree.Builder(svg: svg)
+        var limits = SVG.Limits.untrusted
+        limits.maxReferenceDepth = 1
+        limits.maxReferences = 2
+        #expect(throws: SVG.LimitError(resource: .references, limit: 2)) {
+            try SVGExecution.run(limits: limits) { _ = builder.makeLayer() }
+        }
+        #expect(builder.embeddedDocumentDepth == 1)
+        limits.maxReferences = 3
+        let layer = try SVGExecution.run(limits: limits) { builder.makeLayer() }
+        #expect(Self.countShapes(in: layer).shapes == 6)
+        #expect(builder.embeddedDocumentDepth == 1)
+    }
+    #endif
 
     @Test(arguments: Chain.allCases)
     func paintServerChainFitsAWorkerStack(_ kind: Chain) throws {

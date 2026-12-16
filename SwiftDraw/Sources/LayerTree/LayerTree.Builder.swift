@@ -65,6 +65,10 @@ extension LayerTree {
             var hasBackdropBlends = false
         }
         private let active = Active()
+
+        // Only the builder copy that lays out one text element collects its pending tiles.
+        // The original builder expands them with the same instance, depth and work budgets.
+        private var textPatterns: TextPatterns?
         var hasBlends: Bool { active.hasBlends }
         // Document boundaries isolate reference names but cannot reset the native call-stack budget.
         let ancestorDepth: Int
@@ -123,16 +127,26 @@ extension LayerTree {
         // SwiftDraw fork change. Nested uses suspend a layer walk and resume it after the
         // instance has been built. Share the same guards with synchronous paint servers.
         func beginReference(_ key: AnyHashable) -> Bool {
+            guard reserveReference(key) else { return false }
+            enterReference(key)
+            return true
+        }
+
+        // Charge a text paint when it is encountered, before storing any pending work.
+        private func reserveReference(_ key: AnyHashable) -> Bool {
             guard !active.elements.contains(key),
                 SVGResourceBudget.allows(.referenceDepth, ancestorDepth + active.depth + 1),
                 SVGResourceBudget.consume(.references, 1),
                 ancestorDepth + active.depth < Self.maxReferenceDepth,
-                active.total < Self.maxReferences,
-                active.elements.insert(key).inserted
+                active.total < Self.maxReferences
             else { return false }
-            active.depth += 1
             active.total += 1
             return true
+        }
+
+        private func enterReference(_ key: AnyHashable) {
+            active.elements.insert(key)
+            active.depth += 1
         }
 
         func endReference(_ key: AnyHashable) {
@@ -403,6 +417,9 @@ extension LayerTree {
                 )
                 return makePaintedContents(contents, for: element, with: state)
             } else if let text = element as? DOM.Text {
+                if !definitions.patterns.isEmpty {
+                    return makePatternedText(from: text, with: state, filteredLayer: filteredLayer)
+                }
                 return makeTextContents(from: text, with: state, filteredLayer: filteredLayer)
             } else if let object = element as? DOM.ForeignObject {
                 return makeLabelContents(from: object, with: state)
@@ -1018,6 +1035,37 @@ extension LayerTree.Builder {
         )
     }
 
+    // SwiftDraw fork change. A glyph outline can reference another text-filled pattern.
+    // Finish shaping the text and measuring its paint bounds before building any tile.
+    // The outline already points at the pattern object, so paint order stays unchanged.
+    private final class TextPatterns {
+        var tiles = [PatternTile]()
+    }
+
+    private struct PatternTile {
+        let id: String
+        let pattern: LayerTree.Pattern
+        let children: [DOM.GraphicsElement]
+        let state: State
+    }
+
+    private func makePatternedText(
+        from text: DOM.Text,
+        with state: State,
+        filteredLayer: LayerTree.Layer?
+    ) -> LayerTree.Layer.Contents? {
+        var layout = self
+        let pending = TextPatterns()
+        layout.textPatterns = pending
+        let contents = layout.makeTextContents(from: text, with: state, filteredLayer: filteredLayer)
+        // All tiles belong to this text's scope. Complete them before visiting its next sibling.
+        for tile in pending.tiles {
+            guard SVGResourceBudget.spend(0) else { break }
+            expand(tile)
+        }
+        return contents
+    }
+
     func makePattern(for element: DOM.Pattern, bounds: LayerTree.Rect? = nil) -> LayerTree.Pattern {
         let chain = makePatternChain(for: element)
         let pattern = patternGeometry(for: element, chain: chain)
@@ -1026,16 +1074,26 @@ extension LayerTree.Builder {
         let template = chain.first(where: { !$0.childElements.isEmpty })
         // the contents inherit from the pattern's ancestors, not from the element it fills
         let state = makeInheritedState(from: template?.ancestors ?? [])
-        // A pattern reached again inside itself paints nothing
-        building(element.id, cycle: ()) {
-            buildingContents {
-                for child in template?.childElements ?? [] {
-                    guard SVGResourceBudget.spend() else { break }
-                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state, asChild: true)))
-                }
-            }
+        // A pattern reached again inside itself paints nothing.
+        guard reserveReference(element.id) else { return pattern }
+        let tile = PatternTile(id: element.id, pattern: pattern, children: template?.childElements ?? [], state: state)
+        if let textPatterns {
+            textPatterns.tiles.append(tile)
+        } else {
+            expand(tile)
         }
         return pattern
+    }
+
+    private func expand(_ tile: PatternTile) {
+        enterReference(tile.id)
+        defer { endReference(tile.id) }
+        buildingContents {
+            for child in tile.children {
+                guard SVGResourceBudget.spend() else { break }
+                tile.pattern.contents.append(.layer(makeLayer(from: child, inheriting: tile.state, asChild: true)))
+            }
+        }
     }
 
     // SwiftDraw fork change. A child can fill or stroke with another pattern.
