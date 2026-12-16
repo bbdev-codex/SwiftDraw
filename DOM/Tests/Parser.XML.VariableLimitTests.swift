@@ -77,6 +77,86 @@ struct ParserXMLVariableLimitTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func cachedAncestorMatchesAndPlainWalksAreChargedForEveryForeignObject(_ withRules: Bool) throws {
+        // The rect rule enables geometry caching. The g rules have no XHTML
+        // declarations but still have to be examined for each shared ancestor.
+        let rules = String(repeating: "g { fill:red }", count: 64)
+        let sheet = withRules ? "<style>rect { width:1px } \(rules)</style>" : ""
+        let depth = withRules ? 8 : 48
+        let opening = String(repeating: "<g>", count: depth)
+        let closing = String(repeating: "</g>", count: depth)
+        func document(_ count: Int) -> String {
+            let labels = String(repeating: "<foreignObject width='10' height='4'/>", count: count)
+            return "\(sheet)\(opening)\(labels)\(closing)"
+        }
+        let control = try parse(document(1), work: 120_000)
+        var element = try #require(control.childElements.first)
+        for _ in 0..<depth {
+            let group = try #require(element as? DOM.Group)
+            element = try #require(group.childElements.first)
+        }
+        let label = try #require(element as? DOM.ForeignObject)
+        #expect(label.content != nil)
+        #expect(throws: SVGResourceLimitError(resource: .work, limit: 120_000)) {
+            _ = try parse(document(512), work: 120_000)
+        }
+    }
+
+    @Test
+    func aSparseEnvironmentReleasesUnusedStorageBeforeSiblingCopies() throws {
+        let work = XMLParser.CustomProperties.Work()
+        var root = XMLParser.CustomProperties()
+        let definitions = (0...256).map { "--key\($0):red;" }.joined()
+        let removals = (1...256).map { "--key\($0):initial;" }.joined()
+        let parent = XML.Element(name: "svg")
+        let group = XML.Element(name: "g")
+        root.apply([XMLParser.parseCSSDeclarations(definitions)], at: parent, work: work)
+        var reduced = root
+        reduced.apply([XMLParser.parseCSSDeclarations(removals)], at: group, work: work)
+        #expect(reduced.storageCapacity < root.storageCapacity / 8)
+        #expect(reduced.resolve("var(--key0)", work: work)?.value == "red")
+        #expect(reduced.resolve("var(--key1,blue)", work: work)?.value == "blue")
+        #expect(root.resolve("var(--key1)", work: work)?.value == "red")
+
+        var leaf = reduced
+        let rect = XML.Element(name: "rect")
+        leaf.apply([XMLParser.parseCSSDeclarations("--ink:var(--key0)")], at: rect, work: work)
+        #expect(leaf.storageCapacity < root.storageCapacity / 8)
+        #expect(leaf.resolve("var(--ink)", work: work)?.value == "red")
+        #expect(reduced.resolve("var(--ink,blue)", work: work)?.value == "blue")
+    }
+
+    @Test
+    func siblingDictionaryGrowthKeepsLongNamesExactAndLocalPropertiesIsolated() throws {
+        let prefix = "--" + String(repeating: "x", count: 8192)
+        let repeated = String(repeating: "<rect class='tile' width='2' height='2'/>", count: 128)
+        let svg = try parse(
+            """
+            <style>
+              :root { \(prefix)a:red; \(prefix)A:blue }
+              .tile { --paint:green; --edge:navy; fill:var(--paint); stroke:var(--edge) }
+              .control { fill:var(--paint, var(\(prefix)a)); stroke:var(--edge, var(\(prefix)A)) }
+            </style>
+            \(repeated)
+            <rect class="control" width="2" height="2"/>
+            """,
+            work: 600_000
+        )
+        #expect(svg.childElements.count == 129)
+        let tiles = svg.childElements.dropLast()
+        #expect(
+            tiles.allSatisfy { tile in
+                let style = DOM.presentationAttributes(for: tile, styles: svg.styles)
+                return style.fill == .color(.keyword(.green)) && style.stroke == .color(.keyword(.navy))
+            }
+        )
+        let control = try #require(svg.childElements.last)
+        let style = DOM.presentationAttributes(for: control, styles: svg.styles)
+        #expect(style.fill == .color(.keyword(.red)))
+        #expect(style.stroke == .color(.keyword(.blue)))
+    }
+
     @Test
     func aRepeatedRuleChargesGeometryEvenWhenItTargetsTheWrongShape() throws {
         let unsupported = String(repeating: "cx:4px;", count: 1000)

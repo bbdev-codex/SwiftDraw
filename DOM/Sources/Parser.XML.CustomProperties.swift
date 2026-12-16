@@ -8,8 +8,35 @@ extension XMLParser {
     struct CustomProperties {
         // CSS names compare code points without normalization. String equality
         // would collapse distinct composed and decomposed spellings.
-        private typealias Name = [UInt8]
+        private struct Name: Hashable {
+            private let bytes: [UInt8]
+            private let digest: Int
+
+            init?(_ value: String) {
+                let bytes = Array(value.utf8)
+                guard bytes.count > 2, bytes.starts(with: "--".utf8), bytes.dropFirst(2).allSatisfy(isIdentifierByte)
+                else { return nil }
+                self.bytes = bytes
+                self.digest = bytes.hashValue
+            }
+
+            // Resizing a child's dictionary rehashes every inherited key.
+            // Pay for a long spelling only when reading the source, then
+            // compare the exact bytes for equality, even on a hash collision.
+            func hash(into hasher: inout Hasher) {
+                hasher.combine(digest)
+            }
+
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.digest == rhs.digest && lhs.bytes == rhs.bytes
+            }
+        }
+
         private var values = [Name: String]()
+
+        // A descendant mutation copies the inherited storage, including
+        // slots left vacant when a scope removed custom properties.
+        var storageCapacity: Int { values.capacity }
 
         // Descendants that introduce no definitions share their parent's
         // complete computed environment, even when consuming variables.
@@ -56,13 +83,14 @@ extension XMLParser {
             for declarations in rules {
                 for declaration in declarations where declaration.name.hasPrefix("--") {
                     guard work.spend(128 + declaration.name.utf8.count + declaration.value.utf8.count) else { return }
-                    let key = Array(declaration.name.utf8)
-                    guard Self.isName(key), declaration.important || winners[key]?.important != true else { continue }
+                    guard let key = Name(declaration.name), declaration.important || winners[key]?.important != true
+                    else { continue }
                     winners[key] = declaration
                 }
             }
             // Pay for the inherited dictionary only when copy-on-write will copy it.
-            guard !winners.isEmpty, work.spend(64 * values.count + 160 * winners.count) else { return }
+            guard !winners.isEmpty, work.spend(64 * storageCapacity + 160 * winners.count) else { return }
+            defer { compactSparseStorage(work: work) }
             scope = ObjectIdentifier(element)
             var pending = [Node]()
             var local = [Name: Int]()
@@ -94,8 +122,15 @@ extension XMLParser {
             compute(&pending, work: work)
         }
 
-        private static func isName(_ bytes: Name) -> Bool {
-            bytes.count > 2 && bytes.starts(with: "--".utf8) && bytes.dropFirst(2).allSatisfy(isIdentifierByte)
+        /// Removing properties with initial or invalidating a cycle can
+        /// leave a large table behind. Rebuild it once before caching this
+        /// scope so subsequent sibling overrides copy only the live entries.
+        private mutating func compactSparseStorage(work: Work) {
+            guard storageCapacity >= 32, values.count <= storageCapacity / 4 else { return }
+            guard work.spend(storageCapacity / 8 + 64 * values.count) else { return }
+            var compact = [Name: String](minimumCapacity: values.count)
+            for (name, value) in values { compact[name] = value }
+            values = compact
         }
 
         private static func isIdentifierByte(_ byte: UInt8) -> Bool {
@@ -228,8 +263,7 @@ extension XMLParser {
                                 guard i < bytes.count else { return nil }
                                 let name = String(decoding: bytes[argument..<i], as: UTF8.self)
                                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                                let key = Array(name.utf8)
-                                guard isName(key) else { return nil }
+                                guard let key = Name(name) else { return nil }
                                 let fallback = bytes[i] == UInt8(ascii: ",")
                                 if fallback {
                                     open.append((depth, parts.count))

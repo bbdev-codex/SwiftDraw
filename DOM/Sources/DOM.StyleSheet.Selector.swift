@@ -530,7 +530,12 @@ package extension DOM.StyleSheet {
             guard !selectors.isEmpty, SVGResourceBudget.spend() else { return [] }
             let key = ObjectIdentifier(element)
             let reuse = definesProperties || hasGeometry
-            if reuse, let known = matchesByElement[key] { return known }
+            if reuse, let known = matchesByElement[key] {
+                // A cache hit avoids matching selectors, but callers still
+                // traverse this list. Many labels can share one ancestor.
+                guard work.spend(known.count) else { return [] }
+                return known
+            }
             var candidates = universal
             candidates += byType[element.name] ?? []
             if let id = element.attributes["id"] {
@@ -552,7 +557,10 @@ package extension DOM.StyleSheet {
 
         func labelStyles(of element: XML.Element) -> [[XMLParser.CSSDeclaration]] {
             guard root.containsLabels else { return [] }
-            return matching(element).map { rules[$0].labelDeclarations }
+            return matching(element).compactMap {
+                let declarations = rules[$0].labelDeclarations
+                return declarations.isEmpty ? nil : declarations
+            }
         }
 
         func geometryStyles(of element: XML.Element) -> [[XMLParser.CSSDeclaration]] {

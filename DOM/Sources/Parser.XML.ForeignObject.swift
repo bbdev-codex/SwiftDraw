@@ -17,6 +17,9 @@ extension XMLParser {
             ancestors.append(current)
             ancestor = styleContext.matcher?.parent(of: current)
         }
+        // Even without stylesheets this paragraph walk repeats for every
+        // label below a chain of ordinary (non-recursive) SVG groups.
+        try SVGResourceBudget.charge(.work, 8 * ancestors.count)
         for ancestor in ancestors.reversed() {
             try parser.style(container, from: ancestor, scope: .ancestor)
         }

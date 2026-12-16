@@ -62,12 +62,16 @@ extension XMLParser.LabelParser {
         scope: Scope
     ) throws {
         guard object.unsupportedReason == nil else { return }
+        if let direction = element.attributes["direction"] {
+            label.direction = .init(rawValue: direction)
+        }
         var rules = xml.styleContext.matcher?.labelStyles(of: element) ?? []
         if let style = element.attributes["style"] {
             guard try charge(style.utf8.count) else { return }
             let inline = XMLParser.parseCSSDeclarations(XMLParser.removeCSSComments(from: style))
             rules.append(XMLParser.labelDeclarations(inline))
         }
+        guard !rules.isEmpty else { return }
         var declarations = [XMLParser.CSSDeclaration]()
         var important = [XMLParser.CSSDeclaration]()
         for rule in rules {
@@ -90,9 +94,6 @@ extension XMLParser.LabelParser {
                 property = substituted
             }
             resolved.append(property)
-        }
-        if let direction = element.attributes["direction"] {
-            label.direction = .init(rawValue: direction)
         }
         var layout = LayoutCheck()
         let expanded = XMLParser.expandingShorthands(resolved, includingLineHeight: true)
