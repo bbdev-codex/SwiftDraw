@@ -4,15 +4,35 @@
 /// A single document owns its private faces, from the first intrinsic-size
 /// calculation through generation of its drawing commands.
 package protocol SVGFontMeasurements: AnyObject, Sendable {
-    func normalLineHeight(for metrics: DOM.FontMetrics) -> DOM.Float?
+    func measure(_ property: DOM.FontMeasurement, for metrics: DOM.FontMetrics) -> DOM.Float?
+}
+
+package extension SVGFontMeasurements {
+    func normalLineHeight(for metrics: DOM.FontMetrics) -> DOM.Float? {
+        measure(.lineHeight, for: metrics)
+    }
 }
 
 package extension DOM {
+    /// The same style can supply different faces for line metrics, zero
+    /// and an ideograph. A glyph can also have two distinct advances.
+    enum FontMeasurement: Hashable, Sendable {
+        case lineHeight
+        case advance(Unicode.Scalar, vertical: Bool)
+    }
+
     /// CSS Values 4 §6.1. Keep these separate from absolute units. A scanner
     /// without the document and the cascade cannot convert them to pixels.
     enum DocumentUnit: String, Sendable {
         case rem, rex, ch, rch, ic, ric, lh, rlh
         case vw, vh, vi, vb, vmin, vmax
+
+        var usesFont: Bool {
+            switch self {
+            case .vw, .vh, .vi, .vb, .vmin, .vmax: false
+            default: true
+            }
+        }
     }
 
     /// A style declaration must keep its unit until it is applied to an
@@ -22,7 +42,7 @@ package extension DOM {
         package let unit: DocumentUnit
 
         package func resolve(in document: DocumentLengths, font: FontMetrics) -> Float? {
-            if value == 0, unit == .lh || unit == .rlh { return 0 }
+            if value == 0, unit.usesFont { return 0 }
             guard let scale = document.scale(for: unit, font: font) else { return nil }
             let length = value * scale
             return length.isFinite ? length : nil
@@ -61,10 +81,15 @@ package extension DOM {
             }
         }
 
-        /// CSS Values 4 §6.1. The fallback zero has a full em of advance only
-        /// when the text is both vertical and upright.
-        fileprivate var zeroAdvance: Float {
-            writingMode != .horizontal && orientation == .upright ? size : size / 2
+        /// CSS Values 4 §6.1.1. In mixed vertical text the digit is
+        /// sideways and the water ideograph is upright. Preserve the CSS
+        /// fallbacks if no native font provides the requested glyph.
+        fileprivate func advance(of character: Unicode.Scalar, using fonts: (any SVGFontMeasurements)?) -> Float {
+            guard size > 0 else { return 0 }
+            let upright = orientation == .upright || (orientation == .mixed && character == "水")
+            let vertical = writingMode != .horizontal && upright
+            let measurement = FontMeasurement.advance(character, vertical: vertical)
+            return fonts?.measure(measurement, for: self) ?? (character == "0" && !vertical ? size / 2 : size)
         }
 
         package func applying(
@@ -175,16 +200,16 @@ package extension DOM {
             self.root = self.root.applying(root, in: self, isRoot: true)
         }
 
-        /// The DOM has no font engine. Use the CSS metric fallbacks for the
-        /// x-height, the zero advance and the full-width ideograph advance.
+        /// Keep the root writing mode and face for root-relative measurements.
         package func scale(for unit: DocumentUnit, font: FontMetrics) -> Float? {
             let side: Float?
             switch unit {
-            case .rem, .ric: return root.size
+            case .rem: return root.size
+            case .ric: return root.advance(of: "水", using: fonts)
             case .rex: return root.size / 2
-            case .rch: return root.zeroAdvance
-            case .ch: return font.zeroAdvance
-            case .ic: return font.size
+            case .rch: return root.advance(of: "0", using: fonts)
+            case .ch: return font.advance(of: "0", using: fonts)
+            case .ic: return font.advance(of: "水", using: fonts)
             case .lh: return font.lineSize(using: fonts)
             case .rlh: return root.lineSize(using: fonts)
             case .vw: side = viewport?.width

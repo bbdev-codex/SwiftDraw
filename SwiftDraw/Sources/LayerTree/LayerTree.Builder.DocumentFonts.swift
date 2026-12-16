@@ -82,17 +82,27 @@ extension LayerTree.Builder {
             }
         }
 
-        private struct Heights {
-            private var values = [Key: DOM.Float]()
-            private var keys = [Key]()
+        private struct MeasureKey: Hashable {
+            let font: Key
+            let property: DOM.FontMeasurement
+        }
+
+        // Cache a missing glyph as well as a measured length. Never repeat
+        // an entire family search on every use of the CSS fallback.
+        private struct Measurement {
+            let length: DOM.Float?
+        }
+
+        private struct Measurements {
+            private var values = [MeasureKey: Measurement]()
+            private var keys = [MeasureKey]()
             private var next = 0
 
-            subscript(key: Key) -> DOM.Float? { values[key] }
+            subscript(key: MeasureKey) -> Measurement? { values[key] }
 
-            // Rotate through a fixed-size window. Once full, repeated use of
-            // a new style still costs just one trip to the font server.
-            mutating func insert(_ height: DOM.Float, for key: Key) {
-                guard values.updateValue(height, forKey: key) == nil else { return }
+            // Rotate through one fixed-size window shared by all metrics.
+            mutating func insert(_ value: Measurement, for key: MeasureKey) {
+                guard values.updateValue(value, forKey: key) == nil else { return }
                 if keys.count < 256 {
                     keys.append(key)
                 } else {
@@ -103,10 +113,10 @@ extension LayerTree.Builder {
             }
         }
 
-        private let heights = Mutex(Heights())
+        private let measurements = Mutex(Measurements())
         #endif
 
-        func normalLineHeight(for metrics: DOM.FontMetrics) -> DOM.Float? {
+        func measure(_ property: DOM.FontMeasurement, for metrics: DOM.FontMetrics) -> DOM.Float? {
             #if canImport(CoreText) && canImport(CoreGraphics)
             guard metrics.size > 0, metrics.size <= 4096, metrics.family.count <= 64,
                 LayerTree.Builder.admitFamilies(metrics.family), SVGResourceBudget.spend(8)
@@ -116,43 +126,61 @@ extension LayerTree.Builder {
                 bytes += name.utf8.count
                 guard bytes <= 8192 else { return nil }
             }
-            let key = Key(metrics)
-            if let cached = heights.withLock({ $0[key] }) { return cached }
-            // Font matching, decoding and the platform lookup all run outside
-            // the cache lock. Never measure a multiplied 1-point font.
-            guard let height = measure(metrics), height.isFinite, height >= 0 else { return nil }
-            heights.withLock { $0.insert(height, for: key) }
-            return height
+            let key = MeasureKey(font: Key(metrics), property: property)
+            if let cached = measurements.withLock({ $0[key] }) { return cached.length }
+            // Font matching, decoding and platform lookups happen outside
+            // the lock, using the requested size even for a fractional em.
+            let length = lookup(property, for: metrics).flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+            guard SVGResourceBudget.spend(0) else { return nil }
+            measurements.withLock { $0.insert(Measurement(length: length), for: key) }
+            return length
             #else
             return nil
             #endif
         }
 
         #if canImport(CoreText) && canImport(CoreGraphics)
-        private func measure(_ metrics: DOM.FontMetrics) -> DOM.Float? {
+        private func lookup(_ property: DOM.FontMeasurement, for metrics: DOM.FontMetrics) -> DOM.Float? {
+            let character: Unicode.Scalar?
+            switch property {
+            case .advance(let scalar, _): character = scalar
+            case .lineHeight: character = nil
+            }
             guard
-                let (face, primary) = firstFace(
+                let (face, primary, glyph) = firstFace(
                     in: metrics.family,
                     weight: metrics.weight,
                     style: metrics.style,
                     size: CGFloat(metrics.size),
-                    lookupCost: 512
+                    lookupCost: 512,
+                    character: character
                 )
             else { return nil }
-            let ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
-            return LayerTree.Builder.normalLineHeight(ascent: ascent, face: face)
+            switch property {
+            case .lineHeight:
+                let ascent = LayerTree.Builder.browserAscent(of: face, primary: primary)
+                return LayerTree.Builder.normalLineHeight(ascent: ascent, face: face)
+            case .advance(_, let vertical):
+                guard var glyph else { return nil }
+                let orientation: CTFontOrientation = vertical ? .vertical : .horizontal
+                // Use the metric of the selected face. Synthetic bold paints
+                // an extra copy of the glyph but does not change a CSS unit.
+                return DOM.Float(CTFontGetAdvancesForGlyphs(face, orientation, &glyph, nil, 1))
+            }
         }
 
-        /// `normal` and font-table metrics both need a single available face.
+        /// First available face for line and table metrics, or first
+        /// face with an actual glyph for a character-relative length.
         /// Stop before decoding any unused fallback data.
         func firstFace(
             in families: [DOM.FontFamily],
             weight: Int,
             style: DOM.FontStyle,
             size: CGFloat,
-            lookupCost: Int
-        ) -> (CTFont, Font)? {
-            func resolve(_ candidate: Font) -> (CTFont, Font)? {
+            lookupCost: Int,
+            character: Unicode.Scalar? = nil
+        ) -> (CTFont, Font, CGGlyph?)? {
+            func resolve(_ candidate: Font) -> (CTFont, Font, CGGlyph?)? {
                 guard SVGResourceBudget.spend(lookupCost),
                     let face = CGProvider.fontForMetrics(
                         for: candidate,
@@ -161,12 +189,18 @@ extension LayerTree.Builder {
                         size: size
                     )
                 else { return nil }
-                return (face, candidate)
+                guard let character else { return (face, candidate, nil) }
+                // Both CSS probes are single BMP scalars (U+0030 and U+6C34).
+                var glyph = CGGlyph()
+                guard var code = UniChar(exactly: character.value),
+                    CTFontGetGlyphsForCharacters(face, &code, &glyph, 1), glyph != 0
+                else { return nil }
+                return (face, candidate, glyph)
             }
             for family in families {
                 guard SVGResourceBudget.spend(64) else { return nil }
-                var result: (CTFont, Font)?
-                visitFonts(in: family, weight: weight, style: style, order: .metrics) { candidate in
+                var result: (CTFont, Font, CGGlyph?)?
+                visitFonts(in: family, weight: weight, style: style, request: .metric(character ?? " ")) { candidate in
                     result = resolve(candidate)
                     return result == nil
                 }
@@ -186,14 +220,29 @@ extension LayerTree.Builder.DocumentFonts {
         usage: LayerTree.Builder.FontUsage? = nil
     ) -> [Font] {
         var fonts: [Font] = []
-        visitFonts(in: family, weight: weight, style: style, order: .document, usage: usage) { candidate in
+        visitFonts(in: family, weight: weight, style: style, request: .document(usage)) { candidate in
             fonts.append(candidate)
             return true
         }
         return SVGResourceBudget.spend(0) ? fonts : []
     }
 
-    private enum Order { case document, metrics }
+    private enum Request {
+        case document(LayerTree.Builder.FontUsage?)
+        case metric(Unicode.Scalar)
+
+        var documentOrder: Bool {
+            if case .document = self { return true }
+            return false
+        }
+
+        func includes(_ coverage: LayerTree.FontCoverage) -> Bool {
+            switch self {
+            case .document(let usage): usage?.needs(coverage) ?? true
+            case .metric(let scalar): coverage.range.contains(scalar)
+            }
+        }
+    }
 
     /// Resolve one family at a time. Keep looking only while the visitor
     /// needs another candidate. A tie among CSS rules gives later rules
@@ -202,8 +251,7 @@ extension LayerTree.Builder.DocumentFonts {
         in family: DOM.FontFamily,
         weight: Int,
         style: DOM.FontStyle,
-        order: Order,
-        usage: LayerTree.Builder.FontUsage? = nil,
+        request: Request,
         while visit: (Font) -> Bool
     ) {
         let fallback: Font
@@ -221,16 +269,12 @@ extension LayerTree.Builder.DocumentFonts {
                 let matches = LayerTree.Builder.matchFontFaces(candidates, weight: weight, style: style, by: \.face)
                 var available = false
                 for index in matches.indices {
-                    let entry = matches[order == .document ? index : matches.count - index - 1]
+                    let entry = matches[request.documentOrder ? index : matches.count - index - 1]
                     guard SVGResourceBudget.spend(128) else { return }
-                    // CSS Fonts 4 §5.2. The first available font must include U+0020 in
-                    // its declared range. It need not contain a space glyph. Do this before
-                    // loading any font bytes. A masked alias still hides an installed family.
-                    if let coverage = entry.coverage, let usage, !usage.needs(coverage) {
-                        available = true
-                        continue
-                    }
-                    if order == .metrics, !entry.face.unicodeRange.contains(" ") {
+                    // CSS Fonts 4 §5.2. Line metrics require space in the declared range
+                    // but no actual glyph. Character metrics require both range and glyph.
+                    // A masked alias still hides the installed family of the same name.
+                    if let coverage = entry.coverage, !request.includes(coverage) {
                         available = true
                         continue
                     }
@@ -238,7 +282,7 @@ extension LayerTree.Builder.DocumentFonts {
                     available = true
                     let synthesis = LayerTree.Builder.makeFontSynthesis(for: entry.face, weight: weight, style: style)
                     let styled = synthesis.isEmpty ? font : .synthesized(font, synthesis)
-                    if order == .document, let coverage = entry.coverage {
+                    if request.documentOrder, let coverage = entry.coverage {
                         guard visit(.restricted(styled, coverage)) else { return }
                     } else if !visit(styled) {
                         return
