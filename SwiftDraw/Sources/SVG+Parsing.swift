@@ -94,7 +94,7 @@ public extension SVG {
             handler = LogSink.diagnostics
         }
         self = try LogSink.$diagnostics.withValue(handler) {
-            try SVGExecution.parsing(limits: limits) {
+            try SVGExecution.parsing(limits: limits, options: options) {
                 let viewport = try defaultViewport.map { size in
                     let w = DOM.Coordinate(size.width)
                     let h = DOM.Coordinate(size.height)
@@ -102,12 +102,9 @@ public extension SVG {
                     return SwiftDrawDOM.XMLParser.Viewport(width: w, height: h)
                 }
                 do {
-                    let medium: DOM.StyleSheet.Medium = options.contains(.printMedia) ? .print : .screen
-                    return try DOM.StyleSheet.$medium.withValue(medium) {
-                        let dom = try DOM.SVG.parse(data: data, defaultViewport: viewport)
-                        try SVGExecution.check()
-                        return SVG(dom: dom, options: options)
-                    }
+                    let dom = try DOM.SVG.parse(data: data, defaultViewport: viewport)
+                    try SVGExecution.check()
+                    return SVG(dom: dom, options: options)
                 } catch let failure as SwiftDrawDOM.XMLParser.Error {
                     switch failure {
                     case .unresolvableDimension:

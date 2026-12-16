@@ -17,11 +17,13 @@ struct ParserXMLMediaTests {
         return DOM.presentationAttributes(for: rect, styles: svg.styles)
     }
 
-    @Test(arguments: [
-        ("screen", true), ("ALL", true), ("only SCREEN", true), ("print, screen", true),
-        ("not print", true), ("not speech", true), ("not all", false), ("print", false), ("speech", false),
-        ("screen and (width: 12px)", false), ("(unknown:screen, print)", false), ("only not screen", false),
-    ])
+    @Test(
+        arguments: [
+            ("screen", true), ("ALL", true), ("only SCREEN", true), ("print, screen", true),
+            ("not print", true), ("not speech", true), ("not all", false), ("print", false), ("speech", false),
+            ("screen and (width: 12px)", false), ("(unknown:screen, print)", false), ("only not screen", false),
+        ] as [(String, Bool)]
+    )
     func styleAndMediaRuleUseTheSameScreenSelection(query: String, active: Bool) throws {
         let attributes = try properties(
             """

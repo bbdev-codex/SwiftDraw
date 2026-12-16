@@ -77,7 +77,7 @@ public struct SFSymbolRenderer {
 
     public func render(regular: URL, ultralight: URL?, black: URL?) throws -> String {
         // SwiftDraw fork change. Charge the source and layer expansion to a single operation.
-        try SVGExecution.parsing(limits: .default) {
+        try SVGExecution.parsing(limits: .default, options: options) {
             let regularDOM = try DOM.SVG.parse(fileURL: regular)
             let ultralightDOM = try makeVariant(
                 regular: regular,
