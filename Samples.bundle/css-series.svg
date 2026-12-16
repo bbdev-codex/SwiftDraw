@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="48" viewBox="0 0 120 48">
+  <style>
+    :root { --series: #176d98; --Series: #6b3589; }
+    .line { stroke: var(--series); }
+  </style>
+  <rect width="120" height="48" fill="white"/>
+  <g fill="none" stroke-width="8">
+    <path class="line" d="M8 10H112"/>
+    <g style="--series: #b84526"><path class="line" d="M8 24H112"/></g>
+    <path style="stroke: var(--missing, rgb(42,120,40))" d="M8 38H112"/>
+  </g>
+</svg>

@@ -39,6 +39,11 @@ package extension DOM.StyleSheet {
         package var attributes: DOM.PresentationAttributes
         package var importantAttributes: DOM.PresentationAttributes
         var labelDeclarations = [XMLParser.CSSDeclaration]()
+        // SwiftDraw fork change. These declarations need the matching element's
+        // custom properties or its own geometry context to determine a value.
+        var variables = [XMLParser.CSSDeclaration]()
+        var computed = [XMLParser.CSSDeclaration]()
+        var geometry = [XMLParser.CSSDeclaration]()
 
         package init(
             selector: ComplexSelector,
@@ -196,7 +201,7 @@ package extension DOM.StyleSheet.ComplexSelector {
         return Self(compounds: compounds, combinators: combinators)
     }
 
-    // Splits on `separator` outside strings, brackets and parentheses.
+    // Split only between complete CSS components, keeping braces inside property values.
     static func splitTopLevel(_ text: String, separator: Character) -> [String] {
         var parts = [String]()
         let complete = forEachTopLevel(text, separator: separator, separatorWork: 64) { parts.append(String($0)) }
@@ -226,9 +231,9 @@ package extension DOM.StyleSheet.ComplexSelector {
                 if ch == q || ch.isNewline { quote = nil }
             } else if ch == "\"" || ch == "'" {
                 quote = ch
-            } else if ch == "(" || ch == "[" {
+            } else if ch == "(" || ch == "[" || ch == "{" {
                 depth += 1
-            } else if ch == ")" || ch == "]" {
+            } else if ch == ")" || ch == "]" || ch == "}" {
                 depth = max(0, depth - 1)
             } else if ch == separator && depth == 0 {
                 guard SVGResourceBudget.spend(separatorWork) else { return false }
@@ -439,9 +444,15 @@ package extension DOM.StyleSheet {
     final class Matcher {
         private let selectors: [ComplexSelector]
         private let specificities: [Specificity]
-        private let attributes: [DOM.PresentationAttributes]
-        private let importantAttributes: [DOM.PresentationAttributes]
-        private let labelDeclarations: [[XMLParser.CSSDeclaration]]
+        private let root: XML.Element
+        private let rules: [Rule]
+        private let definesProperties: Bool
+        private let hasGeometry: Bool
+
+        private let work = XMLParser.CustomProperties.Work()
+        private var scopes = [ObjectIdentifier: XMLParser.CustomProperties]()
+        private var computed = [Int: ComputedRule]()
+        private var matchesByElement = [ObjectIdentifier: [Int]]()
 
         private var byID = [String: [Int]]()
         private var byClass = [String: [Int]]()
@@ -470,12 +481,12 @@ package extension DOM.StyleSheet {
         }
 
         package init(sheets: [DOM.StyleSheet], root: XML.Element) {
-            let rules = sheets.flatMap(\.rules)
+            self.root = root
+            self.rules = sheets.flatMap(\.rules)
             self.selectors = rules.map(\.selector)
             self.specificities = selectors.map(\.specificity)
-            self.attributes = rules.map(\.attributes)
-            self.importantAttributes = rules.map(\.importantAttributes)
-            self.labelDeclarations = root.containsLabels ? rules.map(\.labelDeclarations) : []
+            self.definesProperties = rules.contains { !$0.variables.isEmpty }
+            self.hasGeometry = rules.contains { !$0.geometry.isEmpty }
             guard !rules.isEmpty || root.containsLabels else { return }
             self.indexSelectors()
             self.indexElements(root)
@@ -517,6 +528,9 @@ package extension DOM.StyleSheet {
 
         private func matching(_ element: XML.Element) -> [Int] {
             guard !selectors.isEmpty, SVGResourceBudget.spend() else { return [] }
+            let key = ObjectIdentifier(element)
+            let reuse = definesProperties || hasGeometry
+            if reuse, let known = matchesByElement[key] { return known }
             var candidates = universal
             candidates += byType[element.name] ?? []
             if let id = element.attributes["id"] {
@@ -527,25 +541,137 @@ package extension DOM.StyleSheet {
             }
 
             guard SVGResourceBudget.spend(candidates.count) else { return [] }
-            return Set(candidates)
+            let indices = Set(candidates)
                 .filter { matches(rule: $0, at: selectors[$0].compounds.count - 1, element) }
                 .sorted { l, r in
                     specificities[l] == specificities[r] ? l < r : specificities[l] < specificities[r]
                 }
+            if reuse, work.spend(32 + 8 * indices.count) { matchesByElement[key] = indices }
+            return indices
         }
 
         func labelStyles(of element: XML.Element) -> [[XMLParser.CSSDeclaration]] {
-            guard !labelDeclarations.isEmpty else { return [] }
-            return matching(element).map { labelDeclarations[$0] }
+            guard root.containsLabels else { return [] }
+            return matching(element).map { rules[$0].labelDeclarations }
         }
 
-        package func match(_ element: XML.Element) -> Matched? {
+        func geometryStyles(of element: XML.Element) -> [[XMLParser.CSSDeclaration]] {
+            guard hasGeometry else { return [] }
+            return matching(element).compactMap { rules[$0].geometry.isEmpty ? nil : rules[$0].geometry }
+        }
+
+        private func properties(of element: XML.Element) -> XMLParser.CustomProperties {
+            if let known = scopes[ObjectIdentifier(element)] { return known }
+            // With inline styles alone the parent index usually isn't needed.
+            // Build it only when a declaration actually consumes a variable.
+            if parents.isEmpty, element !== root { indexElements(root) }
+            var ancestors = [XML.Element]()
+            var current: XML.Element? = element
+            var properties = XMLParser.CustomProperties()
+            while let next = current {
+                if let inherited = scopes[ObjectIdentifier(next)] {
+                    properties = inherited
+                    break
+                }
+                guard work.spend(48) else { return .init() }
+                ancestors.append(next)
+                current = parent(of: next)
+            }
+            while let next = ancestors.popLast() {
+                var declarations = [[XMLParser.CSSDeclaration]]()
+                if definesProperties {
+                    for index in matching(next) where !rules[index].variables.isEmpty {
+                        declarations.append(rules[index].variables)
+                    }
+                }
+                if let style = next.attributes["style"], style.contains("--") {
+                    guard work.spend(1 + style.utf8.count / 8) else { return .init() }
+                    declarations.append(XMLParser.parseCSSDeclarations(XMLParser.removeCSSComments(from: style)))
+                }
+                properties.apply(declarations, at: next, work: work)
+                scopes[ObjectIdentifier(next)] = properties
+            }
+            return properties
+        }
+
+        func substitute(_ value: String, for element: XML.Element) -> String? {
+            guard XMLParser.CustomProperties.usesVariables(value) else { return value }
+            return properties(of: element).resolve(value, work: work)?.value
+        }
+
+        func resolve(
+            _ declaration: XMLParser.CSSDeclaration,
+            for element: XML.Element
+        ) -> XMLParser.CSSDeclaration? {
+            guard XMLParser.CustomProperties.usesVariables(declaration.value) else { return declaration }
+            guard let result = properties(of: element).resolve(declaration.value, work: work) else { return nil }
+            var resolved = declaration
+            resolved.value = result.value ?? ""
+            resolved.computed = result.computed
+            return resolved
+        }
+
+        func substitute(
+            _ declarations: [XMLParser.CSSDeclaration],
+            for element: XML.Element
+        )
+            -> [XMLParser.CSSDeclaration]
+        {
+            var values = [XMLParser.CSSDeclaration]()
+            for property in declarations where !property.name.hasPrefix("--") {
+                guard work.spend(32 + property.name.utf8.count + property.value.utf8.count) else { return [] }
+                if let resolved = resolve(property, for: element) { values.append(resolved) }
+            }
+            return values
+        }
+
+        // Keep at most one resolved version of each dynamic rule. The nearest
+        // definition selects the property environment. Percentage letter and
+        // word spacing also depend on the current SVG viewport.
+        private struct ComputedRule {
+            let scope: ObjectIdentifier?
+            let width: DOM.Coordinate?
+            let bytes: Int
+            let style: Matched
+        }
+
+        private func computedStyle(_ index: Int, of element: XML.Element, using parser: XMLParser?) -> Matched? {
+            let scope = properties(of: element).scope
+            let width = parser?.lengthContext.viewports.last?.width
+            if let known = computed[index], known.scope == scope, known.width == width {
+                // Account for output amplification even on a cache hit.
+                guard work.spend(known.bytes) else { return nil }
+                return known.style
+            }
+            guard computed[index] != nil || work.spend(MemoryLayout<ComputedRule>.stride) else { return nil }
+            let declarations = substitute(rules[index].computed, for: element)
+            let style = (parser ?? XMLParser()).presentationStyle(declarations)
+            let attributes = Matched(attributes: style.normal, importantAttributes: style.important)
+            // Count the authored declarations too. A long unused fallback or
+            // an invalid reference can collapse into a tiny output.
+            let source = rules[index].computed.reduce(0) { $0 + $1.name.utf8.count + $1.value.utf8.count }
+            let bytes = declarations.reduce(source) { $0 + $1.name.utf8.count + $1.value.utf8.count }
+            computed[index] = ComputedRule(scope: scope, width: width, bytes: bytes, style: attributes)
+            return attributes
+        }
+
+        package func match(_ element: XML.Element, using parser: XMLParser? = nil) -> Matched? {
             guard !selectors.isEmpty else { return nil }
             var result = Matched()
             for index in matching(element) {
                 guard SVGResourceBudget.spend(8) else { return nil }
-                result.attributes = result.attributes.applyingAttributes(attributes[index])
-                result.importantAttributes = result.importantAttributes.applyingAttributes(importantAttributes[index])
+                if rules[index].computed.isEmpty {
+                    result.attributes = result.attributes.applyingAttributes(rules[index].attributes)
+                    result.importantAttributes = result.importantAttributes.applyingAttributes(
+                        rules[index].importantAttributes
+                    )
+                } else {
+                    guard let style = computedStyle(index, of: element, using: parser) else { return nil }
+                    result.attributes = result.attributes.applyingAttributes(style.attributes)
+                    result.importantAttributes = result.importantAttributes.applyingAttributes(
+                        style.importantAttributes
+                    )
+                }
             }
             return result
         }

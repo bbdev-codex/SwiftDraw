@@ -138,16 +138,17 @@ extension XMLParser {
 
     private func indexedFont(of e: XML.Element, inheriting parent: DOM.FontMetrics, hasStyles: Bool) -> DOM.FontMetrics
     {
-        let matched = hasStyles ? styleContext.matcher?.match(e) : nil
+        let matched = hasStyles ? styleContext.matcher?.match(e, using: self) : nil
+        let values = presentationValues(of: e)
         var attributes = DOM.PresentationAttributes()
-        attributes.fontSize = e.attributes["font-size"].flatMap(DOM.FontSize.init)
-        attributes.fontFamily = e.attributes["font-family"].flatMap { try? ValueParser().parseFontFamily($0) }
-        attributes.fontWeight = e.attributes["font-weight"].flatMap(DOM.FontWeight.init)
-        attributes.fontStyle = e.attributes["font-style"].flatMap(DOM.FontStyle.init)
-        attributes.writingMode = e.attributes["writing-mode"].flatMap(DOM.WritingMode.init(css:))
+        attributes.fontSize = values["font-size"].flatMap(DOM.FontSize.init)
+        attributes.fontFamily = values["font-family"].flatMap { try? ValueParser().parseFontFamily($0) }
+        attributes.fontWeight = values["font-weight"].flatMap(DOM.FontWeight.init)
+        attributes.fontStyle = values["font-style"].flatMap(DOM.FontStyle.init)
+        attributes.writingMode = values["writing-mode"].flatMap(DOM.WritingMode.init(css:))
         attributes.textOrientation =
-            e.attributes["text-orientation"].flatMap(DOM.TextOrientation.init(css:))
-            ?? e.attributes["glyph-orientation-vertical"].flatMap(DOM.TextOrientation.init(legacy:))
+            values["text-orientation"].flatMap(DOM.TextOrientation.init(css:))
+            ?? values["glyph-orientation-vertical"].flatMap(DOM.TextOrientation.init(legacy:))
         guard matched != nil || e.attributes["style"] != nil else {
             return parent.applying(attributes, in: lengthContext.document)
         }

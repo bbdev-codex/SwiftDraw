@@ -1,0 +1,28 @@
+<svg width="200" height="40" xmlns="http://www.w3.org/2000/svg">
+ <title>Invalid variables reset geometry, paint and opacity after the cascade</title>
+ <style>
+   .a {height:30px; height:var(--missing)}
+   .b {fill:red;fill:var(--missing)}
+   .c {fill:red;fill:var(--bad)}
+   .d {fill:red;fill:bleu}
+   .e {fill:red;fill:var(--missing, yellow)}
+   .f {height:30px; height:2 px}
+   .g {height:30px; height:var(--bad)}
+   .h {fill:var(--missing)}
+   .i {opacity:0.3; opacity:var(--missing)}
+   .j {opacity:0.3; opacity:var(--bad)}
+ </style>
+ <rect width="200" height="40" fill="white"/>
+ <g fill="blue" style="--bad:nope">
+   <rect x="0" width="18" height="4" class="a"/>
+   <rect x="20" width="18" height="30" class="b"/>
+   <rect x="40" width="18" height="30" class="c"/>
+   <rect x="60" width="18" height="30" class="d"/>
+   <rect x="80" width="18" height="30" class="e"/>
+   <rect x="100" width="18" height="4" class="f"/>
+   <rect x="120" width="18" height="4" class="g"/>
+   <rect x="140" width="18" height="30" class="h" fill="red"/>
+   <rect x="160" width="18" height="30" class="i"/>
+   <rect x="180" width="18" height="30" class="j"/>
+ </g>
+</svg>

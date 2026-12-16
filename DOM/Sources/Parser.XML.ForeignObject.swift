@@ -6,7 +6,6 @@ extension XMLParser {
     func parseForeignObject(_ element: XML.Element, _ attributes: Attributes) throws -> DOM.ForeignObject {
         let object = DOM.ForeignObject()
         let parser = LabelParser(xml: self, object: object)
-        var properties = attributes.style
         let container = DOM.Label()
         container.display = .block
 
@@ -18,30 +17,21 @@ extension XMLParser {
             ancestors.append(current)
             ancestor = styleContext.matcher?.parent(of: current)
         }
-        var variables = [String: String]()
         for ancestor in ancestors.reversed() {
-            try parser.style(container, from: ancestor, scope: .ancestor, variables: &variables)
+            try parser.style(container, from: ancestor, scope: .ancestor)
         }
         // Safari clips the embedding viewport by default. The XHTML boxes inside it use
         // visible overflow by default, and diagrams.net sets visible on the viewport too.
         container.clip = element.attributes["overflow"].map(Self.labelClips) ?? true
-        try parser.style(container, from: element, scope: .container, variables: &variables) {
-            properties[$0] = $1
-        }
-        let geometry = Attributes(
-            parser: attributes.parser,
-            options: options,
-            element: attributes.element,
-            style: properties
-        )
-        object.x = parseDefaultedLength(geometry, "x", .horizontal) ?? 0
-        object.y = parseDefaultedLength(geometry, "y", .vertical) ?? 0
-        object.width = max(0, parseDefaultedLength(geometry, "width", .horizontal) ?? 0)
-        object.height = max(0, parseDefaultedLength(geometry, "height", .vertical) ?? 0)
+        try parser.style(container, from: element, scope: .container)
+        object.x = parseDefaultedLength(attributes, "x", .horizontal) ?? 0
+        object.y = parseDefaultedLength(attributes, "y", .vertical) ?? 0
+        object.width = max(0, parseDefaultedLength(attributes, "width", .horizontal) ?? 0)
+        object.height = max(0, parseDefaultedLength(attributes, "height", .vertical) ?? 0)
         if let error = element.labelError {
             object.unsupportedReason = error
         } else {
-            try parser.appendChildren(of: element, to: container, variables: variables)
+            try parser.appendChildren(of: element, to: container)
         }
         if object.unsupportedReason == nil {
             object.content = container
@@ -62,7 +52,7 @@ extension XMLParser {
             self.object = object
         }
 
-        func appendChildren(of element: XML.Element, to parent: DOM.Label, variables: [String: String]) throws {
+        func appendChildren(of element: XML.Element, to parent: DOM.Label) throws {
             let flex = parent.display == .flex || parent.display == .inlineFlex
             for node in element.nodes {
                 guard object.unsupportedReason == nil else { return }
@@ -81,8 +71,7 @@ extension XMLParser {
                     label.language = XMLParser.language(in: child.attributes)
                     let name = child.name.lowercased()
                     let supported = defaults(for: name, attributes: child.attributes, label: label)
-                    var inherited = variables
-                    try style(label, from: child, scope: .html, variables: &inherited)
+                    try style(label, from: child, scope: .html)
                     guard label.display != .none else { continue }
                     guard supported else {
                         object.unsupportedReason = "unsupported XHTML element"
@@ -100,7 +89,7 @@ extension XMLParser {
                             case .block, .flex, .table, .none: break
                             }
                         }
-                        try appendChildren(of: child, to: label, variables: inherited)
+                        try appendChildren(of: child, to: label)
                         parent.children.append(.element(label))
                     }
                 }

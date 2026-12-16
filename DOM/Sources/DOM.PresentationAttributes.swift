@@ -78,6 +78,10 @@ package extension DOM {
     }
 
     struct PresentationAttributes {
+        // SwiftDraw fork change. Missing and invalid-at-computed-value-time
+        // declarations are distinct until the entire cascade has been merged.
+        var resets = Set<String>()
+
         package var mixBlendMode: MixBlendMode?
         package var isolation: Bool?
         /// CSS background of the outer SVG viewport. This property is not inherited.
@@ -247,6 +251,69 @@ package extension DOM {
 
 extension DOM.PresentationAttributes {
 
+    /// CSS Custom Properties §3.1. An unset field already means inheritance
+    /// or the initial value to the layer builder. Carry a reset only when a
+    /// winning declaration failed after substitution. A later valid declaration
+    /// still overrides it, including one from a higher priority origin.
+    mutating func resetInvalidProperties(_ names: Set<String>, using source: Self) {
+        for name in names {
+            switch name {
+            case "mix-blend-mode" where source.mixBlendMode == nil: mixBlendMode = nil
+            case "isolation" where source.isolation == nil: isolation = nil
+            case "background-color" where source.backgroundColor == nil: backgroundColor = nil
+            case "opacity" where source.opacity == nil: opacity = nil
+            case "display" where source.display == nil: display = nil
+            case "visibility" where source.visibility == nil: visibility = nil
+            case "color" where source.color == nil: color = nil
+            case "stroke" where source.stroke == nil: stroke = nil
+            case "stroke-width" where source.strokeWidth == nil: strokeWidth = nil
+            case "stroke-opacity" where source.strokeOpacity == nil: strokeOpacity = nil
+            case "stroke-linecap" where source.strokeLineCap == nil: strokeLineCap = nil
+            case "stroke-linejoin" where source.strokeLineJoin == nil: strokeLineJoin = nil
+            case "stroke-miterlimit" where source.strokeMiterLimit == nil: strokeMiterLimit = nil
+            case "stroke-dasharray" where source.strokeDashArray == nil: strokeDashArray = nil
+            case "stroke-dashoffset" where source.strokeDashOffset == nil: strokeDashOffset = nil
+            case "fill" where source.fill == nil: fill = nil
+            case "fill-opacity" where source.fillOpacity == nil: fillOpacity = nil
+            case "fill-rule" where source.fillRule == nil: fillRule = nil
+            case "font-family" where source.fontFamily == nil: fontFamily = nil
+            case "font-size" where source.fontSize == nil: fontSize = nil
+            case "line-height" where source.lineHeight == nil: lineHeight = nil
+            case "font-weight" where source.fontWeight == nil: fontWeight = nil
+            case "font-style" where source.fontStyle == nil: fontStyle = nil
+            case "text-anchor" where source.textAnchor == nil: textAnchor = nil
+            case "text-decoration-line" where source.textDecoration == nil: textDecoration = nil
+            case "writing-mode" where source.writingMode == nil: writingMode = nil
+            case "text-orientation" where source.textOrientation == nil: textOrientation = nil
+            case "direction" where source.direction == nil: direction = nil
+            case "unicode-bidi" where source.unicodeBidi == nil: unicodeBidi = nil
+            case "dominant-baseline" where source.dominantBaseline == nil: dominantBaseline = nil
+            case "alignment-baseline" where source.alignmentBaseline == nil: alignmentBaseline = nil
+            case "baseline-shift" where source.baselineShift == nil: baselineShift = nil
+            case "letter-spacing" where source.letterSpacing == nil: letterSpacing = nil
+            case "word-spacing" where source.wordSpacing == nil: wordSpacing = nil
+            case "transform" where source.transform == nil: transform = nil
+            case "transform-origin" where source.transformOrigin == nil: transformOrigin = nil
+            case "clip-path" where source.clipPath == nil: clipPath = nil
+            case "clip-rule" where source.clipRule == nil: clipRule = nil
+            case "mask" where source.mask == nil: mask = nil
+            case "mask-type" where source.maskType == nil: maskType = nil
+            case "color-interpolation" where source.colorInterpolation == nil: colorInterpolation = nil
+            case "filter" where source.filter == nil: filter = nil
+            case "overflow" where source.overflow == nil: overflow = nil
+            case "marker-start" where source.markerStart == nil: markerStart = nil
+            case "marker-mid" where source.markerMid == nil: markerMid = nil
+            case "marker-end" where source.markerEnd == nil: markerEnd = nil
+            case "paint-order" where source.paintOrder == nil: paintOrder = nil
+            case "shape-rendering" where source.shapeRendering == nil: shapeRendering = nil
+            case "stop-color" where source.stopColor == nil: stopColor = nil
+            case "stop-opacity" where source.stopOpacity == nil: stopOpacity = nil
+            default: continue
+            }
+            resets.insert(name)
+        }
+    }
+
     func applyingAttributes(_ att: Self) -> Self {
         var merged = DOM.PresentationAttributes()
 
@@ -308,6 +375,8 @@ extension DOM.PresentationAttributes {
         merged.stopColor = att.stopColor ?? stopColor
         merged.stopOpacity = att.stopOpacity ?? stopOpacity
 
+        merged.resets = resets
+        if !att.resets.isEmpty { merged.resetInvalidProperties(att.resets, using: att) }
         return merged
     }
 }
