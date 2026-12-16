@@ -112,10 +112,23 @@ extension XMLParser {
         return DOM.Polygon(points: try att.parsePoints("points"))
     }
 
-    func parseGraphicsElement(_ e: XML.Element) throws -> DOM.GraphicsElement? {
-        var ge: DOM.GraphicsElement
+    // SwiftDraw fork change. A nested SVG or symbol parses a new viewport before
+    // registering its ID. Keep its cascaded values off the caller's stack while
+    // parsing children. Ordinary graphics apply them directly without a closure.
+    private struct GraphicsStyle {
+        let attributes: DOM.PresentationAttributes
+        let style: (normal: DOM.PresentationAttributes, important: DOM.PresentationAttributes)
+        let matched: DOM.StyleSheet.Matched?
 
-        let att = try parseAttributes(e)
+        func apply(to element: DOM.GraphicsElement) {
+            element.attributes = attributes
+            element.style = style.normal
+            element.importantStyle = style.important
+            element.matchedStyle = matched
+        }
+    }
+
+    private func graphicsStyle(_ e: XML.Element, _ att: Attributes) throws -> GraphicsStyle {
         let attributes = try parsePresentationAttributes(e, resolved: att.element)
         let style = parseStyleDeclarations(e)
         let matched = styleContext.matcher?.match(e, using: self)
@@ -126,7 +139,28 @@ extension XMLParser {
             matched: matched,
             inheriting: lengthContext.font
         )
+        return GraphicsStyle(attributes: attributes, style: style, matched: matched)
+    }
 
+    private func viewportStyle(_ e: XML.Element, _ att: Attributes) throws -> (DOM.GraphicsElement) -> Void {
+        try graphicsStyle(e, att).apply
+    }
+
+    func parseGraphicsElement(_ e: XML.Element) throws -> DOM.GraphicsElement? {
+        let att = try parseAttributes(e)
+        if e.name == "svg" || e.name == "symbol" {
+            let apply = try viewportStyle(e, att)
+            let ge: DOM.GraphicsElement = e.name == "svg" ? try parseSVG(e) : try parseSymbol(e, att)
+            try finishElement(ge, e, att)
+            apply(ge)
+            return ge
+        }
+        return try parseOrdinaryElement(e, att)
+    }
+
+    private func parseOrdinaryElement(_ e: XML.Element, _ att: Attributes) throws -> DOM.GraphicsElement? {
+        let style = try graphicsStyle(e, att)
+        let ge: DOM.GraphicsElement
         switch e.name {
         case "g": ge = try parseGroup(e)
         case "line": ge = try parseLine(att)
@@ -146,8 +180,6 @@ extension XMLParser {
         case "switch": ge = try parseSwitch(e)
         case "image": ge = try parseImage(att)
         case "foreignObject": ge = try parseForeignObject(e, att)
-        case "svg": ge = try parseSVG(e)
-        case "symbol": ge = try parseSymbol(e, att)
         case "title", "desc", "metadata", "defs", "style", "clipPath", "mask", "marker", "filter", "pattern",
             "linearGradient", "radialGradient", "view":
             return nil
@@ -158,6 +190,12 @@ extension XMLParser {
             return nil
         }
 
+        try finishElement(ge, e, att)
+        style.apply(to: ge)
+        return ge
+    }
+
+    private func finishElement(_ ge: DOM.GraphicsElement, _ e: XML.Element, _ att: Attributes) throws {
         let elementAtt = try parseElementAttributes(att)
         ge.id = elementAtt.id
         ge.class = elementAtt.class
@@ -171,17 +209,11 @@ extension XMLParser {
         }
         parseConditionalAttributes(att, into: ge)
 
-        ge.attributes = attributes
-        ge.style = style.normal
-        ge.importantStyle = style.important
-        ge.matchedStyle = matched
-
         if let id = ge.id, referenceContext.firstWithID[id] === e,
             referenceContext.elements[id] == nil
         {
             referenceContext.elements[id] = ge
         }
-        return ge
     }
 
     func parseGraphicsElements(_ elements: [XML.Element]) throws -> [DOM.GraphicsElement] {

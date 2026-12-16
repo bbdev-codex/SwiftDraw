@@ -56,6 +56,23 @@ package extension XML {
             self.innerText = nil
         }
 
+        // SwiftDraw fork change. ARC would otherwise release both child arrays recursively
+        // at the end of a parse, including on failure inside a deeply embedded image.
+        // Leave independently retained subtrees intact for their other owners.
+        deinit {
+            guard !children.isEmpty else { return }
+            nodes = []
+            var pending = children
+            children = []
+            while !pending.isEmpty {
+                var child = pending.removeLast()
+                guard isKnownUniquelyReferenced(&child), !child.children.isEmpty else { continue }
+                child.nodes = []
+                pending.append(contentsOf: child.children)
+                child.children = []
+            }
+        }
+
         package enum Node {
             case text(String)
             case element(Element)

@@ -61,18 +61,15 @@ extension XMLParser {
         ancestry: Ancestry,
         into containers: inout ReferencedContainers
     ) throws {
-        for n in e.children {
-            try appendReferencedContainer(n, ancestry: ancestry, into: &containers)
-            guard !n.children.isEmpty else { continue }
-            let pushed = pushViewport(of: n)
-            defer { if pushed { popViewport() } }
-            // masks, patterns and markers may be defined inside one another
-            try parseReferencedContainers(n, ancestry: Ancestry(element: n, parent: ancestry), into: &containers)
+        // SwiftDraw fork change. Masks, patterns and markers may be defined inside
+        // one another. Keep the inherited style cache shared by siblings.
+        try walkDefinitions(in: e, inheriting: ancestry) { node, parent in
+            try appendReferencedContainer(node, ancestry: parent, into: &containers)
+            guard !node.children.isEmpty else { return nil }
+            return Ancestry(element: node, parent: parent)
         }
     }
 
-    /// Kept out of line so the recursive walk keeps a small frame (see `appendSkippingInvalid`).
-    @inline(never)
     private func appendReferencedContainer(
         _ n: XML.Element,
         ancestry: Ancestry,

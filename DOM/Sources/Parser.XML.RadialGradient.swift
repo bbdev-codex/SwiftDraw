@@ -31,21 +31,11 @@
 
 extension XMLParser {
 
-    /// `ancestors` are the elements above `e`, for the `color` a stop's `currentColor` inherits.
-    func parseRadialGradients(_ e: XML.Element, ancestors: [XML.Element] = []) throws -> [DOM.RadialGradient] {
+    // SwiftDraw fork change. Preserve each stop's inherited color across the iterative definition walk.
+    func parseRadialGradients(_ e: XML.Element) throws -> [DOM.RadialGradient] {
         var gradients = [DOM.RadialGradient]()
-        let ancestors = ancestors + [e]
-
-        for n in e.children {
-            if n.name == "radialGradient" {
-                try appendSkippingInvalid(&gradients, n) { try parseRadialGradient($0, ancestors: ancestors) }
-            } else if n.name == "svg" {
-                let pushed = pushViewport(of: n)
-                defer { if pushed { popViewport() } }
-                gradients.append(contentsOf: try parseRadialGradients(n, ancestors: ancestors))
-            } else {
-                gradients.append(contentsOf: try parseRadialGradients(n, ancestors: ancestors))
-            }
+        try walkGradients(named: "radialGradient", in: e) { node, ancestors in
+            try appendSkippingInvalid(&gradients, node) { try parseRadialGradient($0, ancestors: ancestors) }
         }
         return gradients
     }

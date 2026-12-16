@@ -139,6 +139,98 @@ struct EmbeddedSVGTests {
     }
     #endif
 
+    enum DeepImage: CaseIterable, Sendable {
+        case images, masks, patterns, filterImages, defaultGroups, defaultLinks
+
+        var limits: SVG.Limits {
+            self == .defaultGroups || self == .defaultLinks ? .default : .untrusted
+        }
+
+        func source() -> String {
+            let viewport = "<svg width='8' height='8'>"
+            let square = "<rect width='8' height='8' fill='white'/>"
+            // Root + 15 inline viewports + ordinary containers + the leaf shape.
+            let count = self == .defaultGroups || self == .defaultLinks ? 495 : 79
+            let tag = self == .defaultLinks ? "a" : "g"
+            var leaf =
+                String(repeating: viewport, count: 15)
+                + String(repeating: "<\(tag)>", count: count) + square
+                + String(repeating: "</\(tag)>", count: count)
+                + String(repeating: "</svg>", count: 15)
+            var defs = ""
+            for index in 0..<16 {
+                let id = "s\(index)"
+                if index == 0 || (self != .masks && self != .patterns) {
+                    let data = Data((viewport + leaf + "</svg>").utf8)
+                    let uri = "data:image/svg+xml;base64," + data.base64EncodedString()
+                    if self == .filterImages {
+                        leaf = """
+                            <defs><filter id='f' filterUnits='userSpaceOnUse' x='0' y='0' width='8' height='8'>
+                              <feImage href='\(uri)' x='0' y='0' width='8' height='8'/>
+                            </filter></defs>
+                            <rect width='8' height='8' fill='red' filter='url(#f)'/>
+                            """
+                    } else {
+                        leaf = "<image width='8' height='8' href='\(uri)'/>"
+                    }
+                } else if self == .masks {
+                    defs +=
+                        "<mask id='\(id)' maskUnits='userSpaceOnUse' x='0' y='0' width='8' height='8'>\(leaf)</mask>"
+                    leaf = "<rect width='8' height='8' fill='white' mask='url(#\(id))'/>"
+                } else {
+                    defs += "<pattern id='\(id)' patternUnits='userSpaceOnUse' width='8' height='8'>\(leaf)</pattern>"
+                    leaf = "<rect width='8' height='8' fill='url(#\(id))'/>"
+                }
+            }
+            return viewport + "<defs>\(defs)</defs>" + leaf + "</svg>"
+        }
+    }
+
+    @Test(arguments: DeepImage.allCases)
+    func nestedViewportsFitAWorkerStackThroughPDFReplay(_ input: DeepImage) throws {
+        let data = Data(input.source().utf8)
+        let outcome = Mutex<Result<[[UInt8]], any Swift.Error>?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            let result = Result { try Self.renderDeepImage(data, limits: input.limits) }
+            outcome.withLock { $0 = result }
+            done.signal()
+        }
+        thread.stackSize = 512 * 1024
+        thread.start()
+        try #require(done.wait(timeout: .now() + 30) == .success)
+        let result = try #require(outcome.withLock { $0 })
+        let white: [UInt8] = [255, 255, 255, 255]
+        #expect(try result.get() == [white, white])
+    }
+
+    private static func renderDeepImage(_ data: Data, limits: SVG.Limits) throws -> [[UInt8]] {
+        let counts = SVG.DiagnosticCounts()
+        let svg = try SVG(parsing: data, limits: limits, diagnostics: counts.record)
+        let bounds = CGRect(x: 0, y: 0, width: 8, height: 8)
+        guard svg.hasDrawingCommands, counts[.missingContent] == 0,
+            let context = CGContext(
+                data: nil,
+                width: 8,
+                height: 8,
+                bitsPerComponent: 8,
+                bytesPerRow: 32,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+            ), let buffer = context.data
+        else { return [] }
+        let pixel = buffer.assumingMemoryBound(to: UInt8.self) + 4 * 32 + 4 * 4
+        context.clear(bounds)
+        try context.draw(svg, limits: limits)
+        let direct = Array(UnsafeBufferPointer(start: pixel, count: 4))
+        let pdf = try svg.pdfData(size: bounds.size, limits: limits, maxBytes: 1024 * 1024)
+        guard let provider = CGDataProvider(data: pdf as CFData), let page = CGPDFDocument(provider)?.page(at: 1)
+        else { return [direct] }
+        context.clear(bounds)
+        context.drawPDFPage(page)
+        return [direct, Array(UnsafeBufferPointer(start: pixel, count: 4))]
+    }
+
     @Test
     func referenceAndByteLimitsAreSharedAcrossDocuments() throws {
         let nested = embed(embed(child))

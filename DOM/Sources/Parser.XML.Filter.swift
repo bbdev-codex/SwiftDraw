@@ -32,23 +32,16 @@
 extension XMLParser {
 
     func parseFilters(_ e: XML.Element) throws -> [DOM.Filter] {
-        try parseFilters(e, colorInterpolation: parseColorInterpolation(e) ?? .linearRGB)
-    }
-
-    // color-interpolation-filters is inherited (Filter Effects 1 §10): the <filter>'s ancestors pass it down
-    func parseFilters(_ e: XML.Element, colorInterpolation: DOM.Filter.ColorInterpolation) throws -> [DOM.Filter] {
+        // SwiftDraw fork change. Pass color-interpolation-filters (Filter Effects 1 §10)
+        // along the current branch, restoring the parent's value for the next sibling.
         var filters = [DOM.Filter]()
-
-        for n in e.children {
-            if n.name == "filter" {
-                try appendSkippingInvalid(&filters, n) { try parseFilter($0, colorInterpolation: colorInterpolation) }
-            } else {
-                // SwiftDraw fork change. Like gradients, a nested definition has its own viewport.
-                let pushed = pushViewport(of: n)
-                defer { if pushed { popViewport() } }
-                let inherited = parseColorInterpolation(n) ?? colorInterpolation
-                filters.append(contentsOf: try parseFilters(n, colorInterpolation: inherited))
+        let initial = parseColorInterpolation(e) ?? .linearRGB
+        try walkDefinitions(in: e, inheriting: initial) { node, inherited in
+            if node.name == "filter" {
+                try appendSkippingInvalid(&filters, node) { try parseFilter($0, colorInterpolation: inherited) }
+                return nil
             }
+            return parseColorInterpolation(node) ?? inherited
         }
         return filters
     }

@@ -251,5 +251,8 @@ package extension DOM {
     final class Anchor: GraphicsElement, ContainerElement {
         package var href: URL?
         package var childElements = [GraphicsElement]()
+
+        // SwiftDraw fork change. Links outside text are ordinary grouping elements.
+        deinit { DOM.releaseChildren(&childElements) }
     }
 }

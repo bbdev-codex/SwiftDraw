@@ -33,21 +33,11 @@ import Foundation
 
 extension XMLParser {
 
-    /// `ancestors` are the elements above `e`, for the `color` a stop's `currentColor` inherits.
-    func parseLinearGradients(_ e: XML.Element, ancestors: [XML.Element] = []) throws -> [DOM.LinearGradient] {
+    // SwiftDraw fork change. Preserve each stop's inherited color across the iterative definition walk.
+    func parseLinearGradients(_ e: XML.Element) throws -> [DOM.LinearGradient] {
         var gradients = [DOM.LinearGradient]()
-        let ancestors = ancestors + [e]
-
-        for n in e.children {
-            if n.name == "linearGradient" {
-                try appendSkippingInvalid(&gradients, n) { try parseLinearGradient($0, ancestors: ancestors) }
-            } else if n.name == "svg" {
-                let pushed = pushViewport(of: n)
-                defer { if pushed { popViewport() } }
-                gradients.append(contentsOf: try parseLinearGradients(n, ancestors: ancestors))
-            } else {
-                gradients.append(contentsOf: try parseLinearGradients(n, ancestors: ancestors))
-            }
+        try walkGradients(named: "linearGradient", in: e) { node, ancestors in
+            try appendSkippingInvalid(&gradients, node) { try parseLinearGradient($0, ancestors: ancestors) }
         }
         return gradients
     }

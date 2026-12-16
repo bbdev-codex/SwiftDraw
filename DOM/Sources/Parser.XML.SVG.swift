@@ -40,7 +40,6 @@ package extension XMLParser {
 
         let isRoot = lengthContext.viewports.isEmpty
         var metadata = SVGRootMetadata<XML.Element>()
-        let styles = parseStyleSheetElements(within: e)
         // SwiftDraw fork change. Reset document units even if indexing a root fails.
         defer {
             if isRoot {
@@ -54,6 +53,34 @@ package extension XMLParser {
                 referenceContext.elements = [:]
             }
         }
+        let (svg, att) = try prepareViewport(e, isRoot: isRoot, metadata: &metadata)
+        lengthContext.viewports.append(Self.contentViewport(viewBox: svg.viewBox, width: svg.width, height: svg.height))
+        defer { lengthContext.viewports.removeLast() }
+        svg.childElements = try parseGraphicsElements(e.children)
+        try finishViewport(svg, element: e, attributes: att)
+
+        if isRoot {
+            (svg.title, svg.accessibilityLabel, svg.accessibilityDescription) = try metadata.resolve(
+                e,
+                using: .xml,
+                title: e.children.first { $0.name == "title" }?.innerText,
+                description: e.children.first { $0.name == "desc" }?.innerText
+            )
+            try parseUnreachedElements(within: e)
+            svg.elementsByID = referenceContext.elements
+        }
+
+        return svg
+    }
+
+    // SwiftDraw fork change. Root sizing and CSS resolution allocate large temporary
+    // presentation values. Release them before parsing another viewport.
+    private func prepareViewport(
+        _ e: XML.Element,
+        isRoot: Bool,
+        metadata: inout SVGRootMetadata<XML.Element>
+    ) throws -> (DOM.SVG, Attributes) {
+        let styles = parseStyleSheetElements(within: e)
         var rootAttributes: DOM.PresentationAttributes?
         var needsDefinitionLengths = false
         if isRoot {
@@ -146,33 +173,20 @@ package extension XMLParser {
             lengthContext.font = lengthContext.document.root
             if needsDefinitionLengths { try indexDefinitionLengths(in: e, hasStyles: !styles.isEmpty) }
         }
-        lengthContext.viewports.append(Self.contentViewport(viewBox: viewBox, width: svg.width, height: svg.height))
-        defer { lengthContext.viewports.removeLast() }
-
-        svg.childElements = try parseGraphicsElements(e.children)
         svg.viewBox = viewBox
+        svg.styles = styles
+        return (svg, att)
+    }
+
+    private func finishViewport(_ svg: DOM.SVG, element e: XML.Element, attributes att: Attributes) throws {
         svg.preserveAspectRatio = parsePreserveAspectRatio(try? att.parseString("preserveAspectRatio"))
 
         svg.defs = try parseSVGDefs(e)
-        svg.styles = styles
 
         // attributes and style="" stay separate so stylesheet rules fall between them
         svg.attributes = try parsePresentationAttributes(e)
         applyStyle(of: e, to: svg)
         parseConditionalAttributes(att, into: svg)
-
-        if isRoot {
-            (svg.title, svg.accessibilityLabel, svg.accessibilityDescription) = try metadata.resolve(
-                e,
-                using: .xml,
-                title: e.children.first { $0.name == "title" }?.innerText,
-                description: e.children.first { $0.name == "desc" }?.innerText
-            )
-            try parseUnreachedElements(within: e)
-            svg.elementsByID = referenceContext.elements
-        }
-
-        return svg
     }
 
     /// The XML elements that are the first in the document with their id: as `getElementById`,
@@ -292,8 +306,7 @@ package extension XMLParser {
 
     /// Pushes the viewport `e` establishes when it is a nested `<svg>`, so that definitions
     /// collected from inside it (`parseSVGDefs` walks the whole document) see the viewport they
-    /// are defined in. Returns whether one was pushed; the caller pops it. Not a closure-taking
-    /// wrapper: the defs walks recurse once per nesting level and must keep their frames small.
+    /// are defined in. Returns whether the caller needs to pop a viewport.
     func pushViewport(of e: XML.Element) -> Bool {
         guard e.name == "svg", let parent = lengthContext.viewports.last,
             let att = try? parseAttributes(e)
@@ -312,8 +325,55 @@ package extension XMLParser {
         return true
     }
 
-    func popViewport() {
-        lengthContext.viewports.removeLast()
+    // SwiftDraw fork change. An embedded document can use the entire XML depth allowance
+    // while its parent images are still being built. Keep one cursor per level, with the
+    // inherited state for its siblings. Returning nil prunes only this node's descendants.
+    func walkDefinitions<Context>(
+        in root: XML.Element,
+        inheriting context: Context,
+        visit: (XML.Element, Context) throws -> Context?
+    ) throws {
+        let initialDepth = lengthContext.viewports.count
+        defer { lengthContext.viewports.removeLast(lengthContext.viewports.count - initialDepth) }
+        var pending = [(children: root.children[...], state: context, pushed: false)]
+        var visited = 0
+        while var frame = pending.popLast() {
+            guard let node = frame.children.popFirst() else {
+                if frame.pushed { lengthContext.viewports.removeLast() }
+                continue
+            }
+            pending.append(frame)
+            visited += 1
+            if visited.isMultiple(of: 256) { try SVGResourceBudget.check() }
+            guard let next = try visit(node, frame.state) else { continue }
+            let pushed = pushViewport(of: node)
+            if !node.children.isEmpty {
+                pending.append((node.children[...], next, pushed))
+            } else if pushed {
+                lengthContext.viewports.removeLast()
+            }
+        }
+    }
+
+    func walkGradients(
+        named name: String,
+        in root: XML.Element,
+        visit: (XML.Element, [XML.Element]) throws -> Void
+    ) throws {
+        try walkDefinitions(in: root, inheriting: Ancestry(element: root, parent: nil)) { node, ancestors in
+            if node.name == name {
+                var path = [XML.Element]()
+                var current: Ancestry? = ancestors
+                while let ancestor = current {
+                    path.append(ancestor.element)
+                    current = ancestor.parent
+                }
+                try visit(node, path.reversed())
+                return nil
+            }
+            if node.children.isEmpty { return ancestors }
+            return Ancestry(element: node, parent: ancestors)
+        }
     }
 
     func makeUnresolvedReason(attribute: String, raw: String?, hasViewBox: Bool) -> String {
@@ -355,13 +415,18 @@ package extension XMLParser {
     }
 
     func findDefElements(within element: XML.Element) -> [XML.Element] {
-        return element.children.reduce(into: [XML.Element]()) {
-            if $1.name == "defs" {
-                $0.append($1)
-            } else {
-                $0.append(contentsOf: findDefElements(within: $1))
+        var elements = [XML.Element]()
+        var pending = [element.children[...]]
+        while var children = pending.popLast() {
+            guard let node = children.popFirst() else { continue }
+            if !children.isEmpty { pending.append(children) }
+            if node.name == "defs" {
+                elements.append(node)
+            } else if !node.children.isEmpty {
+                pending.append(node.children[...])
             }
         }
+        return elements
     }
 
     func parseDefsElements(_ e: XML.Element) throws -> [String: DOM.GraphicsElement] {

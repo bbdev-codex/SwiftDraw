@@ -142,10 +142,26 @@ package extension DOM {
         }
     }
 
+    // SwiftDraw fork change. Groups and links can span the full XML depth. Release them
+    // iteratively just as we build them. A definition may also be retained by ID or by a
+    // caller, so only take children from a container when we are its last owner.
+    static func releaseChildren(_ children: inout [GraphicsElement]) {
+        var pending = children
+        children = []
+        while !pending.isEmpty {
+            var child = pending.removeLast()
+            guard isKnownUniquelyReferenced(&child), var container = child as? any ContainerElement else { continue }
+            pending.append(contentsOf: container.childElements)
+            container.childElements = []
+        }
+    }
+
     final class Group: GraphicsElement, ContainerElement {
         // SwiftDraw fork change. Inherited styles inside a definition also have
         // a root. Its relative font metrics must only be computed once.
         package var representsDocumentRoot = false
         package var childElements = [GraphicsElement]()
+
+        deinit { DOM.releaseChildren(&childElements) }
     }
 }
