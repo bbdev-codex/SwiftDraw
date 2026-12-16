@@ -1,0 +1,66 @@
+{
+  "channelThreshold": 32,
+  "engine": "WebKit 22625.2.8.11.9",
+  "fontSmoothing": false,
+  "generated": "2026-12-16T00:02:06Z",
+  "match": 1,
+  "os": "macOS Version 27.2.1 (Build 26B131)",
+  "results": [
+    {
+      "name": "css-geometry",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "pass",
+      "webkitResvg": 0
+    },
+    {
+      "name": "css-scope",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "pass",
+      "webkitResvg": 0
+    },
+    {
+      "name": "css-screen",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "pass",
+      "webkitResvg": 0
+    },
+    {
+      "name": "css-series",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "pass",
+      "webkitResvg": 0
+    }
+  ],
+  "resvg": "resvg 0.51.0",
+  "scale": 2,
+  "swiftdraw": "swiftdrawcli",
+  "textReference": "resvg"
+}

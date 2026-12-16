@@ -1,5 +1,9 @@
 # What changed at 2×
 
+The [CSS comparison](CSS/) shows why a match with resvg and a faithful PDF
+replay still missed entire charts. It compares the four originals with
+their fixed-color controls and checks the expected ink directly.
+
 The [length checks](Lengths/) show how seven arrows lost their shafts
 even though the tips survived. They also explain a mixed verdict for
 nine bars whose areas can be checked from the source.

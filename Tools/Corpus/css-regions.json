@@ -1,0 +1,49 @@
+{
+  "css-computed": {
+    "size": [200, 40],
+    "checks": [
+      {"label": "Missing height variable resets to auto", "rect": [3, 2, 12, 24], "color": "#ffffff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Missing paint inherits blue", "rect": [23, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Invalid resolved paint inherits blue", "rect": [43, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Malformed paint leaves the earlier red declaration", "rect": [63, 2, 12, 24], "color": "#ff0000", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Missing paint uses the yellow fallback", "rect": [83, 2, 12, 24], "color": "#ffff00", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Malformed height leaves the earlier 30 px declaration", "rect": [103, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Invalid resolved height resets to auto", "rect": [123, 2, 12, 24], "color": "#ffffff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Missing paint overrides the red presentation attribute", "rect": [143, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Missing opacity restores full coverage", "rect": [163, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Invalid resolved opacity restores full coverage", "rect": [183, 2, 12, 24], "color": "#0000ff", "tolerance": 3, "coverage": [98, 100]}
+    ]
+  },
+  "css-geometry": {
+    "size": [120, 48],
+    "checks": [
+      {"label": "Node from class rule", "rect": [14, 10, 36, 28], "color": "#176d98", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Overridden point with larger radius", "rect": [75, 20, 22, 8], "color": "#b84526", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "No stray original point", "rect": [4, 4, 4, 4], "color": "#ffffff", "tolerance": 3, "coverage": [98, 100]}
+    ]
+  },
+  "css-scope": {
+    "size": [120, 48],
+    "checks": [
+      {"label": "Inherited alias computed before descendant shadow", "rect": [12, 8, 96, 4], "color": "#176d98", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Inherited shadow without a stylesheet", "rect": [12, 22, 96, 4], "color": "#b84526", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Cycle triggers the consumer fallback", "rect": [12, 36, 96, 4], "color": "#2a7828", "tolerance": 3, "coverage": [98, 100]}
+    ]
+  },
+  "css-screen": {
+    "size": [120, 48],
+    "checks": [
+      {"label": "Print stylesheet excluded on screen", "rect": [12, 8, 96, 4], "color": "#176d98", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Screen detail", "rect": [12, 22, 96, 4], "color": "#b84526", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Print proof excluded", "rect": [12, 36, 96, 4], "color": "#ffffff", "tolerance": 3, "coverage": [98, 100]}
+    ]
+  },
+  "css-series": {
+    "size": [120, 48],
+    "checks": [
+      {"label": "Case-sensitive root variable", "rect": [12, 8, 96, 4], "color": "#176d98", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Local variable inherited from parent", "rect": [12, 22, 96, 4], "color": "#b84526", "tolerance": 3, "coverage": [98, 100]},
+      {"label": "Comma-containing fallback", "rect": [12, 36, 96, 4], "color": "#2a7828", "tolerance": 3, "coverage": [98, 100]}
+    ]
+  }
+}

@@ -1,0 +1,472 @@
+{
+  "candidate" : "swiftdraw",
+  "expectations" : {
+    "css-geometry" : {
+      "checks" : [
+        {
+          "color" : "#176d98",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Node from class rule",
+          "rect" : [
+            14,
+            10,
+            36,
+            28
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#b84526",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Overridden point with larger radius",
+          "rect" : [
+            75,
+            20,
+            22,
+            8
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#ffffff",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "No stray original point",
+          "rect" : [
+            4,
+            4,
+            4,
+            4
+          ],
+          "tolerance" : 3
+        }
+      ],
+      "size" : [
+        120,
+        48
+      ]
+    },
+    "css-scope" : {
+      "checks" : [
+        {
+          "color" : "#176d98",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Inherited alias computed before descendant shadow",
+          "rect" : [
+            12,
+            8,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#b84526",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Inherited shadow without a stylesheet",
+          "rect" : [
+            12,
+            22,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#2a7828",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Cycle triggers the consumer fallback",
+          "rect" : [
+            12,
+            36,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        }
+      ],
+      "size" : [
+        120,
+        48
+      ]
+    },
+    "css-screen" : {
+      "checks" : [
+        {
+          "color" : "#176d98",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Print stylesheet excluded on screen",
+          "rect" : [
+            12,
+            8,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#b84526",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Screen detail",
+          "rect" : [
+            12,
+            22,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#ffffff",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Print proof excluded",
+          "rect" : [
+            12,
+            36,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        }
+      ],
+      "size" : [
+        120,
+        48
+      ]
+    },
+    "css-series" : {
+      "checks" : [
+        {
+          "color" : "#176d98",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Case-sensitive root variable",
+          "rect" : [
+            12,
+            8,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#b84526",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Local variable inherited from parent",
+          "rect" : [
+            12,
+            22,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        },
+        {
+          "color" : "#2a7828",
+          "coverage" : [
+            98,
+            100
+          ],
+          "label" : "Comma-containing fallback",
+          "rect" : [
+            12,
+            36,
+            96,
+            4
+          ],
+          "tolerance" : 3
+        }
+      ],
+      "size" : [
+        120,
+        48
+      ]
+    }
+  },
+  "results" : [
+    {
+      "file" : "css-geometry",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Node from class rule",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Overridden point with larger radius",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "No stray original point",
+          "passed" : true
+        }
+      ],
+      "renderer" : "swiftdraw"
+    },
+    {
+      "file" : "css-scope",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Inherited alias computed before descendant shadow",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Inherited shadow without a stylesheet",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Cycle triggers the consumer fallback",
+          "passed" : true
+        }
+      ],
+      "renderer" : "swiftdraw"
+    },
+    {
+      "file" : "css-screen",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Print stylesheet excluded on screen",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Screen detail",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Print proof excluded",
+          "passed" : true
+        }
+      ],
+      "renderer" : "swiftdraw"
+    },
+    {
+      "file" : "css-series",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Case-sensitive root variable",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Local variable inherited from parent",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Comma-containing fallback",
+          "passed" : true
+        }
+      ],
+      "renderer" : "swiftdraw"
+    },
+    {
+      "file" : "css-geometry",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Node from class rule",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Overridden point with larger radius",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "No stray original point",
+          "passed" : true
+        }
+      ],
+      "renderer" : "webkit"
+    },
+    {
+      "file" : "css-scope",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Inherited alias computed before descendant shadow",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Inherited shadow without a stylesheet",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Cycle triggers the consumer fallback",
+          "passed" : true
+        }
+      ],
+      "renderer" : "webkit"
+    },
+    {
+      "file" : "css-screen",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Print stylesheet excluded on screen",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Screen detail",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Print proof excluded",
+          "passed" : true
+        }
+      ],
+      "renderer" : "webkit"
+    },
+    {
+      "file" : "css-series",
+      "measurements" : [
+        {
+          "coverage" : 100,
+          "label" : "Case-sensitive root variable",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Local variable inherited from parent",
+          "passed" : true
+        },
+        {
+          "coverage" : 100,
+          "label" : "Comma-containing fallback",
+          "passed" : true
+        }
+      ],
+      "renderer" : "webkit"
+    },
+    {
+      "file" : "css-geometry",
+      "measurements" : [
+        {
+          "coverage" : 0,
+          "label" : "Node from class rule",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Overridden point with larger radius",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "No stray original point",
+          "passed" : false
+        }
+      ],
+      "renderer" : "resvg"
+    },
+    {
+      "file" : "css-scope",
+      "measurements" : [
+        {
+          "coverage" : 0,
+          "label" : "Inherited alias computed before descendant shadow",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Inherited shadow without a stylesheet",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Cycle triggers the consumer fallback",
+          "passed" : false
+        }
+      ],
+      "renderer" : "resvg"
+    },
+    {
+      "file" : "css-screen",
+      "measurements" : [
+        {
+          "coverage" : 0,
+          "label" : "Print stylesheet excluded on screen",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Screen detail",
+          "passed" : false
+        },
+        {
+          "coverage" : 100,
+          "label" : "Print proof excluded",
+          "passed" : true
+        }
+      ],
+      "renderer" : "resvg"
+    },
+    {
+      "file" : "css-series",
+      "measurements" : [
+        {
+          "coverage" : 0,
+          "label" : "Case-sensitive root variable",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Local variable inherited from parent",
+          "passed" : false
+        },
+        {
+          "coverage" : 0,
+          "label" : "Comma-containing fallback",
+          "passed" : false
+        }
+      ],
+      "renderer" : "resvg"
+    }
+  ],
+  "scale" : 2
+}

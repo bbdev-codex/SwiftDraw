@@ -1,0 +1,75 @@
+{
+  "filterDownsampling" : 4,
+  "match" : 1,
+  "results" : [
+    {
+      "black" : 0,
+      "directTransparent" : false,
+      "missingContent" : false,
+      "name" : "css-geometry",
+      "pageSize" : [
+        240,
+        96
+      ],
+      "pdfBytes" : 3826,
+      "pdfTransparent" : false,
+      "pixels" : {
+        "height" : 96,
+        "width" : 240
+      },
+      "white" : 0
+    },
+    {
+      "black" : 0,
+      "directTransparent" : false,
+      "missingContent" : false,
+      "name" : "css-scope",
+      "pageSize" : [
+        240,
+        96
+      ],
+      "pdfBytes" : 3813,
+      "pdfTransparent" : false,
+      "pixels" : {
+        "height" : 96,
+        "width" : 240
+      },
+      "white" : 0
+    },
+    {
+      "black" : 0,
+      "directTransparent" : false,
+      "missingContent" : false,
+      "name" : "css-screen",
+      "pageSize" : [
+        240,
+        96
+      ],
+      "pdfBytes" : 3792,
+      "pdfTransparent" : false,
+      "pixels" : {
+        "height" : 96,
+        "width" : 240
+      },
+      "white" : 0
+    },
+    {
+      "black" : 0,
+      "directTransparent" : false,
+      "missingContent" : false,
+      "name" : "css-series",
+      "pageSize" : [
+        240,
+        96
+      ],
+      "pdfBytes" : 3813,
+      "pdfTransparent" : false,
+      "pixels" : {
+        "height" : 96,
+        "width" : 240
+      },
+      "white" : 0
+    }
+  ],
+  "scale" : 2
+}

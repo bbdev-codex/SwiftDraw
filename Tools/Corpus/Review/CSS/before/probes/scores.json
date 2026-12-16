@@ -1,0 +1,66 @@
+{
+  "channelThreshold": 32,
+  "engine": "WebKit 22625.2.8.11.9",
+  "fontSmoothing": false,
+  "generated": "2026-12-16T00:02:00Z",
+  "match": 1,
+  "os": "macOS Version 27.2.1 (Build 26B131)",
+  "results": [
+    {
+      "name": "css-geometry",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0.9771709937332139,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "webkit-differs",
+      "webkitResvg": 0.9771709937332139
+    },
+    {
+      "name": "css-scope",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0.996222851746931,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "webkit-differs",
+      "webkitResvg": 0.996222851746931
+    },
+    {
+      "name": "css-screen",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0.996222851746931,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "webkit-differs",
+      "webkitResvg": 0.996222851746931
+    },
+    {
+      "name": "css-series",
+      "resvg": 0,
+      "resvgSource": "cli",
+      "score": 0.996222851746931,
+      "size": {
+        "height": 48,
+        "width": 120
+      },
+      "status": "scored",
+      "verdict": "webkit-differs",
+      "webkitResvg": 0.996222851746931
+    }
+  ],
+  "resvg": "resvg 0.51.0",
+  "scale": 2,
+  "swiftdraw": "swiftdrawcli",
+  "textReference": "resvg"
+}

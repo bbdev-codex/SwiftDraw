@@ -1,0 +1,19 @@
+{
+  "referenced-label": {
+    "size": [282, 66],
+    "checks": [
+      {"label": "Teal gate", "rect": [18, 15, 31, 15], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Teal platform number", "rect": [51, 15, 12, 15], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Teal time", "rect": [18, 36, 36, 14], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Teal destination", "rect": [56, 36, 38, 14], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Teal panel", "rect": [100, 34, 21, 13], "color": "#145466", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Teal light", "rect": [115, 20, 6, 6], "color": "#ffe291", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Plum gate", "rect": [160, 15, 31, 15], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Plum platform number", "rect": [193, 15, 12, 15], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Plum time", "rect": [160, 36, 36, 14], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Plum destination", "rect": [198, 36, 38, 14], "color": "#ffffff", "tolerance": 65, "coverage": [4, 55]},
+      {"label": "Plum panel", "rect": [242, 34, 21, 13], "color": "#7b3548", "tolerance": 3, "coverage": [100, 100]},
+      {"label": "Plum light", "rect": [257, 20, 6, 6], "color": "#ffe291", "tolerance": 3, "coverage": [100, 100]}
+    ]
+  }
+}

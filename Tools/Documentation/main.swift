@@ -7,10 +7,10 @@ import Foundation
 import SwiftDraw
 
 private enum Failure: Error {
-    case context, missingRedFill, missingPage, ignoredDiagnostic
+    case context, incorrectFill, missingPage, ignoredDiagnostic
 }
 
-private func checkFill(_ draw: (CGContext) throws -> Void) throws {
+private func checkFill(red: UInt8 = 255, blue: UInt8 = 0, _ draw: (CGContext) throws -> Void) throws {
     guard
         let context = CGContext(
             data: nil,
@@ -25,9 +25,40 @@ private func checkFill(_ draw: (CGContext) throws -> Void) throws {
     try draw(context)
     guard let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { throw Failure.context }
     let index = 64 * context.bytesPerRow + 64 * 4
-    guard pixels[index] == 255, pixels[index + 1] == 0, pixels[index + 2] == 0, pixels[index + 3] == 255 else {
-        throw Failure.missingRedFill
+    guard pixels[index] == red, pixels[index + 1] == 0, pixels[index + 2] == blue, pixels[index + 3] == 255 else {
+        throw Failure.incorrectFill
     }
+}
+
+private func checkMedia() throws {
+    let source = Data(
+        """
+        <svg width="16" height="16">
+          <style>
+            :root { --ink: red; --side: 16px }
+            @media print { :root { --ink: blue } }
+            rect { width: var(--side); height: var(--side); fill: var(--ink) }
+          </style>
+          <rect width="1" height="1"/>
+        </svg>
+        """.utf8
+    )
+    let size = CGSize(width: 128, height: 128)
+    for options: SVG.Options in [.default, .printMedia, .default] {
+        let drawing = try SVG(parsing: source, options: options, limits: .untrusted)
+        let printStyle = options.contains(.printMedia)
+        let red: UInt8 = printStyle ? 0 : 255
+        let blue: UInt8 = printStyle ? 255 : 0
+        try checkFill(red: red, blue: blue) { try paint(drawing, into: $0, size: size) }
+
+        let pdf = try drawing.pdfData(size: size, limits: .untrusted, maxBytes: 256 * 1024)
+        guard let provider = CGDataProvider(data: pdf as CFData),
+            let document = CGPDFDocument(provider), let page = document.page(at: 1),
+            page.getBoxRect(.mediaBox).size == size
+        else { throw Failure.missingPage }
+        try checkFill(red: red, blue: blue) { replay(drawing, page, into: $0) }
+    }
+    print("Checked scoped CSS and screen and print colors through PDF replay")
 }
 
 private func checkExamples() throws {
@@ -64,6 +95,7 @@ private func checkExamples() throws {
 
 do {
     try checkExamples()
+    try checkMedia()
 } catch {
     print("Example check failed", error)
     exit(EXIT_FAILURE)

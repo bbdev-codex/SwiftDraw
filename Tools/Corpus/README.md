@@ -302,7 +302,7 @@ done
 
 ### Running all sample checks together
 
-The native sample run uses 681 checks across 48 drawings. The CLI adds
+The native sample run uses 715 checks across 54 drawings. The CLI adds
 eight [harbor lights](#checking-the-filter-work-limit) checks at the
 browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.json),
 [overlay](paint-regions.json), [template](gradient-recovery-regions.json),
@@ -315,16 +315,25 @@ browser viewport. Combine [text](sample-regions.json), [filter](filter-regions.j
 [system fonts](system-font-regions.json), [normal line height](normal-height-regions.json),
 [font sources](normal-font-source-regions.json),
 [font subsets](font-subsets-regions.json),
-[glyph advances](font-advance-regions.json) and
-[glyph heights](font-heights-regions.json) before rendering.
+[glyph advances](font-advance-regions.json),
+[glyph heights](font-heights-regions.json), [CSS](css-regions.json) and
+[nested instances](instance-regions.json) before rendering.
 Separate manifests preserve the 249 checks before `9dc19d8`, the 277
 checks from `9dc19d8` through `c156ca7`, the 314 at `a62413b`, the
 366 at `c94a862`, the 449 at `208f0d4`, the 470 at `4a7b390`,
 the 481 at `dd90e2b`, the 509 at `5deb826`, the 537 at `0046f42`, the 547 at
 `8cf80d2`, the 563 at `b567858`, the 571 at `cd5d39e`, the 605 at `c3988e1`
-and the 641 at `320517a`.
+the 641 at `320517a` and the 681 at `9a60984`.
 The [length review](Review/Lengths/README.md)
 shows the references and how to spot a one-pixel PDF error.
+
+The [CSS review](Review/CSS/) compares each stylesheet with an equivalent
+drawing using fixed colors and positions. Ten more regions on
+[computed declarations](../../Samples.bundle/css-computed.svg) distinguish
+a malformed rule from an invalid value after substitution. Twelve regions
+on the [gate panels](../../Samples.bundle/referenced-label.svg) require
+four runs of lettering, the panel fill and the signal light in each instance.
+The 512 KiB worker tests in the package exercise deeper trees.
 
 The [arrow ruler](LengthUnits/README.md) checks absolute, type and viewport
 units separately. Follow its instructions for the additional 24 checks.
@@ -378,7 +387,9 @@ groups = (*groups, "font-subsets")
 subsets = combine("subsets-sample-regions.json", groups)
 groups = (*groups, "font-advance")
 advance = combine("advance-sample-regions.json", groups)
-current = combine("all-sample-regions.json", (*groups, "font-heights"))
+groups = (*groups, "font-heights")
+heights = combine("height-sample-regions.json", groups)
+current = combine("all-sample-regions.json", (*groups, "css", "instance"))
 
 # The 200 × 200 native viewport maps to 150 × 150 in the browser.
 name = "filter-linear-skew-budget"
@@ -393,7 +404,8 @@ for prefix, checks in [("legacy-", legacy), ("previous-", previous),
                        ("document-", document), ("line-", line),
                        ("filter-", filters), ("system-", system),
                        ("normal-", normal), ("source-", source),
-                       ("subsets-", subsets), ("advance-", advance), ("", current)]:
+                       ("subsets-", subsets), ("advance-", advance),
+                       ("height-", heights), ("", current)]:
     assert name not in checks
     checks[name] = sample
     Path(".build", prefix + "cli-sample-regions.json").write_text(json.dumps(checks))

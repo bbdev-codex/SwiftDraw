@@ -160,6 +160,15 @@ can inherit the resolved values without converting them again.
 The [dash example](../Samples.bundle/dash-declarations.svg) shows the same
 pattern set by a rule, a reused path and an enclosing group.
 
+[Custom properties](NativeRendering.md#choosing-styles-for-screen-and-print)
+also spend parsing work. Scopes compute inherited values on demand. A flat
+list represents the nested fallbacks for each value. An iterative graph
+walk finds cycles, including references in unselected branches. The parser
+charges for definitions, inherited storage, tokens and every emitted byte.
+A short declaration that repeatedly doubles a variable can therefore
+exceed `maxWork`. Use the throwing loader to distinguish this condition
+from an ordinary missing property that can use a fallback.
+
 On Apple platforms `lh` and `rlh` can require an installed or embedded
 font to resolve an SVG length. Explicit line heights and zero multiples
 avoid that lookup. An implicit line height uses the first available

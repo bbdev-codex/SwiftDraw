@@ -13,13 +13,14 @@ The license covers commercial reuse. Keep the notice in source distributions
 and clearly mark altered sources.
 
 Use Swift 6.2 or later. In `Package.swift`, add the following entry to the
-package's `dependencies` array. This example pins the revision tested with Ink.
+package's `dependencies` array. This example pins the library revision used for the
+[CSS comparison](../Tools/Corpus/Review/CSS/).
 The `0.31.0` tag still points to the unmodified upstream release.
 
 ```swift
 .package(
     url: "https://github.com/bbdev-codex/SwiftDraw.git",
-    revision: "987b005a813364f01a53518a9b32ccfa166a281a"
+    revision: "6f2e9c49f2df138b1836ac928cfc777bc4d304bb"
 )
 ```
 
@@ -83,6 +84,43 @@ viewport on each automatic cache hit. URLs with new contents cannot reuse
 an obsolete snapshot. Changing an option can replace the entry. The throwing
 APIs always apply the caller’s policy and diagnostics independently.
 See [cache costs](RetainedCost.md) for accounting and manual eviction.
+
+### Choosing styles for screen and print
+
+By default, SwiftDraw selects screen styles. For a separate print version,
+load the same input with
+`try SVG(parsing: data, options: [.printMedia], limits: .untrusted)`.
+Embedded SVGs use the same medium. Exporting either drawing to PDF keeps
+its chosen appearance. Keep the options in any cache key you manage.
+
+The parser handles the `media` attribute on style elements and nested
+`@media` rules. Lists can use `screen`, `print`, `all`, `only` and `not`.
+Conditions that depend on a feature query, such as width or dark mode,
+are inactive. Keep a default style outside these rules.
+
+* In the [series example](../Samples.bundle/css-series.svg),
+  `stroke: var(--series)` reads the closest definition of `--series`.
+  Names are case sensitive. The usual source order, specificity, inline
+  declarations and `!important` determine the winner. Descendants inherit
+  the computed value, so a new value for one property cannot change an
+  alias computed on its parent.
+* Supported presentation properties, label styles and shape dimensions
+  can use nested fallbacks such as `var(--ink, var(--accent, #176d98))`.
+  A cycle invalidates every member, including cycles through unused
+  fallbacks. A [malformed reference](../Samples.bundle/css-computed.svg)
+  such as `var(ink)` leaves the earlier declaration in force. A missing
+  `var(--ink)` with no fallback wins the cascade, then computes to the
+  inherited or initial value of the receiving property.
+* CSS can set positions and dimensions on rectangles, circles, ellipses,
+  images and foreign objects, as applicable. It can also set SVG viewport
+  positions and root dimensions. Units resolve against the receiving
+  element's font and viewport. These rules do not change gradient radii,
+  filter bounds, text coordinate lists or resource URLs.
+
+This subset does not implement general CSS nesting, `@supports`, `calc()`,
+escaped custom property names or rebinding variables in a `use` shadow
+tree. See the [rendered controls](../Tools/Corpus/Review/CSS/) and the
+[parsing budget](ResourceLimits.md) for supported examples.
 
 ### Choosing a viewport
 

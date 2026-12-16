@@ -25,7 +25,7 @@ SwiftDraw renders a static XHTML subset inside SVG `foreignObject` on platforms 
 | SVG placement | `x`, `y`, `width`, `height`, percentage viewports, inherited fonts and color, SVG transforms, opacity, clipping and masks |
 | Block elements | `div`, `p`, `pre`, `center`, `body`, `section`, `article` and `main` |
 | Inline elements | `span`, `br`, `b`, `strong`, `i`, `em`, `u`, `s`, `sub`, `sup`, `small`, `big`, `mark`, `font`, inline code and related text elements. Links preserve their text without navigation |
-| CSS | SVG stylesheet selectors, source order, specificity, inline style and `!important`. Whole-value custom properties such as `var(--fg, #000)` can use inherited values and fallbacks |
+| CSS | SVG stylesheet selectors, source order, specificity, inline style and `!important`. [Custom properties](NativeRendering.md#choosing-styles-for-screen-and-print) share computed SVG scope and can use nested fallbacks |
 | Typography | Font families, relative and absolute size, numeric weight, style, `font` shorthand, letter spacing, line height, color, background color, underline, strike-through and nested emphasis |
 | Writing systems | Core Text shaping, [language-sensitive glyphs](SVGText.md#language-and-font-fallback) with `lang` or `xml:lang`, bidirectional paragraphs with `dir` or `direction`, inline `bdi` isolates and `bdo` overrides, installed font fallback, CJK, combining characters and color emoji |
 | Wrapping | Normal collapsed space, explicit breaks, `nowrap`, `pre`, `pre-wrap`, `pre-line`, and emergency wrapping on request |
@@ -99,7 +99,11 @@ do not spend the layer budget. The selected branch and its enclosing
 tests combine 16 references and 16 selected branches with a 32-level
 XHTML label on a 512 KiB thread.
 
-Per-label ceilings protect both checked and unchecked calls. Checked operations also charge the enclosing work, layer and image budgets.
+Per-label ceilings protect both checked and unchecked calls. Matched style
+processing counts the authored declarations and changed values after
+substitution. The shared CSS work budget also bounds expansion before the
+label is laid out. Checked operations charge the enclosing work, layer
+and image budgets.
 
 | Resource | Local ceiling |
 | --- | ---: |
@@ -107,7 +111,6 @@ Per-label ceilings protect both checked and unchecked calls. Checked operations 
 | XHTML nesting | 32 levels including the direct child |
 | UTF-8 text and attribute bytes | 65,536 |
 | Matched style processing | 262,144 bytes |
-| Custom property substitutions per value | 8 |
 | Font variants | 256 |
 | Font families per value | 64 |
 | Font size | 4,096 CSS px |

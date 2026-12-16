@@ -1,0 +1,10 @@
+{
+  "revision": "c3988e1f672a71c3a69419b4359e7cacfb2b131c",
+  "scale": 2,
+  "tools": {
+    "swiftdraw-diff": "b043485f373caa7f009d29a3808a1a1a29204756c390353587fbcb14074471bc",
+    "swiftdraw-pdf-diff": "2271312f2aa60de4f8cc2bcdf27a18a7f36f229edc4f977f2c2e3e59d0f1992a",
+    "swiftdrawcli": "d0c0c88ed05cd60b9bd8eb2562314e48b1982bde614e9063c744059bce2e98f0",
+    "webkit-render": "c9c27341c2c1793ca68e4dc9be963ee084976cc623bceca19833bd843979923b"
+  }
+}

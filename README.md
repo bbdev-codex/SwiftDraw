@@ -4,7 +4,8 @@ This is an altered distribution of [Simon Whitty’s SwiftDraw](https://github.c
 based on [0.31.0](https://github.com/swhitty/SwiftDraw/tree/0.31.0). It retains the original
 [zlib license](LICENSE.txt), attribution and history. Changes include checked resource limits, content-aware file
 loading, viewport and diagnostic APIs, checked PDF output, and improvements to text,
-filters, gradients, clipping, markers and embedded labels.
+filters, gradients, clipping, markers and embedded labels. The fork also
+supports [CSS variables, geometry and screen or print styling](Documentation/NativeRendering.md#choosing-styles-for-screen-and-print).
 
 [Install the fork with Swift Package Manager](Documentation/NativeRendering.md#installing-the-fork).
 See [loading and rendering](Documentation/NativeRendering.md#loading-in-an-application),
