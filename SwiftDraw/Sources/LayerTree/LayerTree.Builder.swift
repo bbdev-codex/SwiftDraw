@@ -414,16 +414,20 @@ extension LayerTree {
             return nil
         }
 
+        // Avoid keeping all presentation attributes alive through nested document loads.
+        private func imageOverflow(_ image: DOM.Image) -> DOM.Overflow {
+            DOM.presentationAttributes(for: image, styles: svg.styles).overflow ?? .hidden
+        }
+
         private func imageContents(for image: DOM.Image, state: State) -> Layer.Contents? {
             guard let payload = imagePayload(for: image, reportMissing: !state.fullyTransparent) else { return nil }
             do {
-                let attributes = DOM.presentationAttributes(for: image, styles: svg.styles)
                 return try Builder.makeImageContents(
                     from: image,
                     languages: languages,
                     depth: embeddedDocumentDepth,
                     filtersEnabled: filtersEnabled,
-                    overflow: attributes.overflow ?? .hidden,
+                    overflow: imageOverflow(image),
                     payload: payload,
                     measurements: active.imageMeasurements
                 )
@@ -1015,9 +1019,30 @@ extension LayerTree.Builder {
     }
 
     func makePattern(for element: DOM.Pattern, bounds: LayerTree.Rect? = nil) -> LayerTree.Pattern {
+        let chain = makePatternChain(for: element)
+        let pattern = patternGeometry(for: element, chain: chain)
+        // A disabled paint server must not expand references or report missing descendants.
+        guard pattern.hasValidGeometry, !pattern.needsBounds || bounds?.isEmpty != true else { return pattern }
+        let template = chain.first(where: { !$0.childElements.isEmpty })
+        // the contents inherit from the pattern's ancestors, not from the element it fills
+        let state = makeInheritedState(from: template?.ancestors ?? [])
+        // A pattern reached again inside itself paints nothing
+        building(element.id, cycle: ()) {
+            buildingContents {
+                for child in template?.childElements ?? [] {
+                    guard SVGResourceBudget.spend() else { break }
+                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state, asChild: true)))
+                }
+            }
+        }
+        return pattern
+    }
+
+    // SwiftDraw fork change. A child can fill or stroke with another pattern.
+    // Release the geometry and transform temporaries before starting its walk.
+    private func patternGeometry(for element: DOM.Pattern, chain: [DOM.Pattern]) -> LayerTree.Pattern {
         // SVG 1.1 §13.3: attributes not set on this element, and its children when it has none,
         // are inherited along the xlink:href chain.
-        let chain = makePatternChain(for: element)
         func inherited<T>(_ value: (DOM.Pattern) -> T?) -> T? {
             chain.lazy.compactMap(value).first
         }
@@ -1063,20 +1088,6 @@ extension LayerTree.Builder {
             origin: transformSource?.transformOrigin,
             viewport: viewport
         ).toMatrix()
-        // A disabled paint server must not expand references or report missing descendants.
-        guard pattern.hasValidGeometry, !pattern.needsBounds || bounds?.isEmpty != true else { return pattern }
-        let template = chain.first(where: { !$0.childElements.isEmpty })
-        // the contents inherit from the pattern's ancestors, not from the element it fills
-        let state = makeInheritedState(from: template?.ancestors ?? [])
-        // A pattern reached again inside itself paints nothing
-        building(element.id, cycle: ()) {
-            buildingContents {
-                for child in template?.childElements ?? [] {
-                    guard SVGResourceBudget.spend() else { break }
-                    pattern.contents.append(.layer(makeLayer(from: child, inheriting: state, asChild: true)))
-                }
-            }
-        }
         return pattern
     }
 

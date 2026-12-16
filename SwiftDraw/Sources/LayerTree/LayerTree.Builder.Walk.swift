@@ -9,11 +9,26 @@ extension LayerTree.Builder {
     // scope and completion step. Traversing a group only adds a slice of its children.
     // This keeps the stack independent of both the depth and width of the expanded tree.
     private final class Walk {
-        struct Siblings {
+        // A paint server or an embedded image can start another walk. Keep the
+        // inherited style in one place while it is suspended. Popping, slicing
+        // and pushing a value frame copies a full State onto every worker frame.
+        final class Siblings {
             var elements: ArraySlice<DOM.GraphicsElement>
             let inherited: State
-            var parent: Layer?
-            var filtered = false
+            let parent: Layer?
+            let filtered: Bool
+
+            init(
+                elements: ArraySlice<DOM.GraphicsElement>,
+                inherited: State,
+                parent: Layer? = nil,
+                filtered: Bool = false
+            ) {
+                self.elements = elements
+                self.inherited = inherited
+                self.parent = parent
+                self.filtered = filtered
+            }
         }
 
         struct Return {
@@ -63,9 +78,10 @@ extension LayerTree.Builder {
             }
         }
         while let walk = walks.last {
-            if var siblings = walk.pending.popLast() {
-                guard let element = siblings.elements.popFirst() else { continue }
-                if !siblings.elements.isEmpty { walk.pending.append(siblings) }
+            if let siblings = walk.pending.last {
+                let next = siblings.elements.popFirst()
+                if siblings.elements.isEmpty { walk.pending.removeLast() }
+                guard let element = next else { continue }
                 guard SVGResourceBudget.consume(.layers, 1) else { return Layer() }
                 switch visit(element, in: walk, siblings: siblings) {
                 case .done: break

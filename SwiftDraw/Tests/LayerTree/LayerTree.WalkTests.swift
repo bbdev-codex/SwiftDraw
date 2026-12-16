@@ -155,7 +155,7 @@ struct LayerTreeWalkTests {
     }
 
     enum Chain: CaseIterable, Sendable {
-        case mask, filter, pattern, marker, clippedMarker, clippedMember, image
+        case mask, filter, pattern, strokePattern, marker, clippedMarker, clippedMember, image
 
         func source(_ depth: Int) -> String {
             var target = "<rect width='1' height='1' fill='red'/>"
@@ -188,9 +188,10 @@ struct LayerTreeWalkTests {
                     definitions += "<g id='\(id)'>\(choice)</g>"
                     definitions += "<filter id='f\(id)'><feImage href='#\(id)'/></filter>"
                     target = "<rect width='8' height='8' filter='url(#f\(id))'/>"
-                case .pattern:
+                case .pattern, .strokePattern:
                     definitions += "<pattern id='\(id)' width='1' height='1'>\(choice)</pattern>"
-                    target = "<rect width='8' height='8' fill='url(#\(id))'/>"
+                    let property = self == .pattern ? "fill" : "stroke"
+                    target = "<rect width='8' height='8' \(property)='url(#\(id))'/>"
                 case .image:
                     let source = "<svg width='8' height='8'>\(target)</svg>"
                     let uri = "data:image/svg+xml;base64," + Data(source.utf8).base64EncodedString()
@@ -218,9 +219,12 @@ struct LayerTreeWalkTests {
                 if let mask = group.mask { pending.append((.layer(mask), clipping || group.maskIsClip)) }
                 for image in group.filterImages.values { pending.append((.layer(image), clipping)) }
                 for child in group.contents { pending.append((child, clipping)) }
-            case .shape(_, _, let paint):
+            case .shape(_, let stroke, let paint):
                 if clipping { count.silhouettes += 1 } else { count.shapes += 1 }
                 if case .pattern(let pattern) = paint.fill {
+                    for child in pattern.contents { pending.append((child, clipping)) }
+                }
+                if case .pattern(let pattern) = stroke.color {
                     for child in pattern.contents { pending.append((child, clipping)) }
                 }
             default: break

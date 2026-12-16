@@ -180,22 +180,29 @@ extension LayerTree.Builder {
         return .auto
     }
 
+    // SwiftDraw fork change. A long chain of nested markers only needs its
+    // inherited state and overflow while the marker children are expanded.
+    private func markerStyle(for marker: DOM.Marker, context: PaintContext) -> (State, DOM.Overflow?) {
+        let attributes = DOM.presentationAttributes(for: marker, styles: svg.styles)
+        // the contents inherit from the marker and its ancestors, not from the shape (SVG 2 §11.6.2),
+        // and `display` does not apply to <marker>
+        var markerState = Self.createState(
+            for: attributes,
+            inheriting: makeInheritedState(from: marker.ancestors, context: context),
+            viewportDiagonal: viewportDiagonal,
+            document: document
+        )
+        markerState.display = .inline
+        return (markerState, attributes.overflow)
+    }
+
     /// The contents of a marker in its own coordinate system, clipped to its viewport unless
     /// `overflow` is visible; nil when it references itself.
     func makeMarkerContents(for marker: DOM.Marker, context: PaintContext) -> LayerTree.Layer? {
         // A marker drawn inside itself draws nothing
         building(ObjectIdentifier(marker), cycle: nil) {
             buildingContents {
-                let attributes = DOM.presentationAttributes(for: marker, styles: svg.styles)
-                // the contents inherit from the marker and its ancestors, not from the shape (SVG 2 §11.6.2),
-                // and `display` does not apply to <marker>
-                var markerState = Self.createState(
-                    for: attributes,
-                    inheriting: makeInheritedState(from: marker.ancestors, context: context),
-                    viewportDiagonal: viewportDiagonal,
-                    document: document
-                )
-                markerState.display = .inline
+                let (markerState, declaredOverflow) = markerStyle(for: marker, context: context)
                 let l = LayerTree.Layer()
                 l.opacity = markerState.opacity
                 for child in marker.childElements {
@@ -203,7 +210,7 @@ extension LayerTree.Builder {
                 }
 
                 // the user agent style sheet sets `overflow: hidden` on <marker>, which clips to the viewport
-                let overflow = markerOverflow(attributes.overflow, ancestors: marker.ancestors)
+                let overflow = markerOverflow(declaredOverflow, ancestors: marker.ancestors)
                 if overflow == .hidden || overflow == .scroll {
                     let viewport = Self.makeViewportClip(
                         viewBox: marker.viewBox,
