@@ -1,5 +1,6 @@
 // SwiftDraw fork • Native labels in foreignObject. See LICENSE.txt.
 
+import Foundation
 import SwiftDrawDOM
 import Testing
 @testable import SwiftDraw
@@ -591,6 +592,111 @@ struct ForeignObjectTests {
             + "B" + String(repeating: "</span>", count: 31)
         let tree = try label(nested, style: "font-size:12px", width: 400)
         #expect(runs(in: tree).flatMap(\.glyphs).count == 32)
+    }
+
+    @Test
+    func inlineAndBlockChildrenReturnToTheirOwnParentInPaintOrder() throws {
+        let tree = try label(
+            """
+            A<span style="display:inline-block;width:36px">B<span style="display:inline-block">C</span>D</span>E\
+            <div>F</div>G<span style="display:inline-block;width:46px">H</span>I
+            """,
+            style: "font-size:12px;line-height:20px",
+            width: 160
+        )
+        let reference = try label("ABCDEFGHI", style: "font-size:12px;line-height:20px")
+        let glyphs = runs(in: tree).flatMap(\.glyphs)
+        #expect(glyphs == runs(in: reference).flatMap(\.glyphs))
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 9)
+        #expect((points[4].x - points[1].x).isApproximately(36, tolerance: 0.001))
+        #expect((points[8].x - points[7].x).isApproximately(46, tolerance: 0.001))
+        #expect((points[5].y - points[0].y).isApproximately(20, tolerance: 0.001))
+        #expect((points[6].y - points[0].y).isApproximately(40, tolerance: 0.001))
+    }
+
+    // Keep parsing, layout and destruction on the worker. In a Debug
+    // build, recursively typesetting 31 attachments exhausted this stack.
+    @Test(arguments: ["inline-block", "inline-flex", "inline", "block"])
+    func supportedLabelDepthFitsAWorkerStack(_ display: String) throws {
+        let nested =
+            String(repeating: "A<span style='display:\(display)'>", count: 31)
+            + "B" + String(repeating: "</span>", count: 31)
+        let xml = """
+            <svg width="540" height="800" font-family="Helvetica">
+              <foreignObject width="540" height="800">
+                <div xmlns="http://www.w3.org/1999/xhtml" style="font-size:12px">\(nested)</div>
+              </foreignObject>
+            </svg>
+            """
+        let outcome = Mutex<Result<Int, any Swift.Error>?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            let result = Result {
+                let svg = try DOM.SVG.parse(xml: xml)
+                var pending = [LayerTree.Builder(svg: svg).makeLayer()]
+                var count = 0
+                while let layer = pending.popLast() {
+                    for item in layer.contents {
+                        switch item {
+                        case .layer(let child): pending.append(child)
+                        case .glyphs(let run): count += run.glyphs.count
+                        default: break
+                        }
+                    }
+                }
+                return count
+            }
+            outcome.withLock { $0 = result }
+            done.signal()
+        }
+        thread.stackSize = 512 * 1024
+        thread.start()
+        try #require(done.wait(timeout: .now() + 30) == .success)
+        let result = try #require(outcome.withLock { $0 })
+        #expect(try result.get() == 32)
+    }
+
+    @Test
+    func adjacentAttachmentsKeepTheirOwnWidths() throws {
+        let tree = try label(
+            """
+            A<span style="display:inline-block;width:29px">B</span>\
+            <span style="display:inline-block;width:41px">C</span>D
+            """,
+            style: "font-size:12px"
+        )
+        let reference = try label("ABCD", style: "font-size:12px")
+        #expect(runs(in: tree).flatMap(\.glyphs) == runs(in: reference).flatMap(\.glyphs))
+        let points = glyphPositions(in: tree)
+        try #require(points.count == 4)
+        #expect((points[2].x - points[1].x).isApproximately(29, tolerance: 0.001))
+        #expect((points[3].x - points[2].x).isApproximately(41, tolerance: 0.001))
+    }
+
+    @Test
+    func anOversizeFirstParagraphStopsBeforeLaterSiblingsSpendTheLayerBudget() throws {
+        let lines = String(repeating: "A\n", count: 4097)
+        let later = String(repeating: "<div>later</div>", count: 32)
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="120" height="60">
+                  <switch>
+                    <foreignObject width="100" height="60">
+                      <div xmlns="http://www.w3.org/1999/xhtml" style="white-space:pre">\(lines)\(later)</div>
+                    </foreignObject>
+                    <text x="0" y="10">fallback</text>
+                  </switch>
+                </svg>
+                """
+        )
+        var limits = SVG.Limits()
+        limits.maxLayers = 24
+        let tree = try SVGExecution.run(limits: limits) {
+            LayerTree.Builder(svg: svg).makeLayer()
+        }
+        #expect(plainText(in: tree) == "fallback")
+        #expect(runs(in: tree).isEmpty)
     }
 
     @Test

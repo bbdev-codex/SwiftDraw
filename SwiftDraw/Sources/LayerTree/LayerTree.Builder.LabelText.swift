@@ -111,41 +111,58 @@ extension LayerTree.Builder.LabelLayout {
 
     private static let styleKey = NSAttributedString.Key("SwiftDrawLabelStyle")
 
-    func typeset(_ paragraph: Paragraph, style: Style, available: LayerTree.Size, fit: Bool) throws -> Box {
-        let width = available.width
-        let text = NSMutableAttributedString(string: "")
-        let paragraphStyle = Self.paragraphStyle(direction: style.direction)
-        var formats = [RunStyle]()
+    /// One unfinished paragraph. Its format index is also the next
+    /// unprocessed run, so neither text nor font charges are replayed
+    /// when an inline block returns to its parent.
+    final class Composition {
+        fileprivate let paragraph: Paragraph
+        fileprivate let text = NSMutableAttributedString(string: "")
+        fileprivate var formats = [RunStyle]()
+        fileprivate var attachmentFont: Font?
+        private let paragraphStyle: CTParagraphStyle
+
+        init(_ paragraph: Paragraph, style: Style) {
+            self.paragraph = paragraph
+            self.paragraphStyle = LayerTree.Builder.LabelLayout.paragraphStyle(direction: style.direction)
+        }
+
+        func attach(_ box: Box) throws {
+            guard let face = attachmentFont, formats.count < paragraph.runs.count else {
+                throw LabelIssue("unexpected inline box")
+            }
+            let run = paragraph.runs[formats.count]
+            var embedded = box
+            if run.box?.vertical == .middle {
+                embedded.baseline = (embedded.height + Float(CTFontGetXHeight(face.face))) / 2
+            }
+            try append(run, face: face, box: embedded)
+            attachmentFont = nil
+        }
 
         // A base letter and its mark can belong to separate inline elements.
         // Select a face for each cluster across adjacent spans of the same font,
         // while preserving the original style keys, colors and languages.
-        var pending: (font: Font, value: NSMutableAttributedString)?
-        func flush() {
+        private var pending: (font: Font, value: NSMutableAttributedString)?
+
+        fileprivate func flush() {
             guard let group = pending else { return }
             text.append(group.font.subsets?.select(in: group.value) ?? group.value)
             pending = nil
         }
-        for run in paragraph.runs {
-            let face = try font(for: run.style)
+
+        fileprivate func append(_ run: Paragraph.Run, face: Font, box: Box?) throws {
             var attributes: [NSAttributedString.Key: Any] = [
                 .init(kCTFontAttributeName as String): face.face,
                 .init(kCTParagraphStyleAttributeName as String): paragraphStyle,
-                Self.styleKey: NSNumber(value: formats.count),
+                LayerTree.Builder.LabelLayout.styleKey: NSNumber(value: formats.count),
             ]
             if let language = run.style.language {
                 attributes[.init(kCTLanguageAttributeName as String)] = language
             }
-            var box: Box?
-            if let element = run.box {
-                var embedded = try layout(element, parent: run.style, available: available, fit: true)
-                if element.vertical == .middle {
-                    embedded.baseline = (embedded.height + Float(CTFontGetXHeight(face.face))) / 2
-                }
-                box = embedded
-            }
             if let space = box?.width ?? run.spacer {
-                attributes[.init(kCTRunDelegateAttributeName as String)] = try Self.spacer(width: max(0, space))
+                attributes[.init(kCTRunDelegateAttributeName as String)] = try LayerTree.Builder.LabelLayout.spacer(
+                    width: max(0, space)
+                )
             } else if run.style.spacing != 0 {
                 attributes[.init(kCTKernAttributeName as String)] = NSNumber(value: run.style.spacing)
             }
@@ -163,7 +180,25 @@ extension LayerTree.Builder.LabelLayout {
                 text.append(span)
             }
         }
-        flush()
+    }
+
+    func nextAttachment(in composition: Composition) throws -> (DOM.Label, Style)? {
+        while composition.formats.count < composition.paragraph.runs.count {
+            let run = composition.paragraph.runs[composition.formats.count]
+            let face = try font(for: run.style)
+            if let element = run.box {
+                composition.attachmentFont = face
+                return (element, run.style)
+            }
+            try composition.append(run, face: face, box: nil)
+        }
+        composition.flush()
+        return nil
+    }
+
+    func typeset(_ composition: Composition, style: Style, width: Float, fit: Bool) throws -> Box {
+        let text = composition.text
+        let formats = composition.formats
         // The options variant can decline pathological Unicode input. Keep bounded layout
         // enabled and let the enclosing switch select its SVG branch when shaping is refused.
         guard
@@ -200,35 +235,73 @@ extension LayerTree.Builder.LabelLayout {
         return delegate
     }
 
+    private enum PaintStep {
+        case layer(LayerTree.Layer, offset: Float)
+        case lines(LineCursor)
+    }
+
+    private struct LineCursor {
+        let text: TextBox
+        let layer: LayerTree.Layer
+        let top: Float
+        var y: Float
+        var line = 0
+        var run = 0
+    }
+
     /// Snap the line baseline in the local CSS viewport, after fractional flex positioning and
     /// before SVG transforms. Never round individual glyphs, advances, or diacritics.
     func drawText(in layer: LayerTree.Layer, offset: Float) throws {
-        let top = offset + layer.transform.toMatrix().ty
-        guard let text = textBoxes.removeValue(forKey: ObjectIdentifier(layer)) else {
-            for item in layer.contents {
-                if case .layer(let child) = item { try drawText(in: child, offset: top) }
+        var pending = [PaintStep.layer(layer, offset: offset)]
+        while let step = pending.popLast() {
+            try SVGResourceBudget.check()
+            switch step {
+            case let .layer(node, parent):
+                let top = parent + node.transform.toMatrix().ty
+                if let text = textBoxes.removeValue(forKey: ObjectIdentifier(node)) {
+                    pending.append(.lines(.init(text: text, layer: node, top: top, y: top)))
+                } else {
+                    for case .layer(let child) in node.contents.reversed() {
+                        pending.append(.layer(child, offset: top))
+                    }
+                }
+            case .lines(var cursor):
+                if let embedded = try drawLines(&cursor) {
+                    pending.append(.lines(cursor))
+                    pending.append(.layer(embedded, offset: cursor.top))
+                }
             }
-            return
         }
-        var y = top
-        for line in text.lines {
+    }
+
+    /// Pause at each attachment so glyph and image budgets follow paint
+    /// order even if a child contains attachments of its own.
+    private func drawLines(_ cursor: inout LineCursor) throws -> LayerTree.Layer? {
+        let text = cursor.text
+        let top = cursor.top
+        while cursor.line < text.lines.count {
+            let line = text.lines[cursor.line]
             let x = text.style.horizontalOffset(text.width - line.width, rtl: line.rtl)
-            for run in line.runs {
-                let baseline = y + line.above - run.format.style.rise
+            while cursor.run < line.runs.count {
+                let run = line.runs[cursor.run]
+                cursor.run += 1
+                let baseline = cursor.y + line.above - run.format.style.rise
                 if let box = run.format.box {
                     var origin = CGPoint.zero
                     guard CTRunGetGlyphCount(run.shaped) > 0 else { continue }
                     CTRunGetPositions(run.shaped, CFRange(location: 0, length: 1), &origin)
                     let dy = baseline - top - (box.baseline ?? box.height)
                     let embedded = box.placed(x: x + Float(origin.x), y: dy)
-                    try drawText(in: embedded, offset: top)
-                    layer.appendContents(.layer(embedded))
-                } else {
-                    try draw(run, at: .init(x, baseline.rounded() - top), into: layer)
+                    cursor.layer.appendContents(.layer(embedded))
+                    return embedded
                 }
+                try draw(run, at: .init(x, baseline.rounded() - top), into: cursor.layer)
             }
-            y += line.above + line.below
+            cursor.y += line.above + line.below
+            cursor.run = 0
+            cursor.line += 1
         }
+        return nil
     }
 
     private static func paragraphStyle(direction: DOM.Label.Direction) -> CTParagraphStyle {

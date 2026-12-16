@@ -90,6 +90,12 @@ The renderer checks the effective CSS declarations after the cascade. Overridden
 
 This is a diagram label layout engine. It does not implement general web-page layout. Examples of differences include multi-cell table sizing, floats, positioned HTML, grid, full flex sizing, general margin collapse across empty blocks, CSS animations and arbitrary CSS expressions. Unknown decorative CSS properties may be ignored. Fonts and glyph availability depend on the host. A static SVG text branch gives exporters a portable fallback.
 
+Layout and painting keep a cursor for each pending box. An inline attachment
+finishes before its parent shapes the rest of the paragraph. This preserves
+glyph order and avoids spending the layer budget on later siblings if the
+paragraph already requires a fallback. Keeping these cursors off the call
+stack lets a worker lay out 32 levels of inline blocks.
+
 Per-label ceilings protect both checked and unchecked calls. Checked operations also charge the enclosing work, layer and image budgets.
 
 | Resource | Local ceiling |

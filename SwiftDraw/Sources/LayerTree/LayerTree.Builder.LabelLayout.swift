@@ -32,7 +32,7 @@ extension LayerTree.Builder {
                 visible: state.visibility == .visible,
                 language: state.language
             )
-            let box = try layout(content, parent: style, available: available, fit: false, root: true)
+            let box = try layout(content, parent: style, available: available)
             try drawText(in: box.layer, offset: 0)
             return box.placed(x: object.x, y: object.y)
         }
@@ -232,16 +232,103 @@ extension LayerTree.Builder.LabelLayout {
         }
     }
 
-    func layout(
+    /// Parent dimensions flow down the box tree. Intrinsic sizes and
+    /// baselines return up the tree before any containing paragraph
+    /// shapes its attachment runs. Keep those dependencies on the heap.
+    /// A full XHTML label may have 32 nested inline blocks. Recursing
+    /// through both layout and Core Text for each one can exhaust the
+    /// stack on a worker thread.
+    private struct Frame {
+        let label: DOM.Label
+        let style: Style
+        let margin: Insets
+        let padding: Insets
+        let x: Axis
+        let y: Axis
+        let flex: Bool
+        let row: Bool
+        let inline: Bool
+        let shrink: Bool
+        let passThrough: Bool
+        let available: LayerTree.Size
+        let items: [Flow.Item]
+
+        var fitChildren: Bool { shrink || flex }
+    }
+
+    /// Resume the interrupted item after the child completes. Keeping
+    /// one cursor per level avoids a second list of all pending siblings
+    /// and preserves which content is charged first when a switch falls
+    /// back before reaching the end of a label.
+    private final class Cursor {
+        let frame: Frame
+        var children = [Box]()
+        var paragraph: Composition?
+
+        init(_ frame: Frame) {
+            self.frame = frame
+        }
+    }
+
+    private func layout(_ label: DOM.Label, parent: Style, available: LayerTree.Size) throws -> Box {
+        let root = try prepare(label, parent: parent, available: available, fit: false, root: true)
+        var path = [Cursor(root)]
+        while let cursor = path.last {
+            try SVGResourceBudget.check()
+            let frame = cursor.frame
+            let index = cursor.children.count
+            if index == frame.items.count {
+                let result = try place(frame, children: &cursor.children)
+                path.removeLast()
+                guard let enclosing = path.last else { return result }
+                if let paragraph = enclosing.paragraph {
+                    try paragraph.attach(result)
+                } else {
+                    enclosing.children.append(result)
+                }
+                continue
+            }
+            let child: DOM.Label
+            let inherited: Style
+            let fit: Bool
+            switch frame.items[index] {
+            case .block(let block, let style):
+                child = block
+                inherited = style
+                fit = frame.fitChildren
+            case .inline(let runs):
+                let paragraph = cursor.paragraph ?? Composition(runs, style: frame.style)
+                guard let (element, style) = try nextAttachment(in: paragraph) else {
+                    let box = try typeset(
+                        paragraph,
+                        style: frame.style,
+                        width: frame.available.width,
+                        fit: frame.fitChildren
+                    )
+                    cursor.paragraph = nil
+                    cursor.children.append(box)
+                    continue
+                }
+                cursor.paragraph = paragraph
+                child = element
+                inherited = style
+                fit = true
+            }
+            let next = try prepare(child, parent: inherited, available: frame.available, fit: fit, root: false)
+            path.append(Cursor(next))
+        }
+        throw LabelIssue("incomplete label layout")
+    }
+
+    private func prepare(
         _ label: DOM.Label,
         parent: Style,
         available: LayerTree.Size,
         fit: Bool,
-        root: Bool = false
-    ) throws -> Box {
-        try SVGResourceBudget.check()
+        root: Bool
+    ) throws -> Frame {
         let style = try parent.inheriting(label)
-        var margin = try Insets(label.margin, style: style, width: available.width)
+        let margin = try Insets(label.margin, style: style, width: available.width)
         let padding = try Insets(label.padding, style: style, width: available.width)
         let x = try Axis(
             length: label.width,
@@ -274,17 +361,33 @@ extension LayerTree.Builder.LabelLayout {
         var flow = Flow()
         try flow.collect(label.children, style: style, width: proposed.width, flex: flex)
         flow.flush()
-        var children = [Box]()
-        for item in flow.items {
-            let child: Box
-            switch item {
-            case .inline(let paragraph):
-                child = try typeset(paragraph, style: style, available: proposed, fit: shrink || flex)
-            case .block(let block, let inherited):
-                child = try layout(block, parent: inherited, available: proposed, fit: shrink || flex)
-            }
-            children.append(child)
-        }
+        return Frame(
+            label: label,
+            style: style,
+            margin: margin,
+            padding: padding,
+            x: x,
+            y: y,
+            flex: flex,
+            row: row,
+            inline: inline,
+            shrink: shrink,
+            passThrough: !root && !fit && label.display == .block && !label.clip,
+            available: proposed,
+            items: flow.items
+        )
+    }
+
+    private func place(_ plan: Frame, children: inout [Box]) throws -> Box {
+        let label = plan.label
+        let style = plan.style
+        var margin = plan.margin
+        let padding = plan.padding
+        let x = plan.x
+        let y = plan.y
+        let row = plan.row
+        let flex = plan.flex
+        let inline = plan.inline
         var intrinsic = children.reduce(LayerTree.Size.zero) { size, child in
             LayerTree.Size(
                 row ? size.width + child.width : max(size.width, child.width),
@@ -292,7 +395,7 @@ extension LayerTree.Builder.LabelLayout {
             )
         }
         if !flex {
-            let passThrough = !root && !fit && label.display == .block && !label.clip
+            let passThrough = plan.passThrough
             intrinsic.height += Self.collapseMargins(
                 of: &children,
                 into: &margin,
@@ -300,7 +403,7 @@ extension LayerTree.Builder.LabelLayout {
                 bottom: passThrough && padding.bottom == 0 && y.fixed == nil && y.minimum == 0
             )
         }
-        let width = x.resolve(shrink ? intrinsic.width : proposed.width)
+        let width = x.resolve(plan.shrink ? intrinsic.width : plan.available.width)
         let height = y.resolve(intrinsic.height)
         let frame = LayerTree.Rect(x: 0, y: 0, width: width + padding.width, height: height + padding.height)
         let layer = try newLayer()
