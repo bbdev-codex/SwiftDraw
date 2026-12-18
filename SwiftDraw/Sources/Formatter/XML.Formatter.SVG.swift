@@ -140,6 +140,7 @@ extension XML.Formatter {
             attributes["fill-rule"] = graphic.fillRule?.rawValue
             attributes["paint-order"] = graphic.paintOrder?.value
             attributes["shape-rendering"] = graphic.shapeRendering?.rawValue
+            attributes["vector-effect"] = graphic.vectorEffect?.rawValue
 
             attributes["font-family"] = encodeFontFamily(graphic.fontFamily)
             attributes["font-size"] = graphic.fontSize.map(encodeFontSize)
@@ -316,6 +317,7 @@ extension XML.Formatter {
             case .relative(let factor): return formatter.format(factor * 100) + "%"
             case .ex(let factor): return formatter.format(factor) + "ex"
             case .document(let length): return formatter.format(length.value) + length.unit.rawValue
+            case .calculation(let text): return text
             case .keyword(let keyword): return keyword.rawValue
             case .larger: return "larger"
             case .smaller: return "smaller"
@@ -387,8 +389,8 @@ extension XML.Formatter {
                     let aa = String(format: "%.2f", a)
                     return "rgba(\(rr)%, \(gg)%, \(bb)%, \(aa))"
                 }
-            case let .p3(r, g, b):
-                return "color(display-p3 \(r), \(g), \(b))"
+            case let .p3(r, g, b, a):
+                return a == 1 ? "color(display-p3 \(r), \(g), \(b))" : "color(display-p3 \(r) \(g) \(b) / \(a))"
             case let .hex(r, g, b):
                 let rr = String(format: "%02X", r)
                 let gg = String(format: "%02X", g)
@@ -403,6 +405,8 @@ extension XML.Formatter {
                 return "matrix(\(formatter.format(a,b,c,d,e,f)))"
             case let .translate(tx: tx, ty: ty):
                 return "translate(\(formatter.format(tx, ty)))"
+            case let .translateBox(x: x, y: y):
+                return "translate(\(formatter.format(x * 100))%, \(formatter.format(y * 100))%)"
             case let .scale(sx: sx, sy: sy):
                 return "scale(\(formatter.format(sx, sy)))"
             case let .rotate(angle: angle):

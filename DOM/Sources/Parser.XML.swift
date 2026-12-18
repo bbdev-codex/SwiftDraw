@@ -59,6 +59,8 @@ package struct XMLParser {
         var viewports = [Viewport]()
         // Font-relative units use the current element's computed values.
         var font = DOM.FontMetrics()
+        // Whether the character data before the next run ends inside a word, for text-transform
+        var continuesWord = false
         // the size the <use> elements of the document give each <symbol>, by id
         var symbolViewports = [String: (width: DOM.Coordinate?, height: DOM.Coordinate?)]()
         // SwiftDraw fork change. Separate definition walks revisit these nodes
@@ -83,6 +85,8 @@ package struct XMLParser {
 
     final class StyleContext {
         var matcher: DOM.StyleSheet.Matcher?
+        // SwiftDraw fork change. The size that media queries see.
+        var viewport: Viewport?
     }
 
     package struct Viewport: Equatable, Sendable {

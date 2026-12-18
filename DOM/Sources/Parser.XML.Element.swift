@@ -159,6 +159,9 @@ extension XMLParser {
     }
 
     private func parseOrdinaryElement(_ e: XML.Element, _ att: Attributes) throws -> DOM.GraphicsElement? {
+        // SwiftDraw fork change. CSS inherits `white-space`, but browsers start every `text` from collapsed white space.
+        // Illustrator preserves it on the root, where authors never see it take effect.
+        if e.name == "text" { lengthContext.font.whiteSpace = .collapse }
         let style = try graphicsStyle(e, att)
         let ge: DOM.GraphicsElement
         switch e.name {
@@ -429,6 +432,7 @@ extension XMLParser {
     ) throws -> DOM.PresentationAttributes {
         var result = try parsePresentationAttributes(resolved ?? presentationValues(of: e))
         result.language = Self.language(in: e.attributes)
+        result.whiteSpace = result.whiteSpace ?? Self.xmlSpace(in: e.attributes)
         return result
     }
 
@@ -456,24 +460,26 @@ extension XMLParser {
         _ e: XML.Element,
         fontOnly: Bool = false
     ) -> (normal: DOM.PresentationAttributes, important: DOM.PresentationAttributes) {
-        guard let styleText = e.attributes["style"] else {
-            return (DOM.PresentationAttributes(), DOM.PresentationAttributes())
-        }
-        var declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText))
-        if fontOnly {
-            declarations.removeAll {
-                switch $0.name {
-                case "font", "font-size", "font-family", "font-weight", "font-style", "line-height",
-                    "writing-mode", "text-orientation", "glyph-orientation-vertical":
-                    false
-                default: true
-                }
+        func isNeeded(_ declaration: CSSDeclaration) -> Bool {
+            switch declaration.name {
+            case "font", "font-size", "font-family", "font-weight", "font-style", "line-height",
+                "writing-mode", "text-orientation", "glyph-orientation-vertical":
+                true
+            default: !fontOnly
             }
-            if declarations.isEmpty { return (.init(), .init()) }
         }
-        if let matcher = styleContext.matcher, CustomProperties.usesVariables(styleText) {
-            declarations = matcher.substitute(declarations, for: e)
+        var declarations = [CSSDeclaration]()
+        if let styleText = e.attributes["style"] {
+            declarations = Self.parseCSSDeclarations(Self.removeCSSComments(from: styleText)).filter(isNeeded)
+            if let matcher = styleContext.matcher, CustomProperties.usesVariables(styleText) {
+                declarations = matcher.substitute(declarations, for: e)
+            }
         }
+        // SwiftDraw fork change. Normal declarations after the authored ones have the priority of an animation.
+        if let settled = styleContext.matcher?.settledStyle(of: e) {
+            declarations += settled.filter(isNeeded)
+        }
+        guard !declarations.isEmpty else { return (.init(), .init()) }
         return presentationStyle(declarations)
     }
 
@@ -543,6 +549,8 @@ extension XMLParser {
                 if let height = Self.parseLineHeight(declaration.value) { result.lineHeight = height }
             case "mix-blend-mode":
                 if let mode = DOM.MixBlendMode(css: declaration.value) { result.mixBlendMode = mode }
+            case "text-transform":
+                if let transform = DOM.TextTransform(css: declaration.value) { result.textTransform = transform }
             case "isolation":
                 switch declaration.value.lowercased() {
                 case "isolate": result.isolation = true
@@ -744,6 +752,9 @@ extension XMLParser {
         }
         el.letterSpacing = spacing("letter-spacing")
         el.wordSpacing = spacing("word-spacing")
+        el.whiteSpace = lenient { try att.parseString("white-space") as String? }.flatMap {
+            DOM.WhiteSpace(css: XMLParser.Attributes.removingImportant(from: $0))
+        }
 
         if let val = try? att.parseString("transform") {
             // `none` is the identity, and still overrides a lower rule
@@ -753,6 +764,7 @@ extension XMLParser {
         el.transformOrigin = lenient { try att.parseString("transform-origin") as String? }.flatMap(
             parseTransformOrigin
         )
+        el.transformBox = lenient { try att.parseString("transform-box") }.flatMap(DOM.TransformBox.init(css:))
 
         el.clipPath = urlOrNone(att, "clip-path")
         el.clipRule = lenient { try att.parseRaw("clip-rule") }
@@ -773,6 +785,7 @@ extension XMLParser {
         }
         el.shapeRendering = lenient { try att.parseString("shape-rendering") as String? }
             .flatMap(DOM.ShapeRendering.init(css:))
+        el.vectorEffect = lenient { try att.parseString("vector-effect") }.flatMap(DOM.VectorEffect.init(css:))
 
         el.stopColor = lenient { try att.parseFill("stop-color").getColor() }
         el.stopOpacity = opacity(att, "stop-opacity")

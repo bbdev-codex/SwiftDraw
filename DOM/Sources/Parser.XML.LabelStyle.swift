@@ -71,6 +71,8 @@ extension XMLParser.LabelParser {
             let inline = XMLParser.parseCSSDeclarations(XMLParser.removeCSSComments(from: style))
             rules.append(XMLParser.labelDeclarations(inline))
         }
+        rules.append(XMLParser.labelDeclarations(xml.styleContext.matcher?.settledStyle(of: element) ?? []))
+        rules.removeAll(where: \.isEmpty)
         guard !rules.isEmpty else { return }
         var declarations = [XMLParser.CSSDeclaration]()
         var important = [XMLParser.CSSDeclaration]()

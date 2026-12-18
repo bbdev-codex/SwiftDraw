@@ -44,6 +44,21 @@ struct RendererCoreGraphicsTypesTests {
         #expect(CGProvider().createFloat(from: Float(200.5)) == 200.5)
     }
 
+    // SwiftDraw fork change. Replacing a move with the next one took Core Graphics longer the more
+    // subpaths came before it: 30,000 circles written as `M x y m -r 0 a ...` took 11 seconds.
+    @Test(.timeLimit(.minutes(1)))
+    func consecutiveMovesBuildAPathInLinearTime() {
+        let dots = (0..<200_000).flatMap { index in
+            let point = Point(Float(index % 512), Float(index / 512))
+            return [LayerTree.Path.Segment.move(to: .zero), .move(to: point), .line(to: Point(point.x + 1, point.y))]
+        }
+        let path = CGProvider().createPath(from: LayerTree.Shape.path(LayerTree.Path(dots)))
+        var counts = [CGPathElementType: Int]()
+        path.applyWithBlock { counts[$0.pointee.type, default: 0] += 1 }
+        #expect(counts == [.moveToPoint: 200_000, .addLineToPoint: 200_000])
+        #expect(path.boundingBox == CGRect(x: 0, y: 0, width: 512, height: 390))
+    }
+
     // SwiftDraw fork change. Formation of the rounded contour must precede the
     // translation into its large user-space coordinates.
     @Test

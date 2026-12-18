@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="70" viewBox="0 0 240 70">
+  <title>The position of a use also moves its clip, mask and filter</title>
+  <defs>
+    <path id="mark" d="M0 0h50v50h-50z" fill="#36c"/>
+    <clipPath id="clip"><circle cx="25" cy="25" r="25"/></clipPath>
+    <mask id="mask" maskUnits="userSpaceOnUse" x="0" y="0" width="50" height="50">
+      <rect width="25" height="50" fill="#fff"/><rect x="25" width="25" height="50" fill="#666"/>
+    </mask>
+    <filter id="filter" filterUnits="userSpaceOnUse" x="0" y="0" width="50" height="30"><feOffset dx="10"/></filter>
+  </defs>
+  <use href="#mark" x="10" y="10" clip-path="url(#clip)"/>
+  <use href="#mark" x="90" y="10" mask="url(#mask)"/>
+  <use href="#mark" x="170" y="10" filter="url(#filter)"/>
+</svg>

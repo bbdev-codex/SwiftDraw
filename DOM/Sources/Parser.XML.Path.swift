@@ -33,7 +33,8 @@ import Foundation
 
 package extension XMLParser {
 
-    typealias PathScanner = Foundation.Scanner
+    // SwiftDraw fork change. It was `Foundation.Scanner`, which took quadratic time on some paths.
+    typealias PathScanner = ByteScanner
 
     typealias Segment = DOM.Path.Segment
     typealias Command = DOM.Path.Command
@@ -53,8 +54,6 @@ package extension XMLParser {
         var segments = Array<Segment>()
 
         var scanner = PathScanner(string: data)
-
-        scanner.charactersToBeSkipped = Foundation.CharacterSet.whitespacesAndNewlines
 
         guard !scanner.isAtEnd else {
             return []
@@ -244,7 +243,7 @@ package extension XMLParser {
     }
 }
 
-private extension CharacterSet {
-    static let delimeter = CharacterSet(charactersIn: ",;")
-    static let commands = CharacterSet(charactersIn: "MmLlHhVvCcSsQqTtAaZz")
+private extension XMLParser.ASCIISet {
+    static let delimeter = XMLParser.ASCIISet(",;")
+    static let commands = XMLParser.ASCIISet("MmLlHhVvCcSsQqTtAaZz")
 }

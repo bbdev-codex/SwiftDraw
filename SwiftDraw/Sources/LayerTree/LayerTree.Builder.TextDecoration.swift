@@ -19,6 +19,22 @@ extension LayerTree.Builder.State {
         decorationPaints.append(snapshot)
         decorationLines = []
     }
+
+    /// SVG 2 lets `opacity` apply to spans. They have no compositing layer, so it goes into every paint. Only
+    /// where a span overlaps itself does this differ from a group.
+    func applyingSpanOpacity() -> Self {
+        guard spanOpacity != 1 else { return self }
+        var state = self
+        state.spanOpacity = 1
+        state.fillOpacity *= spanOpacity
+        state.strokeOpacity *= spanOpacity
+        state.decorationPaints = decorationPaints.map {
+            var paint = $0
+            paint.spanOpacity = spanOpacity
+            return paint.applyingSpanOpacity()
+        }
+        return state
+    }
 }
 
 extension LayerTree.Builder {

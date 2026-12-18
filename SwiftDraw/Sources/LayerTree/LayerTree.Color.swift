@@ -71,12 +71,12 @@ extension LayerTree.Color {
                 a: Float(a),
                 space: .srgb
             )
-        case let .p3(r, g, b):
+        case let .p3(r, g, b, a):
             return .rgba(
                 r: Float(r),
                 g: Float(g),
                 b: Float(b),
-                a: 1.0,
+                a: Float(a),
                 space: .p3
             )
         }

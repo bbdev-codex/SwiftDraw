@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="50" viewBox="0 0 240 50">
+  <title>Structural and functional pseudo-classes</title>
+  <style>
+    rect { fill: #bbb }
+    rect:nth-child(2n+1) { fill: #36c }
+    rect:not(.plain, [height="20"]):last-of-type { fill: #c33 }
+    :is(.a, .b):where(rect) { fill: #393 }
+    g:empty + rect { stroke: #000; stroke-width: 2 }
+  </style>
+  <g>
+    <rect x="10" y="10" width="30" height="30"/><rect class="a" x="50" y="10" width="30" height="30"/>
+    <rect x="90" y="10" width="30" height="30"/><g/><rect x="130" y="10" width="30" height="30"/>
+    <rect x="170" y="10" width="30" height="20"/><rect x="210" y="10" width="25" height="30"/>
+  </g>
+</svg>

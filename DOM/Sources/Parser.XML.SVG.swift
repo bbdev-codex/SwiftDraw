@@ -80,6 +80,15 @@ package extension XMLParser {
         isRoot: Bool,
         metadata: inout SVGRootMetadata<XML.Element>
     ) throws -> (DOM.SVG, Attributes) {
+        if isRoot {
+            // Media queries come before any style, so only the attributes of the root can set its size.
+            let size = rootSize(
+                width: e.attributes["width"],
+                height: e.attributes["height"],
+                viewBox: e.attributes["viewBox"].flatMap { try? parseViewBox($0) }
+            )
+            styleContext.viewport = size.width.flatMap { width in size.height.map { .init(width: width, height: $0) } }
+        }
         let styles = parseStyleSheetElements(within: e)
         var rootAttributes: DOM.PresentationAttributes?
         var needsDefinitionLengths = false
@@ -107,7 +116,8 @@ package extension XMLParser {
         let att = try parseAttributes(e)
         let widthRaw = try? att.parseString("width")
         let heightRaw = try? att.parseString("height")
-        let viewBox: DOM.SVG.ViewBox? = try parseViewBox(try att.parseString("viewBox"))
+        // SwiftDraw fork change. An invalid viewBox counts as absent, as on a symbol, pattern or marker.
+        let viewBox = (try? att.parseString("viewBox")).flatMap { try? parseViewBox($0) }
 
         let svg: DOM.SVG
         if let parent = lengthContext.viewports.last {
@@ -118,22 +128,7 @@ package extension XMLParser {
             svg.x = parseDefaultedLength(att, "x", .horizontal)
             svg.y = parseDefaultedLength(att, "y", .vertical)
         } else {
-            var width = try resolveRootDimension(widthRaw, viewport: defaultViewport?.width, attribute: "width")
-            var height = try resolveRootDimension(heightRaw, viewport: defaultViewport?.height, attribute: "height")
-
-            // only one side given: the other follows the viewBox's aspect ratio (SVG 2 §8.2, CSS
-            // replaced elements with an intrinsic ratio), as in Chrome and Safari
-            if let viewBox, viewBox.width > 0, viewBox.height > 0 {
-                if let w = width, height == nil {
-                    height = DOM.Float(Double(w) * Double(viewBox.height) / Double(viewBox.width))
-                } else if let h = height, width == nil {
-                    width = DOM.Float(Double(h) * Double(viewBox.width) / Double(viewBox.height))
-                }
-            }
-
-            width = width ?? viewBox?.width ?? defaultViewport?.width
-            height = height ?? viewBox?.height ?? defaultViewport?.height
-
+            let (width, height) = rootSize(width: widthRaw, height: heightRaw, viewBox: viewBox)
             guard let w = width else {
                 throw XMLParser.Error.unresolvableDimension(
                     reason: makeUnresolvedReason(attribute: "width", raw: widthRaw, hasViewBox: viewBox != nil)
@@ -161,9 +156,8 @@ package extension XMLParser {
                 throw Error.invalid
             }
 
+            // SwiftDraw fork change. x and y have no effect on an outermost <svg> (SVG 1.1 §5.1.2).
             svg = DOM.SVG(width: w, height: h)
-            svg.x = try att.parseCoordinate("x")
-            svg.y = try att.parseCoordinate("y")
         }
 
         if let rootAttributes {
@@ -273,14 +267,26 @@ package extension XMLParser {
         return DOM.SVG.ViewBox(x: x, y: y, width: width, height: height)
     }
 
-    // Returns nil when the dimension or its containing viewport is absent.
-    func resolveRootDimension(_ raw: String?, viewport: DOM.Coordinate?, attribute: String) throws -> DOM.Coordinate? {
-        guard let raw, !raw.isEmpty else { return nil }
-        do {
-            return try resolvedDimension(raw, percentageOf: viewport)
-        } catch {
-            throw Error.invalidAttribute(name: attribute, value: raw)
+    /// SwiftDraw fork change. `auto`, and a value in error such as `{{width}}`, count as absent (SVG 2 §8.2,
+    /// "Error processing"). So does a percentage without a viewport to take it from.
+    private func rootSize(
+        width: String?,
+        height: String?,
+        viewBox: DOM.SVG.ViewBox?
+    ) -> (width: DOM.Coordinate?, height: DOM.Coordinate?) {
+        var width = width.flatMap { try? resolvedDimension($0, percentageOf: defaultViewport?.width) }
+        var height = height.flatMap { try? resolvedDimension($0, percentageOf: defaultViewport?.height) }
+
+        // only one side given: the other follows the viewBox's aspect ratio (SVG 2 §8.2, CSS
+        // replaced elements with an intrinsic ratio), as in Chrome and Safari
+        if let viewBox, viewBox.width > 0, viewBox.height > 0 {
+            if let w = width, height == nil {
+                height = DOM.Float(Double(w) * Double(viewBox.height) / Double(viewBox.width))
+            } else if let h = height, width == nil {
+                width = DOM.Float(Double(h) * Double(viewBox.width) / Double(viewBox.height))
+            }
         }
+        return (width ?? viewBox?.width ?? defaultViewport?.width, height ?? viewBox?.height ?? defaultViewport?.height)
     }
 
     private func validSide(_ value: DOM.Coordinate) -> DOM.Coordinate? {

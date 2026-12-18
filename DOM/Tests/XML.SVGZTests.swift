@@ -63,14 +63,14 @@ struct SVGZTests {
     }
 
     @Test
-    func rejectsCompressedInternalDTD() throws {
+    func expandsEntitiesOfACompressedDocument() throws {
         let input = try unpack(
             """
             H4sIAAAAAAAC/7NRdPF3DokMcFUoLktXiLZRdPUL8QyJVChOzC3ISVVQSq0AM5TsYu1sQCrKM1NKMmyVDJUUMlIz0z
             NKQEw7NYhqaxt9oBI7AGYvLcZTAAAA
             """
         )
-        #expect(throws: SwiftDrawDOM.XMLParser.Error.self) { _ = try XML.SAXParser.parse(data: input) }
+        #expect(try XML.SAXParser.parse(data: input).innerText == "example")
     }
 }
 #endif

@@ -48,6 +48,13 @@ package extension XML {
         var labelError: String?
         var containsLabels = false
 
+        /// The `animate`, `animateTransform` and `set` elements among the children. Every definition asks
+        /// the elements around it for their attributes, and one element can hold thousands of definitions,
+        /// so its children are looked over once. Read it only when the element is complete.
+        private(set) lazy var animations = children.filter {
+            $0.name == "animate" || $0.name == "animateTransform" || $0.name == "set"
+        }
+
         package var parsedLocation: (line: Int, column: Int)?
 
         package init(name: String, attributes: [String: String] = [:]) {

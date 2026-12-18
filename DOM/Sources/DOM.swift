@@ -323,6 +323,8 @@ extension DOM {
     package enum Transform: Equatable {
         case matrix(a: Float, b: Float, c: Float, d: Float, e: Float, f: Float)
         case translate(tx: Float, ty: Float)
+        // SwiftDraw fork change. Fractions of the reference box, which is known when the matrix is made.
+        case translateBox(x: Float, y: Float)
         case scale(sx: Float, sy: Float)
         case rotate(angle: Float)
         case rotatePoint(angle: Float, cx: Float, cy: Float)

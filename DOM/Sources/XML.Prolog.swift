@@ -7,7 +7,20 @@ extension XML {
     /// before giving Foundation the bytes. Ordinary SVG PUBLIC/SYSTEM identifiers are allowed, with fetching
     /// disabled separately on the parser. Don't match declarations inside comments, CDATA or XML text.
     enum Prolog {
-        static func allows(_ data: Data) -> Bool {
+        private enum Content {
+            case plain
+            case declaring(Entities)
+        }
+
+        /// The document to read: this one, or a copy with the entities of its internal DTD subset expanded.
+        static func document(from data: Data) -> Data? {
+            func document(in bytes: UnsafeBufferPointer<UInt8>, encoded: ([UInt8]) -> Data?) -> Data? {
+                switch content(of: bytes) {
+                case .plain: data
+                case .declaring(let entities): entities.document(from: bytes).flatMap(encoded)
+                case nil: nil
+                }
+            }
             let prefix = data.prefix(4)
             let encoding: String.Encoding
             if prefix.starts(with: [0, 0, 0xFE, 0xFF]) || prefix.starts(with: [0, 0, 0, 0x3C]) {
@@ -20,49 +33,38 @@ extension XML {
                 encoding = .utf16LittleEndian
             } else {
                 // The common path only looks at a few bytes and doesn't copy the source.
-                return data.withUnsafeBytes { allowsASCII($0.bindMemory(to: UInt8.self)) }
+                return data.withUnsafeBytes { document(in: $0.bindMemory(to: UInt8.self)) { Data($0) } }
             }
-            guard var string = String(data: data, encoding: encoding) else { return false }
-            return string.withUTF8 { allowsASCII($0) }
+            guard var string = String(data: data, encoding: encoding) else { return nil }
+            return string.withUTF8 {
+                document(in: $0) { String(decoding: $0, as: UTF8.self).data(using: encoding) }
+            }
         }
 
-        private static func allowsASCII(_ bytes: UnsafeBufferPointer<UInt8>) -> Bool {
+        private static func content(of bytes: UnsafeBufferPointer<UInt8>) -> Content? {
+            var entities: Entities?
             var offset = bytes.starts(with: [0xEF, 0xBB, 0xBF]) ? 3 : 0
             // The SAX parser has no callbacks for a long comment or processing instruction. Charge
             // the prolog scan in chunks, giving cancelled tasks a chance to stop before parsing.
-            var charged = 0
-            func canContinue() -> Bool {
-                guard offset - charged >= 4096 else { return true }
-                charged = offset
-                return SVGResourceBudget.spend()
-            }
+            var meter = Meter(at: 0)
 
             while offset < bytes.count {
-                guard canContinue() else { return false }
-                let byte = bytes[offset]
-                if byte == 32 || byte == 9 || byte == 10 || byte == 13 {
+                guard meter.reaches(offset) else { return nil }
+                if isSpace(bytes[offset]) {
                     offset += 1
                     continue
                 }
-                guard byte == UInt8(ascii: "<") else { return false }
                 let rest = bytes[offset...]
-                if rest.starts(with: "<?".utf8) || rest.starts(with: "<!--".utf8) {
-                    let isPI = rest.starts(with: "<?".utf8)
-                    let end = isPI ? "?>" : "-->"
-                    let first = isPI ? UInt8(ascii: "?") : UInt8(ascii: "-")
-                    offset += isPI ? 2 : 4
-                    while offset < bytes.count {
-                        guard canContinue() else { return false }
-                        if bytes[offset] == first, bytes[offset...].starts(with: end.utf8) {
-                            offset += end.utf8.count
-                            break
-                        }
-                        offset += 1
-                    }
+                if rest.starts(with: "<?".utf8) {
+                    guard let end = index(after: "?>", in: bytes, from: offset + 2) else { return nil }
+                    offset = end
+                } else if rest.starts(with: "<!--".utf8) {
+                    guard let end = index(after: "-->", in: bytes, from: offset + 4) else { return nil }
+                    offset = end
                 } else if rest.starts(with: "<!DOCTYPE".utf8) {
                     var quote: UInt8?
                     while offset < bytes.count {
-                        guard canContinue() else { return false }
+                        guard meter.reaches(offset) else { return nil }
                         let c = bytes[offset]
                         offset += 1
                         if let q = quote {
@@ -70,16 +72,19 @@ extension XML {
                         } else if c == 34 || c == 39 {
                             quote = c
                         } else if c == UInt8(ascii: "[") {
-                            return false
+                            guard entities == nil, let subset = Entities(in: bytes, at: offset) else { return nil }
+                            entities = subset
+                            offset = subset.end + 1
                         } else if c == UInt8(ascii: ">") {
                             break
                         }
                     }
                 } else {
-                    return !rest.starts(with: "<!".utf8)
+                    guard bytes[offset] == UInt8(ascii: "<"), !rest.starts(with: "<!".utf8) else { return nil }
+                    return entities.map { .declaring($0) } ?? .plain
                 }
             }
-            return false
+            return nil
         }
     }
 }

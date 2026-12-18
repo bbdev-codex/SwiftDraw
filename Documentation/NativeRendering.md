@@ -98,10 +98,27 @@ load the same input with
 Embedded SVGs use the same medium. Exporting either drawing to PDF keeps
 its chosen appearance. Keep the options in any cache key you manage.
 
+The light colour scheme is the default on either medium. For a dark page,
+add `.darkColorScheme` to the options. Rules for
+`prefers-color-scheme: dark` then match, and `light-dark()` gives its
+second colour. An embedded SVG uses the same scheme.
+
 The parser handles the `media` attribute on style elements and nested
-`@media` rules. Lists can use `screen`, `print`, `all`, `only` and `not`.
-Conditions that depend on a feature query, such as width or dark mode,
-are inactive. Keep a default style outside these rules.
+`@media` rules. Queries are answered once, when the document is loaded.
+
+* Types are `screen`, `print` and `all`. Conditions can be joined with
+  `and`, `or`, `not`, `only` and commas.
+* Width, height, aspect ratio and orientation are those of the document's
+  root, before any scaling by the application.
+* A picture has no reader to ask. Reduced motion matches, while hover,
+  pointer and scripting are `none`. A rule with an unknown feature is
+  left out, so keep a default style outside these rules.
+* `@supports` answers for this renderer. A declaration counts when its
+  property and value are both read, and `selector()` when the selector can
+  match. The [conditions sample](../Samples.bundle/css-conditions.svg) has
+  examples of both rules.
+
+### What style sheets can use
 
 * In the [series example](../Samples.bundle/css-series.svg),
   `stroke: var(--series)` reads the closest definition of `--series`.
@@ -121,11 +138,54 @@ are inactive. Keep a default style outside these rules.
   positions and root dimensions. Units resolve against the receiving
   element's font and viewport. These rules do not change gradient radii,
   filter bounds, text coordinate lists or resource URLs.
+* [Selectors](../Samples.bundle/css-selectors.svg) include types, classes,
+  IDs, attributes, all four combinators and escapes. The pseudo-classes are
+  `:root`, `:empty`, `:is()`, `:where()`, `:not()` and those that count
+  children or types, such as `:nth-last-of-type(2n+1)`.
+* [`calc()`, `min()`, `max()` and `clamp()`](../Samples.bundle/css-calc.svg)
+  work wherever their terms have one unit, or only absolute ones. Positions,
+  dimensions and font sizes also accept a mixture such as
+  `calc(100% - 20px)`.
+* [Colours](../Samples.bundle/css-colors.svg) can use the functions of CSS
+  Color 4 and 5, including `oklch()`, `color()` and `color-mix()`. A colour
+  that sRGB cannot show is clipped to Display P3. Relative colours, the
+  `a98-rgb`, `prophoto-rgb` and `rec2020` spaces and `currentColor` inside
+  `color-mix()` are not read.
+* `inherit`, `initial`, `unset` and `revert` win the cascade as
+  [any other value does](../Samples.bundle/css-keywords.svg). SwiftDraw drops
+  `revert-layer`, and `inherit` on a property that is not inherited, such as
+  `opacity`. The next weaker declaration then applies.
+* [Transforms](../Samples.bundle/transform-box.svg) take every function of
+  CSS Transforms, with lengths and percentages. Those in space keep what they
+  do to the plane, without perspective. `transform-box` and
+  `transform-origin` set the reference box and the origin.
+* `vector-effect: non-scaling-stroke` keeps
+  [the width and dashes](../Samples.bundle/vector-effect.svg) of a stroke
+  under any transform.
 
-This subset does not implement general CSS nesting, `@supports`, `calc()`,
-escaped custom property names or rebinding variables in a `use` shadow
-tree. See the [rendered controls](../Tools/Corpus/Review/CSS/) and the
+This subset does not implement CSS nesting, `@layer`, `:has()`, `env()`, the
+separate `translate`, `rotate` and `scale` properties, `clip-path` shapes,
+escaped property names or rebinding variables in a `use` shadow
+tree. Filter primitives read `flood-color`, `flood-opacity`,
+`lighting-color` and `color-interpolation-filters` from their attributes and
+`style`, not from rules. See the
+[rendered controls](../Tools/Corpus/Review/CSS/) and the
 [parsing budget](ResourceLimits.md) for supported examples.
+
+### Animated pictures
+
+A picture shows what remains once its animations are over. Cards in README
+files often start a line at `opacity: 0` and fade it in, so leaving the
+animation out would hide the text. This goes further than the static mode of
+[SVG 2](https://www.w3.org/TR/SVG2/conform.html#static-mode), which draws a
+document as if it had no animations.
+
+* A CSS animation counts when its fill mode keeps the last keyframe, and an
+  `animate`, `animateTransform` or `set` element when `fill="freeze"` does.
+  The [settled sample](../Samples.bundle/animation-settled.svg) has one of each.
+* One that repeats forever or leaves nothing behind is not applied. An endless
+  SVG animation supplies its first value where the element has none.
+* Keyframes between the two ends, transitions and `animateMotion` are ignored.
 
 ### Choosing a viewport
 
@@ -184,8 +244,9 @@ visible `<use>` whose target is missing or external also reports
 `.missingContent`. Keep symbols in the same document and use a local
 fragment such as `href="#save"`. An unused definition or a hidden
 reference alone does not trigger this diagnostic. An empty
-count cannot guarantee every SVG feature was honored. Scripts and animation
-are outside the static renderer. Embedded HTML support is deliberately
+count cannot guarantee every SVG feature was honored. Scripts are outside
+the static renderer, and [animations](#animated-pictures) only count for what
+they leave behind. Embedded HTML support is deliberately
 [limited to a label subset](ForeignObject.md). Font selection depends on
 installed and embedded fonts. Inspect [text layout](SVGText.md) and
 [filter behavior](FilterRendering.md) before setting a fidelity policy.

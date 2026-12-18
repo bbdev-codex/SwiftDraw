@@ -110,7 +110,7 @@ struct LayerTreeGradientSpreadTests {
 
     @Test
     func zeroStopsPaintsNothing() throws {
-        #expect(try paint(#"<defs><linearGradient id="g"/></defs>"#) == nil)
+        #expect(try color(#"<defs><linearGradient id="g"/></defs>"#) == LayerTree.Color.none)
         let cmds = try commands(#"<defs><radialGradient id="g"/></defs><rect width="10" height="10" fill="url(#g)"/>"#)
         #expect(
             !cmds.contains {

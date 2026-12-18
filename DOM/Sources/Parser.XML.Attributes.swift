@@ -171,14 +171,15 @@ extension XMLParser {
         /// SVG 2 §10.6: points up to the first error are used, and an odd final coordinate is ignored.
         func parsePoints(_ value: String) throws -> [DOM.Point] {
             var points = [DOM.Point]()
-            var scanner = XMLParser.Scanner(text: value)
-            let delimeter = CharacterSet(charactersIn: ",;")
+            // SwiftDraw fork change. Charts hold thousands of points, so read them like path data.
+            let scanner = XMLParser.ByteScanner(string: value)
+            let delimeter = XMLParser.ASCIISet(",;")
 
-            while !scanner.isEOF {
+            while !scanner.isAtEnd {
                 guard let x = try? scanner.scanCoordinate() else { break }
-                _ = try? scanner.scanCharacter(matchingAny: delimeter)
+                _ = scanner.scan(first: delimeter)
                 guard let y = try? scanner.scanCoordinate() else { break }
-                _ = try? scanner.scanCharacter(matchingAny: delimeter)
+                _ = scanner.scan(first: delimeter)
                 try SVGResourceBudget.charge(.pathSegments, 1)
                 points.append(DOM.Point(x, y))
             }

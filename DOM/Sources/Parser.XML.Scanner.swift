@@ -417,15 +417,16 @@ package extension Scanner {
     }
 
     func scan(first set: Foundation.CharacterSet) -> UnicodeScalar? {
-        let start = currentIndex
-        guard let scalar = scanCharacters(from: set)?.unicodeScalars.first else {
-            currentIndex = start
-            return nil
+        // SwiftDraw fork change. Look at one scalar. Scanning the run of matches to take its first
+        // member made a list of separators quadratic.
+        let scalars = string.unicodeScalars
+        var index = currentIndex
+        while index < scalars.endIndex, charactersToBeSkipped?.contains(scalars[index]) == true {
+            index = scalars.index(after: index)
         }
-
-        currentIndex = start
-        _ = scanCharacter()
-        return scalar
+        guard index < scalars.endIndex, set.contains(scalars[index]) else { return nil }
+        currentIndex = scalars.index(after: index)
+        return scalars[index]
     }
 
     func scanDoubleCompatibly() -> Double? {

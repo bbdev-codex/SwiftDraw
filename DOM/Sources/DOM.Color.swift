@@ -37,7 +37,8 @@ package extension DOM {
         case keyword(Keyword)
         case rgbi(UInt8, UInt8, UInt8, DOM.Float)
         case rgbf(DOM.Float, DOM.Float, DOM.Float, DOM.Float)
-        case p3(DOM.Float, DOM.Float, DOM.Float)
+        // SwiftDraw fork change. The last value is the alpha.
+        case p3(DOM.Float, DOM.Float, DOM.Float, DOM.Float = 1)
         case hex(UInt8, UInt8, UInt8)
 
         // see: https://www.w3.org/TR/SVG11/types.html#ColorKeywords

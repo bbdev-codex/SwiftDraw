@@ -44,6 +44,7 @@ package extension DOM.StyleSheet {
         var variables = [XMLParser.CSSDeclaration]()
         var computed = [XMLParser.CSSDeclaration]()
         var geometry = [XMLParser.CSSDeclaration]()
+        var animations = [XMLParser.CSSDeclaration]()
 
         package init(
             selector: ComplexSelector,
@@ -99,17 +100,55 @@ package extension DOM.StyleSheet {
             case lastChild
             case onlyChild
             case root
-            // valid syntax that never matches a static document (:hover, ::before, :nth-child(2n)…)
+            // SwiftDraw fork change. Selectors Level 4 §4 and §13.
+            case empty
+            case onlyOfType
+            case nth(Nth)
+            case list(List)
+            // valid syntax that never matches a static document (:hover, ::before…)
             case unsupported(String)
+
+            var specificity: Specificity {
+                guard case .list(let list) = self else { return Specificity(a: 0, b: 1, c: 0) }
+                guard list.role != .where else { return Specificity(a: 0, b: 0, c: 0) }
+                return list.selectors.map(\.specificity).max() ?? Specificity(a: 0, b: 0, c: 0)
+            }
         }
 
-        // (ids, classes + attributes + pseudo-classes, types) — Selectors Level 3 §9
+        /// `:nth-child(an+b)` and its variants. Positions count from one.
+        package struct Nth: Hashable {
+            package var step: Int
+            package var offset: Int
+            package var fromEnd = false
+            package var ofType = false
+
+            func matches(_ position: Int) -> Bool {
+                let distance = position - offset
+                return step == 0 ? distance == 0 : distance % step == 0 && distance / step >= 0
+            }
+        }
+
+        /// The selectors inside `:is()`, `:where()` or `:not()`
+        package struct List: Hashable {
+            package enum Role: String, Hashable { case `is`, `where`, not }
+            package var role: Role
+            package var selectors: [ComplexSelector]
+            /// where the matcher keeps these selectors, after those of the rules
+            fileprivate(set) var first = 0
+        }
+
+        // (ids, classes + attributes + pseudo-classes, types) — Selectors Level 4 §17
         package var specificity: Specificity {
             var s = Specificity(a: 0, b: 0, c: 0)
             for c in compounds {
                 s.a += c.ids.count
-                s.b += c.classes.count + c.attributes.count + c.pseudoClasses.count
+                s.b += c.classes.count + c.attributes.count
                 s.c += c.element == nil ? 0 : 1
+                for pseudo in c.pseudoClasses.map(\.specificity) {
+                    s.a += pseudo.a
+                    s.b += pseudo.b
+                    s.c += pseudo.c
+                }
             }
             return s
         }
@@ -159,20 +198,24 @@ package extension DOM.StyleSheet.ComplexSelector {
 
     // Parses a selector list (`a, b > c`). Returns nil when any selector is malformed:
     // CSS drops the whole rule then (Selectors Level 3 §5).
-    static func parseList(_ text: String) -> [Self]? {
+    // A `forgiving` list, as in `:is()`, leaves out those selectors instead (Level 4 §18.1).
+    static func parseList(_ text: String, depth: Int = 0, forgiving: Bool = false) -> [Self]? {
         let parts = splitTopLevel(text, separator: ",")
         var result = [Self]()
         for part in parts {
-            guard let selector = parse(part) else { return nil }
+            guard let selector = parse(part, depth: depth) else {
+                if forgiving { continue }
+                return nil
+            }
             result.append(selector)
         }
-        return result.isEmpty ? nil : result
+        return result.isEmpty && !forgiving ? nil : result
     }
 
-    static func parse(_ text: String) -> Self? {
+    static func parse(_ text: String, depth: Int = 0) -> Self? {
         // SwiftDraw fork change. Account for the selector scanner's Character storage before allocation.
-        guard SVGResourceBudget.spend(32 + 4 * text.utf8.count) else { return nil }
-        var s = SelectorScanner(text)
+        guard SVGResourceBudget.spend(32 + 4 * text.utf8.count), depth < 8 else { return nil }
+        var s = SelectorScanner(text, depth: depth)
         var compounds = [Compound]()
         var combinators = [Combinator]()
 
@@ -248,10 +291,12 @@ package extension DOM.StyleSheet.ComplexSelector {
 
 private struct SelectorScanner {
     let chars: [Character]
+    let depth: Int
     var index = 0
 
-    init(_ text: String) {
+    init(_ text: String, depth: Int = 0) {
         self.chars = Array(text)
+        self.depth = depth
     }
 
     var isEOF: Bool { index >= chars.count }
@@ -285,15 +330,33 @@ private struct SelectorScanner {
         c.isLetter || c.isNumber || c == "-" || c == "_" || !c.isASCII
     }
 
+    /// SwiftDraw fork change. What follows a backslash: up to six hexadecimal digits, with the space that
+    /// ends them, or any other character as itself (CSS Syntax 3 §4.3.7).
+    mutating func scanEscape() -> Character? {
+        guard let first = current else { return nil }
+        var code: UInt32 = 0
+        var digits = 0
+        while digits < 6, let c = current, c.isASCII, let value = c.hexDigitValue {
+            code = code * 16 + UInt32(value)
+            digits += 1
+            index += 1
+        }
+        guard digits > 0 else {
+            index += 1
+            return first
+        }
+        if current?.isWhitespace == true { index += 1 }
+        return Character(code == 0 ? "\u{FFFD}" : UnicodeScalar(code) ?? "\u{FFFD}")
+    }
+
     // CSS identifier; `\:` and other escapes yield the escaped character.
     mutating func scanIdentifier() -> String? {
         var name = ""
         while let c = current {
             if c == "\\" {
                 index += 1
-                guard let escaped = current else { return nil }
+                guard let escaped = scanEscape() else { return nil }
                 name.append(escaped)
-                index += 1
             } else if Self.isNameCharacter(c) {
                 name.append(c)
                 index += 1
@@ -379,14 +442,13 @@ private struct SelectorScanner {
             index += 1
             var v = ""
             while let c = current, c != q {
+                index += 1
                 if c == "\\" {
-                    index += 1
-                    guard let escaped = current else { return nil }
+                    guard let escaped = scanEscape() else { return nil }
                     v.append(escaped)
                 } else {
                     v.append(c)
                 }
-                index += 1
             }
             guard scan(q) else { return nil }
             value = v
@@ -412,7 +474,7 @@ private struct SelectorScanner {
         let isElement = scan(":")
         guard let name = scanIdentifier() else { return nil }
         if scan("(") {
-            // functional pseudo-classes (:not(), :nth-child()) are skipped as never matching
+            let start = index
             var depth = 1
             while let c = current, depth > 0 {
                 if c == "(" { depth += 1 }
@@ -420,7 +482,7 @@ private struct SelectorScanner {
                 index += 1
             }
             guard depth == 0 else { return nil }
-            return .unsupported(name)
+            return isElement ? .unsupported("::\(name)") : functional(name, String(chars[start..<index - 1]))
         }
         guard !isElement else { return .unsupported("::\(name)") }
         switch name.lowercased() {
@@ -428,8 +490,53 @@ private struct SelectorScanner {
         case "last-child": return .lastChild
         case "only-child": return .onlyChild
         case "root": return .root
+        case "empty": return .empty
+        case "first-of-type": return .nth(.init(step: 0, offset: 1, ofType: true))
+        case "last-of-type": return .nth(.init(step: 0, offset: 1, fromEnd: true, ofType: true))
+        case "only-of-type": return .onlyOfType
         default: return .unsupported(name)
         }
+    }
+
+    /// SwiftDraw fork change. nil when the argument makes the whole selector invalid.
+    private func functional(_ name: String, _ argument: String) -> DOM.StyleSheet.ComplexSelector.PseudoClass? {
+        typealias Selector = DOM.StyleSheet.ComplexSelector
+        let name = name.lowercased()
+        switch name {
+        case "is", "where", "not":
+            guard let role = Selector.List.Role(rawValue: name),
+                let selectors = Selector.parseList(argument, depth: depth + 1, forgiving: role != .not)
+            else { return nil }
+            return .list(.init(role: role, selectors: selectors))
+        case "nth-child", "nth-last-child", "nth-of-type", "nth-last-of-type":
+            // `of <selector>` is not supported
+            guard var nth = Self.nth(argument) else { return .unsupported(name) }
+            nth.fromEnd = name.hasPrefix("nth-last")
+            nth.ofType = name.hasSuffix("of-type")
+            return .nth(nth)
+        default:
+            return .unsupported(name)
+        }
+    }
+
+    /// `odd`, `even`, `3`, `2n+1`, `-n + 3` (CSS Syntax 3 §6)
+    private static func nth(_ text: String) -> DOM.StyleSheet.ComplexSelector.Nth? {
+        let text = text.filter { !$0.isWhitespace }.lowercased()
+        if text == "odd" { return .init(step: 2, offset: 1) }
+        if text == "even" { return .init(step: 2, offset: 0) }
+        // 32 bits keep the arithmetic of a match from overflowing
+        guard let n = text.firstIndex(of: "n") else {
+            return Int32(text).map { .init(step: 0, offset: Int($0)) }
+        }
+        let step: Int32? =
+            switch text[..<n] {
+            case "", "+": 1
+            case "-": -1
+            default: Int32(text[..<n])
+            }
+        let rest = text[text.index(after: n)...]
+        guard let step, let offset = rest.isEmpty ? 0 : Int32(rest) else { return nil }
+        return .init(step: Int(step), offset: Int(offset))
     }
 }
 
@@ -442,12 +549,14 @@ package extension DOM.StyleSheet {
     // Rules are bucketed by their rightmost compound, and combinator results are memoized,
     // so descendant and `~` chains stay linear in the size of the document.
     final class Matcher {
-        private let selectors: [ComplexSelector]
+        /// One for each rule, then those inside their `:is()`, `:where()` and `:not()`
+        private var selectors: [ComplexSelector]
         private let specificities: [Specificity]
         private let root: XML.Element
         private let rules: [Rule]
         private let definesProperties: Bool
         private let hasGeometry: Bool
+        private let keyframes: [String: Keyframes]
 
         private let work = XMLParser.CustomProperties.Work()
         private var scopes = [ObjectIdentifier: XMLParser.CustomProperties]()
@@ -461,6 +570,7 @@ package extension DOM.StyleSheet {
 
         private var parents = [ObjectIdentifier: XML.Element]()
         private var siblingIndex = [ObjectIdentifier: Int]()
+        private var typePosition = [ObjectIdentifier: (index: Int, count: Int)]()
         private var classTokens = [ObjectIdentifier: Set<String>]()
         private var memo = [MemoKey: Bool]()
 
@@ -487,9 +597,26 @@ package extension DOM.StyleSheet {
             self.specificities = selectors.map(\.specificity)
             self.definesProperties = rules.contains { !$0.variables.isEmpty }
             self.hasGeometry = rules.contains { !$0.geometry.isEmpty }
+            self.keyframes = Dictionary(sheets.flatMap(\.keyframes).map { ($0.name, $0) }) { $1 }
             guard !rules.isEmpty || root.containsLabels else { return }
             self.indexSelectors()
             self.indexElements(root)
+            var next = 0
+            while next < selectors.count {
+                self.numberNestedSelectors(of: next)
+                next += 1
+            }
+        }
+
+        private func numberNestedSelectors(of index: Int) {
+            for (i, compound) in selectors[index].compounds.enumerated() {
+                for (j, pseudo) in compound.pseudoClasses.enumerated() {
+                    guard case .list(var list) = pseudo else { continue }
+                    list.first = selectors.count
+                    selectors.append(contentsOf: list.selectors)
+                    selectors[index].compounds[i].pseudoClasses[j] = .list(list)
+                }
+            }
         }
 
         private func indexSelectors() {
@@ -529,7 +656,7 @@ package extension DOM.StyleSheet {
         private func matching(_ element: XML.Element) -> [Int] {
             guard !selectors.isEmpty, SVGResourceBudget.spend() else { return [] }
             let key = ObjectIdentifier(element)
-            let reuse = definesProperties || hasGeometry
+            let reuse = definesProperties || hasGeometry || !keyframes.isEmpty
             if reuse, let known = matchesByElement[key] {
                 // A cache hit avoids matching selectors, but callers still
                 // traverse this list. Many labels can share one ancestor.
@@ -568,6 +695,28 @@ package extension DOM.StyleSheet {
             return matching(element).compactMap { rules[$0].geometry.isEmpty ? nil : rules[$0].geometry }
         }
 
+        /// What the animations of an element leave in place. Their priority is just above its `style` attribute
+        /// and below every important declaration (CSS Cascade 5 §6.1).
+        func settledStyle(of element: XML.Element) -> [XMLParser.CSSDeclaration] {
+            // `transform` is not among them, since the attribute and the property differ in their syntax
+            let attributes = element.children.isEmpty ? [:] : XMLParser.settledAttributes(of: element)
+            let settled = attributes.sorted { $0.key < $1.key }.compactMap { name, value -> XMLParser.CSSDeclaration? in
+                guard name != "transform", XMLParser.presentationProperties.contains(name) else { return nil }
+                return XMLParser.CSSDeclaration(name: name, value: value, important: false)
+            }
+            guard !keyframes.isEmpty else { return settled }
+            var declarations = matching(element).flatMap { rules[$0].animations }
+            if let style = element.attributes["style"], style.contains("animation") {
+                guard work.spend(1 + style.utf8.count / 8) else { return [] }
+                declarations += XMLParser.parseCSSDeclarations(XMLParser.removeCSSComments(from: style))
+                    .filter { SettledAnimations.isProperty($0.name) }
+            }
+            guard !declarations.isEmpty else { return settled }
+            let ordered = declarations.filter { !$0.important } + declarations.filter(\.important)
+            let animations = SettledAnimations(substitute(ordered, for: element))
+            return settled + substitute(animations.declarations(in: keyframes), for: element)
+        }
+
         private func properties(of element: XML.Element) -> XMLParser.CustomProperties {
             if let known = scopes[ObjectIdentifier(element)] { return known }
             // With inline styles alone the parent index usually isn't needed.
@@ -603,8 +752,8 @@ package extension DOM.StyleSheet {
         }
 
         func substitute(_ value: String, for element: XML.Element) -> String? {
-            guard XMLParser.CustomProperties.usesVariables(value) else { return value }
-            return properties(of: element).resolve(value, work: work)?.value
+            guard XMLParser.CustomProperties.usesVariables(value) else { return XMLParser.CSSMath.simplify(value) }
+            return properties(of: element).resolve(value, work: work)?.value.map(XMLParser.CSSMath.simplify)
         }
 
         func resolve(
@@ -614,7 +763,7 @@ package extension DOM.StyleSheet {
             guard XMLParser.CustomProperties.usesVariables(declaration.value) else { return declaration }
             guard let result = properties(of: element).resolve(declaration.value, work: work) else { return nil }
             var resolved = declaration
-            resolved.value = result.value ?? ""
+            resolved.value = result.value.map(XMLParser.CSSMath.simplify) ?? ""
             resolved.computed = result.computed
             return resolved
         }
@@ -823,9 +972,39 @@ package extension DOM.StyleSheet {
                 return parent.selectorChildren.count == 1
             case .root:
                 return parent(of: e) == nil
+            case .empty:
+                return e.selectorChildren.isEmpty && e.innerText?.isEmpty != false
+            case .onlyOfType:
+                return parent(of: e).map { positionOfType(e, in: $0).count == 1 } ?? false
+            case .nth(let nth):
+                guard let parent = parent(of: e), let index = siblingIndex[ObjectIdentifier(e)] else { return false }
+                let place = nth.ofType ? positionOfType(e, in: parent) : (index, parent.selectorChildren.count)
+                return nth.matches(nth.fromEnd ? place.count - place.index : place.index + 1)
+            case .list(let list):
+                let found = list.selectors.indices.contains {
+                    matches(rule: list.first + $0, at: list.selectors[$0].compounds.count - 1, e)
+                }
+                return found != (list.role == .not)
             case .unsupported:
                 return false
             }
+        }
+
+        /// The place of an element among its siblings of the same name. All siblings are counted at once.
+        private func positionOfType(_ element: XML.Element, in parent: XML.Element) -> (index: Int, count: Int) {
+            if let known = typePosition[ObjectIdentifier(element)] { return known }
+            let children = parent.selectorChildren
+            guard SVGResourceBudget.spend(4 * children.count) else { return (0, 1) }
+            var counts = [String: Int]()
+            for child in children {
+                let index = counts[child.name, default: 0]
+                counts[child.name] = index + 1
+                typePosition[ObjectIdentifier(child)] = (index, 0)
+            }
+            for child in children {
+                typePosition[ObjectIdentifier(child)]?.count = counts[child.name] ?? 1
+            }
+            return typePosition[ObjectIdentifier(element)] ?? (0, 1)
         }
     }
 }

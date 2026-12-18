@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60">
+  <title>calc(), min(), max() and clamp()</title>
+  <style>
+    svg { --step: 10px }
+    .bar { x: var(--step); height: 8px; fill: #36c }
+    .a { width: calc(100% - 2 * var(--step)) }
+    .b { width: min(50%, 300px) }
+    .c { width: clamp(20px, 90%, 120px) }
+    .d { width: max(10%, 60px); fill-opacity: calc(1 / 2) }
+  </style>
+  <rect class="bar a" y="6"/><rect class="bar b" y="20"/><rect class="bar c" y="34"/><rect class="bar d" y="48"/>
+</svg>

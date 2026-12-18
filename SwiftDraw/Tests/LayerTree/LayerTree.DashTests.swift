@@ -97,6 +97,25 @@ struct LayerTreeDashTests {
         #expect(dash.phase.isApproximately(-0.1 * length, tolerance: 0.01))
     }
 
+    // SwiftDraw fork change. Core Graphics steps through the phase one dash at a time, so a phase
+    // beyond the precision of Double kept it in an endless loop.
+    @Test(
+        arguments: [
+            ("7", 7),
+            ("-7", -7),
+            ("1000001", 5),
+            ("-1000001", -5),
+            ("9223372036854775807", 2),
+            ("-9223372036854775807", -2),
+        ] as [(String, Float)]
+    )
+    func longPhaseIsReducedToOnePeriod(offset: String, phase: Float) throws {
+        let d = try dashes(
+            #"<line x2="80" stroke="red" stroke-dasharray="4 2" stroke-dashoffset="\#(offset)"/>"#
+        )
+        #expect(d.map(\.phase) == [phase])
+    }
+
     @Test
     func calibratedGeometryKeepsPercentagesAndInheritedEmUnits() throws {
         let d = try dashes(

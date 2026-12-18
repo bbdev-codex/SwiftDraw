@@ -295,7 +295,7 @@ struct ParserXMLStyleSheetCascadeTests {
     func mediaBlocksAreSkippedInADocument() throws {
         let body = #"<rect id="r" class="a" width="1" height="1"/>"#
         #expect(
-            try fill(of: "r", style: "@media (min-width: 1px) { .a { fill: red } } .a { stroke: blue }", body: body)
+            try fill(of: "r", style: "@media (min-width: 4000px) { .a { fill: red } } .a { stroke: blue }", body: body)
                 == nil
         )
         #expect(
@@ -501,17 +501,46 @@ struct ParserXMLStyleSheetCascadeTests {
     }
 
     @Test
-    func cssWideKeywordsAreDropped() throws {
+    func cssWideKeywordsWinTheCascade() throws {
         let body = #"<text id="t" class="a" x="0" y="0">t</text>"#
         let att = try cascaded(
             "t",
             style: "text { font-family: Helvetica; fill: red } .a { font-family: inherit; fill: unset }",
             body: body
         )
-        #expect(att.fontFamily == [.name("Helvetica")])
-        #expect(att.fill == .color(.keyword(.red)))
+        // unset attributes take the parent's value
+        #expect(att.fontFamily == nil)
+        #expect(att.fill == nil)
         let inline = #"<text id="t" style="fill: initial" x="0" y="0">t</text>"#
-        #expect(try cascaded("t", style: "text { fill: red }", body: inline).fill == .color(.keyword(.red)))
+        #expect(try cascaded("t", style: "text { fill: red }", body: inline).fill == .color(.keyword(.black)))
+    }
+
+    @Test(arguments: ["inherit", "unset", "revert", "INHERIT"])
+    func keywordHidesLowerDeclarationsUntilALaterOne(_ keyword: String) throws {
+        let body = #"<path id="p" class="a" d="M0 0H9" fill="lime"/>"#
+        func fill(_ style: String) throws -> DOM.Fill? { try cascaded("p", style: style, body: body).fill }
+        // the rules svglite writes for glyph outlines
+        #expect(try fill("path { fill: none } .a { fill: \(keyword) }") == nil)
+        #expect(try fill("path { fill: \(keyword) } .a { fill: red }") == .color(.keyword(.red)))
+        #expect(try fill("path { fill: \(keyword); fill: red }") == .color(.keyword(.red)))
+        #expect(try fill("path { fill: red; fill: \(keyword) }") == nil)
+        #expect(try fill("path { fill: \(keyword) !important } .a { fill: red }") == nil)
+        // a shorthand passes the keyword to its longhands
+        let font = try cascaded("p", style: "path { font: 20px Arial } .a { font: \(keyword) }", body: body)
+        #expect(font.fontSize == nil && font.fontFamily == nil)
+    }
+
+    @Test
+    func keywordOnAPropertyThatIsNotInherited() throws {
+        let body = #"<rect id="r" class="a" opacity="0.5" width="1" height="1"/>"#
+        func opacity(_ keyword: String) throws -> DOM.Float? {
+            try cascaded("r", style: "rect { opacity: 0.2 } .a { opacity: \(keyword) }", body: body).opacity
+        }
+        #expect(try opacity("initial") == nil)
+        #expect(try opacity("unset") == nil)
+        // these would need the parent's value and cascade layers: the declaration is dropped
+        #expect(try opacity("inherit") == 0.2)
+        #expect(try opacity("revert-layer") == 0.2)
     }
 
     @Test

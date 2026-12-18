@@ -112,7 +112,7 @@ package extension XML {
         }
 
         package static func parse(data: Data) throws -> Element {
-            guard let data = try XML.xmlBytes(data), Prolog.allows(data) else {
+            guard let data = try XML.xmlBytes(data).flatMap(Prolog.document) else {
                 try SVGResourceBudget.check()
                 throw XMLParser.Error.invalidDocument(error: nil, element: nil, line: 1, column: 1)
             }

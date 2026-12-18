@@ -58,7 +58,7 @@ extension LayerTree.Builder {
     func makeClip(for element: DOM.GraphicsElement, state: State? = nil) -> Clip? {
         let attributes = DOM.presentationAttributes(for: element, styles: svg.styles)
         guard let clipID = attributes.clipPath?.fragmentID else { return nil }
-        return makeClip(id: clipID, bounds: { self.makeBoundingBox(for: element, state: state) })
+        return makeClip(id: clipID, bounds: { self.makeResourceBox(for: element, state: state) })
     }
 
     // SwiftDraw fork change. A clip can intersect another clip around the union or
@@ -224,7 +224,7 @@ extension LayerTree.Builder {
         if visibility != .visible {
             guard let text = element as? DOM.Text, hasVisibleText(in: text, isClip: true) else { return [] }
         }
-        let transform = createTransforms(from: attributes).toMatrix()
+        let transform = createTransforms(for: element, state: nil).toMatrix()
         let rule = attributes.clipRule ?? rule
 
         if let use = element as? DOM.Use {
@@ -352,7 +352,8 @@ extension LayerTree.Builder {
     }
 
     /// The object bounding box of an element in its own user space: the fill geometry of its shapes,
-    /// without stroke (SVG 1.1 §7.11). A clip or a mask needs every child's geometry.
+    /// without stroke (SVG 1.1 §7.11). That of a `use` includes its position.
+    /// A clip or a mask needs every child's geometry.
     /// A partial box could cut the unmeasured part away.
     /// - Parameter state: the element's computed state, when the caller has it. Text is measured with
     ///   its cascaded font, so without a state its bounding box is unknown.
@@ -361,6 +362,14 @@ extension LayerTree.Builder {
         case .known(let rect): return rect
         case .empty, .unknown: return nil
         }
+    }
+
+    /// SwiftDraw fork change. The box in the space of the element's own clip and mask, which the position of a `use`
+    /// moves with it (see `placeResources`).
+    func makeResourceBox(for element: DOM.GraphicsElement, state: State?) -> LayerTree.Rect? {
+        let box = makeBoundingBox(for: element, state: state)
+        guard let use = element as? DOM.Use else { return box }
+        return box?.applying(.init(a: 1, b: 0, c: 0, d: 1, tx: -(use.x ?? 0), ty: -(use.y ?? 0)))
     }
 
     // SwiftDraw fork change. SVG 2 §8.10. Context paint is evaluated in the
@@ -426,6 +435,7 @@ extension LayerTree.Builder {
                     guard inherited?.display != DOM.DisplayMode.none,
                         let transform = boundsTransform(
                             for: referenced,
+                            state: inherited,
                             use: use,
                             omitUsePosition: purpose == .contextPaint && pending.isEmpty
                         )
@@ -489,14 +499,15 @@ extension LayerTree.Builder {
                         #endif
                     }
                     if selection { remaining = [] }
-                    var mapping = createTransforms(from: attributes)
+                    let state = parent.state.map { createState(for: child, inheriting: $0) }
+                    var mapping = createTransforms(for: child, state: state)
                     if let nested = child as? DOM.SVG {
                         guard nested.hasViewport() else { continue }
                         mapping += Self.viewportTransform(of: nested, width: nested.width, height: nested.height)
                     }
                     return BoundsNode(
                         element: child,
-                        state: parent.state.map { createState(for: child, inheriting: $0) },
+                        state: state,
                         projection: mapping.toMatrix().concatenated(parent.projection)
                     )
                 }
@@ -554,6 +565,7 @@ extension LayerTree.Builder {
 
     private func boundsTransform(
         for referenced: DOM.GraphicsElement,
+        state: State?,
         use: DOM.Use,
         omitUsePosition: Bool
     ) -> LayerTree.Transform.Matrix? {
@@ -571,7 +583,7 @@ extension LayerTree.Builder {
                 height: viewport.height
             ).toMatrix()
         }
-        var mapping = createTransforms(from: DOM.presentationAttributes(for: referenced, styles: svg.styles))
+        var mapping = createTransforms(for: referenced, state: state)
         if let nested = referenced as? DOM.SVG {
             guard nested.hasViewport(for: use) else { return nil }
             mapping += Self.viewportTransform(
@@ -678,6 +690,31 @@ extension LayerTree.Builder {
         static let maxSteps = 250_000
         private(set) var steps = 0
         private var reportedPartialPaintBounds = false
+        private var fillBoxes = [FillBoxKey: LayerTree.Rect?]()
+        private var fillBoxNesting = 0
+
+        /// The size of text is the one thing a `use` usually changes about a box.
+        private struct FillBoxKey: Hashable {
+            let element: ObjectIdentifier
+            let fontSize: DOM.Float?
+        }
+
+        /// SwiftDraw fork change. The box `transform-box` refers to. The box of a group depends on those inside it,
+        /// so each is measured once, and the nesting is bounded as this recurses.
+        func fillBox(
+            of element: DOM.GraphicsElement,
+            fontSize: DOM.Float?,
+            measure: () -> LayerTree.Rect?
+        ) -> LayerTree.Rect? {
+            let key = FillBoxKey(element: ObjectIdentifier(element), fontSize: fontSize)
+            if let known = fillBoxes[key] { return known }
+            fillBoxNesting += 1
+            defer { fillBoxNesting -= 1 }
+            guard SVGResourceBudget.allows(.recursiveDepth, fillBoxNesting), fillBoxNesting <= 16 else { return nil }
+            let box = measure()
+            fillBoxes[key] = .some(box)
+            return box
+        }
 
         func reportPartialPaintBounds() {
             guard !reportedPartialPaintBounds, SVGResourceBudget.spend(0) else { return }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80" viewBox="0 0 240 80">
+  <title>Colour functions of CSS Color 4 and 5</title>
+  <rect x="5" y="5" width="30" height="30" fill="rgb(20% 40% 80%)"/>
+  <rect x="45" y="5" width="30" height="30" fill="rgb(51 102 204 / 50%)"/>
+  <rect x="85" y="5" width="30" height="30" fill="hsl(220deg 60% 50%)"/>
+  <rect x="125" y="5" width="30" height="30" fill="hwb(220 20% 20%)"/>
+  <rect x="165" y="5" width="30" height="30" style="fill:lab(50 20 -40)"/>
+  <rect x="205" y="5" width="30" height="30" style="fill:lch(60% 40 140)"/>
+  <rect x="5" y="45" width="30" height="30" style="fill:oklab(.6 .1 .05)"/>
+  <rect x="45" y="45" width="30" height="30" style="fill:oklch(60% .12 260)"/>
+  <rect x="85" y="45" width="30" height="30" style="fill:color(srgb .8 .4 .2)"/>
+  <rect x="125" y="45" width="30" height="30" style="fill:color-mix(in srgb, #36c 30%, gold)"/>
+  <rect x="165" y="45" width="30" height="30" style="color-scheme:light;fill:light-dark(#393, red)"/>
+  <rect x="205" y="45" width="30" height="30" style="fill:#36c8"/>
+</svg>

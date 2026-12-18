@@ -130,6 +130,9 @@ public struct SVG: Hashable, Sendable {
         /// SwiftDraw fork change. Select print CSS instead of screen CSS when loading this
         /// drawing and its embedded SVGs. PDF export preserves the option chosen at load time.
         public static var printMedia: Options { Options(rawValue: 1 << 2) }
+        /// SwiftDraw fork change. Draw for a dark page: `prefers-color-scheme: dark` matches, and
+        /// `light-dark()` gives its second colour, in this drawing and its embedded SVGs.
+        public static var darkColorScheme: Options { Options(rawValue: 1 << 3) }
 
         public static var `default`: Options { [] }
     }
@@ -249,6 +252,9 @@ public struct SVG: Sendable {
         /// SwiftDraw fork change. Select print CSS instead of screen CSS when loading this
         /// drawing and its embedded SVGs. PDF export preserves the option chosen at load time.
         public static var printMedia: Options { Options(rawValue: 1 << 2) }
+        /// SwiftDraw fork change. Draw for a dark page: `prefers-color-scheme: dark` matches, and
+        /// `light-dark()` gives its second colour, in this drawing and its embedded SVGs.
+        public static var darkColorScheme: Options { Options(rawValue: 1 << 3) }
 
         public static var `default`: Options { [] }
     }

@@ -63,6 +63,7 @@ extension LayerTree {
             var total = 0
             var hasBlends = false
             var hasBackdropBlends = false
+            var hasFixedStrokes = false
         }
         private let active = Active()
 
@@ -167,7 +168,9 @@ extension LayerTree {
         }
 
         func makeLayer() -> Layer {
-            makeLayer(svg: svg, inheriting: State())
+            let root = makeLayer(svg: svg, inheriting: State())
+            if active.hasFixedStrokes { Self.applyFixedStrokes(in: root) }
+            return root
         }
 
         /// Each embedded document has its own backdrop, even inside a deferred filter image.
@@ -364,7 +367,8 @@ extension LayerTree {
             guard let filters = makeFilters(for: attributes, with: state) else { return nil }
             let l = Layer()
             l.class = element.class
-            l.transform = createTransforms(from: attributes)
+            l.transform = createTransforms(for: element, state: state)
+            let position = placeResources(of: element, attributes: attributes, on: l)
             l.mask = createMaskLayer(for: element, attributes: attributes, state: state)
             // clip-rule comes from the <clipPath> contents and objectBoundingBox units are resolved
             // here, so every clip reaches the renderers in user space (SVG 1.1 §14.3.5)
@@ -394,7 +398,29 @@ extension LayerTree {
                     contents = inner
                 }
             }
+            if let position {
+                guard SVGResourceBudget.consume(.layers, 1) else { return nil }
+                let inner = Layer()
+                inner.transform = [.translate(tx: -position.x, ty: -position.y)]
+                contents.appendContents(.layer(inner))
+                contents = inner
+            }
             return (l, contents)
+        }
+
+        /// The `x` and `y` of a `use` add a translation after its `transform` (SVG 2 §5.5), so they also move its
+        /// clip, mask and filter region. The instance is placed by itself, which a caller undoes with the result.
+        private func placeResources(
+            of element: DOM.GraphicsElement,
+            attributes: DOM.PresentationAttributes,
+            on layer: Layer
+        ) -> LayerTree.Point? {
+            guard let use = element as? DOM.Use, (use.x ?? 0) != 0 || (use.y ?? 0) != 0,
+                attributes.clipPath != nil || attributes.mask != nil || attributes.filter?.isEmpty == false
+            else { return nil }
+            let position = LayerTree.Point(use.x ?? 0, use.y ?? 0)
+            layer.transform.append(.translate(tx: position.x, ty: position.y))
+            return position
         }
 
         /// Leaf paints only. The layer walk schedules groups, switches and uses.
@@ -527,7 +553,7 @@ extension LayerTree {
             let contentUnits = mask.maskContentUnits ?? .userSpaceOnUse
             let bounds =
                 (regionUnits == .objectBoundingBox || contentUnits == .objectBoundingBox)
-                ? makeBoundingBox(for: element, state: state) : nil
+                ? makeResourceBox(for: element, state: state) : nil
             // a bounding box that cannot be measured (text without CoreText): ignore the mask
             if contentUnits == .objectBoundingBox && bounds == nil { return nil }
 
@@ -735,6 +761,8 @@ extension LayerTree.Builder {
         } else {
             dashes = makeDashPattern(with: state, shape: shape, pathLength: pathLength)
         }
+        let isFixed = state.hasFixedStroke && stroke != .color(.none)
+        if isFixed { active.hasFixedStrokes = true }
         return LayerTree.StrokeAttributes(
             color: stroke,
             width: state.strokeWidth,
@@ -744,6 +772,7 @@ extension LayerTree.Builder {
             dashArray: dashes.lengths,
             dashOffset: dashes.offset,
             dashComponentCount: dashes.components,
+            isFixed: isFixed,
             opacity: state.strokeOpacity
         )
     }
@@ -828,8 +857,10 @@ extension LayerTree.Builder {
             return ([], 0, 0)
         }
         guard SVGResourceBudget.consume(.pathSegments, count) else { return ([], 0, 0) }
-        let offset = calibrated(state.strokeDashOffset)
-        return (lengths, offset.isFinite ? offset : 0, count)
+        // Core Graphics steps through the phase one dash at a time, and never gets there from beyond 2^53
+        var offset = Double(calibrated(state.strokeDashOffset))
+        if abs(offset) > 1000 * period { offset.formTruncatingRemainder(dividingBy: period) }
+        return (lengths, offset.isFinite ? LayerTree.Float(offset) : 0, count)
     }
 
     /// SVG 1.1 §11.2: a paint server that resolves wins; otherwise the fallback colour (`none` paints nothing).
@@ -893,20 +924,23 @@ extension LayerTree.Builder {
         }
     }
 
-    /// What a gradient paints: the gradient itself, or a solid colour when it has a single stop.
+    /// What a gradient paints: the gradient itself, or a solid colour when it has a single stop or no length.
     enum GradientPaint {
         case linear(LayerTree.LinearGradient)
         case radial(LayerTree.RadialGradient)
         case color(LayerTree.Color)
     }
 
-    /// nil for a missing gradient, an invalid radius or a gradient without stops.
+    /// nil for a missing gradient or an invalid radius.
     func makeGradientPaint(for gradientId: URL) -> GradientPaint? {
         guard let id = gradientId.fragmentID else { return nil }
         if let element = definitions.linearGradients[id] {
             let stops = makeGradientStops(for: makeGradientChain(from: .linear(element)))
-            if let color = singleStopColor(stops) { return .color(color) }
-            return makeGradient(for: element).map(GradientPaint.linear)
+            if let color = solidColor(stops) { return .color(color) }
+            guard let gradient = makeGradient(for: element) else { return nil }
+            // SwiftDraw fork change. SVG 1.1 §13.2.2: equal end points paint the colour of the last stop.
+            if gradient.start == gradient.end, let color = solidColor(stops.suffix(1)) { return .color(color) }
+            return .linear(gradient)
         } else if let element = definitions.radialGradients[id] {
             return makeRadialPaint(for: element)
         }
@@ -914,9 +948,10 @@ extension LayerTree.Builder {
     }
 
     // SVG 1.1 §13.2.4: a gradient with a single stop paints the colour of that stop.
-    private func singleStopColor(_ stops: [LayerTree.Gradient.Stop]) -> LayerTree.Color? {
-        guard stops.count == 1, let stop = stops.first else { return nil }
-        return stop.color.withMultiplyingAlpha(stop.opacity)
+    // SwiftDraw fork change. One without stops paints nothing, also where the paint has a fallback colour.
+    private func solidColor(_ stops: some Collection<LayerTree.Gradient.Stop>) -> LayerTree.Color? {
+        guard let stop = stops.first else { return LayerTree.Color.none }
+        return stops.count == 1 ? stop.color.withMultiplyingAlpha(stop.opacity) : nil
     }
 
     func makeTextAttributes(with state: State) -> LayerTree.TextAttributes {
@@ -1208,7 +1243,7 @@ extension LayerTree.Builder {
     private func makeRadialPaint(for element: DOM.RadialGradient) -> GradientPaint? {
         let chain = makeGradientChain(from: .radial(element))
         let stops = makeGradientStops(for: chain)
-        guard !stops.isEmpty else { return nil }
+        guard !stops.isEmpty else { return solidColor(stops).map(GradientPaint.color) }
 
         let units = Self.createUnits(from: chain.lazy.compactMap(\.units).first)
         // as in WebKit, percentages resolve in the viewport the referenced gradient is defined in,
@@ -1223,7 +1258,7 @@ extension LayerTree.Builder {
         // SVG 1.1 §13.2.3: cx, cy, r default to 50%; fx, fy to cx, cy; fr (SVG 2) to 0%
         let endRadius = geometry.length("r", \.r) ?? geometry.diagonal(0.5)
         guard endRadius.isFinite, endRadius >= 0 else { return nil }
-        if let color = singleStopColor(stops) { return .color(color) }
+        if let color = solidColor(stops) { return .color(color) }
 
         let cx = geometry.x("cx", \.cx) ?? geometry.width(0.5)
         let cy = geometry.y("cy", \.cy) ?? geometry.height(0.5)
@@ -1510,6 +1545,9 @@ extension LayerTree.Builder {
         var metrics = DOM.FontMetrics()
         var fontUsage: FontUsage?
         var fontSize: DOM.Float { metrics.size }
+        // SwiftDraw fork change. The opacity of the spans between a text element and its characters. It is not
+        // a property, as the paints below stay those that descendants inherit.
+        var spanOpacity: DOM.Float = 1
         var textOverflow: TextOverflow = []
         /// The numeric weight, with `bolder` and `lighter` already resolved
         var fontWeight: Int { metrics.weight }
@@ -1555,6 +1593,7 @@ extension LayerTree.Builder {
         var markerEnd: DOM.URL?
         var paintOrder: DOM.PaintOrder
         var shapeRendering: DOM.ShapeRendering = .auto
+        var hasFixedStroke = false
 
         /// Transparent labels can still size an enclosing filter. Layout and resource checks
         /// continue, but a missing label in this instance cannot remove any visible paint.
@@ -1736,6 +1775,7 @@ extension LayerTree.Builder {
         state.markerMid = attributes.markerMid ?? existing.markerMid
         state.markerEnd = attributes.markerEnd ?? existing.markerEnd
         state.paintOrder = attributes.paintOrder ?? existing.paintOrder
+        state.hasFixedStroke = attributes.vectorEffect == .nonScalingStroke
         state.shapeRendering = existing.shapeRendering
         if let hint = attributes.shapeRendering, hint != .inherit {
             state.shapeRendering = hint
@@ -1761,6 +1801,10 @@ extension LayerTree.Builder {
 
         case let .translate(tx, ty):
             return [.translate(tx: Float(tx), ty: Float(ty))]
+
+        case .translateBox:
+            // no reference box here
+            return []
 
         case let .scale(sx, sy):
             return [.scale(sx: Float(sx), sy: Float(sy))]
@@ -1821,21 +1865,54 @@ extension LayerTree.Builder {
         origin: DOM.TransformOrigin?,
         viewport: LayerTree.Size
     ) -> [LayerTree.Transform] {
-        let transform = createTransforms(from: transforms)
+        let box = LayerTree.Rect(x: 0, y: 0, width: viewport.width, height: viewport.height)
+        return createTransforms(from: transforms, origin: origin, box: box)
+    }
+
+    private static func createTransforms(
+        from transforms: [DOM.Transform],
+        origin: DOM.TransformOrigin?,
+        box: LayerTree.Rect
+    ) -> [LayerTree.Transform] {
+        let transform = createTransforms(
+            from: transforms.map {
+                guard case .translateBox(let x, let y) = $0 else { return $0 }
+                return .translate(tx: x * box.width, ty: y * box.height)
+            }
+        )
         guard !transform.isEmpty, let origin else { return transform }
-        let x = origin.x.resolved(against: viewport.width)
-        let y = origin.y.resolved(against: viewport.height)
+        let x = box.x + origin.x.resolved(against: box.width)
+        let y = box.y + origin.y.resolved(against: box.height)
         guard x.isFinite, y.isFinite, x != 0 || y != 0 else { return transform }
         return [.translate(tx: x, ty: y)] + transform + [.translate(tx: -x, ty: -y)]
     }
 
-    /// The `transform` of an element's cascade around its `transform-origin`, with percentages of the root viewport.
-    func createTransforms(from attributes: DOM.PresentationAttributes) -> [LayerTree.Transform] {
-        Self.createTransforms(
-            from: attributes.transform ?? [],
+    /// The `transform` of an element's cascade around its `transform-origin`, with percentages of the root viewport
+    /// or of `fillBox`, which is only measured when `transform-box` asks for it.
+    func createTransforms(
+        from attributes: DOM.PresentationAttributes,
+        fillBox: () -> LayerTree.Rect? = { nil }
+    ) -> [LayerTree.Transform] {
+        guard let transform = attributes.transform, !transform.isEmpty else { return [] }
+        if attributes.transformBox == .fillBox, let box = fillBox() {
+            // the initial origin is the corner of the box
+            let origin = attributes.transformOrigin ?? .init(x: .length(0), y: .length(0))
+            return Self.createTransforms(from: transform, origin: origin, box: box)
+        }
+        return Self.createTransforms(
+            from: transform,
             origin: attributes.transformOrigin,
             viewport: userSpaceViewport(nil)
         )
+    }
+
+    /// With the `transform-box` of an element. `state` is needed for the size of text.
+    func createTransforms(for element: DOM.GraphicsElement, state: State?) -> [LayerTree.Transform] {
+        createTransforms(from: DOM.presentationAttributes(for: element, styles: svg.styles)) {
+            measurement.fillBox(of: element, fontSize: state?.fontSize) {
+                makeBoundingBox(for: element, state: state)
+            }
+        }
     }
 }
 

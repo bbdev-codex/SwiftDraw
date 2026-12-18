@@ -55,6 +55,17 @@ package extension DOM {
         }
     }
 
+    /// SwiftDraw fork change. SVG 2 §8.13. The other effects are still at risk there, and no browser has them.
+    enum VectorEffect: String, Sendable {
+        case none
+        case nonScalingStroke = "non-scaling-stroke"
+
+        init?(css: String) {
+            let value = XMLParser.Attributes.removingImportant(from: css)
+            self.init(rawValue: value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        }
+    }
+
     /// SVG 2 §13.10.1. Keep explicit inheritance distinct from a missing
     /// declaration so it can override an earlier hint on the same element.
     enum ShapeRendering: String, Sendable {
@@ -125,9 +136,12 @@ package extension DOM {
         /// CSS `letter-spacing` and `word-spacing`; `normal` is a length of 0
         package var letterSpacing: DashLength?
         package var wordSpacing: DashLength?
+        package var whiteSpace: WhiteSpace?
+        package var textTransform: TextTransform?
 
         package var transform: [DOM.Transform]?
         package var transformOrigin: DOM.TransformOrigin?
+        package var transformBox: DOM.TransformBox?
         package var clipPath: DOM.URL?
         package var clipRule: DOM.FillRule?
         package var mask: DOM.URL?
@@ -143,6 +157,7 @@ package extension DOM {
         package var markerEnd: DOM.URL?
         package var paintOrder: DOM.PaintOrder?
         package var shapeRendering: DOM.ShapeRendering?
+        package var vectorEffect: DOM.VectorEffect?
 
         package var stopColor: DOM.Color?
         package var stopOpacity: DOM.Float?
@@ -292,8 +307,11 @@ extension DOM.PresentationAttributes {
             case "baseline-shift" where source.baselineShift == nil: baselineShift = nil
             case "letter-spacing" where source.letterSpacing == nil: letterSpacing = nil
             case "word-spacing" where source.wordSpacing == nil: wordSpacing = nil
+            case "white-space" where source.whiteSpace == nil: whiteSpace = nil
+            case "text-transform" where source.textTransform == nil: textTransform = nil
             case "transform" where source.transform == nil: transform = nil
             case "transform-origin" where source.transformOrigin == nil: transformOrigin = nil
+            case "transform-box" where source.transformBox == nil: transformBox = nil
             case "clip-path" where source.clipPath == nil: clipPath = nil
             case "clip-rule" where source.clipRule == nil: clipRule = nil
             case "mask" where source.mask == nil: mask = nil
@@ -306,6 +324,7 @@ extension DOM.PresentationAttributes {
             case "marker-end" where source.markerEnd == nil: markerEnd = nil
             case "paint-order" where source.paintOrder == nil: paintOrder = nil
             case "shape-rendering" where source.shapeRendering == nil: shapeRendering = nil
+            case "vector-effect" where source.vectorEffect == nil: vectorEffect = nil
             case "stop-color" where source.stopColor == nil: stopColor = nil
             case "stop-opacity" where source.stopOpacity == nil: stopOpacity = nil
             default: continue
@@ -355,9 +374,12 @@ extension DOM.PresentationAttributes {
         merged.baselineShift = att.baselineShift ?? baselineShift
         merged.letterSpacing = att.letterSpacing ?? letterSpacing
         merged.wordSpacing = att.wordSpacing ?? wordSpacing
+        merged.whiteSpace = att.whiteSpace ?? whiteSpace
+        merged.textTransform = att.textTransform ?? textTransform
 
         merged.transform = att.transform ?? transform
         merged.transformOrigin = att.transformOrigin ?? transformOrigin
+        merged.transformBox = att.transformBox ?? transformBox
         merged.clipPath = att.clipPath ?? clipPath
         merged.clipRule = att.clipRule ?? clipRule
         merged.mask = att.mask ?? mask
@@ -371,6 +393,7 @@ extension DOM.PresentationAttributes {
         merged.markerEnd = att.markerEnd ?? markerEnd
         merged.paintOrder = att.paintOrder ?? paintOrder
         merged.shapeRendering = att.shapeRendering ?? shapeRendering
+        merged.vectorEffect = att.vectorEffect ?? vectorEffect
 
         merged.stopColor = att.stopColor ?? stopColor
         merged.stopOpacity = att.stopOpacity ?? stopOpacity

@@ -34,7 +34,8 @@ import Foundation
 extension XMLParser {
 
     func parseText(_ att: any AttributeParser, element: XML.Element) throws -> DOM.Text? {
-        let whiteSpace = parseWhiteSpace(element, att: att) ?? .collapse
+        let whiteSpace = lengthContext.font.whiteSpace
+        lengthContext.continuesWord = false
         if element.children.contains(where: { $0.name == "textPath" }) {
             var omitted = [DOM.Text.Section]()
             let sections = try parseTextSections(element, whiteSpace: whiteSpace, omitted: &omitted)
@@ -92,7 +93,7 @@ extension XMLParser {
         }
         for node in element.nodes {
             if case .element(let child) = node, child.name == "textPath" {
-                guard let path = try parseTextPath(child, inheriting: whiteSpace) else { continue }
+                guard let path = try parseTextPath(child) else { continue }
                 guard path.path != nil || path.href != nil,
                     DOM.TextRun.hasContent(path.runs, includingMissing: false)
                 else {
@@ -110,14 +111,14 @@ extension XMLParser {
     }
 
     /// A `<textPath>` with its runs of text and `<tspan>`, or nil when it has no characters to draw.
-    func parseTextPath(_ e: XML.Element, inheriting whiteSpace: DOM.WhiteSpace = .collapse) throws -> DOM.TextPath? {
+    func parseTextPath(_ e: XML.Element) throws -> DOM.TextPath? {
         let att = try parseAttributes(e)
         let inheritedFont = lengthContext.font
         defer { lengthContext.font = inheritedFont }
         lengthContext.font = try textFont(e)
         let runs = DOM.TextRun.collapsingWhitespace(
             try parseTextRuns(e),
-            whiteSpace: parseWhiteSpace(e, att: att) ?? whiteSpace
+            whiteSpace: lengthContext.font.whiteSpace
         )
         guard DOM.TextRun.hasContent(runs) else { return nil }
 
@@ -160,7 +161,7 @@ extension XMLParser {
     private func parseTextRun(_ node: XML.Element.Node) throws -> DOM.TextRun? {
         switch node {
         case .text(let text):
-            return .text(text)
+            return .text(transformed(text))
         case .element(let child) where ["tspan", "a", "tref"].contains(child.name):
             return .span(try parseTextSpan(child))
         case .element:
@@ -186,7 +187,7 @@ extension XMLParser {
 
         let span = DOM.TextSpan()
         try applyTextContentAttributes(of: e, att: att, to: span)
-        span.whiteSpace = parseWhiteSpace(e, att: att)
+        span.whiteSpace = lengthContext.font.whiteSpace
         if e.name == "tref" {
             if DOM.presentationAttributes(for: span, styles: []).display == DOM.DisplayMode.none { return span }
             if let runs = try referencedText(att) {
@@ -230,29 +231,21 @@ extension XMLParser {
                 text.append(value)
             }
         }
-        return text.isEmpty ? [] : [.text(text)]
+        return text.isEmpty ? [] : [.text(transformed(text))]
     }
 
-    /// CSS `white-space`, else `xml:space`; nil when neither is set, and the parent's applies.
-    func parseWhiteSpace(_ e: XML.Element, att: any AttributeParser) -> DOM.WhiteSpace? {
-        if let value = try? att.parseString("white-space") {
-            switch XMLParser.Attributes.removingImportant(from: value).trimmingCharacters(in: .whitespaces).lowercased()
-            {
-            case "pre", "pre-wrap", "break-spaces":
-                return .preserve
-            case "normal", "nowrap", "pre-line":
-                return .collapse
-            default:
-                break
-            }
-        }
-        switch e.attributes["xml:space"]?.trimmingCharacters(in: .whitespaces) {
-        case "preserve":
-            return .preserve
-        case "default":
-            return .collapse
-        default:
-            return nil
+    /// SwiftDraw fork change. The `text-transform` of the element whose font is current
+    private func transformed(_ text: String) -> String {
+        lengthContext.font.textTransform.applied(to: text, continuesWord: &lengthContext.continuesWord)
+    }
+
+    /// SwiftDraw fork change. `xml:space` is the `white-space` of an element without that property (SVG 2 §5.11.4).
+    /// Like the property it applies to the text of every descendant.
+    static func xmlSpace(in attributes: [String: String]) -> DOM.WhiteSpace? {
+        switch attributes["xml:space"]?.trimmingCharacters(in: .whitespaces) {
+        case "preserve": .preserve
+        case "default": .collapse
+        default: nil
         }
     }
 

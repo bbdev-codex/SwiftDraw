@@ -129,7 +129,8 @@ identifies the `resource` and effective `limit` without including document text.
 The layer builder walks groups, `use` targets and selected `switch` branches
 with explicit stacks. A pending instance keeps its cycle guard through its
 last local filter image. Clip intersections and object bounds use their own
-stacks. Measuring a box still stops at 32 levels. If any child is unknown,
+stacks. Measuring a box still stops at 32 levels. Boxes for `transform-box:
+fill-box` that depend on each other stop at `maxRecursiveDepth`. If any child is unknown,
 a clip or mask cannot rely on the partial box. A context paint may use the
 known siblings and report a warning. Checking conditional attributes spends
 work on each visit, including rejected choices in a reused `switch`.
@@ -274,14 +275,34 @@ pixels incur additional area work.
 
 | Drawing operation | Device pixels per work unit |
 | --- | ---: |
-| Path fill or stroke | 512 |
+| Opaque path fill or stroke | 512 |
+| Translucent path fill or stroke | 128 |
 | Vector clip or stroked outline clip | 256 |
 | Image draw, gradient or opacity group | 64 |
 | Transformed pattern tile | 64 |
 
-Gradients cover the clip and charge one additional unit per stop. Patterns also
-charge the number of tiles touching the clip. These work charges accumulate even
-when siblings reuse surface capacity.
+Gradients cover the clip and charge one additional unit per stop. These work
+charges accumulate even when siblings reuse surface capacity.
+
+An opacity group pays for the bounds of what it paints, and reserves a surface of that
+size. The renderer reads ahead to find them, once for a group and everything inside it.
+In a bitmap the layer gets the same bounds, so a chart can have thousands of translucent
+marks. A PDF page stores them with each group. A filter or a gradient inside a group can
+reach as far as the clip.
+
+Core Graphics records the contents of a pattern once and repeats them for each tile,
+in a bitmap as well as whenever the PDF is drawn. Each fill therefore pays for the
+contents of every tile it shows, at one unit per drawing command plus the area and
+edges it covers. Tiles with patterns inside them multiply. Five levels with four fills
+each fit in 1.5 KB and ask for hours of drawing, so the fill fails before it starts.
+
+Area alone does not bound a path. Core Graphics sorts the edges that start on a row of
+pixels and visits every active edge at each crossing, so a path of 64 KB that folds over
+itself can keep it busy for over a minute. SwiftDraw estimates those visits from the number,
+height and overlap of the edges, and charges one work unit for 128 of them. This covers
+fills, strokes with their joins, caps and dashes, and clips. It stays small for ordinary
+artwork. [CGRasterWork](../SwiftDraw/Sources/Renderer/CGRasterWork.swift) is fitted to the
+behaviour of macOS 27.2, so check it again when the platform's rasterizer changes.
 
 The renderer reserves six passes per pixel for a Gaussian blur. For linear-light interpolation
 of mixed colours it charges another eighteen passes, one floating-point plane and two scanlines
@@ -357,8 +378,11 @@ region and device limits. The work and surface budgets include that expanded are
   files and embedded images. It verifies the checksum and length and rejects truncated,
   concatenated and trailing data. Each 16 KiB chunk shares the enclosing document's byte
   allowance. The expanded bytes go through the same prolog and XML checks as ordinary SVG.
-- XML parsing rejects internal DTD subsets before handing data to Foundation. Common SVG
-  `PUBLIC` and `SYSTEM` declarations are accepted with external entity resolution disabled.
+- Older exports declare [entities in an internal DTD subset](../Samples.bundle/entities.svg).
+  SwiftDraw replaces references to them before handing data to Foundation, so that no expansion
+  escapes the limits. The expanded document counts towards `maxXMLBytes`, entities can refer to
+  each other up to 16 levels deep, and a cycle makes the document invalid. `PUBLIC` and `SYSTEM`
+  declarations are accepted. External entities and external subsets are never read.
 - Embedded resources are read from data URLs. SVG image and font references do not authorize
   file reads or network requests. Loading the outer document is a separate caller responsibility.
   Only a fragment such as `#mark` resolves a local definition. A reference such as `icons.svg#mark`

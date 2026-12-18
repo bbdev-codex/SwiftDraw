@@ -146,5 +146,7 @@ package extension DOM {
         package var fonts: [DOM.FontFace] = []
         // every rule in source order, including selectors `attributes` cannot key
         package var rules: [Rule] = []
+        // SwiftDraw fork change. In source order; the last of a name counts.
+        package var keyframes: [Keyframes] = []
     }
 }

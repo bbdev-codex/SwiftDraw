@@ -97,22 +97,74 @@ package extension DOM {
                 return
             }
             var lines = Self()
-            var tokens = value[...]
-            while let start = tokens.firstIndex(where: { !$0.isWhitespace }) {
-                let end = tokens[start...].firstIndex(where: \.isWhitespace) ?? tokens.endIndex
+            let tokens = DOM.StyleSheet.ComplexSelector.splitTopLevel(
+                value.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+                separator: " "
+            )
+            for token in tokens {
                 let line: Self
-                switch tokens[start..<end] {
+                switch token {
                 case "underline": line = .underline
                 case "overline": line = .overline
                 case "line-through": line = .lineThrough
-                case "solid", "blink": line = []
-                default: return nil
+                default:
+                    guard Self.isAppearance(token) else { return nil }
+                    line = []
                 }
                 if !line.isEmpty, !lines.insert(line).inserted { return nil }
-                tokens = tokens[end...]
             }
             guard !lines.isEmpty else { return nil }
             self = lines
+        }
+
+        /// SwiftDraw fork change. The shorthand can add a style, a thickness and a colour (CSS Text Decoration 4 §2).
+        /// Every line is drawn solid in the paint of its text, as WebKit draws those of SVG text.
+        private static func isAppearance(_ token: String) -> Bool {
+            switch token {
+            case "none": false
+            case "solid", "double", "dotted", "dashed", "wavy", "blink", "auto", "from-font", "currentcolor": true
+            default: XMLParser.CSSMath.isLength(token) || (try? XMLParser().parseFill(token).getColor()) != nil
+            }
+        }
+    }
+
+    /// SwiftDraw fork change. `text-transform` (CSS Text 3 §2.1) without the width and kana forms.
+    enum TextTransform: String, Sendable {
+        case none, uppercase, lowercase, capitalize
+
+        init?(css: String) {
+            let value = XMLParser.Attributes.removingImportant(from: css)
+            self.init(rawValue: value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        }
+
+        /// - Parameter continuesWord: whether a letter before the text belongs to the same word, updated for the next one
+        func applied(to text: String, continuesWord: inout Bool) -> String {
+            defer {
+                if let last = text.last { continuesWord = Self.isInWord(last) }
+            }
+            switch self {
+            case .none: return text
+            case .uppercase: return text.uppercased()
+            case .lowercase: return text.lowercased()
+            case .capitalize:
+                var result = ""
+                var isInWord = continuesWord
+                for character in text {
+                    if !isInWord, character.isLetter {
+                        result.append(character.unicodeScalars.first!.properties.titlecaseMapping)
+                        result.unicodeScalars.append(contentsOf: character.unicodeScalars.dropFirst())
+                    } else {
+                        result.append(character)
+                    }
+                    isInWord = Self.isInWord(character)
+                }
+                return result
+            }
+        }
+
+        /// The letters, digits and marks that UAX #29 keeps together
+        private static func isInWord(_ character: Character) -> Bool {
+            character.isLetter || character.isNumber || "'’_.".contains(character)
         }
     }
 
@@ -216,7 +268,7 @@ package extension DOM {
         /// `textLength` and `lengthAdjust`: the advance the span's characters are fitted to
         package var textLength: Coordinate?
         package var lengthAdjust: LengthAdjust?
-        /// `xml:space` or CSS `white-space` of the span; nil inherits
+        /// `xml:space` or CSS `white-space` in effect on the span; nil is that of the text around it
         package var whiteSpace: WhiteSpace?
 
         package init(runs: [TextRun] = []) {
@@ -234,9 +286,17 @@ package extension DOM {
 
     /// How white space in character data is handled: `xml:space="default"` (CSS `white-space: normal`)
     /// collapses it, `xml:space="preserve"` (`white-space: pre`) keeps every space.
-    enum WhiteSpace: Equatable {
+    enum WhiteSpace: Equatable, Sendable {
         case collapse
         case preserve
+
+        init?(css: String) {
+            switch css.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "pre", "pre-wrap", "break-spaces": self = .preserve
+            case "normal", "nowrap", "pre-line": self = .collapse
+            default: return nil
+            }
+        }
     }
 
     /// Character data and `<tspan>` elements, in document order

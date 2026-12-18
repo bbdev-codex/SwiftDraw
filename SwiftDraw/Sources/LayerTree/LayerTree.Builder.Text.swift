@@ -233,6 +233,8 @@ extension LayerTree.Builder {
         } else if state.opacity == 0 || parent.opacity == 0 {
             state.opacity = 0
             state.visibility = .hidden
+        } else {
+            state.spanOpacity = parent.spanOpacity * state.opacity
         }
         return state
     }
@@ -334,7 +336,7 @@ extension LayerTree.Builder {
             for run in runs {
                 switch run {
                 case .text(let string):
-                    let style = TextRunStyle(state, scope: scope)
+                    let style = TextRunStyle(state.applyingSpanOpacity(), scope: scope)
                     let start = characters.count
                     for character in string {
                         // SVG 2 §11.5.2. Single-line layout never breaks at

@@ -64,7 +64,7 @@ extension LayerTree.Builder {
         else { return nil }
 
         let path = shape.equivalentPath
-        let transform = createTransforms(from: DOM.presentationAttributes(for: element, styles: svg.styles))
+        let transform = createTransforms(for: element, state: nil)
         guard !transform.isEmpty else { return (path, element.pathLength) }
         return (path.applying(matrix: transform.toMatrix()), element.pathLength)
     }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60" viewBox="0 0 160 60">
+  <title>CSS-wide keywords win the cascade</title>
+  <style>
+    rect { fill: #c33; stroke: #000; stroke-width: 4 }
+    .inherit { fill: inherit; stroke: none }
+    .initial { fill: initial; stroke: initial }
+    .unset { fill: unset; stroke: #36c }
+  </style>
+  <g fill="#393">
+    <rect class="inherit" x="10" y="10" width="40" height="40"/>
+    <rect class="initial" x="60" y="10" width="40" height="40"/>
+    <rect class="unset" x="110" y="10" width="40" height="40"/>
+  </g>
+</svg>

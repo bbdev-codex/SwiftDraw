@@ -64,6 +64,8 @@ package extension DOM {
         package var style = DOM.FontStyle.normal
         package var writingMode = DOM.WritingMode.horizontal
         package var orientation = DOM.TextOrientation.mixed
+        package var whiteSpace = DOM.WhiteSpace.collapse
+        package var textTransform = DOM.TextTransform.none
         package var size: Float
         package private(set) var sizeOverflow = false
         package private(set) var height = Height.normal
@@ -124,6 +126,8 @@ package extension DOM {
                 style: attributes.fontStyle,
                 writingMode: attributes.writingMode,
                 orientation: attributes.textOrientation,
+                whiteSpace: attributes.whiteSpace,
+                textTransform: attributes.textTransform,
                 in: document,
                 isRoot: isRoot
             )
@@ -137,6 +141,8 @@ package extension DOM {
             style: DOM.FontStyle? = nil,
             writingMode: DOM.WritingMode? = nil,
             orientation: DOM.TextOrientation? = nil,
+            whiteSpace: DOM.WhiteSpace? = nil,
+            textTransform: DOM.TextTransform? = nil,
             in document: DocumentLengths,
             isRoot: Bool = false
         ) -> Self {
@@ -146,6 +152,8 @@ package extension DOM {
             if let style { result.style = style }
             if let writingMode { result.writingMode = writingMode }
             if let orientation { result.orientation = orientation }
+            if let whiteSpace { result.whiteSpace = whiteSpace }
+            if let textTransform { result.textTransform = textTransform }
             if let specified {
                 let computed = specified.checkedSize(inheriting: self, document: document)
                 result.sizeOverflow = computed == nil

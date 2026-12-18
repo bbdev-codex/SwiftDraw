@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50" viewBox="0 0 200 50">
+  <title>Media and feature queries</title>
+  <style>
+    rect { fill: #c33 }
+    @media (min-width: 150px) and (max-width: 400px) { .width { fill: #393 } }
+    @media (prefers-color-scheme: dark) { .scheme { fill: #000 } }
+    @media not print { .scheme { fill: #393 } }
+    @supports (fill: oklch(50% .1 140)) and (not (fill: nonsense)) { .supports { fill: #393 } }
+    @supports (display: nonsense) { .supports { fill: #000 } }
+    @media (orientation: landscape) { @supports (opacity: 1) { .nested { fill: #393 } } }
+  </style>
+  <rect class="width" x="10" y="10" width="30" height="30"/>
+  <rect class="scheme" x="60" y="10" width="30" height="30"/>
+  <rect class="supports" x="110" y="10" width="30" height="30"/>
+  <rect class="nested" x="160" y="10" width="30" height="30"/>
+</svg>

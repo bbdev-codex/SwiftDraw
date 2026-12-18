@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60" viewBox="0 0 160 60">
+  <title>A gradient without stops paints nothing, with or without a fallback colour</title>
+  <linearGradient id="linear"/><radialGradient id="radial"/>
+  <rect x="10" y="10" width="60" height="40" fill="url(#linear) red" stroke="#36c" stroke-width="4"/>
+  <rect x="90" y="10" width="60" height="40" fill="url(#radial)" stroke="#36c" stroke-width="4"/>
+</svg>

@@ -64,6 +64,17 @@ package extension XMLParser {
         percentageOf side: DOM.Float?,
         standalone: Bool = false
     ) throws -> DOM.Float? {
+        if CSSMath.isUsed(in: value) {
+            var isResolved = true
+            let result = CSSMath.evaluate(value) { number, unit in
+                let length = (try? resolvedDimension("1\(unit)", percentageOf: side, standalone: standalone)) ?? nil
+                if length == nil, unit == "%" { isResolved = false }
+                return length.map { number * Double($0) }
+            }
+            guard isResolved else { return nil }
+            guard let result, DOM.Float(result).isFinite else { throw Error.invalid }
+            return DOM.Float(result)
+        }
         // SwiftDraw fork change. Whitespace may surround a dimension but must
         // not separate its numeric part from the unit or percent sign.
         var scanner = Scanner(text: value.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -105,8 +116,9 @@ package extension XMLParser {
         percentages: inout Set<String>,
         initial: (source: XML.Element, value: DOM.Coordinate)? = nil
     ) throws -> DOM.Coordinate? {
-        guard let raw: String = try attributes.parseString(key) else { return nil }
-        guard let coordinate = try? resolvedDimension(raw, percentageOf: 1) else {
+        guard let raw = try attributes.parseString(key).map(CSSMath.simplify) else { return nil }
+        // A sum of a percentage and a length has no single unit to keep.
+        guard !CSSMath.isUsed(in: raw), let coordinate = try? resolvedDimension(raw, percentageOf: 1) else {
             guard let initial,
                 attributes.options.contains(.skipInvalidElements) || attributes.options.contains(.skipInvalidAttributes)
             else { throw Error.invalidAttribute(name: key, value: raw) }
@@ -165,6 +177,8 @@ package extension XMLParser {
             style: winner(\.fontStyle),
             writingMode: winner(\.writingMode),
             orientation: winner(\.textOrientation),
+            whiteSpace: winner(\.whiteSpace),
+            textTransform: winner(\.textTransform),
             in: lengthContext.document
         )
     }

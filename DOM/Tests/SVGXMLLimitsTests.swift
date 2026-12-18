@@ -25,20 +25,6 @@ struct SVGXMLLimitsTests {
         #expect(root.children.first?.nodes.count == 1)
     }
 
-    @Test(arguments: [String.Encoding.utf8, .utf16, .utf16BigEndian, .utf16LittleEndian, .utf32])
-    func refusesInternalSubsetsBeforeEntityResolution(encoding: String.Encoding) throws {
-        let xml = """
-            <?xml version="1.0"?><?label value="ignored"?>
-            <!-- comment -->
-            <!DOCTYPE svg [<!ENTITY label "sample">]>
-            <svg><text>&label;</text></svg>
-            """
-        let bytes = try #require(xml.data(using: encoding))
-        #expect(throws: DOMXMLParser.Error.self) {
-            _ = try XML.SAXParser.parse(data: bytes)
-        }
-    }
-
     @Test
     func acceptsUTF16() throws {
         let xml = try #require("<svg><text>東京</text></svg>".data(using: .utf16))

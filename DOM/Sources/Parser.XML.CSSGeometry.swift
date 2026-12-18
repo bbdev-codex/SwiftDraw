@@ -8,20 +8,27 @@ extension XMLParser {
     /// Keep selector matching and XML identifiers on the authored values.
     /// In particular, style substitution must never rewrite an image source,
     /// local fragment, accessibility label, path command or metadata.
-    private static let presentationProperties: Set<String> = [
+    static let presentationProperties: Set<String> = [
         "opacity", "display", "visibility", "color", "stroke", "stroke-width", "stroke-opacity",
         "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset",
         "fill", "fill-opacity", "fill-rule", "font-family", "font-size", "font-weight", "font-style",
         "text-anchor", "text-decoration", "text-decoration-line", "writing-mode", "text-orientation",
         "glyph-orientation-vertical", "direction", "unicode-bidi", "dominant-baseline", "alignment-baseline",
-        "baseline-shift", "letter-spacing", "word-spacing", "transform", "transform-origin",
+        "baseline-shift", "letter-spacing", "word-spacing", "white-space", "transform", "transform-box",
+        "transform-origin",
         "clip-path", "clip-rule", "mask", "mask-type", "color-interpolation", "filter", "overflow",
         "marker-start", "marker-mid", "marker-end", "paint-order", "shape-rendering", "stop-color",
-        "stop-opacity", "flood-color", "flood-opacity", "lighting-color",
+        "stop-opacity", "flood-color", "flood-opacity", "lighting-color", "vector-effect",
     ]
+
+    /// With those that only a style sheet or `style` attribute can set
+    static let stylesheetProperties = presentationProperties.union([
+        "background-color", "isolation", "line-height", "mix-blend-mode", "text-transform",
+    ])
 
     func presentationValues(of element: XML.Element) -> [String: String] {
         var values = element.attributes
+        if !element.children.isEmpty { values.merge(Self.settledAttributes(of: element)) { $1 } }
         substitutePresentationValues(in: &values, for: element)
         return values
     }
@@ -31,7 +38,7 @@ extension XMLParser {
         for (name, value) in values {
             // Exclude data URLs and large path data before scanning the value.
             guard name != "href", name != "xlink:href", name != "style", name != "d", name != "points",
-                CustomProperties.usesVariables(value),
+                CustomProperties.usesVariables(value) || CSSMath.isUsed(in: value),
                 Self.presentationProperties.contains(name) || acceptsGeometry(name, on: element.name)
             else { continue }
             if acceptsGeometry(name, on: element.name) {
@@ -77,6 +84,8 @@ extension XMLParser {
                 rules.append(Self.parseCSSDeclarations(Self.removeCSSComments(from: text)))
             }
         }
+        let settled = matcher.settledStyle(of: element)
+        if !settled.isEmpty { rules.append(settled) }
         var important = Set<String>()
         for rule in rules {
             // A mixed geometry rule can contain thousands of declarations
@@ -105,6 +114,8 @@ extension XMLParser {
         {
             return value
         }
+        // SwiftDraw fork change. Terms with unlike units resolve with the element, in `resolvedDimension`.
+        if CSSMath.isUsed(in: value), CSSMath.isLength(value) { return value }
         // None of the geometry properties inherits. An invalid computed
         // value resets the winning property, including any XML hint below it.
         guard property.computed || value.lowercased() == "auto" else { return nil }

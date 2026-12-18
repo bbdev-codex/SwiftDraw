@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="60" viewBox="none">
+  <title>An invalid viewBox counts as a missing one</title>
+  <rect x="5" y="5" width="40" height="50" fill="#36c"/>
+  <svg x="55" y="5" width="50" height="50" viewBox="0 0 10"><rect width="40" height="30" fill="#c63"/></svg>
+  <svg x="110" y="5" width="50" height="50" viewBox="0 0 10 10"><rect width="8" height="6" fill="#393"/></svg>
+</svg>

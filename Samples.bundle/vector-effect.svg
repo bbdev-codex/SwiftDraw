@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80" viewBox="0 0 60 20" fill="none" stroke="#36c">
+  <title>Strokes that keep the width and dashes of the viewport</title>
+  <path d="M3 5H27" stroke-width="4" vector-effect="non-scaling-stroke"/>
+  <g transform="scale(2 .5)"><path d="M1.5 24H13.5V34" stroke-width="4" vector-effect="non-scaling-stroke"/></g>
+  <path d="M35 4 55 16" stroke-width="3" stroke-dasharray="12 6" style="vector-effect:non-scaling-stroke"/>
+</svg>

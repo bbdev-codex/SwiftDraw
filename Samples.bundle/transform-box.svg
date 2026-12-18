@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60" viewBox="0 0 240 60">
+  <title>CSS transforms around the box of an element</title>
+  <style>
+    rect { fill: #36c; transform-box: fill-box; transform-origin: center }
+    .turn { transform: rotateZ(45deg) }
+    .move { transform: translate(25%, -25%) }
+    .size { transform: scale3d(1.5, .5, 1) }
+    .corner { transform: rotate(.0625turn); transform-origin: right bottom }
+    .view { transform: translateX(5%); transform-box: view-box }
+  </style>
+  <rect class="turn" x="15" y="15" width="28" height="28"/><rect class="move" x="60" y="20" width="28" height="28"/>
+  <rect class="size" x="110" y="15" width="28" height="28"/><rect class="corner" x="155" y="15" width="28" height="28"/>
+  <rect class="view" x="190" y="15" width="28" height="28"/>
+</svg>

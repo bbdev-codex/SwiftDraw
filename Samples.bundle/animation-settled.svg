@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60" viewBox="0 0 200 60">
+  <title>Finite animations that keep their last state, as the cards of many READMEs use</title>
+  <style>
+    @keyframes show { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes grow { 0% { width: 0 } 100% { width: 90px } }
+    .card { opacity: 0; animation: show 0s forwards }
+    .bar { width: 0; animation: grow 0s linear both }
+  </style>
+  <g class="card"><rect x="10" y="10" width="40" height="40" fill="#36c"/></g>
+  <rect class="bar" x="60" y="10" height="16" fill="#393"/>
+  <rect x="60" y="34" width="1" height="16" fill="#c63"><set attributeName="width" to="120" fill="freeze"/></rect>
+</svg>

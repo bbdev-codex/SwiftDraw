@@ -31,36 +31,6 @@
 
 import Foundation
 
-// SwiftDraw fork change. Media Queries 4 §2.1–3. Select static media types for the
-// entire load, including embedded SVGs. Feature queries are outside this subset.
-package extension DOM.StyleSheet {
-    enum Medium: String, Sendable { case screen, print }
-
-    @TaskLocal static var medium: Medium = .screen
-
-    static func matchesMedia(_ list: String) -> Bool {
-        guard SVGResourceBudget.spend(1 + list.utf8.count / 8) else { return false }
-        if list.allSatisfy(\.isWhitespace) { return true }
-        var active = false
-        let complete = ComplexSelector.forEachTopLevel(list, separator: ",", separatorWork: 16) { condition in
-            guard !active else { return }
-            let words = condition.lowercased().split(maxSplits: 2, whereSeparator: \.isWhitespace)
-            guard let type = words.last,
-                words.count == 1 || words.count == 2 && (words[0] == "not" || words[0] == "only")
-            else { return }
-            let match: Bool
-            switch type {
-            case "screen", "print": match = type == medium.rawValue
-            case "all": match = true
-            case "tty", "tv", "projection", "handheld", "braille", "embossed", "aural", "speech": match = false
-            default: return
-            }
-            active = words[0] == "not" ? !match : match
-        }
-        return complete && active
-    }
-}
-
 extension XMLParser {
 
     func findStyleElements(within element: XML.Element) -> [XML.Element] {
@@ -85,7 +55,7 @@ extension XMLParser {
             // SwiftDraw fork change. SVG 2 §6.2 uses the HTML style processing model.
             // An absent or empty type selects CSS. Other languages must not affect the cascade.
             if let type = e.attributes["type"], !type.isEmpty, type.lowercased() != "text/css" { continue }
-            if let media = e.attributes["media"], !DOM.StyleSheet.matchesMedia(Self.removeCSSComments(from: media)) {
+            if let media = e.attributes["media"], !isActive("media", condition: Self.removeCSSComments(from: media)) {
                 continue
             }
             do {
@@ -179,7 +149,7 @@ extension XMLParser {
     ) throws -> DOM.StyleSheet {
         var sheet = DOM.StyleSheet()
         guard let text else { return sheet }
-        let blocks = Self.parseCSSBlocks(text)
+        let blocks = Self.parseCSSBlocks(text, isActive: isActive)
 
         for (prelude, declarations) in blocks.rules {
             try SVGResourceBudget.check()
@@ -194,6 +164,7 @@ extension XMLParser {
             let labelDeclarations = forLabels ? Self.labelDeclarations(declarations) : []
             let variables = declarations.filter { $0.name.hasPrefix("--") }
             let geometry = declarations.filter { Self.geometryProperties.contains($0.name) }
+            let animations = declarations.filter { SettledAnimations.isProperty($0.name) }
             let presentation = declarations.filter {
                 !$0.name.hasPrefix("--") && !Self.geometryProperties.contains($0.name)
             }
@@ -211,6 +182,7 @@ extension XMLParser {
                 rule.labelDeclarations = labelDeclarations
                 rule.variables = variables
                 rule.geometry = geometry
+                rule.animations = animations
                 rule.computed = computed
                 sheet.rules.append(rule)
                 if let simple = selector.simple {
@@ -221,8 +193,18 @@ extension XMLParser {
             }
         }
 
+        sheet.keyframes = blocks.keyframes
         sheet.fonts = try blocks.fontFaces.compactMap { try parseFontFace($0, in: element) }
         return sheet
+    }
+
+    /// SwiftDraw fork change. The contents of any other conditional rule are left out.
+    private func isActive(_ rule: String, condition: String) -> Bool {
+        switch rule {
+        case "media": DOM.StyleSheet.matchesMedia(condition, viewport: styleContext.viewport)
+        case "supports": DOM.StyleSheet.supports(condition, parser: self)
+        default: false
+        }
     }
 
     /// With `.skipInvalidElements` an unusable `@font-face` is logged and dropped on its own,
@@ -278,6 +260,42 @@ extension XMLParser {
         var computed = false
     }
 
+    /// CSS Cascade 4 §7.3. A global keyword wins the cascade like any other value.
+    enum CSSWideKeyword: String {
+        case initial, inherit, unset, revert
+        case revertLayer = "revert-layer"
+
+        /// The inherited properties with their initial values
+        private static let inherited = [
+            "clip-rule": "nonzero", "color": "black", "color-interpolation": "sRGB", "direction": "ltr",
+            "dominant-baseline": "auto", "fill": "black", "fill-opacity": "1", "fill-rule": "nonzero",
+            "font": "medium serif", "font-family": "serif", "font-size": "medium", "font-style": "normal",
+            "font-weight": "normal", "glyph-orientation-vertical": "auto", "letter-spacing": "normal",
+            "marker": "none", "marker-end": "none", "marker-mid": "none", "marker-start": "none",
+            "paint-order": "normal", "stroke": "none", "stroke-dasharray": "none", "stroke-dashoffset": "0",
+            "stroke-linecap": "butt", "stroke-linejoin": "miter", "stroke-miterlimit": "4", "stroke-opacity": "1",
+            "stroke-width": "1", "text-align": "start", "text-anchor": "start", "text-orientation": "mixed",
+            "text-transform": "none", "visibility": "visible", "white-space": "normal", "word-spacing": "normal",
+            "writing-mode": "horizontal-tb",
+        ]
+
+        /// A declaration without a value leaves the property unset, which inherits or takes the initial value,
+        /// and hides every lower declaration. nil drops it: `inherit` on a property that is not inherited, and
+        /// `revert-layer`, as cascade layers are not supported.
+        func declaration(of property: String, important: Bool) -> CSSDeclaration? {
+            let initial = Self.inherited[property]
+            switch self {
+            case .revertLayer: return nil
+            case .inherit where initial == nil: return nil
+            case .initial:
+                guard let initial else { break }
+                return CSSDeclaration(name: property, value: initial, important: important)
+            case .inherit, .unset, .revert: break
+            }
+            return CSSDeclaration(name: property, value: "", important: important, computed: true)
+        }
+    }
+
     static func makeDictionary(_ declarations: [CSSDeclaration]) -> [String: String] {
         var dict = [String: String]()
         for d in declarations {
@@ -286,22 +304,29 @@ extension XMLParser {
         return dict
     }
 
-    // Split a sheet into qualified rules and @font-face blocks, including those
-    // inside an active @media rule. Unknown at-rules are skipped as complete blocks.
-    // Each @font-face is its descriptors, or the error for a block that could not be read.
+    /// The parts of a sheet that are read, each in source order
+    struct CSSBlocks {
+        var rules = [(prelude: String, declarations: [CSSDeclaration])]()
+        // Its descriptors, or the error for a block that could not be read
+        var fontFaces = [Result<[String: String], any Swift.Error>]()
+        var keyframes = [DOM.StyleSheet.Keyframes]()
+    }
+
+    // Split a sheet into its blocks, including those inside a conditional rule that `isActive` accepts by its
+    // name and condition. Other at-rules are skipped as complete blocks, and so is every one within a block.
     static func parseCSSBlocks(
-        _ text: String
-    ) -> (
-        rules: [(prelude: String, declarations: [CSSDeclaration])],
-        fontFaces: [Result<[String: String], any Swift.Error>]
-    ) {
+        _ text: String,
+        isWithinBlock: Bool = false,
+        isActive: (_ rule: String, _ condition: String) -> Bool = {
+            $0 == "media" && DOM.StyleSheet.matchesMedia($1)
+        }
+    ) -> CSSBlocks {
         // Scan slices of the original string. Turning a base64 @font-face into an array of Characters
         // before the font budget is checked would multiply its working set.
-        guard SVGResourceBudget.spend(1 + text.utf8.count / 8) else { return ([], []) }
+        guard SVGResourceBudget.spend(1 + text.utf8.count / 8) else { return CSSBlocks() }
         let css = removeCSSComments(from: text)
         var rest = css[...]
-        var rules = [(prelude: String, declarations: [CSSDeclaration])]()
-        var fontFaces = [Result<[String: String], any Swift.Error>]()
+        var result = CSSBlocks()
 
         // Reads up to (not including) the first top-level character in stops, skipping strings, (), [].
         func scanPrelude(stops: Set<Character>) -> String {
@@ -374,23 +399,29 @@ extension XMLParser {
                 rest = rest.dropFirst(3)
                 continue
             }
-            guard SVGResourceBudget.spend(128) else { return ([], []) }
+            guard SVGResourceBudget.spend(128) else { return CSSBlocks() }
             if c == "@" {
                 let prelude = scanPrelude(stops: ["{", ";"])
                 guard rest.first == "{" else {
                     rest = rest.dropFirst()
                     continue
                 }
-                let name = prelude.dropFirst().prefix { !$0.isWhitespace }.lowercased()
-                if name == "media", DOM.StyleSheet.matchesMedia(String(prelude.dropFirst(6))) {
+                let name = prelude.dropFirst().prefix { !$0.isWhitespace && $0 != "(" }.lowercased()
+                let condition = String(prelude.dropFirst(1 + name.count))
+                switch name {
+                case _ where isWithinBlock: _ = scanBlock()
+                case "font-face":
+                    result.fontFaces.append(parseFontFaceDescriptors(prelude: prelude, block: scanBlock()))
+                case "keyframes", "-webkit-keyframes":
+                    let name = condition.trimmingCharacters(in: .whitespacesAndNewlines)
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                    let rules = parseCSSBlocks(scanBlock(), isWithinBlock: true).rules
+                    result.keyframes.append(DOM.StyleSheet.Keyframes(name: name, rules: rules))
+                case _ where isActive(name, condition):
                     // Consume the opening brace alone. The main loop already skips
                     // closing braces, so active nested rules need no recursive scan.
                     rest = rest.dropFirst()
-                    continue
-                }
-                let block = scanBlock()
-                if name == "font-face" {
-                    fontFaces.append(parseFontFaceDescriptors(prelude: prelude, block: block))
+                default: _ = scanBlock()
                 }
                 continue
             }
@@ -398,10 +429,10 @@ extension XMLParser {
             let prelude = scanPrelude(stops: ["{"])
             guard !rest.isEmpty else { break }
             let block = scanBlock()
-            rules.append((prelude.trimmingCharacters(in: .whitespacesAndNewlines), parseCSSDeclarations(block)))
+            result.rules.append((prelude.trimmingCharacters(in: .whitespacesAndNewlines), parseCSSDeclarations(block)))
         }
 
-        return (rules, fontFaces)
+        return result
     }
 
     // A garbled `@font-face` (or one with a prelude) fails by itself, without failing the rules after it.
@@ -451,20 +482,17 @@ extension XMLParser {
             // value (or an invalid reference) selects the consumer's fallback.
             if name.hasPrefix("--") { return CSSDeclaration(name: name, value: value, important: important) }
             guard !value.isEmpty else { return nil }
-            // SwiftDraw fork change. Preserve the global keywords supported by each property.
-            // Other unsupported CSS-wide keywords still allow a lower rule to apply.
+            // SwiftDraw fork change. These properties read their own global keywords.
             let property = name.lowercased()
             let keyword = value.lowercased()
             if (keyword == "inherit" && property == "overflow")
                 || (property == "line-height" && ["initial", "inherit", "unset"].contains(keyword))
             {
                 value = keyword
-            } else if property != "shape-rendering",
-                ["inherit", "initial", "unset", "revert", "revert-layer"].contains(keyword)
-            {
-                return nil
+            } else if property != "shape-rendering", let keyword = CSSWideKeyword(rawValue: keyword) {
+                return keyword.declaration(of: property, important: important)
             }
-            return CSSDeclaration(name: property, value: value, important: important)
+            return CSSDeclaration(name: property, value: CSSMath.simplify(value), important: important)
         }
     }
 

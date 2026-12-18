@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="120" viewBox="0 0 260 120" font-family="Helvetica" font-size="20">
+  <title>Text transforms, decoration shorthands, span opacity and white space of a style sheet</title>
+  <style>.pre { white-space: pre }</style>
+  <text x="10" y="25" style="text-transform:uppercase">upper <tspan style="text-transform:none">kept</tspan></text>
+  <text x="140" y="25" style="text-transform:capitalize">two words</text>
+  <text x="10" y="55" style="text-decoration:underline dotted #c33">dotted</text>
+  <text x="140" y="55">half <tspan opacity=".5">seen</tspan></text>
+  <text class="pre" x="10" y="85">a   b<tspan>   c</tspan></text>
+</svg>

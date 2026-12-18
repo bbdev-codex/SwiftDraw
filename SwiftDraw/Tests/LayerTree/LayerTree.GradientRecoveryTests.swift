@@ -148,4 +148,36 @@ struct LayerTreeGradientRecoveryTests {
         #expect(gradient.radius == 0)
         #expect(gradient.endRadius == 0)
     }
+
+    /// SVG 1.1 §13.2.4: painting "is to occur as if 'none' were specified"
+    @Test(arguments: ["linearGradient", "radialGradient"])
+    func gradientsWithoutStopsPaintNothing(_ name: String) throws {
+        let svg = try DOM.SVG.parse(xml: #"<svg width="9" height="9"><\#(name) id="a"/></svg>"#)
+        let builder = LayerTree.Builder(svg: svg)
+        let url = try #require(DOM.URL(string: "#a"))
+        var state = LayerTree.Builder.State()
+        state.fill = .url(url)
+        #expect(builder.makeFillAttributes(with: state).fill == .color(.none))
+        state.fill = .urlWithFallback(url, .keyword(.red))
+        #expect(builder.makeFillAttributes(with: state).fill == .color(.none))
+    }
+
+    /// SVG 1.1 §13.2.2 and §13.2.3
+    @Test(arguments: [
+        #"<linearGradient id="a" x2="0">"#,
+        #"<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="5" y1="50%" x2="5" y2="5" >"#,
+    ])
+    func gradientsWithoutLengthPaintTheLastStop(_ element: String) throws {
+        let svg = try DOM.SVG.parse(
+            xml: """
+                <svg width="10" height="10">
+                    \(element)<stop stop-color="red"/><stop offset="1" stop-color="blue" stop-opacity=".5"/></linearGradient>
+                </svg>
+                """
+        )
+        var state = LayerTree.Builder.State()
+        state.fill = .url(try #require(DOM.URL(string: "#a")))
+        let blue = LayerTree.Color(0, 0, 255).withMultiplyingAlpha(0.5)
+        #expect(LayerTree.Builder(svg: svg).makeFillAttributes(with: state).fill == .color(blue))
+    }
 }

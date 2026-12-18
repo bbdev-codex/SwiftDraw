@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" width="240" height="120" fill="none" stroke-width="6">
+  <title>A dash offset of many periods draws like the rest of its division</title>
+  <path d="M10 15H110" stroke="#36c" stroke-dasharray="12 8" stroke-dashoffset="5"/>
+  <path d="M10 30H110" stroke="#36c" stroke-dasharray="12 8" stroke-dashoffset="4000005"/>
+  <path d="M10 45H110" stroke="#c33" stroke-dasharray="12 8" stroke-dashoffset="-4000015"/>
+</svg>

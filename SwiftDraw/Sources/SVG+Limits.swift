@@ -207,14 +207,17 @@ extension SVGExecution {
         // Keep the same media selection when generating code and symbol
         // variants, including embedded images expanded during layer building.
         let medium: DOM.StyleSheet.Medium = options.contains(.printMedia) ? .print : .screen
+        let colorScheme: DOM.StyleSheet.ColorScheme = options.contains(.darkColorScheme) ? .dark : .light
         return try DOM.StyleSheet.$medium.withValue(medium) {
-            #if canImport(CoreText) && canImport(CoreGraphics)
-            return try DOM.DocumentLengths.$makeFonts.withValue({ LayerTree.Builder.DocumentFonts(styles: $0) }) {
-                try run(limits: limits, body)
+            try DOM.StyleSheet.$colorScheme.withValue(colorScheme) {
+                #if canImport(CoreText) && canImport(CoreGraphics)
+                return try DOM.DocumentLengths.$makeFonts.withValue({ LayerTree.Builder.DocumentFonts(styles: $0) }) {
+                    try run(limits: limits, body)
+                }
+                #else
+                return try run(limits: limits, body)
+                #endif
             }
-            #else
-            return try run(limits: limits, body)
-            #endif
         }
     }
 

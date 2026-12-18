@@ -94,7 +94,7 @@ struct CGTransformingPattern: Hashable {
         ctx.clip(to: bounds)
         // the cell is a bitmap whose default space is the identity: a pattern drawn inside the cell
         // is relative to it, including the device scale the cell is drawn at
-        let renderer = CGRenderer(context: ctx, baseCTM: .identity)
+        let renderer = CGRenderer(context: ctx, baseCTM: .identity, isTile: true)
         renderer.perform(contents)
     }
 }
@@ -296,6 +296,9 @@ struct CGProvider: RendererTypeProvider {
             if index.isMultiple(of: 1024), Task.isCancelled { return CGMutablePath() }
             switch s {
             case .move(let p):
+                // SwiftDraw fork change. Core Graphics walks the whole path to replace a move with the
+                // next one. `M x y m -r 0 a ...` is a common way to write many circles.
+                if index + 1 < path.segments.count, case .move = path.segments[index + 1] { continue }
                 cgPath.move(to: createPoint(from: p))
             case .line(let p):
                 cgPath.addLine(to: createPoint(from: p))
@@ -856,6 +859,7 @@ struct CGRenderer: Renderer {
     private let filterLayers = CGFilterLayerStack()
     let maxFilterLayerPixels: Int
     let filters: CGFilterLayerDraw?
+    private let isTile: Bool
 
     // drawing goes into the innermost offscreen filter layer, if any
     var ctx: CGContext { filterLayers.context ?? rootContext }
@@ -867,16 +871,19 @@ struct CGRenderer: Renderer {
     /// - Parameter baseCTM: the context's default space; defaults to the current CTM.
     ///   Pass the CTM from before any transform the caller applied itself, e.g. a top-left flip.
     /// - Parameter filters: a cache of filtered results to reuse and keep, when the same commands are drawn repeatedly.
+    /// - Parameter isTile: whether the commands are the contents of a pattern.
     init(
         context: CGContext,
         baseCTM: CGAffineTransform? = nil,
         maxFilterLayerPixels: Int = CGRenderer.defaultMaxFilterLayerPixels,
-        filters: CGFilterLayerDraw? = nil
+        filters: CGFilterLayerDraw? = nil,
+        isTile: Bool = false
     ) {
         self.rootContext = context
         self.rootCTM = baseCTM ?? context.ctm
         self.maxFilterLayerPixels = maxFilterLayerPixels
         self.filters = filters
+        self.isTile = isTile
     }
 
     // With a cache, a filter layer drawn before in the same device space is composited from it
@@ -909,9 +916,8 @@ struct CGRenderer: Renderer {
     // SwiftDraw fork change. A cancelled or budget-limited draw can stop within nested state saves,
     // transparency groups or filters. Unwind only the boundaries that were actually opened.
     private enum DrawingScope {
-        case state(maskCount: Int, stroke: CGDrawingWork.Stroke)
-        case transparency(SVGExecution.SurfaceReservation)
-        case singleFill(SVGExecution.SurfaceReservation)
+        case state(maskCount: Int, paint: CGDrawingWork.Paint)
+        case transparency(SVGExecution.SurfaceReservation, hasLayer: Bool)
         case filter
     }
 
@@ -919,23 +925,22 @@ struct CGRenderer: Renderer {
         guard SVGExecution.consume(.commands, commands.count) else { return }
         var scopes = [DrawingScope]()
         var masks = [SVGExecution.SurfaceReservation]()
-        var work = CGDrawingWork()
+        var work = CGDrawingWork(isTile: isTile)
         defer {
             while let scope = scopes.popLast() {
                 switch scope {
                 case .state: popState()
-                case .transparency: popTransparencyLayer()
-                case .singleFill: break
+                case .transparency(_, let hasLayer): if hasLayer { popTransparencyLayer() }
                 case .filter: popFilterLayer()
                 }
             }
             withExtendedLifetime(masks) {}
         }
-        for command in commands {
+        for (index, command) in commands.enumerated() {
             guard SVGExecution.spend(), work.charge(command, in: ctx) else { return }
             switch command {
             case .pushState:
-                scopes.append(.state(maskCount: masks.count, stroke: work.stroke))
+                scopes.append(.state(maskCount: masks.count, paint: work.paint))
             case .clipToMask(let contents):
                 // The context can retain the mask in its clip even after the local bitmap goes away.
                 clip(toMask: contents) { count in
@@ -945,27 +950,26 @@ struct CGRenderer: Renderer {
                 }
                 continue
             case .pushTransparencyLayer, .beginSingleFill:
-                // Sibling groups reuse surface memory but each one composites the full clip.
-                let pixels = ctx.visiblePaintPixels()
-                guard let hold = SVGExecution.SurfaceReservation(pixels: pixels),
-                    SVGExecution.spend(pixels / 64)
+                // Sibling groups reuse surface memory but each one composites all that it paints.
+                let group = work.group(at: index, of: commands, in: ctx)
+                guard let hold = SVGExecution.SurfaceReservation(pixels: group.pixels),
+                    SVGExecution.spend(group.pixels / 64)
                 else { return }
                 // Keep the same conservative resource policy when one paint can skip the group.
-                if case .beginSingleFill = command {
-                    scopes.append(.singleFill(hold))
-                } else {
-                    scopes.append(.transparency(hold))
-                }
+                var hasLayer = false
+                if case .pushTransparencyLayer = command { hasLayer = pushTransparencyLayer(for: group) }
+                scopes.append(.transparency(hold, hasLayer: hasLayer))
+                continue
             case .pushFilterLayer:
                 scopes.append(.filter)
             case .popState, .popTransparencyLayer, .endSingleFill, .popFilterLayer:
-                guard let scope = scopes.last else { return }
+                guard let scope = scopes.popLast() else { return }
+                if case .transparency(_, hasLayer: false) = scope { continue }
                 perform(command)
-                if case .state(let count, let stroke) = scope {
+                if case .state(let count, let paint) = scope {
                     masks.removeSubrange(count...)
-                    work.stroke = stroke
+                    work.paint = paint
                 }
-                scopes.removeLast()
                 continue
             default:
                 break
@@ -984,6 +988,18 @@ struct CGRenderer: Renderer {
 
     func pushTransparencyLayer() {
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    }
+
+    /// A bitmap would otherwise clear and composite all of the clip for each layer. A page measures them itself.
+    /// - Returns: false when nothing can show, so there is no layer to end.
+    private func pushTransparencyLayer(for group: CGDrawingWork.Group) -> Bool {
+        guard ctx.isBitmapContext else {
+            pushTransparencyLayer()
+            return true
+        }
+        guard let area = group.area else { return false }
+        ctx.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+        return true
     }
 
     func popTransparencyLayer() {
@@ -1026,19 +1042,21 @@ struct CGRenderer: Renderer {
         let budget = SVGExecution.current
         let transform = pattern.transform.concatenating(ctx.userSpaceToDeviceSpaceTransform)
         let bounds = pattern.bounds.applying(transform).integral
-        let repeats = pattern.repeatCount(in: ctx.boundingBoxOfClipPath)
         var reservation: SVGExecution.SurfaceReservation?
         if budget != nil {
-            // Check both large tile surfaces and tiny tiles repeated over a large area. A pattern's
+            // Check large tile surfaces here. Each fill is charged for the tiles it shows. A pattern's
             // callback can be invoked by Core Graphics later, so it retains its document's budget.
             let pixels = SVGExecution.pixelCount(bounds.size)
             reservation = SVGExecution.SurfaceReservation(pixels: pixels)
-            guard reservation != nil, SVGExecution.spend(repeats), SVGExecution.spend(pixels / 64) else { return }
-        } else if repeats < 0 || repeats > SVG.Limits.default.maxWork || !SVG.canRasterize(size: bounds.size, scale: 1)
-        {
+            guard reservation != nil, SVGExecution.spend(pixels / 64) else { return }
+        } else {
             // A legacy raster export cannot report a limit error. Skip invalid pattern paint.
-            ctx.setFillColor(gray: 0, alpha: 0)
-            return
+            let repeats = pattern.repeatCount(in: ctx.boundingBoxOfClipPath)
+            guard (0...SVG.Limits.default.maxWork).contains(repeats), SVG.canRasterize(size: bounds.size, scale: 1)
+            else {
+                ctx.setFillColor(gray: 0, alpha: 0)
+                return
+            }
         }
 
         guard let patternSpace = CGColorSpace(patternBaseSpace: nil),

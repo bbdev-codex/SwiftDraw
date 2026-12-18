@@ -62,6 +62,25 @@ package extension DOM {
     }
 }
 
+package extension DOM {
+
+    /// SwiftDraw fork change. `transform-box` (CSS Transforms 1 §5): what percentages and the origin refer to.
+    enum TransformBox: Equatable, Sendable {
+        /// The viewport with its viewBox, also the initial value
+        case viewBox
+        /// The bounding box of the fill. The boxes with a stroke use it too.
+        case fillBox
+
+        package init?(css value: String) {
+            switch XMLParser.Attributes.removingImportant(from: value).lowercased() {
+            case "view-box": self = .viewBox
+            case "fill-box", "content-box", "stroke-box", "border-box": self = .fillBox
+            default: return nil
+            }
+        }
+    }
+}
+
 package extension XMLParser {
 
     /// Parses `transform-origin`: one to three values, keywords (`left`, `center`, `right`, `top`, `bottom`),

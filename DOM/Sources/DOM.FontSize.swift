@@ -44,6 +44,8 @@ package extension DOM {
         case ex(Float)
         // SwiftDraw fork change. Resolve document units at the point of use.
         case document(DocumentLength)
+        /// `clamp(16px, 4vw, 32px)` or another function that needs the document to resolve its terms
+        case calculation(String)
         case keyword(Keyword)
         case larger
         case smaller
@@ -94,6 +96,15 @@ package extension DOM {
                 return
             }
 
+            if XMLParser.CSSMath.isUsed(in: value) {
+                let valid = XMLParser.CSSMath.evaluate(value) { number, unit in
+                    Self("1\(unit)").map { _ in number }
+                }
+                guard valid != nil else { return nil }
+                self = .calculation(value)
+                return
+            }
+
             var scanner = XMLParser.Scanner(text: value)
             scanner.scanner.charactersToBeSkipped = nil
             guard let number = try? scanner.scanDouble(), number.isFinite, number >= 0 else {
@@ -134,11 +145,20 @@ package extension DOM {
                 case .relative(let factor): factor * parent.size
                 case .ex(let factor): document.resolve(Double(factor), in: .ex, font: parent) ?? .infinity
                 case .document(let length): length.resolve(in: document, font: parent) ?? .infinity
+                case .calculation(let text): Self.evaluate(text, parent: parent, document: document) ?? .infinity
                 case .keyword(let keyword): keyword.size
                 case .larger: parent.size * Self.scale
                 case .smaller: parent.size / Self.scale
                 }
             return value.isFinite ? value : nil
+        }
+
+        private static func evaluate(_ text: String, parent: FontMetrics, document: DocumentLengths) -> Float? {
+            XMLParser.CSSMath.evaluate(text) { number, unit in
+                // a term can be negative, unlike a size
+                let size = Self("\(abs(number))\(unit)")?.checkedSize(inheriting: parent, document: document)
+                return size.map { number < 0 ? -Double($0) : Double($0) }
+            }.map { max(0, Float($0)) }
         }
     }
 }
